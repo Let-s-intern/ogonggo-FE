@@ -32,7 +32,7 @@ export function MyPageFilterDropdown<TValue extends string>({
     <details data-dropdown className="group relative">
       <FilterButton
         state={selected ? 'selected' : 'default'}
-        className="bg-white group-open:[&>span]:rotate-180"
+        className="bg-white group-open:[&>span]:rotate-180 max-md:px-3"
       >
         {currentLabel}
       </FilterButton>

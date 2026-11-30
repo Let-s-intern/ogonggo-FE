@@ -65,8 +65,14 @@ export function MyPageFilterRow({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Chip tone={filtered ? 'gray' : 'blue'} onClick={() => router.push(resetHref)}>
+    // 모바일은 칩 안쪽 여백과 칩 사이를 줄여 `전체`·드롭다운 셋이 한 줄에 들게 한다. 넉넉하면 마지막 하나가
+    // 다음 줄에 혼자 남아 보기 어색했다. 좁은 폭에서는 전처럼 줄바꿈한다.
+    <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
+      <Chip
+        tone={filtered ? 'gray' : 'blue'}
+        onClick={() => router.push(resetHref)}
+        className="max-md:px-3"
+      >
         전체
       </Chip>
       {children}

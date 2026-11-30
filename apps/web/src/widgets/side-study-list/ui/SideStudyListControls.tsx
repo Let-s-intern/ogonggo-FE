@@ -27,7 +27,7 @@ export interface SideStudyListControlsProps {
  *
  * 탭 글자는 `BootcampListControls`와 같이 `MenuItem`이 그린다. v14 시안
  * (`docs/asset/v14 사이드스터디 디자인 업데이트`)은 밑줄 없이 현재 탭만 굵고 진하며 나머지는 옅은
- * 회색이라, 그 셋을 여기서 덮어쓴다. 모바일은 `모집글 쓰기`가 탭 아래 왼쪽으로 내려간다.
+ * 회색이라, 그 셋을 여기서 덮어쓴다. 모바일은 `모집글 쓰기`가 탭 아래 오른쪽으로 내려간다(취준 고민의 `고민 올리기`와 같은 쪽).
  */
 export function SideStudyListControls({ query }: SideStudyListControlsProps) {
   return (
@@ -55,7 +55,7 @@ export function SideStudyListControls({ query }: SideStudyListControlsProps) {
       {/* 작성 화면은 마이페이지 안에 있다(`/mypage/posts/new`, v4 PRD 5 절). 이 목록에서 누르면
           `app/(site)/side-studies/@modal` 이 가로채 목록 위에 모달로 연다. 로그인 가드는 그
           모달(`SideStudyPostFormModal`)이 한다. */}
-      <Button size="sm" className="rounded-full px-4" asChild>
+      <Button size="sm" className="self-end rounded-full px-4 md:self-auto" asChild>
         <Link href="/mypage/posts/new">모집글 쓰기</Link>
       </Button>
     </div>
