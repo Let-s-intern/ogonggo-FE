@@ -65,18 +65,25 @@ export function MyPageFilterRow({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Chip tone={filtered ? 'gray' : 'blue'} onClick={() => router.push(resetHref)}>
+    // 모바일은 칩 안쪽 여백과 칩 사이를 줄여 `전체`·드롭다운 셋이 한 줄에 들게 한다. 넉넉하면 마지막 하나가
+    // 다음 줄에 혼자 남아 보기 어색했다. 좁은 폭에서는 전처럼 줄바꿈한다.
+    <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
+      <Chip
+        tone={filtered ? 'gray' : 'blue'}
+        onClick={() => router.push(resetHref)}
+        className="max-md:px-3"
+      >
         전체
       </Chip>
       {children}
       {/*
-        모바일은 `전체`·드롭다운 한 줄, 검색 한 줄, 정렬 한 줄로 쌓는다. 데스크톱은 전처럼 한 줄
+        모바일은 `전체`·드롭다운 줄 아래에 검색(남는 폭)과 정렬을 한 줄로 둔다. 검색 한 줄, 정렬 한
+        줄로 쌓으면 필터 줄만 네 줄이 되어 목록이 첫 화면 아래로 밀렸다. 데스크톱은 전처럼 한 줄
         오른쪽 끝에 검색과 정렬이 선다.
       */}
-      <div className="flex w-full flex-col gap-2 md:ml-auto md:w-auto md:flex-row md:items-center">
+      <div className="flex w-full items-center gap-2 md:ml-auto md:w-auto">
         {search ? (
-          <form onSubmit={submitSearch} className="w-full min-w-0 md:w-auto">
+          <form onSubmit={submitSearch} className="min-w-0 flex-1 md:flex-none">
             <SearchInput
               name="keyword"
               defaultValue={search.defaultValue}
@@ -89,7 +96,7 @@ export function MyPageFilterRow({
           </form>
         ) : null}
         {sort || trailing ? (
-          <div className="flex items-center justify-end gap-2">
+          <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
             {sort}
             {trailing}
           </div>
