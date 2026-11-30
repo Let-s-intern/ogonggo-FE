@@ -63,7 +63,8 @@ export function ConcernListControls({ query }: ConcernListControlsProps) {
   return (
     <div className="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 md:gap-y-4">
       <div className="col-start-2 row-start-1 justify-self-end md:col-span-2 md:col-start-1">
-        <ConcernWriteButton className="gap-1.5 px-5">
+        {/* 모바일은 옆의 정렬 드롭다운·칩(`h-9`, `text-sm`)과 높이를 맞춘다. 기본 버튼(`h-11`)은 그 줄에서 혼자 커 보였다. */}
+        <ConcernWriteButton className="gap-1.5 px-5 max-md:h-9 max-md:px-4 max-md:text-sm">
           <span aria-hidden="true" className="icon-[lucide--plus] block h-4 w-4" />
           고민 올리기
         </ConcernWriteButton>
