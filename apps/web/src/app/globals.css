@@ -151,7 +151,14 @@
 }
 
 .ogonggo-bottom-nav {
-  transition: --notch-x 380ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    --notch-x 380ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 아래로 스크롤하는 동안 바와 떠 있는 동그라미를 화면 아래로 내린다. */
+.ogonggo-bottom-nav[data-bottom-nav-hidden] {
+  transform: translateY(calc(100% + 2rem));
 }
 
 /* 위 변 가운데를 반지름 32px 반원으로 파낸다. 동그라미(48px)와 그 둘레 여백 8px 이다. */
@@ -235,7 +242,7 @@
 
 /* 바가 떠 있는 동안 본문 끝(푸터 포함)이 바에 가리지 않게 그 높이만큼 아래를 비운다. */
 @media (max-width: 767.98px) {
-  body:has([data-bottom-nav]) {
+  body:has([data-bottom-nav], [data-bottom-nav-hidden]) {
     padding-bottom: calc(64px + env(safe-area-inset-bottom));
   }
 }

@@ -26,8 +26,8 @@ const EMPTY: Answers = { satisfaction: '', improvement: '' };
 const OPEN_EVENT = 'ogonggo:open-service-feedback';
 
 /**
- * 의견 작성 창을 연다. 로그인해 하단 내비게이션이 떠 있으면 플로팅 버튼은 숨고(아래 `FloatingButton`),
- * 내비게이션의 서브 메뉴가 이것을 불러 창을 연다. 창을 가진 `ServiceFeedbackButton` 은 사이트 레이아웃에
+ * 의견 작성 창을 연다. 플로팅 버튼(아래 `FloatingButton`) 말고도 하단 내비게이션의 서브 메뉴와
+ * 모바일 햄버거 메뉴가 이것을 불러 창을 연다. 창을 가진 `ServiceFeedbackButton` 은 사이트 레이아웃에
  * 늘 붙어 있어 이벤트 하나로 충분하다.
  */
 export function openServiceFeedback() {
@@ -197,9 +197,11 @@ function FloatingButton({ onClick }: { onClick: () => void }) {
         // 같은 `z-30` 이면 나중에 그려지는 이 버튼이 공유 창 위로 올라왔다.
         'group fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 focus-visible:outline-none md:right-8 md:bottom-8',
         ABOVE_STICKY_BAR,
-        // 하단 내비게이션이 떠 있으면(모바일) 탭을 가리므로 숨긴다. 그때는 마이페이지 탭의
-        // 서브 메뉴 `의견 보내기` 가 이 창을 연다(`openServiceFeedback`).
-        'max-md:[body:has([data-bottom-nav])_&]:hidden',
+        // 모바일에서 하단 고정 바(신청하기 바·폼의 버튼 줄)가 있는 화면에서는 숨긴다. 바와 내비게이션,
+        // 이 버튼과 말풍선이 한꺼번에 쌓이기 때문이다. 상세 화면은 의견 요청 창(`FeedbackPrompt`)이 맡는다.
+        'max-md:[body:has([data-sticky-apply-bar])_&]:hidden',
+        // 내비게이션이 스크롤로 숨고 나타날 때 같이 내려오고 올라온다.
+        'motion-safe:transition-[bottom] motion-safe:duration-300',
       )}
     >
       {/* 그림자는 `box-shadow` 가 아니라 `drop-shadow` 로 바깥 한 겹에 건다. 몸통과 꼬리가 따로
@@ -207,11 +209,13 @@ function FloatingButton({ onClick }: { onClick: () => void }) {
       <span
         aria-hidden="true"
         className={cn(
-          'absolute right-12 bottom-12 drop-shadow-[0_4px_10px_rgba(17,24,39,0.12)]',
+          // 모바일은 폭이 좁아 한 줄로 두면 화면 밖으로 넘친다. 이 칸의 컨테이너가 48px 버튼이라
+          // 너비를 정해 줘야 하므로 내용 폭에 상한(`max-w-56`)을 둔다.
+          'absolute right-12 bottom-12 drop-shadow-[0_4px_10px_rgba(17,24,39,0.12)] max-md:w-max max-md:max-w-56',
           fadeClass,
         )}
       >
-        <span className="block rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold whitespace-nowrap text-gray-700 group-hover:text-blue-500 md:text-sm">
+        <span className="block rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold break-keep text-gray-700 md:whitespace-nowrap group-hover:text-blue-500 md:text-sm">
           {text}
         </span>
         {/* 꼬리. 오른쪽 아래 버튼 쪽으로 휘어 내려가는 삼각형이다. 몸통 아래 변에 1px 겹쳐 틈을 없앤다. */}
