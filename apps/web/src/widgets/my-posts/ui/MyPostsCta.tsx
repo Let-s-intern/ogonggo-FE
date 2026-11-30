@@ -44,9 +44,13 @@ export function MyPostsWriteCard() {
       <p className="pt-1 text-sm text-gray-500">
         사이드 프로젝트 · 스터디를 함께할 메이트를 모집할 수 있어요.
       </p>
-      <Button asChild className="mt-4 w-full">
-        <Link href="/mypage/posts/new">모집글 작성하기</Link>
-      </Button>
+      {/* 목록의 다른 작성 버튼(`모집글 쓰기`, `고민 올리기`)과 같이 작은 크기로 오른쪽에 둔다. 폭을 가득 채운
+          기본 버튼은 아래 필터 줄의 36px 칩·드롭다운 옆에서 혼자 커 보였다. */}
+      <div className="mt-3 flex justify-end">
+        <Button size="sm" className="rounded-full px-4" asChild>
+          <Link href="/mypage/posts/new">모집글 작성하기</Link>
+        </Button>
+      </div>
     </div>
   );
 }
