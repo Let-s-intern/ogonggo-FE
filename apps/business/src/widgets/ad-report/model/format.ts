@@ -1,5 +1,5 @@
 import { enumLabel } from '@ogonggo/api';
-import type { ReportableProduct } from './types';
+import type { ReportableProduct, ReportUnavailableReason } from './types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -53,6 +53,17 @@ export const PROGRESS_LABELS: Record<ProductProgress, string> = {
   RUNNING: '진행 중',
   ENDED: '종료',
 };
+
+/**
+ * 운영자가 이 상품의 비즈니스 리포트를 껐는지(LC-3692). 이 상품은 리포트 보기 진입점과 안내 문구를 그리지 않는다. 코드젠
+ * 전 생성 타입에는 이 값이 없어 문자열로 견준다.
+ */
+export function isHiddenByAdmin(product: ReportableProduct): boolean {
+  return (
+    (product.reportUnavailableReason as ReportUnavailableReason | null | undefined) ===
+    'HIDDEN_BY_ADMIN'
+  );
+}
 
 /**
  * 리포트를 열 수 있는지. 응답의 `reportAvailable` 을 먼저 믿고, 그 칸이 없는 응답(백엔드 배포 전)이면 기간이 있는지로

@@ -38,6 +38,7 @@ import {
 } from '../lib/reportFormat';
 import { Tile } from './reportParts';
 import { ReportInsightsEditor } from './ReportInsightsEditor';
+import { ReportSettingsCard } from './ReportSettingsCard';
 
 type Daily = ContractProductReport['daily'][number];
 type Exposure = ContractProductReport['exposures'][number];
@@ -605,6 +606,12 @@ function ReportBody({
           ))}
         </dl>
       </Section>
+
+      <ReportSettingsCard
+        key={report.product.contractProductId}
+        contractId={contractId}
+        report={report}
+      />
     </>
   );
 }
