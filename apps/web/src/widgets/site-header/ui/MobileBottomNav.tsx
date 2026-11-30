@@ -30,8 +30,8 @@ interface SubMenuItem {
 }
 
 /**
- * 서비스 개선 의견. 모바일 로그인 화면에서는 오른쪽 아래 플로팅 버튼이 탭을 가려 숨기고 이 항목이
- * 대신한다(`features/service-feedback`).
+ * 서비스 개선 의견. 오른쪽 아래 플로팅 버튼이 없는 화면(신청하기 바가 있는 화면)에서도 마이페이지
+ * 탭에서 열 수 있게 하는 보조 진입점이다(`features/service-feedback`).
  */
 const FEEDBACK_ITEM: SubMenuItem = {
   label: '의견 보내기',
@@ -238,8 +238,8 @@ export function MobileBottomNav() {
       ) : null}
       <nav
         // 숨은 동안은 `data-bottom-nav` 를 떼고 `data-bottom-nav-hidden` 을 단다. 바를 보고 비켜서던
-        // 것들(신청하기 바, 의견 요청 창 등)은 바가 없을 때의 자리로 내려오고, 본문 아래 여백(`globals.css`)과
-        // 의견 버튼의 숨김(`ServiceFeedbackButton`)은 두 표시를 모두 본다.
+        // 것들(신청하기 바, 의견 버튼·요청 창 등)은 바가 없을 때의 자리로 내려오고, 본문 아래
+        // 여백(`globals.css`)은 두 표시를 모두 본다.
         {...(hidden ? { 'data-bottom-nav-hidden': '' } : { 'data-bottom-nav': '' })}
         inert={hidden}
         aria-label="주요 메뉴"

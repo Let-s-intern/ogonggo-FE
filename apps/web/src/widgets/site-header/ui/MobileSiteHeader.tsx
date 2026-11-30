@@ -6,6 +6,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { Button } from '@ogonggo/ui';
 import { InstallAppButton, useInstallState } from '@/features/install-app';
 import { NotificationBellLink } from '@/features/notification-inbox';
+import { openServiceFeedback } from '@/features/service-feedback';
 import { SignOutButton } from '@/features/sign-out';
 import { CONTACT_DIALOG_COPY, ContactEmailDialog } from '@/shared/ui/ContactEmailDialog';
 import { onAdminLinkClick } from '@/shared/api/adminHandoff';
@@ -230,6 +231,22 @@ function MobileMenu({
           ]}
           onNavigate={onClose}
         />
+        <MenuSection title="고객 지원" links={[]} onNavigate={onClose}>
+          {/* 모바일에서 의견 버튼이 안 보이는 화면(신청하기 바가 있는 상세·폼)에서도 의견을 남길 수 있게 한다.
+              작성 창(z-40)이 메뉴(z-50) 아래라 메뉴를 먼저 닫는다. */}
+          <li>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                openServiceFeedback();
+              }}
+              className="flex h-[58px] w-full items-center text-base text-gray-900"
+            >
+              의견 보내기
+            </button>
+          </li>
+        </MenuSection>
         <MenuSection
           title="기업 서비스"
           links={[
