@@ -101,6 +101,8 @@ export interface MockReport {
   audience: MockAudience;
   /** 운영자가 써서 보낸 인사이트(BE LC-3657). 보내지 않은 것은 오지 않는다. */
   insights: { title: string; body: string }[];
+  /** 운영자가 정한 CSV, PDF 버튼 노출(BE LC-3692). */
+  settings: { csvDownloadVisible: boolean; pdfDownloadVisible: boolean };
 }
 
 export interface MockAudience {
@@ -513,6 +515,7 @@ export function buildReport(
       },
     ],
     audience: audienceOf(product, total, Math.round(total.memberViews * 0.75)),
+    settings: product.reportSettings,
     insights:
       isBanner(product) || total.views === 0
         ? []

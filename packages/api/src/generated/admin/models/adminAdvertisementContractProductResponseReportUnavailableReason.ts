@@ -12,6 +12,7 @@
  * | --- | --- | --- |
  * | `NO_PERIOD` | 1 | 기간 미정 |
  * | `NOT_EXPOSABLE` | 2 | 집계 대상 아님 |
+ * | `HIDDEN_BY_ADMIN` | 3 | 운영자가 숨김 |
  * @nullable
  */
 export type AdminAdvertisementContractProductResponseReportUnavailableReason = typeof AdminAdvertisementContractProductResponseReportUnavailableReason[keyof typeof AdminAdvertisementContractProductResponseReportUnavailableReason] | null;
@@ -20,4 +21,5 @@ export type AdminAdvertisementContractProductResponseReportUnavailableReason = t
 export const AdminAdvertisementContractProductResponseReportUnavailableReason = {
   NO_PERIOD: 'NO_PERIOD',
   NOT_EXPOSABLE: 'NOT_EXPOSABLE',
+  HIDDEN_BY_ADMIN: 'HIDDEN_BY_ADMIN',
 } as const;

@@ -14,6 +14,7 @@ import { formatDateDots } from '@/shared/lib/localDate';
 import { isReportEnabled } from '@/shared/config/reports';
 import { StageTrack } from '@/shared/ui/StageTrack';
 import { AdReport } from '@/widgets/ad-report/ui/AdReport';
+import { isHiddenByAdmin } from '@/widgets/ad-report/model/format';
 import { ContractReportSummaryCard } from '@/widgets/ad-report/ui/ContractReportSummaryCard';
 import {
   formatPaymentAmount,
@@ -184,7 +185,10 @@ export function MyAdContractDetail({ contractId }: { contractId: number }) {
       {/* 운영자가 상품을 붙인 계약만 성과가 있다. 합칠 상품이 없으면 합계는 스스로 숨는다. */}
       {contract.products.length > 0 ? (
         <>
-          {isReportEnabled ? <ContractReportSummaryCard contractId={contract.id} /> : null}
+          {/* 운영자가 리포트를 끈 상품만 있는 계약은 합계도 그리지 않는다. 합계에는 서버가 그 상품을 뺀다. */}
+          {isReportEnabled && contract.products.some((product) => !isHiddenByAdmin(product)) ? (
+            <ContractReportSummaryCard contractId={contract.id} />
+          ) : null}
           <AdReport
             contractId={contract.id}
             companyName={contract.companyName}

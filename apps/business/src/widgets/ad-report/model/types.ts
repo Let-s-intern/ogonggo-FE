@@ -1,12 +1,12 @@
-import type { MyAdvertisementContractProductResponse } from '@ogonggo/api';
+import type {
+  MyAdvertisementContractProductResponse,
+  MyAdvertisementReportSettingsResponse,
+} from '@ogonggo/api';
 
 /**
  * 상품별 리포트 응답(`광고-리포트-API-계약-2026-11-19.md` 3절). 백엔드(Push 3) 배포 전이라 생성 타입이 없어 계약을 그대로
  * 옮겨 적는다. 배포 뒤 `api-codegen` 이 만든 타입으로 바꾼다(task 7.1).
  */
-
-/** 리포트를 못 여는 이유. 기간을 아직 안 넣었거나(`NO_PERIOD`), 오늘의 공고 화면 밖 채널 상품이다(`NOT_EXPOSABLE`). */
-export type ReportUnavailableReason = 'NO_PERIOD' | 'NOT_EXPOSABLE';
 
 /** 계약 상세의 `products[]`. 리포트를 열 수 있는지(`reportAvailable`)와 못 여는 이유를 함께 가진다. */
 export type ReportableProduct = MyAdvertisementContractProductResponse;
@@ -107,6 +107,10 @@ export interface AdReport {
   audience: ReportAudience;
   /** 운영자가 써서 보낸 인사이트. 보내지 않은 임시 저장은 오지 않는다. 인사이트 배포(LC-3657) 전 응답에는 없다. */
   insights?: { title: string; body: string }[];
+  /**
+   * 운영자가 정한 CSV, PDF 버튼 노출(LC-3692). 서버의 CSV 다운로드를 막는 값이 아니다.
+   */
+  settings: MyAdvertisementReportSettingsResponse;
 }
 
 /**

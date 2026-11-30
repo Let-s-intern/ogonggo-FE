@@ -62,15 +62,16 @@ export interface MyAdvertisementContractProductResponse {
      * @nullable
      */
   endDate?: string | null;
-  /** 성과 리포트를 열 수 있는 상품인지 */
+  /** 성과 리포트를 열 수 있는 상품인지. 운영자가 비즈니스 리포트를 숨긴 상품은 false */
   reportAvailable: boolean;
   /**
-     * 리포트를 열 수 없는 이유. 기간 없음(NO_PERIOD), 채널 상품(NOT_EXPOSABLE). 열 수 있으면 null
+     * 리포트를 열 수 없는 이유. 기간 없음(NO_PERIOD), 채널 상품(NOT_EXPOSABLE), 운영자가 숨김(HIDDEN_BY_ADMIN). 열 수 있으면 null
      *
      * | 값 | code | 설명 |
      * | --- | --- | --- |
      * | `NO_PERIOD` | 1 | 기간 미정 |
      * | `NOT_EXPOSABLE` | 2 | 집계 대상 아님 |
+     * | `HIDDEN_BY_ADMIN` | 3 | 운영자가 숨김 |
      * @nullable
      */
   reportUnavailableReason?: MyAdvertisementContractProductResponseReportUnavailableReason;

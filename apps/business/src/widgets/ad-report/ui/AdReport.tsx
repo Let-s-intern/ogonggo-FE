@@ -11,6 +11,7 @@ import { downloadAdReportCsv, fetchAdReport } from '../lib/api';
 import { exportReportPdf } from '../lib/exportPdf';
 import {
   dotDate,
+  isHiddenByAdmin,
   positionLabel,
   PROGRESS_LABELS,
   productProgress,
@@ -104,7 +105,9 @@ function ProductReport({
       setExporting(null);
     }
   };
-  const exportButton = (kind: 'pdf' | 'csv', label: string) => (
+  // 운영자가 끈 버튼은 그리지 않는다. 서버의 CSV 는 막지 않는다.
+  const settings = load.kind === 'ready' ? load.report.settings : undefined;
+  const exportButton = (kind: 'pdf' | 'csv', label: string, busyLabel: string) => (
     <button
       type="button"
       // 아직 불러오는 중이면 PDF 에 "불러오는 중" 이 찍힌다. 다 받은 뒤에만 누를 수 있다.
@@ -113,7 +116,7 @@ function ProductReport({
       className="flex h-10 items-center gap-1.5 rounded-md border border-gray-200 px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:text-gray-300 disabled:hover:bg-transparent"
     >
       <span aria-hidden="true" className="icon-[lucide--download] block size-4" />
-      {exporting === kind ? `${label} 만드는 중` : label}
+      {exporting === kind ? busyLabel : label}
     </button>
   );
 
@@ -150,8 +153,12 @@ function ProductReport({
           전체 기간
         </button>
         <div className="flex gap-2 sm:ml-auto">
-          {exportButton('pdf', 'PDF로 저장')}
-          {exportButton('csv', 'CSV')}
+          {load.kind !== 'ready' || settings?.pdfDownloadVisible
+            ? exportButton('pdf', 'PDF로 저장하기', 'PDF 만드는 중')
+            : null}
+          {load.kind !== 'ready' || settings?.csvDownloadVisible
+            ? exportButton('csv', 'CSV로 내려받기', 'CSV 만드는 중')
+            : null}
         </div>
       </div>
       <p data-pdf-hide className="text-xs text-gray-500">
@@ -203,7 +210,10 @@ export function AdReport({
   const searchParams = useSearchParams();
   const requested = Number(searchParams.get('product'));
   const openId =
-    isReportEnabled && products.some((p) => p.contractProductId === requested) ? requested : null;
+    isReportEnabled &&
+    products.some((p) => p.contractProductId === requested && !isHiddenByAdmin(p))
+      ? requested
+      : null;
 
   const toggle = (id: number) => {
     const next = new URLSearchParams(searchParams.toString());
@@ -217,7 +227,7 @@ export function AdReport({
     <section className="flex flex-col gap-3">
       <header>
         <h2 className="text-lg font-semibold text-gray-950">광고 상품</h2>
-        {isReportEnabled ? (
+        {isReportEnabled && products.some((p) => !isHiddenByAdmin(p)) ? (
           <p className="pt-1 text-sm text-gray-500">
             상품을 누르면 그 상품의 성과 리포트가 열려요.
           </p>
@@ -227,7 +237,8 @@ export function AdReport({
         {products.map((product) => {
           const open = product.contractProductId === openId;
           const progress = productProgress(product);
-          const reason = unavailableReason(product);
+          const hidden = isHiddenByAdmin(product);
+          const reason = hidden ? null : unavailableReason(product);
           const panelId = `product-report-${product.contractProductId}`;
           return (
             <li
@@ -237,8 +248,8 @@ export function AdReport({
                 open ? 'border-blue-300' : 'border-gray-200',
               )}
             >
-              {/* 리포트가 꺼진 배포본에서는 누를 수 없는 정보 줄이다. */}
-              {!isReportEnabled ? (
+              {/* 리포트가 꺼진 배포본이나 운영자가 리포트를 끈 상품은 누를 수 없는 정보 줄이다. 진입점과 안내 문구는 없다. */}
+              {!isReportEnabled || hidden ? (
                 <div className="flex w-full items-center gap-3 px-4 py-4 md:px-5">
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex min-w-0 items-center gap-2">

@@ -54,6 +54,11 @@ export const PROGRESS_LABELS: Record<ProductProgress, string> = {
   ENDED: '종료',
 };
 
+/** 운영자가 이 상품의 비즈니스 리포트를 껐는지(LC-3692). 이 상품은 리포트 보기 진입점과 안내 문구를 그리지 않는다. */
+export function isHiddenByAdmin(product: ReportableProduct): boolean {
+  return product.reportUnavailableReason === 'HIDDEN_BY_ADMIN';
+}
+
 /**
  * 리포트를 열 수 있는지. 응답의 `reportAvailable` 을 먼저 믿고, 그 칸이 없는 응답(백엔드 배포 전)이면 기간이 있는지로
  * 가늠한다. 시작 전인 상품은 볼 숫자가 없어 열지 않는다.
@@ -62,7 +67,10 @@ export function unavailableReason(
   product: ReportableProduct,
 ): 'NO_PERIOD' | 'NOT_EXPOSABLE' | 'SCHEDULED' | null {
   if (product.reportAvailable === false) {
-    return product.reportUnavailableReason ?? 'NOT_EXPOSABLE';
+    const reason = product.reportUnavailableReason;
+    // 운영자가 끈 상품은 안내 문구를 그리지 않으므로 이유를 돌려주지 않는다. 호출하는 쪽이 먼저 isHiddenByAdmin 으로 거른다.
+    if (reason === 'HIDDEN_BY_ADMIN') return null;
+    return reason ?? 'NOT_EXPOSABLE';
   }
   const progress = productProgress(product);
   if (progress === 'NO_PERIOD') return 'NO_PERIOD';

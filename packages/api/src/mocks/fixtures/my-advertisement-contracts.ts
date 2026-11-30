@@ -2,6 +2,7 @@ import type {
   MyAdvertisementContractDetailResponse,
   MyAdvertisementContractProductResponse,
   MyAdvertisementContractSummaryResponse,
+  MyAdvertisementReportSettingsResponse,
 } from '../../generated/user/models';
 
 /**
@@ -13,14 +14,14 @@ import type {
  * 기간을 아직 안 넣은 배너, 채널 상품(카카오톡), 그리고 끝난 배너.
  */
 
-/** 리포트를 못 여는 이유(`광고-리포트-API-계약-2026-11-19.md` 3절). 코드젠 전까지 목이 직접 붙인다. */
-export type MockReportUnavailableReason = 'NO_PERIOD' | 'NOT_EXPOSABLE';
-
 export interface MyContractProductFixture extends MyAdvertisementContractProductResponse {
   /** 리포트 응답의 `product.productId`. 계약 상세 응답에는 없다. */
   productId: number;
-  reportAvailable: boolean;
-  reportUnavailableReason: MockReportUnavailableReason | null;
+  /**
+   * 운영자가 정한 CSV, PDF 버튼 노출(LC-3692). 계약 상세 응답에는 없고 리포트 응답의 `settings` 로만 간다. 운영자가
+   * 리포트를 끈 상품(`reportUnavailableReason` 이 `HIDDEN_BY_ADMIN`)은 리포트를 못 열어 쓰이지 않는다.
+   */
+  reportSettings: MyAdvertisementReportSettingsResponse;
 }
 
 export interface MyContractFixture extends MyAdvertisementContractDetailResponse {
@@ -67,6 +68,7 @@ const SEED: MyContractFixture[] = [
         endDate: '2026-11-30',
         reportAvailable: true,
         reportUnavailableReason: null,
+        reportSettings: { csvDownloadVisible: true, pdfDownloadVisible: true },
       },
       {
         contractProductId: 12,
@@ -79,6 +81,7 @@ const SEED: MyContractFixture[] = [
         endDate: '2026-11-25',
         reportAvailable: true,
         reportUnavailableReason: null,
+        reportSettings: { csvDownloadVisible: false, pdfDownloadVisible: true },
       },
       {
         contractProductId: 13,
@@ -91,6 +94,7 @@ const SEED: MyContractFixture[] = [
         endDate: null,
         reportAvailable: false,
         reportUnavailableReason: 'NO_PERIOD',
+        reportSettings: { csvDownloadVisible: true, pdfDownloadVisible: true },
       },
       {
         contractProductId: 14,
@@ -103,6 +107,20 @@ const SEED: MyContractFixture[] = [
         endDate: '2026-11-17',
         reportAvailable: false,
         reportUnavailableReason: 'NOT_EXPOSABLE',
+        reportSettings: { csvDownloadVisible: true, pdfDownloadVisible: true },
+      },
+      {
+        contractProductId: 15,
+        productId: 5,
+        productName: '채용공고 홈 하단 배너',
+        category: 'BANNER',
+        position: 'JOB_HOME_BOTTOM_BANNER',
+        productDeleted: false,
+        startDate: '2026-11-01',
+        endDate: '2026-11-30',
+        reportAvailable: false,
+        reportUnavailableReason: 'HIDDEN_BY_ADMIN',
+        reportSettings: { csvDownloadVisible: false, pdfDownloadVisible: false },
       },
     ],
   },
@@ -133,6 +151,7 @@ const SEED: MyContractFixture[] = [
         endDate: '2026-10-26',
         reportAvailable: true,
         reportUnavailableReason: null,
+        reportSettings: { csvDownloadVisible: true, pdfDownloadVisible: false },
       },
     ],
   },
