@@ -199,7 +199,8 @@ function FloatingButton({ onClick }: { onClick: () => void }) {
         ABOVE_STICKY_BAR,
         // 하단 내비게이션이 떠 있으면(모바일) 탭을 가리므로 숨긴다. 그때는 마이페이지 탭의
         // 서브 메뉴 `의견 보내기` 가 이 창을 연다(`openServiceFeedback`).
-        'max-md:[body:has([data-bottom-nav])_&]:hidden',
+        // 바가 스크롤로 숨은 동안(`data-bottom-nav-hidden`)에도 숨긴다. 스크롤할 때마다 나타났다 사라지지 않게 한다.
+        'max-md:[body:has([data-bottom-nav],[data-bottom-nav-hidden])_&]:hidden',
       )}
     >
       {/* 그림자는 `box-shadow` 가 아니라 `drop-shadow` 로 바깥 한 겹에 건다. 몸통과 꼬리가 따로

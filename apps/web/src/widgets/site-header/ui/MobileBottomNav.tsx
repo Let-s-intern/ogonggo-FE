@@ -9,6 +9,11 @@ import { useMyAccount } from '@/shared/api/useMyAccount';
 import { myPageIndexFor } from '@/widgets/mypage-sidebar';
 import { NAV_ITEMS } from './navItems';
 
+/** 이만큼(px) 내려가기 전에는 숨기지 않는다. 맨 위 근처에서 깜박이지 않게 한다. */
+const HIDE_AFTER_Y = 64;
+/** 한 번의 스크롤이 이보다 작으면 방향을 바꾸지 않는다. 손 떨림이나 관성의 잔떨림을 거른다. */
+const SCROLL_DELTA = 8;
+
 /**
  * 상세 화면. 신청하기 바(`shared/ui/StickyApplyBar.tsx`)가 내비게이션 바로 위에 올라앉는다. 떠 있는
  * 동그라미가 그 바를 가리지 않도록 상세 화면에서는 파인 자리와 동그라미 없이 평평한 바로 두고, 그 공고가
@@ -165,9 +170,36 @@ export function MobileBottomNav() {
   const accountState = useMyAccount();
   const company = accountState.kind === 'ready' && accountState.account.role === 'COMPANY';
   const [subMenuOpen, setSubMenuOpen] = useState(false);
+  const [scrolledDown, setScrolledDown] = useState(false);
 
-  // 다른 화면으로 가면 펼친 서브 메뉴를 접는다.
-  useEffect(() => setSubMenuOpen(false), [pathname]);
+  // 다른 화면으로 가면 펼친 서브 메뉴를 접고 바를 다시 보인다.
+  useEffect(() => {
+    setSubMenuOpen(false);
+    setScrolledDown(false);
+  }, [pathname]);
+
+  // 아래로 내리면 바를 숨기고, 위로 올리면 다시 보인다. 맨 위 근처에서는 늘 보인다.
+  useEffect(() => {
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = Math.max(window.scrollY, 0);
+      if (y <= HIDE_AFTER_Y) {
+        setScrolledDown(false);
+      } else if (y - lastY > SCROLL_DELTA) {
+        setScrolledDown(true);
+      } else if (lastY - y > SCROLL_DELTA) {
+        setScrolledDown(false);
+      } else {
+        return;
+      }
+      lastY = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // 서브 메뉴를 펼친 동안은 바가 숨지 않는다.
+  const hidden = scrolledDown && !subMenuOpen;
 
   useEffect(() => {
     if (!subMenuOpen) return;
@@ -205,7 +237,11 @@ export function MobileBottomNav() {
         />
       ) : null}
       <nav
-        data-bottom-nav
+        // 숨은 동안은 `data-bottom-nav` 를 떼고 `data-bottom-nav-hidden` 을 단다. 바를 보고 비켜서던
+        // 것들(신청하기 바, 의견 요청 창 등)은 바가 없을 때의 자리로 내려오고, 본문 아래 여백(`globals.css`)과
+        // 의견 버튼의 숨김(`ServiceFeedbackButton`)은 두 표시를 모두 본다.
+        {...(hidden ? { 'data-bottom-nav-hidden': '' } : { 'data-bottom-nav': '' })}
+        inert={hidden}
         aria-label="주요 메뉴"
         style={style}
         className="ogonggo-bottom-nav fixed inset-x-0 bottom-0 z-30 md:hidden"

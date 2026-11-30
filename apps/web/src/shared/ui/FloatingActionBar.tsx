@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
  * `md:` 로 덮는다.
  */
 export const FLOATING_BAR =
-  'fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 rounded-2xl border border-gray-100 bg-white p-3 shadow-[0_8px_24px_rgba(17,24,39,0.12)] max-md:[body:has([data-bottom-nav])_&]:bottom-[calc(84px+0.75rem+env(safe-area-inset-bottom))]';
+  'fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 motion-safe:transition-[bottom] motion-safe:duration-300 rounded-2xl border border-gray-100 bg-white p-3 shadow-[0_8px_24px_rgba(17,24,39,0.12)] max-md:[body:has([data-bottom-nav])_&]:bottom-[calc(84px+0.75rem+env(safe-area-inset-bottom))]';
 
 export interface FloatingActionBarProps {
   /** 버튼 위(데스크톱은 왼쪽)에 한 줄로 띄울 말. 모자란 칸이나 저장 실패 이유다. */
