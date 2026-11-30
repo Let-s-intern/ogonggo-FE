@@ -6,12 +6,13 @@
  */
 
 /**
- * 리포트를 열 수 없는 이유. 기간 없음(NO_PERIOD), 채널 상품(NOT_EXPOSABLE). 열 수 있으면 null
+ * 리포트를 열 수 없는 이유. 기간 없음(NO_PERIOD), 채널 상품(NOT_EXPOSABLE), 운영자가 숨김(HIDDEN_BY_ADMIN). 열 수 있으면 null
  *
  * | 값 | code | 설명 |
  * | --- | --- | --- |
  * | `NO_PERIOD` | 1 | 기간 미정 |
  * | `NOT_EXPOSABLE` | 2 | 집계 대상 아님 |
+ * | `HIDDEN_BY_ADMIN` | 3 | 운영자가 숨김 |
  * @nullable
  */
 export type MyAdvertisementContractProductResponseReportUnavailableReason = typeof MyAdvertisementContractProductResponseReportUnavailableReason[keyof typeof MyAdvertisementContractProductResponseReportUnavailableReason] | null;
@@ -20,4 +21,5 @@ export type MyAdvertisementContractProductResponseReportUnavailableReason = type
 export const MyAdvertisementContractProductResponseReportUnavailableReason = {
   NO_PERIOD: 'NO_PERIOD',
   NOT_EXPOSABLE: 'NOT_EXPOSABLE',
+  HIDDEN_BY_ADMIN: 'HIDDEN_BY_ADMIN',
 } as const;

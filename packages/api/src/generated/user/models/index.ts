@@ -281,6 +281,7 @@ export * from './myAdvertisementReportProductSumResponseCategory';
 export * from './myAdvertisementReportProductSumResponsePosition';
 export * from './myAdvertisementReportResponse';
 export * from './myAdvertisementReportScrollStepResponse';
+export * from './myAdvertisementReportSettingsResponse';
 export * from './myAdvertisementReportSourceResponse';
 export * from './myAdvertisementReportSourceResponseSource';
 export * from './myAdvertisementReportSummaryResponse';

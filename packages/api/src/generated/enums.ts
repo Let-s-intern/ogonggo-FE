@@ -921,6 +921,7 @@ export const ENUM_CATALOG = {
   AdvertisementContractReportUnavailableReason: [
     { name: 'NO_PERIOD', desc: '기간 미정', parent: null },
     { name: 'NOT_EXPOSABLE', desc: '집계 대상 아님', parent: null },
+    { name: 'HIDDEN_BY_ADMIN', desc: '운영자가 숨김', parent: null },
   ],
   AdvertisementContractInvoiceMethod: [
     { name: 'TAX_INVOICE', desc: '세금계산서 발행', parent: null },

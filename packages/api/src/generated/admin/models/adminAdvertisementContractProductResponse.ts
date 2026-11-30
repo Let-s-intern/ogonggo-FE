@@ -44,6 +44,7 @@ export interface AdminAdvertisementContractProductResponse {
      * | --- | --- | --- |
      * | `NO_PERIOD` | 1 | 기간 미정 |
      * | `NOT_EXPOSABLE` | 2 | 집계 대상 아님 |
+     * | `HIDDEN_BY_ADMIN` | 3 | 운영자가 숨김 |
      * @nullable
      */
   reportUnavailableReason?: AdminAdvertisementContractProductResponseReportUnavailableReason;

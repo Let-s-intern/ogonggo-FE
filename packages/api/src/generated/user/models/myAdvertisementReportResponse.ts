@@ -10,6 +10,7 @@ import type { MyAdvertisementReportExposureResponse } from './myAdvertisementRep
 import type { MyAdvertisementReportInsightResponse } from './myAdvertisementReportInsightResponse';
 import type { MyAdvertisementReportJobFieldResponse } from './myAdvertisementReportJobFieldResponse';
 import type { MyAdvertisementReportProductResponse } from './myAdvertisementReportProductResponse';
+import type { MyAdvertisementReportSettingsResponse } from './myAdvertisementReportSettingsResponse';
 import type { MyAdvertisementReportSummaryResponse } from './myAdvertisementReportSummaryResponse';
 import type { MyAdvertisementReportTargetResponse } from './myAdvertisementReportTargetResponse';
 
@@ -37,4 +38,5 @@ export interface MyAdvertisementReportResponse {
   audience: MyAdvertisementReportAudienceResponse;
   /** 운영자가 써서 보낸 인사이트. 보내지 않은 임시 저장은 나오지 않는다. 없으면 빈 배열 */
   insights: MyAdvertisementReportInsightResponse[];
+  settings: MyAdvertisementReportSettingsResponse;
 }

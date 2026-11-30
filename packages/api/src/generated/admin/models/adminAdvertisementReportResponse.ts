@@ -10,6 +10,7 @@ import type { AdminAdvertisementReportExposureResponse } from './adminAdvertisem
 import type { AdminAdvertisementReportInsightResponse } from './adminAdvertisementReportInsightResponse';
 import type { AdminAdvertisementReportJobFieldResponse } from './adminAdvertisementReportJobFieldResponse';
 import type { AdminAdvertisementReportProductResponse } from './adminAdvertisementReportProductResponse';
+import type { AdminAdvertisementReportSettingsResponse } from './adminAdvertisementReportSettingsResponse';
 import type { AdminAdvertisementReportSummaryResponse } from './adminAdvertisementReportSummaryResponse';
 import type { AdminAdvertisementReportTargetResponse } from './adminAdvertisementReportTargetResponse';
 
@@ -37,4 +38,5 @@ export interface AdminAdvertisementReportResponse {
   audience: AdminAdvertisementReportAudienceResponse;
   /** 운영자가 쓴 인사이트. 임시 저장도 보이며 published 로 기업 회원에게 보냈는지 가린다 */
   insights: AdminAdvertisementReportInsightResponse[];
+  settings: AdminAdvertisementReportSettingsResponse;
 }
