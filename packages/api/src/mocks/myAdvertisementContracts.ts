@@ -17,7 +17,7 @@ import {
  * `./fixtures/my-advertisement-contracts.ts` 다.
  *
  * 상세의 `products[]` 에는 리포트 계약(`광고-리포트-API-계약-2026-11-19.md` 3절)이 더하는 `reportAvailable`·
- * `reportUnavailableReason` 이 이미 들어 있다. 리포트 응답에만 쓰는 `productId` 는 상세에서 뺀다.
+ * `reportUnavailableReason` 이 이미 들어 있다. 리포트 응답에만 쓰는 `productId` 와 `reportSettings`(응답의 `settings`)는 상세에서 뺀다.
  *
  * 상품별 리포트(`.../products/{contractProductId}/report`, `report.csv`)도 여기서 받는다. 숫자는
  * `./fixtures/my-advertisement-report.ts` 가 만든다. 대시보드의 진행 중 광고 요약
@@ -43,6 +43,11 @@ function resolveReport(params: Record<string, unknown>, request: Request) {
     (p) => p.contractProductId === Number(params.contractProductId),
   );
   if (!product) return { error: myContractNotFound() };
+  if (product.reportUnavailableReason === 'HIDDEN_BY_ADMIN') {
+    return {
+      error: errorResponse(409, 'REPORT_HIDDEN_BY_ADMIN', '운영자가 숨긴 리포트입니다.'),
+    };
+  }
   const found = reportPlanOf(product);
   if (!found) {
     return {
@@ -88,7 +93,9 @@ export const myAdvertisementContractHandlers: HttpHandler[] = [
       message: '요청이 성공했습니다.',
       data: {
         ...contract,
-        products: contract.products.map(({ productId: _productId, ...product }) => product),
+        products: contract.products.map(
+          ({ productId: _productId, reportSettings: _reportSettings, ...product }) => product,
+        ),
       },
     });
   }),
