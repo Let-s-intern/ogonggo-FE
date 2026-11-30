@@ -105,7 +105,7 @@ function ProductReport({
       setExporting(null);
     }
   };
-  // 운영자가 끈 버튼은 그리지 않는다. 서버의 CSV 는 막지 않는다. 설정이 없는 응답(배포 전)이면 둘 다 보인다.
+  // 운영자가 끈 버튼은 그리지 않는다. 서버의 CSV 는 막지 않는다.
   const settings = load.kind === 'ready' ? load.report.settings : undefined;
   const exportButton = (kind: 'pdf' | 'csv', label: string, busyLabel: string) => (
     <button
@@ -153,10 +153,10 @@ function ProductReport({
           전체 기간
         </button>
         <div className="flex gap-2 sm:ml-auto">
-          {load.kind !== 'ready' || settings?.pdfDownloadVisible !== false
+          {load.kind !== 'ready' || settings?.pdfDownloadVisible
             ? exportButton('pdf', 'PDF로 저장하기', 'PDF 만드는 중')
             : null}
-          {load.kind !== 'ready' || settings?.csvDownloadVisible !== false
+          {load.kind !== 'ready' || settings?.csvDownloadVisible
             ? exportButton('csv', 'CSV로 내려받기', 'CSV 만드는 중')
             : null}
         </div>

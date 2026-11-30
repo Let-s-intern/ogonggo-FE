@@ -1,17 +1,10 @@
 import { useState } from 'react';
 import { Button, Callout, Toggle } from '@ogonggo/ui';
-import type { ReportSettings } from '@ogonggo/api/src/mocks/admin/advertisementReports';
+import type { AdminAdvertisementReportSettingsResponse } from '@ogonggo/api/src/admin';
 import type { ContractProductReport } from '@/entities/advertisement-contract/api/useContractReport';
 import { useSaveReportSettings } from '@/entities/advertisement-contract/api/useSaveReportSettings';
 import { useFeatureFlags } from '@/entities/feature-flag/api/useFeatureFlags';
 import { advertisementErrorMessage } from '@/shared/api/advertisementErrors';
-
-/** 노출 설정 배포 전 응답에는 `settings` 가 없다. 이미 있는 상품과 같이 모두 켜짐으로 본다. */
-const DEFAULT_SETTINGS: ReportSettings = {
-  businessReportVisible: true,
-  csvDownloadVisible: true,
-  pdfDownloadVisible: true,
-};
 
 /**
  * 이 상품의 비즈니스 리포트, CSV, PDF 버튼 노출을 정한다. 어드민의 리포트와 CSV, PDF 는 이 설정과 무관하게 열린다.
@@ -26,8 +19,8 @@ export function ReportSettingsCard({
   report: ContractProductReport;
 }) {
   const save = useSaveReportSettings(contractId, report.product.contractProductId);
-  const saved = report.settings ?? DEFAULT_SETTINGS;
-  const [draft, setDraft] = useState<ReportSettings>(saved);
+  const saved = report.settings;
+  const [draft, setDraft] = useState<AdminAdvertisementReportSettingsResponse>(saved);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const { data: featureFlags } = useFeatureFlags();

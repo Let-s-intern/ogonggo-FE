@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type {
   AdminAdvertisementContractDetailResponse,
   AdminAdvertisementContractProductResponse,
+  AdminAdvertisementReportSettingsResponse,
 } from '../../generated/admin/models';
 import { ADMIN_BOOTCAMP_FIXTURES, ADMIN_JOB_FIXTURES } from '../fixtures/admin-content';
 import type { StoredContract, StoredContractProduct } from '../fixtures/advertisement-contracts';
@@ -308,16 +309,6 @@ export interface ReportInsight {
   published: boolean;
 }
 
-/**
- * 계약 상품의 비즈니스 리포트, CSV, PDF 노출 설정(BE LC-3692). 비즈니스 리포트가 꺼져 있으면 CSV, PDF도 false 다.
- * 코드젠 뒤에는 생성 타입이 갖는다.
- */
-export interface ReportSettings {
-  businessReportVisible: boolean;
-  csvDownloadVisible: boolean;
-  pdfDownloadVisible: boolean;
-}
-
 export interface AdminContractProductReport {
   product: {
     contractProductId: number;
@@ -342,8 +333,8 @@ export interface AdminContractProductReport {
   audience: ReportAudience;
   /** 인사이트 배포(LC-3657) 전 응답에는 없다. */
   insights?: ReportInsight[];
-  /** 노출 설정 배포(LC-3692) 전 응답에는 없다. 없으면 세 설정이 모두 켜진 것으로 본다. */
-  settings?: ReportSettings;
+  /** 비즈니스 리포트, CSV, PDF 노출 설정(BE LC-3692). 비즈니스 리포트가 꺼져 있으면 CSV, PDF도 false 다. */
+  settings: AdminAdvertisementReportSettingsResponse;
 }
 
 /** 목의 수집 시작일. 이보다 앞 날짜는 모두 0 이고 화면이 `집계 전` 으로 적는다. */
@@ -764,17 +755,19 @@ function saveInsights() {
 
 const SETTINGS_STORAGE_KEY = 'ogonggo.mock.admin.reportSettings';
 
-const DEFAULT_SETTINGS: ReportSettings = {
+const DEFAULT_SETTINGS: AdminAdvertisementReportSettingsResponse = {
   businessReportVisible: true,
   csvDownloadVisible: true,
   pdfDownloadVisible: true,
 };
 
 /** 계약 상품 id → 노출 설정. 저장하면 `localStorage` 에도 둬서 새로고침해도 남는다. */
-const settingsStore: Map<number, ReportSettings> = (() => {
+const settingsStore: Map<number, AdminAdvertisementReportSettingsResponse> = (() => {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    return new Map(raw ? (JSON.parse(raw) as [number, ReportSettings][]) : []);
+    return new Map(
+      raw ? (JSON.parse(raw) as [number, AdminAdvertisementReportSettingsResponse][]) : [],
+    );
   } catch {
     return new Map();
   }
@@ -936,7 +929,7 @@ const replaceInsightsHandler = http.put(
 
 /** 노출 설정을 저장한다. BE 와 같이 비즈니스 리포트가 false 이면 CSV, PDF 는 무엇을 보내든 false 로 저장·응답한다. */
 const changeSettingsHandler = http.put(`${REPORT}/report-settings`, async ({ params, request }) => {
-  const body = (await request.json()) as Partial<ReportSettings>;
+  const body = (await request.json()) as Partial<AdminAdvertisementReportSettingsResponse>;
   if (
     typeof body.businessReportVisible !== 'boolean' ||
     typeof body.csvDownloadVisible !== 'boolean' ||
@@ -944,7 +937,7 @@ const changeSettingsHandler = http.put(`${REPORT}/report-settings`, async ({ par
   ) {
     return error(400, 'BAD_REQUEST', '노출 설정은 세 값이 모두 있어야 합니다.');
   }
-  const saved: ReportSettings = {
+  const saved: AdminAdvertisementReportSettingsResponse = {
     businessReportVisible: body.businessReportVisible,
     csvDownloadVisible: body.businessReportVisible && body.csvDownloadVisible,
     pdfDownloadVisible: body.businessReportVisible && body.pdfDownloadVisible,
