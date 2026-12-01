@@ -1,0 +1,248 @@
+import {
+  CSV_TEMPLATE_FIELDS,
+  csvFieldByKey,
+  csvFieldOptions,
+} from '@/entities/sales-lead/model/csvTemplate';
+
+/**
+ * 운영자가 가진 아무 CSV 를 백엔드 리드 양식으로 바꾸는 순수 함수들. 읽기 → 매핑 → 변환이다.
+ *
+ * 매핑은 두 겹이다.
+ * - 열 매핑: 원본 헤더 → 양식 열(없으면 가져오지 않음). 한 양식 열에는 원본 열 하나만.
+ * - 값 매핑: 선택지 칸(단계·출처·연락 채널·카테고리)의 원본 값 → enum 이름. 라벨·enum 이름과 이미 같은 값은 매핑이 없어도 된다.
+ *
+ * 변환한 CSV 의 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절, 행별 오류).
+ */
+
+export interface ParsedCsv {
+  headers: string[];
+  rows: string[][];
+}
+
+export interface CsvMapping {
+  columns: Record<string, string | null>;
+  values: Record<string, Record<string, string | null>>;
+}
+
+/** 백엔드 한도(행 2,000·파일 1MB). 넘으면 보내기 전에 막는다. */
+export const MAX_ROWS = 2000;
+export const MAX_BYTES = 1024 * 1024;
+
+/**
+ * 파일 글자를 읽는다. UTF-8(BOM 포함)이 아니면 엑셀 기본 저장(MS949=EUC-KR)으로 읽는다 — 백엔드가 받는 두 인코딩과 같다.
+ */
+export function decodeCsv(buffer: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^﻿/, '');
+  } catch {
+    return new TextDecoder('euc-kr').decode(buffer);
+  }
+}
+
+/** RFC 4180 CSV. 큰따옴표 안 쉼표·줄바꿈·`""` 를 다룬다. 끝의 빈 줄은 버린다. */
+export function parseCsv(textValue: string): ParsedCsv {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let index = 0; index < textValue.length; index += 1) {
+    const char = textValue[index];
+    if (quoted) {
+      if (char === '"') {
+        if (textValue[index + 1] === '"') {
+          field += '"';
+          index += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        field += char;
+      }
+    } else if (char === '"') {
+      quoted = true;
+    } else if (char === ',') {
+      record.push(field);
+      field = '';
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && textValue[index + 1] === '\n') index += 1;
+      record.push(field);
+      records.push(record);
+      record = [];
+      field = '';
+    } else {
+      field += char;
+    }
+  }
+  if (field !== '' || record.length > 0) {
+    record.push(field);
+    records.push(record);
+  }
+  const nonEmpty = records.filter((row) => row.some((cell) => cell.trim() !== ''));
+  const [headerRow = [], ...rows] = nonEmpty;
+  return { headers: uniqueHeaders(headerRow.map((header) => header.trim())), rows };
+}
+
+/** 같은 헤더가 둘이면 매핑 키가 겹친다. 뒤의 것에 ` (2)` 를 붙인다. 빈 헤더는 `열 N` 이다. */
+function uniqueHeaders(headers: string[]): string[] {
+  const seen = new Map<string, number>();
+  return headers.map((header, index) => {
+    const base = header || `열 ${index + 1}`;
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return count === 1 ? base : `${base} (${count})`;
+  });
+}
+
+const normalize = (value: string) => value.toLowerCase().replace(/[\s_\-./()·]/g, '');
+
+/**
+ * 헤더 이름만 보고 짝짓는다(AI 없이). 양식 열 이름과 같거나 별칭과 같으면 짝, 아니면 별칭이 헤더에 들어 있으면 짝이다.
+ * AI 를 쓸 수 없을 때의 기본값이고, AI 매핑도 이것에서 출발해 고친다.
+ */
+export function guessColumns(headers: string[]): CsvMapping['columns'] {
+  const columns: CsvMapping['columns'] = {};
+  const used = new Set<string>();
+  /**
+   * 포함 매칭은 점수로 고른다. 이름이 헤더 끝에 오면 크게 더한다 — `담당자 이메일` 은 `담당자`(이름)도 `이메일`(연락처)도
+   * 들어 있지만 말의 중심은 끝 단어다. 그다음은 긴 이름이 이긴다.
+   */
+  const pick = (header: string, exact: boolean) => {
+    const key = normalize(header);
+    let best: { field: (typeof CSV_TEMPLATE_FIELDS)[number]; score: number } | null = null;
+    for (const field of CSV_TEMPLATE_FIELDS) {
+      if (used.has(field.key)) continue;
+      for (const name of [field.key, ...field.aliases].map(normalize)) {
+        if (exact ? name !== key : name.length < 2 || !key.includes(name)) continue;
+        const score = name.length + (key.endsWith(name) ? 100 : 0);
+        if (!best || score > best.score) best = { field, score };
+      }
+    }
+    return best?.field;
+  };
+  for (const header of headers) columns[header] = null;
+  // 정확히 같은 이름을 먼저 짝짓는다. 그래야 `이메일` 이 `메일` 포함 매칭으로 다른 칸을 먼저 가져가지 않는다.
+  for (const exact of [true, false]) {
+    for (const header of headers) {
+      if (columns[header]) continue;
+      const field = pick(header, exact);
+      if (field) {
+        columns[header] = field.key;
+        used.add(field.key);
+      }
+    }
+  }
+  return columns;
+}
+
+/** 원본 값이 그 선택지의 enum 이름이나 라벨과 같으면 그 enum 이름. 백엔드도 이 둘은 그대로 받는다. */
+function directOption(fieldKey: string, rawValue: string): string | null {
+  const field = csvFieldByKey(fieldKey);
+  const options = field ? csvFieldOptions(field) : undefined;
+  if (!options) return null;
+  const key = normalize(rawValue);
+  return (
+    options.find((option) => normalize(option.value) === key || normalize(option.label) === key)
+      ?.value ?? null
+  );
+}
+
+/** 선택지 칸에 놓인 원본 열의 고유값(빈 값 제외, 최대 50개). AI 에 보내는 유일한 행 데이터다. */
+export function enumValuesOf(parsed: ParsedCsv, columns: CsvMapping['columns']) {
+  const result: Record<string, string[]> = {};
+  parsed.headers.forEach((header, index) => {
+    const fieldKey = columns[header];
+    const field = fieldKey ? csvFieldByKey(fieldKey) : undefined;
+    if (!field?.enumName) return;
+    const values = new Set<string>();
+    for (const row of parsed.rows) {
+      const value = (row[index] ?? '').trim();
+      if (value) values.add(value);
+      if (values.size >= 50) break;
+    }
+    result[field.key] = [...values];
+  });
+  return result;
+}
+
+/**
+ * 값 매핑을 지금 열 매핑에 맞춘다. 원본 값마다 이미 고른 것이 있으면 두고, 없으면 라벨·enum 이름과 같은지 본다.
+ * 열 매핑이 바뀌면 값 목록도 바뀌므로 매핑을 고칠 때마다 부른다.
+ */
+export function syncValues(parsed: ParsedCsv, mapping: CsvMapping): CsvMapping['values'] {
+  const values: CsvMapping['values'] = {};
+  for (const [fieldKey, rawValues] of Object.entries(enumValuesOf(parsed, mapping.columns))) {
+    values[fieldKey] = {};
+    for (const rawValue of rawValues) {
+      values[fieldKey][rawValue] =
+        mapping.values[fieldKey]?.[rawValue] ?? directOption(fieldKey, rawValue);
+    }
+  }
+  return values;
+}
+
+/**
+ * 날짜를 백엔드가 받는 `YYYY-MM-DD` 로 바꾼다. `2026.11.14`·`2026/11/14`·`2026. 11. 14.`·`2026-11-14 10:00`·`20261114`,
+ * 해 없는 `11/14`·`11.14`(올해)를 받는다. 모르는 모양은 그대로 두어 백엔드가 그 행을 오류로 알려 주게 한다.
+ */
+export function normalizeDate(rawValue: string, thisYear: number): string {
+  const value = rawValue.trim();
+  if (!value) return '';
+  const pad = (part: string) => part.padStart(2, '0');
+  let match = value.match(/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+  if (match) return `${match[1]}-${pad(match[2]!)}-${pad(match[3]!)}`;
+  match = value.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+  match = value.match(/^(\d{1,2})\s*[./월]\s*(\d{1,2})\s*일?$/);
+  if (match) return `${thisYear}-${pad(match[1]!)}-${pad(match[2]!)}`;
+  return value;
+}
+
+/** 양식 열 순서대로, 매핑된 열만 둔다. 양식에 없는 열이 있으면 백엔드가 거절하므로 매핑 안 된 원본 열은 버린다. */
+export function mappedFields(mapping: CsvMapping): string[] {
+  const used = new Set(Object.values(mapping.columns).filter(Boolean));
+  return CSV_TEMPLATE_FIELDS.map((field) => field.key).filter((key) => used.has(key));
+}
+
+/** 매핑대로 바꾼 행(양식 열 순서). 미리보기와 업로드가 같은 결과를 쓴다. */
+export function convertRows(parsed: ParsedCsv, mapping: CsvMapping, thisYear: number): string[][] {
+  const fields = mappedFields(mapping);
+  const sourceIndex = new Map<string, number>();
+  parsed.headers.forEach((header, index) => {
+    const fieldKey = mapping.columns[header];
+    if (fieldKey) sourceIndex.set(fieldKey, index);
+  });
+  return parsed.rows.map((row) =>
+    fields.map((fieldKey) => {
+      const raw = (row[sourceIndex.get(fieldKey) ?? -1] ?? '').trim();
+      const field = csvFieldByKey(fieldKey);
+      if (!raw) return '';
+      if (field?.date) return normalizeDate(raw, thisYear);
+      if (field?.enumName) {
+        // 백엔드는 라벨과 enum 이름을 모두 받는다. 미리보기에서 읽기 쉽게 라벨로 보낸다. 못 정한 값은 원본 그대로다.
+        const option = mapping.values[fieldKey]?.[raw] ?? directOption(fieldKey, raw);
+        return option
+          ? (csvFieldOptions(field)?.find((item) => item.value === option)?.label ?? option)
+          : raw;
+      }
+      return raw;
+    }),
+  );
+}
+
+const quote = (value: string) =>
+  /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+
+/** 백엔드에 올릴 양식 CSV 파일(UTF-8 BOM). */
+export function toTemplateFile(parsed: ParsedCsv, mapping: CsvMapping, thisYear: number): File {
+  const lines = [mappedFields(mapping), ...convertRows(parsed, mapping, thisYear)].map((row) =>
+    row.map(quote).join(','),
+  );
+  return new File([`﻿${lines.join('\r\n')}\r\n`], 'sales-leads.csv', { type: 'text/csv' });
+}
+
+/** 매핑했지만 선택지를 못 정한 원본 값 수. 0 이 아니면 그 행들은 백엔드에서 오류가 난다. */
+export function unresolvedValueCount(mapping: CsvMapping): number {
+  return Object.values(mapping.values)
+    .flatMap((map) => Object.values(map))
+    .filter((value) => value === null).length;
+}
