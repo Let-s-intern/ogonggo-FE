@@ -197,3 +197,55 @@ export function comparisonRowsOf(report: ContractProductReport): ComparisonRow[]
     rateRow('applyRate', '지원 전환율 · KPI', '지원하기 클릭 ÷ 조회', applyRateOf, true),
   ];
 }
+
+export interface SourceRow {
+  key: string;
+  label: string;
+  views: number;
+  ctaClicks: number;
+  /** 지원하기 클릭 ÷ 조회. 조회가 0 이면 null. */
+  applyRate: number | null;
+  total: boolean;
+}
+
+/**
+ * 유입 경로별 표의 행. 대상 공고가 여럿이면 경로마다 합친다. 마지막 줄은 01 성과의 공고 전체 열과 같은 합계다. 경로별 값을
+ * 더한 것이 아니라 공고 전체 값을 그대로 적어, 어긋나면 눈에 띄게 한다.
+ */
+export function sourceRowsOf(
+  report: ContractProductReport,
+  labels: Record<string, string>,
+): SourceRow[] {
+  if (report.targets.length === 0) return [];
+  const order = report.targets[0]?.bySource.map((item) => item.source) ?? [];
+  const rows: SourceRow[] = order.map((source) => {
+    const items = report.targets.flatMap((target) =>
+      target.bySource.filter((item) => item.source === source),
+    );
+    const views = items.reduce((sum, item) => sum + item.views, 0);
+    const ctaClicks = items.reduce((sum, item) => sum + item.ctaClicks, 0);
+    return {
+      key: source,
+      label:
+        source === 'AD_CARD'
+          ? `${labels[source] ?? source} (광고 구좌)`
+          : (labels[source] ?? source),
+      views,
+      ctaClicks,
+      applyRate: ratio(ctaClicks, views),
+      total: false,
+    };
+  });
+  const total = totalColumnOf(report);
+  return [
+    ...rows,
+    {
+      key: 'total',
+      label: '합계 = 공고 전체',
+      views: total.views ?? 0,
+      ctaClicks: total.ctaClicks ?? 0,
+      applyRate: applyRateOf(total),
+      total: true,
+    },
+  ];
+}

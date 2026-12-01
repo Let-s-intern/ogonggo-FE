@@ -25,6 +25,12 @@ const current: AdminFeatureFlagResponse[] = [
     description: '비즈니스 광고 리포트의 05 비용 효율 섹션과 지표 정의의 비용 효율 줄을 보인다',
     updatedAt: '2026-11-24T17:20:00',
   },
+  {
+    key: 'ad_report_source_breakdown',
+    enabled: false,
+    description: '광고 리포트의 유입 경로별 조회와 지원하기 클릭 표를 비즈니스 리포트에도 보인다',
+    updatedAt: '2026-12-01T10:00:00',
+  },
 ];
 
 const shouldFail = () => {

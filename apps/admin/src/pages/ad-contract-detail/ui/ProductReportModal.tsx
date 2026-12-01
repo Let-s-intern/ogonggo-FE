@@ -36,15 +36,16 @@ import {
   statusCounts,
   todayKst,
 } from '../lib/reportFormat';
+import { sourceRowsOf, type SourceRow } from '../lib/reportComparison';
 import { Tile } from './reportParts';
 import { ReportComparison } from './ReportComparison';
+import { ReportDropdown } from './ReportDropdown';
 import { ReportHeaderCard } from './ReportHeaderCard';
 import { ReportInsightsEditor } from './ReportInsightsEditor';
 import { ReportSettingsCard } from './ReportSettingsCard';
 
 type Daily = ContractProductReport['daily'][number];
 type Exposure = ContractProductReport['exposures'][number];
-type Target = ContractProductReport['targets'][number];
 
 const UNAVAILABLE_MESSAGES: Record<string, string> = {
   NO_PERIOD:
@@ -253,14 +254,11 @@ function ScopeLine({ children }: { children: ReactNode }) {
 
 function Section({
   title,
-  badge,
   pill,
   note,
   children,
 }: {
   title: string;
-  /** 제목 옆에 붙이는 작은 표시(운영자용). */
-  badge?: string;
   /** 제목 옆의 파란 알약. */
   pill?: string;
   /** 제목 아래 한두 줄 설명. */
@@ -277,15 +275,6 @@ function Section({
               {pill}
             </span>
           ) : null}
-          {badge ? (
-            // 운영자용 표시라 PDF 저장에는 넣지 않는다.
-            <span
-              data-pdf-hide
-              className="rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-medium text-orange-600"
-            >
-              {badge}
-            </span>
-          ) : null}
         </h3>
         {note ? (
           <p className="mt-1.5 text-pretty text-[13px] leading-relaxed text-gray-500">{note}</p>
@@ -295,6 +284,10 @@ function Section({
     </section>
   );
 }
+
+const COST_FLAG = 'ad_report_cost_efficiency';
+const SOURCE_FLAG = 'ad_report_source_breakdown';
+const ADMIN_ONLY_FLAG_OFF = '어드민 전용 · 기능 플래그가 꺼져 비즈니스에는 비노출';
 
 function ReportBody({
   contractId,
@@ -311,14 +304,17 @@ function ReportBody({
   const banner = isBannerReport(report);
   const cost = costEfficiency(report);
   /*
-   * 비용 효율은 플래그와 상관없이 보인다. 운영자는 숨긴 상태에서도 값을 보고 다시 켤지 정해야 한다(PRD D2). 대신 플래그가
-   * 꺼져 있어 비즈니스 리포트에는 보이지 않는다고 제목 옆에 적는다. 플래그를 읽는 중이거나 읽지 못했으면 켜졌는지 모르므로
-   * 적지 않고, 목록에 없는 key 는 꺼짐으로 본다.
+   * 비용 효율과 유입 경로별 표는 플래그와 상관없이 어드민에 있다. 운영자는 숨긴 상태에서도 값을 보고 다시 켤지 정해야 한다(PRD
+   * D2). 플래그가 꺼져 있으면 접힌 드롭다운과 `비즈니스에는 비노출` 표시, 켜져 있으면 펼쳐서 보인다(비즈니스 리포트도 같이 보이므로
+   * 표시가 없다). 플래그를 읽는 중이거나 읽지 못했으면 켜졌는지 모르므로 접어 두고 표시도 하지 않는다. 목록에 없는 key 는
+   * 꺼짐으로 본다.
    */
   const { data: featureFlags } = useFeatureFlags();
-  const costHiddenFromBusiness =
-    featureFlags !== undefined &&
-    featureFlags.find((flag) => flag.key === 'ad_report_cost_efficiency')?.enabled !== true;
+  const flagOn = (key: string) => featureFlags?.find((flag) => flag.key === key)?.enabled === true;
+  const costOpen = flagOn(COST_FLAG);
+  const sourceOpen = flagOn(SOURCE_FLAG);
+  const costHiddenFromBusiness = featureFlags !== undefined && !costOpen;
+  const sourceHiddenFromBusiness = featureFlags !== undefined && !sourceOpen;
   const detail = showsDetail(report);
   // 배너는 상세 페이지가 아니라 스크롤·체류를 보이지 않는다(광고할 공고 표 포함, API 계약 5절).
   const scrolls = !banner;
@@ -412,19 +408,23 @@ function ReportBody({
     },
   ];
 
-  const sources = report.targets[0]?.bySource.map((item) => item.source) ?? [];
-  const sourceColumns: DataTableColumn<Target>[] = [
-    { key: 'title', header: '대상', render: (row) => row.title },
-    ...sources.map((source) => ({
-      key: source,
-      header: SOURCE_LABELS[source] ?? source,
-      align: 'right' as const,
-      render: (row: Target) => {
-        const item = row.bySource.find((candidate) => candidate.source === source);
-        return item ? `${formatCount(item.views)} / ${formatCount(item.ctaClicks)}` : '-';
-      },
-    })),
+  const sourceColumns: DataTableColumn<SourceRow>[] = [
+    { key: 'label', header: '유입 경로', render: (row) => row.label },
+    { key: 'views', header: '조회', align: 'right', render: (row) => formatCount(row.views) },
+    {
+      key: 'ctaClicks',
+      header: '지원하기 클릭',
+      align: 'right',
+      render: (row) => formatCount(row.ctaClicks),
+    },
+    {
+      key: 'applyRate',
+      header: '지원 전환율',
+      align: 'right',
+      render: (row) => formatRate(row.applyRate),
+    },
   ];
+  const sourceRows = sourceRowsOf(report, SOURCE_LABELS);
 
   return (
     <div className="flex flex-col gap-12">
@@ -489,21 +489,26 @@ function ReportBody({
       </Section>
 
       {cost ? (
-        <Section
-          title="06 · 비용 효율 — 광고비는 상품 정가, 무료 혜택도 정가로 환산"
-          badge={costHiddenFromBusiness ? '비즈니스 리포트에는 숨김' : undefined}
+        <ReportDropdown
+          title="06 · 비용 효율"
+          adminOnly={costHiddenFromBusiness ? ADMIN_ONLY_FLAG_OFF : undefined}
+          open={costOpen}
         >
-          <p className="text-xs text-gray-500">
+          <p className="text-pretty text-[13px] leading-relaxed text-gray-500">
             {cost.prorated
-              ? `정가 ${formatCount(report.product.price)}원 중 게시 ${cost.prorated[1]}일 가운데 ${cost.prorated[0]}일치 ${formatCount(Math.round(cost.cost))}원 기준입니다.`
-              : `광고비 ${formatCount(Math.round(cost.cost))}원 기준입니다.`}
+              ? `광고비는 상품 정가 ${formatCount(report.product.price)}원 중 게시 ${cost.prorated[1]}일 가운데 ${cost.prorated[0]}일치 ${formatCount(Math.round(cost.cost))}원이고, 무료 혜택도 정가로 환산해요.`
+              : `광고비는 상품 정가 ${formatCount(Math.round(cost.cost))}원이고, 무료 혜택도 정가로 환산해요.`}{' '}
+            광고 구좌 숫자 기준이에요.
+            {costHiddenFromBusiness
+              ? ' 기능 플래그를 켜면 이 접힘이 풀리고 같은 내용이 비즈니스 리포트에도 보여요.'
+              : ''}
           </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
             {cost.items.map((item) => (
               <Tile key={item.label} label={item.label} value={item.value} hint={item.hint} />
             ))}
           </div>
-        </Section>
+        </ReportDropdown>
       ) : (
         <p className="text-sm text-gray-500" data-pdf-block>
           06 · 비용 효율:{' '}
@@ -513,40 +518,39 @@ function ReportBody({
         </p>
       )}
 
-      <Section title="유입 경로별 조회와 지원하기 클릭">
-        {report.targets.length > 0 ? (
-          <>
-            <p className="flex flex-wrap items-center gap-2 pt-2 text-xs text-gray-500">
-              유입 경로별 조회 / 지원하기 클릭
-              {/* 운영자용 표시라 PDF 저장에는 넣지 않는다. */}
-              <span
-                data-pdf-hide
-                className="rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-medium text-orange-600"
-              >
-                비즈니스 리포트에는 숨김
-              </span>
-            </p>
-            <DataTable
-              columns={sourceColumns}
-              rows={report.targets}
-              rowKey={(row) => `${row.targetType}:${row.targetId}`}
-            />
-          </>
+      <ReportDropdown
+        title="유입 경로별 조회와 지원하기 클릭"
+        adminOnly={sourceHiddenFromBusiness ? ADMIN_ONLY_FLAG_OFF : undefined}
+        open={sourceOpen}
+      >
+        <p className="text-pretty text-[13px] leading-relaxed text-gray-500">
+          {sourceHiddenFromBusiness
+            ? '기능 플래그를 켜기 전에는 비즈니스 리포트에 나가지 않아요. '
+            : ''}
+          경로별 합계가 01 성과의 공고 전체 숫자와 같아요.
+        </p>
+        {sourceRows.length > 0 ? (
+          <DataTable
+            columns={sourceColumns}
+            rows={sourceRows}
+            rowKey={(row) => row.key}
+            rowClassName={(row) => (row.total ? 'bg-gray-50 font-bold' : undefined)}
+          />
         ) : (
           <p className="text-sm text-gray-500">연결한 광고할 공고가 없습니다.</p>
         )}
-      </Section>
+      </ReportDropdown>
 
-      <Section title="지표는 이렇게 셌어요">
-        <dl className="grid gap-x-6 gap-y-1.5 text-xs text-gray-600 sm:grid-cols-2">
+      <ReportDropdown title="지표는 이렇게 셌어요">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-x-8 gap-y-3.5 text-sm leading-relaxed">
           {definitionsFor(banner).map(([term, description]) => (
-            <div key={term} className="flex gap-2">
-              <dt className="w-24 shrink-0 font-medium text-gray-900">{term}</dt>
-              <dd>{description}</dd>
+            <div key={term}>
+              <dt className="font-bold text-gray-900">{term}</dt>
+              <dd className="mt-0.5 text-gray-500">{description}</dd>
             </div>
           ))}
         </dl>
-      </Section>
+      </ReportDropdown>
 
       <ReportSettingsCard
         key={report.product.contractProductId}
@@ -707,10 +711,15 @@ const DEFINITIONS: Definition[] = [
     'all',
   ],
   ['평균 빈도', '노출 ÷ 도달. 한 사람이 같은 광고를 평균 몇 번 봤는지', 'all'],
-  ['조회', '공고를 연 횟수. 광고 구좌는 카드를 누른 횟수로 센다. 배너는 클릭이라 부른다', 'all'],
+  [
+    '광고 클릭',
+    '광고 카드(배너는 배너)를 누른 횟수. 광고 구좌에만 있는 지표라 공고 전체는 대시다',
+    'all',
+  ],
+  ['조회', '공고를 연 횟수. 광고 구좌는 광고 카드를 눌러 연 것만 센다', 'all'],
   ['조회한 사람', '공고를 연 서로 다른 사람 수. 광고 구좌는 광고를 눌러 연 사람', 'all'],
-  ['조회율', '조회 ÷ 노출', 'all'],
-  ['지원 전환율', '지원하기 클릭 ÷ 조회', 'detail'],
+  ['조회율', '조회 ÷ 노출. 공고 전체와 광고 구좌가 같은 식', 'all'],
+  ['지원 전환율 (KPI)', '지원하기 클릭 ÷ 조회. 공고 전체와 광고 구좌가 같은 식', 'detail'],
   [
     '지원하기 클릭',
     '공고의 지원하기·신청하기 버튼을 누른 횟수. 이후 외부 지원 페이지의 실제 제출 여부는 알 수 없다',
@@ -737,20 +746,20 @@ const DEFINITIONS: Definition[] = [
     '공고를 연 로그인 회원의 프로필 학년. 1~4학년·5학년 이상은 재학, 졸업생은 졸업으로 묶는다. 졸업 예정은 따로 받지 않는다',
     'all',
   ],
-  [
-    '저장·공유',
-    '공고 전체의 저장(기간 안에 저장했고 지금도 저장 중인 사람 수)과 공유(링크 복사·공유 창·SNS) 횟수',
-    'all',
-  ],
   ['비용 효율', '광고비(상품 정가)를 노출, 조회, 지원하기 클릭 수로 나눈 값', 'all'],
   [
-    '광고 구좌 성과',
+    '광고 구좌',
     '이 상품의 노출(배너·광고 카드)로 들어온 것만 센다. 겹치는 상품끼리 중복으로 세지 않는다',
     'all',
   ],
   [
-    '공고 전체 성과',
-    '연결한 공고의 모든 유입(일반 목록·검색·외부 포함). 어느 상품 몫에도 넣지 않은 숫자도 있다',
+    '공고 전체',
+    '연결한 공고의 모든 유입(일반 목록·검색·외부 링크·광고 카드 포함)을 합친다. 노출은 광고 노출과 일반 자리 노출의 합이고, 대상 공고가 없는 배너 노출은 넣지 않는다. 대상 공고가 여럿이면 서로 다른 사람 수는 합치지 않는다',
+    'all',
+  ],
+  [
+    '공고 게시 기간',
+    '공고가 오공고에 올라 있는 기간. 채용공고는 사용자에게 보인 날부터 마감한 날(상시 채용은 진행 중), 부트캠프는 공개 기간. 광고 게시 기간과 다를 수 있다',
     'all',
   ],
 ];
