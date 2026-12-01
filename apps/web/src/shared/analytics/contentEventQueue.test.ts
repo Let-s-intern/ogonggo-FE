@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  cardImpressionEvent,
   AD_ENTRY_KEY,
   FLUSH_DELAY_MS,
   createContentEventQueue,
@@ -284,6 +285,96 @@ test('같은 노출 id 라도 대상이 다르면 다른 노출이다', () => {
   const registry = createImpressionRegistry();
   assert.equal(registry.claim(impression(31, 7)), true);
   assert.equal(registry.claim(impression(31, 8)), true);
+});
+
+const cardImpression = (
+  targetId: number,
+  source: 'LIST' | 'SEARCH' | 'OTHER' = 'LIST',
+  targetType: 'JOB' | 'BOOTCAMP' = 'JOB',
+): ContentEvent => ({
+  type: 'CARD_IMPRESSION',
+  targetType,
+  targetId,
+  exposureId: null,
+  source,
+});
+
+test('일반 카드 노출은 같은 페이지 조회에서 (유입 경로, 대상) 마다 한 번만 센다', () => {
+  const registry = createImpressionRegistry();
+  assert.equal(registry.claim(cardImpression(1)), true);
+  assert.equal(registry.claim(cardImpression(1)), false);
+  // 다른 대상은 다른 노출이다. 같은 번호라도 채용공고와 부트캠프는 다르다.
+  assert.equal(registry.claim(cardImpression(2)), true);
+  assert.equal(registry.claim(cardImpression(1, 'LIST', 'BOOTCAMP')), true);
+  // 같은 공고라도 유입 경로가 다르면 다른 노출이다(목록과 홈 인기 공고에서 각각 본다).
+  assert.equal(registry.claim(cardImpression(1, 'OTHER')), true);
+  assert.equal(registry.claim(cardImpression(1, 'SEARCH')), true);
+  assert.equal(registry.claim(cardImpression(1, 'OTHER')), false);
+});
+
+test('같은 공고의 광고 노출과 일반 카드 노출은 서로를 가리지 않는다', () => {
+  const registry = createImpressionRegistry();
+  assert.equal(registry.claim(impression(31, 7)), true);
+  assert.equal(registry.claim(cardImpression(7)), true);
+  assert.equal(registry.claim(cardImpression(7)), false);
+  assert.equal(registry.claim(impression(31, 7)), false);
+});
+
+test('일반 카드 노출 이벤트는 채용공고와 부트캠프만, 광고 노출 id 없이 만든다', () => {
+  assert.deepEqual(
+    cardImpressionEvent({ targetType: 'JOB', targetId: 5, source: 'LIST', isAd: false }),
+    cardImpression(5, 'LIST'),
+  );
+  assert.deepEqual(
+    cardImpressionEvent({ targetType: 'BOOTCAMP', targetId: 9, source: 'SEARCH', isAd: false }),
+    cardImpression(9, 'SEARCH', 'BOOTCAMP'),
+  );
+  assert.equal(
+    cardImpressionEvent({ targetType: 'JOB', targetId: 5, source: 'OTHER', isAd: false })
+      ?.exposureId,
+    null,
+  );
+});
+
+test('취준고민과 모집글 대상은 일반 카드 노출을 보내지 않는다', () => {
+  for (const targetType of ['CONCERN', 'RECRUITMENT_POST'] as const) {
+    assert.equal(
+      cardImpressionEvent({ targetType, targetId: 1, source: 'LIST', isAd: false }),
+      null,
+    );
+  }
+});
+
+test('광고 카드는 일반 카드 노출을 보내지 않는다', () => {
+  for (const targetType of ['JOB', 'BOOTCAMP'] as const) {
+    assert.equal(
+      cardImpressionEvent({ targetType, targetId: 1, source: 'LIST', isAd: true }),
+      null,
+    );
+  }
+});
+
+test('자리가 정해지지 않은 카드는 일반 카드 노출을 보내지 않는다', () => {
+  assert.equal(
+    cardImpressionEvent({ targetType: 'JOB', targetId: 1, source: undefined, isAd: false }),
+    null,
+  );
+});
+
+test('일반 카드 노출이 한 묶음 10건으로 나가 요청당 상한(20건)을 넘지 않는다', () => {
+  const { queue, posted } = setup();
+  for (let id = 1; id <= 25; id += 1) {
+    queue.push(cardImpression(id));
+  }
+  queue.flush();
+  assert.deepEqual(
+    posted.map((request) => request.events.length),
+    [10, 10, 5],
+  );
+  assert.equal(
+    posted.every((request) => request.events.every((event) => event.type === 'CARD_IMPRESSION')),
+    true,
+  );
 });
 
 test('새 페이지 조회가 시작되면 다시 센다', () => {
