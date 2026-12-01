@@ -16,6 +16,11 @@ export interface ToggleProps {
   onChange: (checked: boolean) => void;
   /** 스위치 오른쪽 글자. 켜짐·꺼짐에 따라 달라질 수 있어 쓰는 쪽이 만들어 넘긴다. */
   label?: string;
+  /**
+   * 라벨을 스위치 앞(`start`)에 둘지 뒤(`end`, 기본)에 둘지. 웹 공고 상세의 `원문 우선보기` 처럼 줄 오른쪽 끝에 붙는
+   * 스위치는 글자가 앞에 와야 스위치가 줄 끝에 맞는다(2026-12-01 원문 우선보기 시안 v3).
+   */
+  labelPosition?: 'start' | 'end';
   disabled?: boolean;
   className?: string;
 }
@@ -34,11 +39,24 @@ export interface ToggleProps {
  * 상태는 `peer` 로 형제에 전달한다. 리액트에서 클래스로 계산해 내리면 키보드로 토글했을 때
  * 리렌더 전까지 그림이 어긋난다.
  */
-export function Toggle({ checked, onChange, label, disabled = false, className }: ToggleProps) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  labelPosition = 'end',
+  disabled = false,
+  className,
+}: ToggleProps) {
   const id = useId();
 
   return (
-    <span className={cn('inline-flex items-center gap-2', className)}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-2',
+        labelPosition === 'start' && 'flex-row-reverse',
+        className,
+      )}
+    >
       <span className="relative inline-flex h-6 w-11 shrink-0">
         <input
           id={id}
