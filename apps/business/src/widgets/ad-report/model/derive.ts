@@ -28,6 +28,25 @@ export function publishProgress(
   return { elapsed: Math.min(total, inclusiveDays(startDate, last)), total };
 }
 
+/**
+ * 대상 공고들의 게시 기간을 한 줄로 합친다. 시작은 가장 이른 날, 끝은 가장 늦은 날이다. 끝이 하나라도 없으면(상시 채용)
+ * 합친 끝도 없다. 값이 모두 없으면 둘 다 null.
+ */
+export function postingPeriod(targets: AdReport['targets']): {
+  start: string | null;
+  end: string | null;
+} {
+  const starts = targets.flatMap((target) => target.publicationStartAt ?? []);
+  const ends = targets.flatMap((target) => target.publicationEndAt ?? []);
+  return {
+    start: starts.length > 0 ? starts.reduce((a, b) => (a < b ? a : b)) : null,
+    end:
+      targets.length > 0 && ends.length === targets.length
+        ? ends.reduce((a, b) => (a > b ? a : b))
+        : null,
+  };
+}
+
 /** 분모가 0 이면 null. */
 export const ratio = (numerator: number, denominator: number): number | null =>
   denominator > 0 ? numerator / denominator : null;
