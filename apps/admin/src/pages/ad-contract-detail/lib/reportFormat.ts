@@ -70,14 +70,14 @@ export const showsDetail = (report: ContractProductReport) =>
   !isBannerReport(report) || report.summary.views > 0;
 
 /**
- * 광고를 눌러 들어온 것의 이름. 목업(2026-11-23)은 광고 카드를 눌러 공고를 연 것을 `조회`라 부르고, 지원 버튼을 누른 것은
- * `지원하기 클릭`이라 부른다. 배너는 공고 상세가 아니라 `클릭`이다.
+ * 광고를 누른 횟수의 이름. 광고 카드는 `광고 클릭`, 배너는 `클릭`이다. `조회`는 눌러서 공고를 연 횟수로 따로 센다(PRD 5.1,
+ * 2026-12-01 결정).
  */
 export const clickLabelOf = (report: ContractProductReport) =>
-  isBannerReport(report) ? '클릭' : '조회';
+  isBannerReport(report) ? '클릭' : '광고 클릭';
 
-/** `조회` → `조회율`, `클릭` → `클릭률`. */
-export const rateLabelOf = (clickLabel: string) => (clickLabel === '클릭' ? '클릭률' : '조회율');
+/** `클릭` → `클릭률`, `광고 클릭` → `광고 클릭률`. */
+export const rateLabelOf = (clickLabel: string) => `${clickLabel}률`;
 
 /** 분모가 0 이면 null. */
 export const ratioOf = (numerator: number, denominator: number): number | null =>
@@ -135,6 +135,9 @@ export function costEfficiency(report: ContractProductReport): CostEfficiency | 
   const banner = isBannerReport(report);
   const clickLabel = clickLabelOf(report);
   const per = (count: number) => (count > 0 ? won(cost / count) : '-');
+  // 광고 카드는 조회(눌러서 공고를 연 횟수), 배너는 클릭으로 나눈다. 01 성과 표의 조회와 같은 값이다.
+  const visitLabel = banner ? clickLabel : '조회';
+  const visits = banner ? summary.adClicks : summary.views;
   const items: CostEfficiency['items'] = [
     {
       label: '노출 1,000회당 비용',
@@ -142,9 +145,9 @@ export function costEfficiency(report: ContractProductReport): CostEfficiency | 
       hint: `광고비 ÷ ${formatCount(summary.impressions)} × 1,000`,
     },
     {
-      label: `${clickLabel}당 비용`,
-      value: per(summary.adClicks),
-      hint: `광고비 ÷ ${clickLabel} ${formatCount(summary.adClicks)}`,
+      label: `${visitLabel}당 비용`,
+      value: per(visits),
+      hint: `광고비 ÷ ${visitLabel} ${formatCount(visits)}`,
     },
   ];
   if (!banner || summary.ctaClicks > 0) {
@@ -301,6 +304,13 @@ export function dailyChartOption(report: ContractProductReport): EChartsCoreOpti
   const value = (date: string, number: number) =>
     isBeforeCollection(report, date) ? null : number;
   const days = report.daily;
+  // 광고 카드는 조회와 지원하기 클릭 선이다. 배너는 클릭 선이고, 링크가 공고 상세일 때만 지원하기 클릭이 더해진다.
+  type Line = [name: string, key: 'adClicks' | 'views' | 'ctaClicks'];
+  const lines: Line[] = [
+    isBannerReport(report) ? ['클릭', 'adClicks'] : ['조회', 'views'],
+    ...(showsDetail(report) ? [['지원하기 클릭', 'ctaClicks'] as Line] : []),
+  ];
+  const lineNames = lines.map(([name]) => name);
   return {
     color: COLORS,
     textStyle: { fontFamily: FONT_FAMILY },
@@ -321,7 +331,7 @@ export function dailyChartOption(report: ContractProductReport): EChartsCoreOpti
       axisLine: { lineStyle: { color: '#d1d5db' } },
       axisTick: { show: false },
     },
-    // 배너가 상세 숫자 없이 클릭만 있으면 오른쪽 축 이름도 클릭이다.
+    // 오른쪽 축 이름은 선 이름을 따른다(배너가 상세 숫자 없이 클릭만 있으면 클릭).
     yAxis: [
       {
         type: 'value',
@@ -332,7 +342,7 @@ export function dailyChartOption(report: ContractProductReport): EChartsCoreOpti
       },
       {
         type: 'value',
-        name: showsDetail(report) ? `${clickLabelOf(report)}·지원하기 클릭` : clickLabelOf(report),
+        name: lineNames.length > 1 ? lineNames.join('·') : (lineNames[0] ?? ''),
         nameTextStyle: { ...AXIS_LABEL, align: 'left' },
         axisLabel: AXIS_LABEL,
         splitLine: { show: false },
@@ -346,23 +356,16 @@ export function dailyChartOption(report: ContractProductReport): EChartsCoreOpti
         itemStyle: { borderRadius: [4, 4, 0, 0] },
         data: days.map((day) => value(day.date, day.impressions)),
       },
-      ...(
-        [
-          [clickLabelOf(report), 'adClicks'],
-          ['지원하기 클릭', 'ctaClicks'],
-        ] as const
-      )
-        .filter(([, key]) => key === 'adClicks' || showsDetail(report))
-        .map(([name, key]) => ({
-          name,
-          type: 'line',
-          yAxisIndex: 1,
-          symbol: 'circle',
-          symbolSize: 7,
-          showSymbol: days.length <= 31,
-          lineStyle: { width: 2 },
-          data: days.map((day) => value(day.date, day[key])),
-        })),
+      ...lines.map(([name, key]) => ({
+        name,
+        type: 'line',
+        yAxisIndex: 1,
+        symbol: 'circle',
+        symbolSize: 7,
+        showSymbol: days.length <= 31,
+        lineStyle: { width: 2 },
+        data: days.map((day) => value(day.date, day[key])),
+      })),
     ],
   };
 }

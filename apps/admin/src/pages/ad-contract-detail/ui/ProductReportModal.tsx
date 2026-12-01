@@ -239,6 +239,18 @@ function ProductReport({
   );
 }
 
+/** 02 ~ 04 는 광고 구좌 기준만 보인다. 어떤 숫자인지 블록 머리에 알약과 한 줄로 적는다. */
+function ScopeLine({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+        광고 구좌
+      </span>
+      <span className="text-[13px] text-gray-500">{children}</span>
+    </div>
+  );
+}
+
 function Section({
   title,
   badge,
@@ -332,18 +344,36 @@ function ReportBody({
     },
     {
       key: 'adClicks',
-      header: clickLabel,
+      header: banner ? '클릭' : '광고 클릭',
       align: 'right',
       render: (row) => dailyCell(row, () => formatCount(row.adClicks)),
     },
-    {
-      key: 'adClickRate',
-      header: rateLabelOf(clickLabel),
-      align: 'right',
-      render: (row) => dailyCell(row, () => formatRate(ratioOf(row.adClicks, row.impressions))),
-    },
+    // 배너는 조회가 아니라 클릭이라 클릭률을 보이고, 광고 카드는 조회와 조회율(조회 ÷ 노출)을 보인다.
+    ...(banner
+      ? ([
+          {
+            key: 'adClickRate',
+            header: '클릭률',
+            align: 'right',
+            render: (row) =>
+              dailyCell(row, () => formatRate(ratioOf(row.adClicks, row.impressions))),
+          },
+        ] satisfies DataTableColumn<Daily>[])
+      : []),
     ...(detail
       ? ([
+          {
+            key: 'views',
+            header: '조회',
+            align: 'right',
+            render: (row) => dailyCell(row, () => formatCount(row.views)),
+          },
+          {
+            key: 'viewRate',
+            header: '조회율',
+            align: 'right',
+            render: (row) => dailyCell(row, () => formatRate(ratioOf(row.views, row.impressions))),
+          },
           {
             key: 'ctaClicks',
             header: '지원하기 클릭',
@@ -354,7 +384,7 @@ function ReportBody({
             key: 'applyRate',
             header: '지원 전환율',
             align: 'right',
-            render: (row) => dailyCell(row, () => formatRate(ratioOf(row.ctaClicks, row.adClicks))),
+            render: (row) => dailyCell(row, () => formatRate(ratioOf(row.ctaClicks, row.views))),
           },
         ] satisfies DataTableColumn<Daily>[])
       : []),
@@ -423,6 +453,66 @@ function ReportBody({
         ) : null}
       </Section>
 
+      {scrolls && summary.scrollFunnel ? (
+        <Section title="02 · 공고 몰입도 — 공고를 연 사람 기준">
+          <ScopeLine>광고 카드로 공고를 연 사람</ScopeLine>
+          <ScrollFunnel report={report} steps={summary.scrollFunnel} />
+        </Section>
+      ) : null}
+
+      <Section title="03 · 타깃 적합도 — 로그인한 회원만 집계">
+        <ScopeLine>{banner ? '배너를 누른 회원' : '광고 카드로 공고를 연 회원'}</ScopeLine>
+        <JobFieldBreakdown report={report} detail={detail} />
+        <AudienceFit report={report} />
+      </Section>
+
+      <Section title="04 · 날짜별 추이">
+        <ScopeLine>
+          {banner ? '배너' : '광고 카드'} 기준 · 왼쪽 눈금은 노출, 오른쪽 눈금은{' '}
+          {detail ? (banner ? '클릭과 지원하기 클릭' : '조회와 지원하기 클릭') : '클릭'}
+        </ScopeLine>
+        {chartOption ? <EChart option={chartOption} height={280} /> : null}
+        <DataTable
+          columns={dailyColumns}
+          rows={report.daily}
+          rowKey={(row) => row.date}
+          emptyMessage="기간 안에 날짜가 없습니다."
+        />
+      </Section>
+
+      <Section title="05 · 인사이트와 다음 제안 — 비즈니스 리포트에 보내는 글">
+        <ReportInsightsEditor
+          key={JSON.stringify(report.insights ?? [])}
+          contractId={contractId}
+          report={report}
+        />
+      </Section>
+
+      {cost ? (
+        <Section
+          title="06 · 비용 효율 — 광고비는 상품 정가, 무료 혜택도 정가로 환산"
+          badge={costHiddenFromBusiness ? '비즈니스 리포트에는 숨김' : undefined}
+        >
+          <p className="text-xs text-gray-500">
+            {cost.prorated
+              ? `정가 ${formatCount(report.product.price)}원 중 게시 ${cost.prorated[1]}일 가운데 ${cost.prorated[0]}일치 ${formatCount(Math.round(cost.cost))}원 기준입니다.`
+              : `광고비 ${formatCount(Math.round(cost.cost))}원 기준입니다.`}
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {cost.items.map((item) => (
+              <Tile key={item.label} label={item.label} value={item.value} hint={item.hint} />
+            ))}
+          </div>
+        </Section>
+      ) : (
+        <p className="text-sm text-gray-500" data-pdf-block>
+          06 · 비용 효율:{' '}
+          {report.product.price === 0
+            ? '정가가 0원(무료)인 상품이라 비즈니스 리포트에도 보이지 않습니다.'
+            : '정가가 없는 견적 문의 상품이라 비즈니스 리포트에도 보이지 않습니다.'}
+        </p>
+      )}
+
       <Section title="유입 경로별 조회와 지원하기 클릭">
         {report.targets.length > 0 ? (
           <>
@@ -445,60 +535,6 @@ function ReportBody({
         ) : (
           <p className="text-sm text-gray-500">연결한 광고할 공고가 없습니다.</p>
         )}
-      </Section>
-
-      {scrolls && summary.scrollFunnel ? (
-        <Section title="03 · 공고 몰입도 — 광고 카드로 공고를 연 사람 기준">
-          <ScrollFunnel report={report} steps={summary.scrollFunnel} />
-        </Section>
-      ) : null}
-
-      <Section title="04 · 타깃 적합도 — 로그인한 회원만 집계">
-        <JobFieldBreakdown report={report} detail={detail} />
-        <AudienceFit report={report} />
-      </Section>
-
-      {cost ? (
-        <Section
-          title="05 · 비용 효율 — 광고비는 상품 정가, 무료 혜택도 정가로 환산"
-          badge={costHiddenFromBusiness ? '비즈니스 리포트에는 숨김' : undefined}
-        >
-          <p className="text-xs text-gray-500">
-            {cost.prorated
-              ? `정가 ${formatCount(report.product.price)}원 중 게시 ${cost.prorated[1]}일 가운데 ${cost.prorated[0]}일치 ${formatCount(Math.round(cost.cost))}원 기준입니다.`
-              : `광고비 ${formatCount(Math.round(cost.cost))}원 기준입니다.`}
-          </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {cost.items.map((item) => (
-              <Tile key={item.label} label={item.label} value={item.value} hint={item.hint} />
-            ))}
-          </div>
-        </Section>
-      ) : (
-        <p className="text-sm text-gray-500" data-pdf-block>
-          05 · 비용 효율:{' '}
-          {report.product.price === 0
-            ? '정가가 0원(무료)인 상품이라 비즈니스 리포트에도 보이지 않습니다.'
-            : '정가가 없는 견적 문의 상품이라 비즈니스 리포트에도 보이지 않습니다.'}
-        </p>
-      )}
-
-      <Section title="06 · 날짜별 추이">
-        {chartOption ? <EChart option={chartOption} height={280} /> : null}
-        <DataTable
-          columns={dailyColumns}
-          rows={report.daily}
-          rowKey={(row) => row.date}
-          emptyMessage="기간 안에 날짜가 없습니다."
-        />
-      </Section>
-
-      <Section title="07 · 인사이트와 다음 제안 — 비즈니스 리포트에 보내는 글">
-        <ReportInsightsEditor
-          key={JSON.stringify(report.insights ?? [])}
-          contractId={contractId}
-          report={report}
-        />
       </Section>
 
       <Section title="지표는 이렇게 셌어요">
@@ -634,12 +670,17 @@ function JobFieldBreakdown({ report, detail }: { report: ContractProductReport; 
           },
         ] satisfies DataTableColumn<JobFieldRow>[])
       : []),
-    {
-      key: 'adClickMembers',
-      header: '광고 클릭 회원',
-      align: 'right',
-      render: (row) => formatCount(row.adClickMembers),
-    },
+    // 상세 숫자가 있으면 광고 클릭 회원 열은 뺀다(PRD 5.1). 상세 숫자가 없는 배너는 이 열이 유일한 숫자라 남긴다.
+    ...(detail
+      ? []
+      : ([
+          {
+            key: 'adClickMembers',
+            header: '광고 클릭 회원',
+            align: 'right',
+            render: (row) => formatCount(row.adClickMembers),
+          },
+        ] satisfies DataTableColumn<JobFieldRow>[])),
   ];
   return (
     <>
