@@ -274,11 +274,24 @@ export interface ReportExposure {
   adClickRate: number | null;
 }
 
+/**
+ * 공고 전체 열의 새 칸(BE LC-3694). 모두 null 일 수 있다. 공고 카드 노출을 모으기 전 날짜가 기간에 걸리면 노출, 도달, 평균
+ * 빈도가 모두 null 이고, 도달과 평균 빈도는 원본 보관 기간(365일)보다 앞이어도 null 이다. 0 과 다르다.
+ */
+export interface ReportTargetExposure {
+  impressions?: number | null;
+  reach?: number | null;
+  avgFrequency?: number | null;
+}
+
 export interface ReportTarget {
   targetType: ContractTargetType;
   targetId: number;
   title: string;
-  total: ReportDetailMetrics & { saves: number; shares: number };
+  /** 공고가 오공고에 게시된 첫날과 마지막 날(`YYYY-MM-DD`). 마지막 날이 null 이면 상시, 둘 다 null 이면 모른다(BE LC-3694). */
+  publicationStartAt?: string | null;
+  publicationEndAt?: string | null;
+  total: ReportDetailMetrics & ReportTargetExposure & { saves: number; shares: number };
   bySource: { source: ReportSource; views: number; ctaClicks: number }[];
 }
 
@@ -339,6 +352,11 @@ export interface AdminContractProductReport {
 
 /** 목의 수집 시작일. 이보다 앞 날짜는 모두 0 이고 화면이 `집계 전` 으로 적는다. */
 const COLLECTED_SINCE = '2026-11-08';
+/**
+ * 목의 공고 카드 노출 수집 시작일(BE LC-3693). 리포트 기간의 시작이 이보다 앞서면 공고 전체의 노출, 도달, 평균 빈도가
+ * 모두 null 이다. 배너 시드 상품(11.05 시작)은 null, 광고 공고 시드 상품(11.17 시작)은 값이 나온다.
+ */
+const CARD_COLLECTED_SINCE = '2026-11-12';
 /** 오공고 화면에 노출하는 카테고리만 리포트가 있다. 인스타·카카오는 집계 대상이 아니다(D8). */
 const REPORTABLE: readonly string[] = ['BANNER', 'JOB_POSTING'];
 
@@ -354,6 +372,10 @@ function unavailableReason(product: StoredContractProduct): ReportUnavailableRea
  */
 const CHANNEL_PRODUCT_ID = 104;
 const CHANNEL_CONTRACT_PRODUCT_ID = 901;
+/** 광고 공고 상품(광고 카드). 배너뿐인 시드로는 광고 구좌 열과 공고 전체 열을 견줄 수 없어 하나 붙인다. */
+const AD_JOB_PRODUCT_ID = 105;
+const AD_JOB_CONTRACT_PRODUCT_ID = 902;
+const AD_JOB_EXPOSURE_ID = 901;
 
 function seedReportFixtures() {
   if (!advertisementStore.products.some((product) => product.id === CHANNEL_PRODUCT_ID)) {
@@ -386,7 +408,53 @@ function seedReportFixtures() {
       addedAt: '2026-11-06T09:00:00',
     });
   }
+  seedAdJobProduct();
   saveAdvertisementStore();
+}
+
+function seedAdJobProduct() {
+  const contract = advertisementStore.contracts.find((item) => item.id === 1);
+  const job = ADMIN_JOB_FIXTURES[0];
+  if (!contract || !job) return;
+  if (!advertisementStore.products.some((product) => product.id === AD_JOB_PRODUCT_ID)) {
+    advertisementStore.products.push({
+      id: AD_JOB_PRODUCT_ID,
+      category: 'JOB_POSTING',
+      position: null,
+      name: '광고 공고 · 메인 추천',
+      price: 3000000,
+      registeredAt: '2026-11-06T09:00:00',
+      updatedAt: '2026-11-06T09:00:00',
+      deletedAt: null,
+    });
+  }
+  if (!contract.products.some((cp) => cp.contractProductId === AD_JOB_CONTRACT_PRODUCT_ID)) {
+    contract.products.push({
+      contractProductId: AD_JOB_CONTRACT_PRODUCT_ID,
+      productId: AD_JOB_PRODUCT_ID,
+      productName: '광고 공고 · 메인 추천',
+      category: 'JOB_POSTING',
+      productDeleted: false,
+      startDate: '2026-11-17',
+      endDate: '2026-12-16',
+      addedAt: '2026-11-06T09:00:00',
+    });
+  }
+  if (!advertisementStore.exposures.some((exposure) => exposure.id === AD_JOB_EXPOSURE_ID)) {
+    advertisementStore.exposures.push({
+      id: AD_JOB_EXPOSURE_ID,
+      productId: AD_JOB_PRODUCT_ID,
+      contractId: contract.id,
+      name: null,
+      targetType: 'JOB',
+      targetId: job.id,
+      adLabel: true,
+      exposed: true,
+      displayOrder: 1,
+      registeredAt: '2026-11-06T09:00:00',
+      updatedAt: '2026-11-06T09:00:00',
+    });
+  }
 }
 
 seedReportFixtures();
@@ -657,11 +725,33 @@ function buildReport(
     );
     const views = bySource.reduce((sum, row) => sum + row.views, 0);
     const ctaClicks = bySource.reduce((sum, row) => sum + row.ctaClicks, 0);
+    // 공고 전체 노출 = 광고 노출(이 상품 몫은 광고 카드만) + 일반 자리 노출. 배너 노출은 대상 공고가 없어 넣지 않는다.
+    const ownViews = ownSource === 'AD_CARD' && index === 0 ? detail.views : 0;
+    const ownImpressions = ownSource === 'AD_CARD' && index === 0 ? impressions : 0;
+    const collected = from >= CARD_COLLECTED_SINCE;
+    const totalImpressions = collected
+      ? ownImpressions +
+        Math.round((views - ownViews) / (0.045 + noise(target.targetId, 'view-rate') * 0.03))
+      : null;
+    const ownReach = ownSource === 'AD_CARD' && index === 0 ? Math.round(impressions * 0.55) : 0;
+    const totalReach =
+      totalImpressions === null
+        ? null
+        : Math.max(
+            ownReach,
+            Math.round(totalImpressions * (0.38 + noise(target.targetId, 'reach') * 0.1)),
+          );
     return {
       targetType: target.targetType,
       targetId: target.targetId,
       title: target.title,
+      publicationStartAt: index === 0 ? '2026-11-10' : '2026-11-12',
+      publicationEndAt: index === 0 ? '2026-12-31' : null,
       total: {
+        impressions: totalImpressions,
+        reach: totalReach,
+        avgFrequency:
+          totalImpressions === null || !totalReach ? null : round1(totalImpressions / totalReach),
         saves: Math.round(views * 0.09),
         shares: Math.round(views * 0.03),
         views,

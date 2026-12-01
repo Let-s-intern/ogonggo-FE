@@ -14,6 +14,7 @@
  * | `IMPRESSION` | 4 | 광고 노출 |
  * | `AD_CLICK` | 5 | 광고 클릭 |
  * | `SHARE` | 6 | 공유 |
+ * | `CARD_IMPRESSION` | 7 | 공고 카드 노출 |
  */
 export type ContentEventRequestType = typeof ContentEventRequestType[keyof typeof ContentEventRequestType];
 
@@ -25,4 +26,5 @@ export const ContentEventRequestType = {
   IMPRESSION: 'IMPRESSION',
   AD_CLICK: 'AD_CLICK',
   SHARE: 'SHARE',
+  CARD_IMPRESSION: 'CARD_IMPRESSION',
 } as const;

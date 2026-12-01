@@ -15,7 +15,6 @@ import { exportPdf } from '@/shared/lib/exportPdf';
 import { EChart } from '@/shared/ui/EChart';
 import {
   SOURCE_LABELS,
-  addDays,
   clickLabelOf,
   costEfficiency,
   dailyChartOption,
@@ -35,14 +34,18 @@ import {
   scrollStepLabel,
   scrollStepValue,
   statusCounts,
+  todayKst,
 } from '../lib/reportFormat';
+import { sourceRowsOf, type SourceRow } from '../lib/reportComparison';
 import { Tile } from './reportParts';
+import { ReportComparison } from './ReportComparison';
+import { ReportDropdown } from './ReportDropdown';
+import { ReportHeaderCard } from './ReportHeaderCard';
 import { ReportInsightsEditor } from './ReportInsightsEditor';
 import { ReportSettingsCard } from './ReportSettingsCard';
 
 type Daily = ContractProductReport['daily'][number];
 type Exposure = ContractProductReport['exposures'][number];
-type Target = ContractProductReport['targets'][number];
 
 const UNAVAILABLE_MESSAGES: Record<string, string> = {
   NO_PERIOD:
@@ -50,10 +53,6 @@ const UNAVAILABLE_MESSAGES: Record<string, string> = {
   NOT_EXPOSABLE:
     '인스타그램·카카오 채널 상품은 오공고가 숫자를 모으지 않아 리포트가 없습니다(집계 대상 아님).',
 };
-
-function todayKst(): string {
-  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
 
 /** 리포트 머리의 상품 설명: 기간과 진행 상태. */
 function productPeriodLabel(product: ReportableContractProduct): string {
@@ -99,7 +98,7 @@ export function ProductReportModal({
     <Modal
       open
       title={product ? `${product.productName} 리포트` : '상품 리포트'}
-      description={product ? productPeriodLabel(product) : undefined}
+      description={product && !product.reportAvailable ? productPeriodLabel(product) : undefined}
       onClose={onClose}
       className="w-[min(72rem,calc(100vw-var(--assistant-width)-2rem))]"
     >
@@ -156,133 +155,171 @@ function ProductReport({
     }
   };
 
+  // 줄바꿈 규칙(시안): 한글이 단어 한가운데서 끊기지 않게 하고(`break-keep`), 표의 머리와 칸은 한 줄로 둔다. 표가 좁은 화면보다
+  // 넓으면 표 상자가 가로로 민다. 폭은 비즈니스 리포트 본문(1040px)과 같게 맞추고, 모달이 그보다 넓으면 가운데에 둔다.
   return (
-    <div ref={rootRef} className="flex flex-col gap-4 bg-white">
-      <div className="flex flex-wrap items-center gap-2" data-pdf-block>
-        <div className="flex items-center gap-1.5">
-          <Input
-            type="date"
-            aria-label="리포트 시작일"
-            value={range.from || report?.from || ''}
-            min={product.startDate ?? undefined}
-            max={product.endDate ?? undefined}
-            onChange={(event) => setRange((current) => ({ ...current, from: event.target.value }))}
-            className="h-9 w-36 px-2 text-sm"
-          />
-          <span className="text-sm text-gray-400">~</span>
-          <Input
-            type="date"
-            aria-label="리포트 종료일"
-            value={range.to || report?.to || ''}
-            min={product.startDate ?? undefined}
-            max={product.endDate ?? undefined}
-            onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
-            className="h-9 w-36 px-2 text-sm"
-          />
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          data-pdf-hide
-          disabled={!range.from && !range.to}
-          onClick={() => setRange({ from: '', to: '' })}
-        >
-          상품 기간 전체
-        </Button>
-        <div className="ml-auto flex gap-2" data-pdf-hide>
+    <div className="mx-auto flex w-full max-w-[65rem] flex-col gap-6 break-keep wrap-break-word [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
+      {/* 기간 입력과 내려받기 도구는 PDF 에 넣지 않으므로 그림으로 뜨는 영역(`rootRef`) 밖에 둔다. */}
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700">
+            리포트 시작일
+            <Input
+              type="date"
+              value={range.from || report?.from || ''}
+              min={product.startDate ?? undefined}
+              max={product.endDate ?? undefined}
+              onChange={(event) =>
+                setRange((current) => ({ ...current, from: event.target.value }))
+              }
+              className="h-10 w-40 px-2 text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700">
+            리포트 종료일
+            <Input
+              type="date"
+              value={range.to || report?.to || ''}
+              min={product.startDate ?? undefined}
+              max={product.endDate ?? undefined}
+              onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
+              className="h-10 w-40 px-2 text-sm"
+            />
+          </label>
           <Button
             size="sm"
             variant="secondary"
-            disabled={!report || isFetching || exporting !== null}
-            onClick={() => void run('pdf')}
+            disabled={!range.from && !range.to}
+            onClick={() => setRange({ from: '', to: '' })}
           >
-            {exporting === 'pdf' ? 'PDF 만드는 중' : 'PDF로 저장'}
+            상품 기간 전체
           </Button>
+          <span className="mb-2.5 rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">
+            어드민 전용
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="secondary"
             disabled={!report || isFetching || exporting !== null}
             onClick={() => void run('csv')}
           >
-            {exporting === 'csv' ? 'CSV 받는 중' : 'CSV 다운로드'}
+            {exporting === 'csv' ? 'CSV 받는 중' : 'CSV로 내려받기'}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!report || isFetching || exporting !== null}
+            onClick={() => void run('pdf')}
+          >
+            {exporting === 'pdf' ? 'PDF 만드는 중' : 'PDF로 저장하기'}
           </Button>
         </div>
       </div>
-      {rangeInvalid ? <Callout tone="error">시작일은 종료일과 같거나 앞서야 해요.</Callout> : null}
-      {exportError ? <Callout tone="error">{exportError}</Callout> : null}
+      <div ref={rootRef} className="flex flex-col gap-6 bg-white">
+        {rangeInvalid ? (
+          <Callout tone="error">시작일은 종료일과 같거나 앞서야 해요.</Callout>
+        ) : null}
+        {exportError ? <Callout tone="error">{exportError}</Callout> : null}
 
-      {isError ? (
-        <Callout tone="error">
-          {advertisementErrorMessage(error, '리포트를 불러오지 못했습니다.')}
-        </Callout>
-      ) : isPending || !report ? (
-        <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
-      ) : (
-        <ReportBody contractId={contract.id} report={report} chartOption={chartOption} />
-      )}
+        {isError ? (
+          <Callout tone="error">
+            {advertisementErrorMessage(error, '리포트를 불러오지 못했습니다.')}
+          </Callout>
+        ) : isPending || !report ? (
+          <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
+        ) : (
+          <ReportBody
+            contractId={contract.id}
+            companyName={contract.companyName}
+            report={report}
+            chartOption={chartOption}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 02 ~ 04 는 광고 구좌 기준만 보인다. 어떤 숫자인지 블록 머리에 알약과 한 줄로 적는다. */
+function ScopeLine({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+        광고 구좌
+      </span>
+      <span className="text-[13px] text-gray-500">{children}</span>
     </div>
   );
 }
 
 function Section({
   title,
-  badge,
+  pill,
+  note,
   children,
 }: {
   title: string;
-  /** 제목 옆에 붙이는 작은 표시. */
-  badge?: string;
+  /** 제목 옆의 파란 알약. */
+  pill?: string;
+  /** 제목 아래 한두 줄 설명. */
+  note?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2" data-pdf-block>
-      <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
-        {title}
-        {badge ? (
-          // 운영자용 표시라 PDF 저장에는 넣지 않는다.
-          <span
-            data-pdf-hide
-            className="rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-medium text-orange-600"
-          >
-            {badge}
-          </span>
+    <section className="flex flex-col gap-4" data-pdf-block>
+      <div>
+        <h3 className="flex flex-wrap items-center gap-2 text-balance text-[15px] font-bold text-gray-900">
+          {title}
+          {pill ? (
+            <span className="rounded-full bg-blue-600 px-2.5 py-1 text-xs font-bold text-white">
+              {pill}
+            </span>
+          ) : null}
+        </h3>
+        {note ? (
+          <p className="mt-1.5 text-pretty text-[13px] leading-relaxed text-gray-500">{note}</p>
         ) : null}
-      </h3>
+      </div>
       {children}
     </section>
   );
 }
 
+const COST_FLAG = 'ad_report_cost_efficiency';
+const SOURCE_FLAG = 'ad_report_source_breakdown';
+const ADMIN_ONLY_FLAG_OFF = '어드민 전용 · 기능 플래그가 꺼져 비즈니스에는 비노출';
+
 function ReportBody({
   contractId,
+  companyName,
   report,
   chartOption,
 }: {
   contractId: number;
+  companyName: string;
   report: ContractProductReport;
   chartOption: ReturnType<typeof dailyChartOption> | null;
 }) {
-  const { summary, audience } = report;
+  const { summary } = report;
   const banner = isBannerReport(report);
   const cost = costEfficiency(report);
   /*
-   * 비용 효율은 플래그와 상관없이 보인다. 운영자는 숨긴 상태에서도 값을 보고 다시 켤지 정해야 한다(PRD D2). 대신 플래그가
-   * 꺼져 있어 비즈니스 리포트에는 보이지 않는다고 제목 옆에 적는다. 플래그를 읽는 중이거나 읽지 못했으면 켜졌는지 모르므로
-   * 적지 않고, 목록에 없는 key 는 꺼짐으로 본다.
+   * 비용 효율과 유입 경로별 표는 플래그와 상관없이 어드민에 있다. 운영자는 숨긴 상태에서도 값을 보고 다시 켤지 정해야 한다(PRD
+   * D2). 플래그가 꺼져 있으면 접힌 드롭다운과 `비즈니스에는 비노출` 표시, 켜져 있으면 펼쳐서 보인다(비즈니스 리포트도 같이 보이므로
+   * 표시가 없다). 플래그를 읽는 중이거나 읽지 못했으면 켜졌는지 모르므로 접어 두고 표시도 하지 않는다. 목록에 없는 key 는
+   * 꺼짐으로 본다.
    */
   const { data: featureFlags } = useFeatureFlags();
-  const costHiddenFromBusiness =
-    featureFlags !== undefined &&
-    featureFlags.find((flag) => flag.key === 'ad_report_cost_efficiency')?.enabled !== true;
-  // 공고 전체 조회 중 광고에서 나온 비중. 대상 공고가 여럿이면 합친다.
-  const totalViews = report.targets.reduce((acc, target) => acc + target.total.views, 0);
+  const flagOn = (key: string) => featureFlags?.find((flag) => flag.key === key)?.enabled === true;
+  const costOpen = flagOn(COST_FLAG);
+  const sourceOpen = flagOn(SOURCE_FLAG);
+  const costHiddenFromBusiness = featureFlags !== undefined && !costOpen;
+  const sourceHiddenFromBusiness = featureFlags !== undefined && !sourceOpen;
   const detail = showsDetail(report);
-  const ownLabel = banner ? '배너' : '광고 카드';
   // 배너는 상세 페이지가 아니라 스크롤·체류를 보이지 않는다(광고할 공고 표 포함, API 계약 5절).
   const scrolls = !banner;
-  const notCollected = report.from < report.collectedSince;
-  const dayBeforeCollection = addDays(report.collectedSince, -1);
-  const lastUncollected = dayBeforeCollection < report.to ? dayBeforeCollection : report.to;
 
   const clickLabel = clickLabelOf(report);
   // 집계 전 날짜는 숫자 대신 `집계 전`, 아니면 값을 그린다.
@@ -305,18 +342,36 @@ function ReportBody({
     },
     {
       key: 'adClicks',
-      header: clickLabel,
+      header: banner ? '클릭' : '광고 클릭',
       align: 'right',
       render: (row) => dailyCell(row, () => formatCount(row.adClicks)),
     },
-    {
-      key: 'adClickRate',
-      header: rateLabelOf(clickLabel),
-      align: 'right',
-      render: (row) => dailyCell(row, () => formatRate(ratioOf(row.adClicks, row.impressions))),
-    },
+    // 배너는 조회가 아니라 클릭이라 클릭률을 보이고, 광고 카드는 조회와 조회율(조회 ÷ 노출)을 보인다.
+    ...(banner
+      ? ([
+          {
+            key: 'adClickRate',
+            header: '클릭률',
+            align: 'right',
+            render: (row) =>
+              dailyCell(row, () => formatRate(ratioOf(row.adClicks, row.impressions))),
+          },
+        ] satisfies DataTableColumn<Daily>[])
+      : []),
     ...(detail
       ? ([
+          {
+            key: 'views',
+            header: '조회',
+            align: 'right',
+            render: (row) => dailyCell(row, () => formatCount(row.views)),
+          },
+          {
+            key: 'viewRate',
+            header: '조회율',
+            align: 'right',
+            render: (row) => dailyCell(row, () => formatRate(ratioOf(row.views, row.impressions))),
+          },
           {
             key: 'ctaClicks',
             header: '지원하기 클릭',
@@ -327,7 +382,7 @@ function ReportBody({
             key: 'applyRate',
             header: '지원 전환율',
             align: 'right',
-            render: (row) => dailyCell(row, () => formatRate(ratioOf(row.ctaClicks, row.adClicks))),
+            render: (row) => dailyCell(row, () => formatRate(ratioOf(row.ctaClicks, row.views))),
           },
         ] satisfies DataTableColumn<Daily>[])
       : []),
@@ -355,148 +410,34 @@ function ReportBody({
     },
   ];
 
-  const targetColumns: DataTableColumn<Target>[] = [
-    {
-      key: 'title',
-      header: '대상',
-      render: (row) => `${row.targetType === 'BOOTCAMP' ? '[부트캠프] ' : ''}${row.title}`,
-    },
-    {
-      key: 'views',
-      header: '조회',
-      align: 'right',
-      render: (row) => formatCount(row.total.views),
-    },
-    {
-      key: 'uniqueVisitors',
-      header: '조회한 사람',
-      align: 'right',
-      render: (row) => formatCount(row.total.uniqueVisitors),
-    },
-    {
-      key: 'memberViews',
-      header: '회원 조회',
-      align: 'right',
-      render: (row) => formatCount(row.total.memberViews),
-    },
+  const sourceColumns: DataTableColumn<SourceRow>[] = [
+    { key: 'label', header: '유입 경로', render: (row) => row.label },
+    { key: 'views', header: '조회', align: 'right', render: (row) => formatCount(row.views) },
     {
       key: 'ctaClicks',
       header: '지원하기 클릭',
       align: 'right',
-      render: (row) => formatCount(row.total.ctaClicks),
+      render: (row) => formatCount(row.ctaClicks),
     },
-    { key: 'saves', header: '저장', align: 'right', render: (row) => formatCount(row.total.saves) },
     {
-      key: 'shares',
-      header: '공유',
+      key: 'applyRate',
+      header: '지원 전환율',
       align: 'right',
-      render: (row) => formatCount(row.total.shares),
+      render: (row) => formatRate(row.applyRate),
     },
-    ...(scrolls
-      ? ([
-          {
-            key: 'scroll',
-            header: '평균 스크롤 깊이',
-            align: 'right',
-            render: (row) => formatPercent(row.total.avgScrollPercent),
-          },
-          {
-            key: 'duration',
-            header: '평균 체류',
-            align: 'right',
-            render: (row) => formatSeconds(row.total.avgDurationSeconds),
-          },
-        ] satisfies DataTableColumn<Target>[])
-      : []),
   ];
-
-  const sources = report.targets[0]?.bySource.map((item) => item.source) ?? [];
-  const sourceColumns: DataTableColumn<Target>[] = [
-    { key: 'title', header: '대상', render: (row) => row.title },
-    ...sources.map((source) => ({
-      key: source,
-      header: SOURCE_LABELS[source] ?? source,
-      align: 'right' as const,
-      render: (row: Target) => {
-        const item = row.bySource.find((candidate) => candidate.source === source);
-        return item ? `${formatCount(item.views)} / ${formatCount(item.ctaClicks)}` : '-';
-      },
-    })),
-  ];
+  const sourceRows = sourceRowsOf(report, SOURCE_LABELS);
 
   return (
-    <>
-      <p className="text-sm text-gray-500" data-pdf-block>
-        {report.product.name}({enumLabel('AdvertisementProductCategory', report.product.category)})
-        · 게시 기간 {formatDateRange(report.product.startDate, report.product.endDate)} · 보는 기간{' '}
-        {formatDateRange(report.from, report.to)}
-        {notCollected
-          ? ` · ${formatDateRange(report.from, lastUncollected)} 은 집계 전이라 숫자가 없습니다.`
-          : ''}
-      </p>
+    <div className="flex flex-col gap-12">
+      <ReportHeaderCard companyName={companyName} report={report} />
 
-      <Section title="한눈에 보기 — 광고가 지원까지 이어진 흐름">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Tile label="노출" value={formatCount(summary.impressions)} />
-          <Tile
-            label={clickLabel}
-            value={formatCount(summary.adClicks)}
-            hint={`${rateLabelOf(clickLabel)} ${formatRate(summary.adClickRate)}`}
-          />
-          {detail ? (
-            <Tile
-              label="지원하기 클릭"
-              value={formatCount(summary.ctaClicks)}
-              hint={`지원 전환율 ${formatRate(ratioOf(summary.ctaClicks, summary.adClicks))}`}
-            />
-          ) : null}
-        </div>
-        {!banner && totalViews > 0 ? (
-          <p className="text-sm text-gray-600">
-            이 공고의 조회 {formatCount(totalViews)}회 중 {formatCount(summary.views)}회(
-            {Math.round(Math.min(1, summary.views / totalViews) * 100)}%)가 광고 카드에서 나왔어요.
-          </p>
-        ) : null}
-      </Section>
-
-      <Section title={`01 · 광고 구좌 성과 — 이 상품의 ${ownLabel}로 들어온 것만`}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          <Tile label="노출" value={formatCount(summary.impressions)} />
-          <Tile
-            label="도달"
-            value={audience.reach == null ? '-' : `${formatCount(audience.reach)}명`}
-            hint={`기간 동안 ${ownLabel}를 본 사람 수 (중복 제외)`}
-          />
-          <Tile
-            label="평균 빈도"
-            value={audience.avgFrequency == null ? '-' : `${audience.avgFrequency.toFixed(1)}회`}
-            hint="한 사람이 평균 몇 번 봤는지"
-          />
-          <Tile label={clickLabel} value={formatCount(summary.adClicks)} />
-          <Tile
-            label={`${clickLabel}한 사람`}
-            value={
-              audience.adClickVisitors == null ? '-' : `${formatCount(audience.adClickVisitors)}명`
-            }
-            hint="중복 제외"
-          />
-          <Tile label={rateLabelOf(clickLabel)} value={formatRate(summary.adClickRate)} />
-          {detail ? (
-            <>
-              <Tile label="지원하기 클릭" value={formatCount(summary.ctaClicks)} />
-              <Tile
-                label="지원 전환율"
-                value={formatRate(ratioOf(summary.ctaClicks, summary.adClicks))}
-                hint="지원하기 클릭 ÷ 조회"
-              />
-            </>
-          ) : null}
-        </div>
-        {detail ? null : (
-          <p className="text-xs text-gray-500">
-            배너 링크가 공고 상세가 아니어서 지원하기 클릭은 세지 않아요.
-          </p>
-        )}
+      <Section
+        title="01 · 성과 — 공고 전체와 광고 구좌"
+        pill="KPI 지원 전환율"
+        note="공고 전체는 모든 경로를 합친 숫자, 광고 구좌는 이 상품의 광고 카드로 들어온 것만이에요. 같은 지표를 같은 식으로 셌어요."
+      >
+        <ReportComparison report={report} />
         {/* 소재가 하나면 요약과 같은 숫자라 표를 두지 않는다(API 계약 5절). */}
         {report.exposures.length >= 2 ? (
           <>
@@ -514,71 +455,24 @@ function ReportBody({
         ) : null}
       </Section>
 
-      <Section title="02 · 공고 전체 성과 — 유입 경로 무관, 모든 경로를 합친 숫자">
-        <DataTable
-          columns={targetColumns}
-          rows={report.targets}
-          rowKey={(row) => `${row.targetType}:${row.targetId}`}
-          emptyMessage="연결한 광고할 공고가 없습니다. 위 계약 정보의 광고할 공고에서 연결하세요."
-        />
-        {report.targets.length > 0 ? (
-          <>
-            <p className="flex flex-wrap items-center gap-2 pt-2 text-xs text-gray-500">
-              유입 경로별 조회 / 지원하기 클릭
-              {/* 운영자용 표시라 PDF 저장에는 넣지 않는다. */}
-              <span
-                data-pdf-hide
-                className="rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-medium text-orange-600"
-              >
-                비즈니스 리포트에는 숨김
-              </span>
-            </p>
-            <DataTable
-              columns={sourceColumns}
-              rows={report.targets}
-              rowKey={(row) => `${row.targetType}:${row.targetId}`}
-            />
-          </>
-        ) : null}
-      </Section>
-
       {scrolls && summary.scrollFunnel ? (
-        <Section title="03 · 공고 몰입도 — 광고 카드로 공고를 연 사람 기준">
+        <Section title="02 · 공고 몰입도 — 공고를 연 사람 기준">
+          <ScopeLine>광고 카드로 공고를 연 사람</ScopeLine>
           <ScrollFunnel report={report} steps={summary.scrollFunnel} />
         </Section>
       ) : null}
 
-      <Section title="04 · 타깃 적합도 — 로그인한 회원만 집계">
+      <Section title="03 · 타깃 적합도 — 로그인한 회원만 집계">
+        <ScopeLine>{banner ? '배너를 누른 회원' : '광고 카드로 공고를 연 회원'}</ScopeLine>
         <JobFieldBreakdown report={report} detail={detail} />
         <AudienceFit report={report} />
       </Section>
 
-      {cost ? (
-        <Section
-          title="05 · 비용 효율 — 광고비는 상품 정가, 무료 혜택도 정가로 환산"
-          badge={costHiddenFromBusiness ? '비즈니스 리포트에는 숨김' : undefined}
-        >
-          <p className="text-xs text-gray-500">
-            {cost.prorated
-              ? `정가 ${formatCount(report.product.price)}원 중 게시 ${cost.prorated[1]}일 가운데 ${cost.prorated[0]}일치 ${formatCount(Math.round(cost.cost))}원 기준입니다.`
-              : `광고비 ${formatCount(Math.round(cost.cost))}원 기준입니다.`}
-          </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {cost.items.map((item) => (
-              <Tile key={item.label} label={item.label} value={item.value} hint={item.hint} />
-            ))}
-          </div>
-        </Section>
-      ) : (
-        <p className="text-sm text-gray-500" data-pdf-block>
-          05 · 비용 효율:{' '}
-          {report.product.price === 0
-            ? '정가가 0원(무료)인 상품이라 비즈니스 리포트에도 보이지 않습니다.'
-            : '정가가 없는 견적 문의 상품이라 비즈니스 리포트에도 보이지 않습니다.'}
-        </p>
-      )}
-
-      <Section title="06 · 날짜별 추이">
+      <Section title="04 · 날짜별 추이">
+        <ScopeLine>
+          {banner ? '배너' : '광고 카드'} 기준 · 왼쪽 눈금은 노출, 오른쪽 눈금은{' '}
+          {detail ? (banner ? '클릭과 지원하기 클릭' : '조회와 지원하기 클릭') : '클릭'}
+        </ScopeLine>
         {chartOption ? <EChart option={chartOption} height={280} /> : null}
         <DataTable
           columns={dailyColumns}
@@ -588,7 +482,7 @@ function ReportBody({
         />
       </Section>
 
-      <Section title="07 · 인사이트와 다음 제안 — 비즈니스 리포트에 보내는 글">
+      <Section title="05 · 인사이트와 다음 제안 — 비즈니스 리포트에 보내는 글">
         <ReportInsightsEditor
           key={JSON.stringify(report.insights ?? [])}
           contractId={contractId}
@@ -596,23 +490,76 @@ function ReportBody({
         />
       </Section>
 
-      <Section title="지표는 이렇게 셌어요">
-        <dl className="grid gap-x-6 gap-y-1.5 text-xs text-gray-600 sm:grid-cols-2">
+      {cost ? (
+        <ReportDropdown
+          title="06 · 비용 효율"
+          adminOnly={costHiddenFromBusiness ? ADMIN_ONLY_FLAG_OFF : undefined}
+          open={costOpen}
+        >
+          <p className="text-pretty text-[13px] leading-relaxed text-gray-500">
+            {cost.prorated
+              ? `광고비는 상품 정가 ${formatCount(report.product.price)}원 중 게시 ${cost.prorated[1]}일 가운데 ${cost.prorated[0]}일치 ${formatCount(Math.round(cost.cost))}원이고, 무료 혜택도 정가로 환산해요.`
+              : `광고비는 상품 정가 ${formatCount(Math.round(cost.cost))}원이고, 무료 혜택도 정가로 환산해요.`}{' '}
+            광고 구좌 숫자 기준이에요.
+            {costHiddenFromBusiness
+              ? ' 기능 플래그를 켜면 이 접힘이 풀리고 같은 내용이 비즈니스 리포트에도 보여요.'
+              : ''}
+          </p>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
+            {cost.items.map((item) => (
+              <Tile key={item.label} label={item.label} value={item.value} hint={item.hint} />
+            ))}
+          </div>
+        </ReportDropdown>
+      ) : (
+        <p className="text-sm text-gray-500" data-pdf-block>
+          06 · 비용 효율:{' '}
+          {report.product.price === 0
+            ? '정가가 0원(무료)인 상품이라 비즈니스 리포트에도 보이지 않습니다.'
+            : '정가가 없는 견적 문의 상품이라 비즈니스 리포트에도 보이지 않습니다.'}
+        </p>
+      )}
+
+      <ReportDropdown
+        title="유입 경로별 조회와 지원하기 클릭"
+        adminOnly={sourceHiddenFromBusiness ? ADMIN_ONLY_FLAG_OFF : undefined}
+        open={sourceOpen}
+      >
+        <p className="text-pretty text-[13px] leading-relaxed text-gray-500">
+          {sourceHiddenFromBusiness
+            ? '기능 플래그를 켜기 전에는 비즈니스 리포트에 나가지 않아요. '
+            : ''}
+          경로별 합계가 01 성과의 공고 전체 숫자와 같아요.
+        </p>
+        {sourceRows.length > 0 ? (
+          <DataTable
+            columns={sourceColumns}
+            rows={sourceRows}
+            rowKey={(row) => row.key}
+            rowClassName={(row) => (row.total ? 'bg-gray-50 font-bold' : undefined)}
+          />
+        ) : (
+          <p className="text-sm text-gray-500">연결한 광고할 공고가 없습니다.</p>
+        )}
+      </ReportDropdown>
+
+      <ReportDropdown title="지표는 이렇게 셌어요">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-x-8 gap-y-3.5 text-sm leading-relaxed">
           {definitionsFor(banner).map(([term, description]) => (
-            <div key={term} className="flex gap-2">
-              <dt className="w-24 shrink-0 font-medium text-gray-900">{term}</dt>
-              <dd>{description}</dd>
+            <div key={term}>
+              <dt className="font-bold text-gray-900">{term}</dt>
+              <dd className="mt-0.5 text-gray-500">{description}</dd>
             </div>
           ))}
         </dl>
-      </Section>
+      </ReportDropdown>
 
       <ReportSettingsCard
         key={report.product.contractProductId}
         contractId={contractId}
         report={report}
       />
-    </>
+    </div>
   );
 }
 
@@ -729,12 +676,17 @@ function JobFieldBreakdown({ report, detail }: { report: ContractProductReport; 
           },
         ] satisfies DataTableColumn<JobFieldRow>[])
       : []),
-    {
-      key: 'adClickMembers',
-      header: '광고 클릭 회원',
-      align: 'right',
-      render: (row) => formatCount(row.adClickMembers),
-    },
+    // 상세 숫자가 있으면 광고 클릭 회원 열은 뺀다(PRD 5.1). 상세 숫자가 없는 배너는 이 열이 유일한 숫자라 남긴다.
+    ...(detail
+      ? []
+      : ([
+          {
+            key: 'adClickMembers',
+            header: '광고 클릭 회원',
+            align: 'right',
+            render: (row) => formatCount(row.adClickMembers),
+          },
+        ] satisfies DataTableColumn<JobFieldRow>[])),
   ];
   return (
     <>
@@ -761,10 +713,15 @@ const DEFINITIONS: Definition[] = [
     'all',
   ],
   ['평균 빈도', '노출 ÷ 도달. 한 사람이 같은 광고를 평균 몇 번 봤는지', 'all'],
-  ['조회', '공고를 연 횟수. 광고 구좌는 카드를 누른 횟수로 센다. 배너는 클릭이라 부른다', 'all'],
+  [
+    '광고 클릭',
+    '광고 카드(배너는 배너)를 누른 횟수. 광고 구좌에만 있는 지표라 공고 전체는 대시다',
+    'all',
+  ],
+  ['조회', '공고를 연 횟수. 광고 구좌는 광고 카드를 눌러 연 것만 센다', 'all'],
   ['조회한 사람', '공고를 연 서로 다른 사람 수. 광고 구좌는 광고를 눌러 연 사람', 'all'],
-  ['조회율', '조회 ÷ 노출', 'all'],
-  ['지원 전환율', '지원하기 클릭 ÷ 조회', 'detail'],
+  ['조회율', '조회 ÷ 노출. 공고 전체와 광고 구좌가 같은 식', 'all'],
+  ['지원 전환율 (KPI)', '지원하기 클릭 ÷ 조회. 공고 전체와 광고 구좌가 같은 식', 'detail'],
   [
     '지원하기 클릭',
     '공고의 지원하기·신청하기 버튼을 누른 횟수. 이후 외부 지원 페이지의 실제 제출 여부는 알 수 없다',
@@ -791,20 +748,20 @@ const DEFINITIONS: Definition[] = [
     '공고를 연 로그인 회원의 프로필 학년. 1~4학년·5학년 이상은 재학, 졸업생은 졸업으로 묶는다. 졸업 예정은 따로 받지 않는다',
     'all',
   ],
-  [
-    '저장·공유',
-    '공고 전체의 저장(기간 안에 저장했고 지금도 저장 중인 사람 수)과 공유(링크 복사·공유 창·SNS) 횟수',
-    'all',
-  ],
   ['비용 효율', '광고비(상품 정가)를 노출, 조회, 지원하기 클릭 수로 나눈 값', 'all'],
   [
-    '광고 구좌 성과',
+    '광고 구좌',
     '이 상품의 노출(배너·광고 카드)로 들어온 것만 센다. 겹치는 상품끼리 중복으로 세지 않는다',
     'all',
   ],
   [
-    '공고 전체 성과',
-    '연결한 공고의 모든 유입(일반 목록·검색·외부 포함). 어느 상품 몫에도 넣지 않은 숫자도 있다',
+    '공고 전체',
+    '연결한 공고의 모든 유입(일반 목록·검색·외부 링크·광고 카드 포함)을 합친다. 노출은 광고 노출과 일반 자리 노출의 합이고, 대상 공고가 없는 배너 노출은 넣지 않는다. 대상 공고가 여럿이면 서로 다른 사람 수는 합치지 않는다',
+    'all',
+  ],
+  [
+    '공고 게시 기간',
+    '공고가 오공고에 올라 있는 기간. 채용공고는 사용자에게 보인 날부터 마감한 날(상시 채용은 진행 중), 부트캠프는 공개 기간. 광고 게시 기간과 다를 수 있다',
     'all',
   ],
 ];

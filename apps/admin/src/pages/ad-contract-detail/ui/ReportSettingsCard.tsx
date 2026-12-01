@@ -6,6 +6,12 @@ import { useSaveReportSettings } from '@/entities/advertisement-contract/api/use
 import { useFeatureFlags } from '@/entities/feature-flag/api/useFeatureFlags';
 import { advertisementErrorMessage } from '@/shared/api/advertisementErrors';
 
+/** 현재 상태를 글로만 보이는 전역 기능 플래그. 켜고 끄는 곳은 기능 플래그 화면이다. */
+const FLAG_LABELS = [
+  ['ad_report_cost_efficiency', '비용 효율 섹션'],
+  ['ad_report_source_breakdown', '유입 경로별 표'],
+] as const;
+
 /**
  * 이 상품의 비즈니스 리포트, CSV, PDF 버튼 노출을 정한다. 어드민의 리포트와 CSV, PDF 는 이 설정과 무관하게 열린다.
  * 비즈니스 리포트를 끄면 CSV, PDF 스위치가 꺼진 모양이 되고 눌리지 않는다. 다시 켜면 켜짐으로 돌아오고 눌린다(끄기 전의
@@ -24,7 +30,10 @@ export function ReportSettingsCard({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const { data: featureFlags } = useFeatureFlags();
-  const costFlag = featureFlags?.find((flag) => flag.key === 'ad_report_cost_efficiency');
+  const flagStates = FLAG_LABELS.flatMap(([key, label]) => {
+    const flag = featureFlags?.find((item) => item.key === key);
+    return flag ? [{ key, label, enabled: flag.enabled }] : [];
+  });
 
   const reportOff = !draft.businessReportVisible;
   const changed =
@@ -92,12 +101,12 @@ export function ReportSettingsCard({
         />
       </div>
       <p className="text-xs text-gray-500">비즈니스 리포트를 끄면 CSV, PDF도 함께 꺼져요</p>
-      {costFlag ? (
-        <p className="text-xs text-gray-500">
-          비용 효율 섹션: 전체 설정에서 {costFlag.enabled ? '켜져' : '꺼져'} 있어요. 이 화면에서는
-          바꿀 수 없어요.
+      {flagStates.map((flag) => (
+        <p key={flag.key} className="text-xs text-gray-500">
+          {flag.label}: 전체 설정에서 {flag.enabled ? '켜져' : '꺼져'} 있어요. 이 화면에서는 바꿀 수
+          없어요.
         </p>
-      ) : null}
+      ))}
       {message ? <Callout tone={message.tone}>{message.text}</Callout> : null}
       <div className="flex justify-end">
         <Button size="sm" disabled={saving || !changed} onClick={() => void run()}>
