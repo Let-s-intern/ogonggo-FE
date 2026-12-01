@@ -2,14 +2,17 @@ import { enumLabel } from '../../enums';
 import type { MyContractProductFixture } from './my-advertisement-contracts';
 
 /**
- * 상품별 리포트 목(`광고-리포트-API-계약-2026-11-19.md` 3절). 응답 모양은 그 계약을 그대로 따른다. 코드젠 전이라 타입도
- * 여기서 적는다 — Push 3 배포 뒤 `api-codegen` 이 만든 타입으로 바꾼다(task 7.1).
+ * 상품별 리포트 목(`광고-리포트-API-계약-2026-11-19.md` 3절). 응답 모양은 그 계약을 그대로 따른다. 타입은 여기서 따로
+ * 적는다(생성 타입 `MyAdvertisementReportResponse` 와 같은 칸이다).
  *
  * 숫자는 날짜·소재 id 로 정해지는 가짜 난수라 새로 고쳐도 같다. 들어 있는 경우:
  * - 수집 시작일(`COLLECTED_SINCE`) 이전 날짜는 0 이고 화면이 "집계 전" 으로 적는다. 홈 상단 배너(상품 11)는 앞 사흘이,
  *   끝난 부트캠프 배너(상품 21)는 기간 전체가 그렇다
  * - 데이터 없는 날(`zeroDays`)은 모든 칸이 0 이다
  * - 진행 중인 상품은 오늘까지만 준다
+ * - 공고 전체 노출·도달·평균 빈도(BE LC-3694)는 세 가지다. 광고 공고 상품은 값이 있고, 배너 상품은 배너 노출이 대상 공고에
+ *   안 붙어 공고 전체 노출이 광고 구좌 노출보다 작으며, 공고 카드 노출을 모으기 전 기간(상품 21)은 셋 다 null 이다
+ * - 공고 게시 기간(`publicationStartAt`, `publicationEndAt`)은 끝이 null 인 경우(상품 11, 상시 채용)가 있다
  */
 
 export interface MockReportMetrics {
@@ -89,7 +92,17 @@ export interface MockReport {
     targetType: 'JOB' | 'BOOTCAMP';
     targetId: number;
     title: string;
+    /** 공고 게시 첫날. 값이 없거나 공고 행이 없으면 null. */
+    publicationStartAt: string | null;
+    /** 공고 게시 마지막 날. 상시 채용처럼 끝이 없으면 null. */
+    publicationEndAt: string | null;
     total: Omit<MockReportMetrics, 'impressions' | 'uniqueImpressions' | 'adClicks'> & {
+      /** 공고 전체 노출. 공고 카드 노출을 모으기 전 날짜가 기간에 걸리면 null. */
+      impressions: number | null;
+      /** 공고 전체 도달. 노출이 null 이거나 원본 보관 기간 밖이면 null. */
+      reach: number | null;
+      /** 노출 ÷ 도달. 노출이나 도달이 null 이면 null. */
+      avgFrequency: number | null;
       saves: number;
       shares: number;
     };
@@ -202,6 +215,10 @@ interface ReportPlan {
   dailyImpressions: number;
   zeroDays: string[];
   target: { targetType: 'JOB' | 'BOOTCAMP'; targetId: number; title: string };
+  /** 대상 공고의 게시 기간. 끝이 null 이면 상시 채용처럼 끝이 없다. */
+  publication: { start: string | null; end: string | null };
+  /** true 면 공고 카드 노출을 모으기 전 기간이라 공고 전체 노출·도달·평균 빈도가 null 이다. */
+  totalExposureUncollected?: boolean;
   /** 광고 공고 상품의 대상 공고 회사명. 광고 공고 소재 이름(`<제목> · <회사명>`, 계약 5절)에 쓴다. 배너는 null. */
   targetCompanyName: string | null;
 }
@@ -217,6 +234,7 @@ const PLANS: Record<number, ReportPlan> = {
     dailyImpressions: 1400,
     zeroDays: ['2026-11-09'],
     target: { targetType: 'JOB', targetId: 15818, title: '2027 상반기 신입 백엔드 개발자' },
+    publication: { start: '2026-10-20', end: null },
     targetCompanyName: null,
   },
   12: {
@@ -226,6 +244,7 @@ const PLANS: Record<number, ReportPlan> = {
     dailyImpressions: 2600,
     zeroDays: ['2026-11-12'],
     target: { targetType: 'JOB', targetId: 15818, title: '2027 상반기 신입 백엔드 개발자' },
+    publication: { start: '2026-10-28', end: '2026-12-31' },
     targetCompanyName: '오공고 테스트 기업',
   },
   21: {
@@ -235,6 +254,8 @@ const PLANS: Record<number, ReportPlan> = {
     dailyImpressions: 900,
     zeroDays: [],
     target: { targetType: 'BOOTCAMP', targetId: 501, title: '프론트엔드 부트캠프 12기' },
+    publication: { start: '2026-09-29', end: '2026-10-26' },
+    totalExposureUncollected: true,
     targetCompanyName: null,
   },
 };
@@ -348,6 +369,32 @@ const dayTotal = (rows: MockReportMetrics[]): MockReportMetrics => {
   };
 };
 
+/**
+ * 공고 전체 노출·도달·평균 빈도. 광고 공고 상품은 광고 노출에 일반 자리 노출을 더해 광고 구좌보다 크다. 배너 상품은
+ * 배너 노출이 대상 공고에 붙지 않아 일반 자리 노출만 있어 광고 구좌 노출보다 작을 수 있다. 공고 카드 노출을 모으기 전
+ * 기간은 셋 다 null 이다.
+ */
+function totalExposureOf(
+  product: MyContractProductFixture,
+  plan: ReportPlan,
+  slotImpressions: number,
+  otherViews: number,
+): { impressions: number | null; reach: number | null; avgFrequency: number | null } {
+  if (plan.totalExposureUncollected) return { impressions: null, reach: null, avgFrequency: null };
+  // 일반 자리 노출은 일반 경로 조회를 6% 쯤의 조회율로 거꾸로 센다.
+  const general = Math.round(otherViews / 0.06);
+  const impressions = isBanner(product) ? general : slotImpressions + general;
+  // 광고 구좌의 도달(노출의 55%)은 공고 전체 도달 안에 들어간다.
+  const reach = isBanner(product)
+    ? Math.round(general / 1.5)
+    : Math.round(slotImpressions * 0.55 + general / 1.6);
+  return {
+    impressions,
+    reach: reach > 0 ? reach : null,
+    avgFrequency: reach > 0 ? Math.round((impressions / reach) * 10) / 10 : null,
+  };
+}
+
 /** 리포트를 열 수 있는 상품이면 기간(자르기 전)과 계획을 준다. */
 export function reportPlanOf(product: MyContractProductFixture) {
   const plan = PLANS[product.contractProductId];
@@ -441,6 +488,12 @@ export function buildReport(
   ];
   const targetViews = bySource.reduce((acc, row) => acc + row.views, 0);
   const targetUnique = Math.round(targetViews * 0.8);
+  const targetExposure = totalExposureOf(
+    product,
+    plan,
+    total.impressions,
+    targetViews - total.views,
+  );
   // 기간 안의 서로 다른 방문자는 날마다 더한 것보다 적다.
   const uniqueVisitors = Math.round(total.uniqueVisitors * 0.85);
   // 깊이마다 남는 몫. 상품마다 조금씩 다르게 한다.
@@ -500,7 +553,10 @@ export function buildReport(
     targets: [
       {
         ...plan.target,
+        publicationStartAt: plan.publication.start,
+        publicationEndAt: plan.publication.end,
         total: {
+          ...targetExposure,
           saves: Math.round(targetViews * 0.09),
           shares: Math.round(targetViews * 0.03),
           views: targetViews,

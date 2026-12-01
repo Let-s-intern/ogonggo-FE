@@ -946,6 +946,7 @@ export const ENUM_CATALOG = {
     { name: 'IMPRESSION', desc: '광고 노출', parent: null },
     { name: 'AD_CLICK', desc: '광고 클릭', parent: null },
     { name: 'SHARE', desc: '공유', parent: null },
+    { name: 'CARD_IMPRESSION', desc: '공고 카드 노출', parent: null },
   ],
   ContentEventTargetType: [
     { name: 'JOB', desc: '채용공고', parent: null },

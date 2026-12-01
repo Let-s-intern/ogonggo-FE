@@ -22,6 +22,16 @@ export interface AdminAdvertisementReportTargetResponse {
   targetId: number;
   /** 조회 시점의 공고·부트캠프 제목 */
   title: string;
+  /**
+     * 공고가 오공고에 게시된 첫날. 채용공고는 사용자에게 보인 날(기업회원 공고는 처음 승인한 날), 부트캠프는 공개 시작일. 값이 없거나 공고 행이 없으면 null
+     * @nullable
+     */
+  publicationStartAt?: string | null;
+  /**
+     * 공고 게시 마지막 날. 채용공고는 직접 마감한 날과 모집 종료일 중 이른 날(상시 채용은 null), 부트캠프는 공개 종료일. 값이 없으면 null
+     * @nullable
+     */
+  publicationEndAt?: string | null;
   total: AdminAdvertisementReportTargetTotalResponse;
   /** 유입 경로별 조회·CTA 클릭. 경로 enum 순서로 모두 있고 없으면 0 */
   bySource: AdminAdvertisementReportSourceResponse[];

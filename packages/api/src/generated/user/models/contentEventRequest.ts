@@ -18,10 +18,11 @@ export interface ContentEventRequest {
      * | `IMPRESSION` | 4 | 광고 노출 |
      * | `AD_CLICK` | 5 | 광고 클릭 |
      * | `SHARE` | 6 | 공유 |
+     * | `CARD_IMPRESSION` | 7 | 공고 카드 노출 |
      */
   type: ContentEventRequestType;
   /**
-     * VIEW·CTA_CLICK·SCROLL·SHARE는 필수. 대상 없는 배너의 IMPRESSION·AD_CLICK은 null
+     * VIEW·CTA_CLICK·SCROLL·SHARE·CARD_IMPRESSION은 필수(CARD_IMPRESSION은 JOB·BOOTCAMP만). 대상 없는 배너의 IMPRESSION·AD_CLICK은 null
      *
      * | 값 | code | 설명 |
      * | --- | --- | --- |
@@ -32,7 +33,7 @@ export interface ContentEventRequest {
      */
   targetType?: ContentEventRequestTargetType;
   targetId?: number;
-  /** 광고 노출 식별자. IMPRESSION·AD_CLICK은 필수이고, 상세 이벤트는 광고로 들어왔을 때만 보낸다 */
+  /** 광고 노출 식별자. IMPRESSION·AD_CLICK은 필수이고, 상세 이벤트는 광고로 들어왔을 때만 보낸다. CARD_IMPRESSION에는 보내지 않는다 */
   exposureId?: number;
   /**
      * | 값 | code | 설명 |
