@@ -14,7 +14,8 @@ export type ContentEventType =
   | 'SCROLL'
   | 'IMPRESSION'
   | 'AD_CLICK'
-  | 'SHARE';
+  | 'SHARE'
+  | 'CARD_IMPRESSION';
 
 export type ContentTargetType = 'JOB' | 'BOOTCAMP' | 'CONCERN' | 'RECRUITMENT_POST';
 
@@ -37,16 +38,46 @@ export type ContentEventSource =
 
 export interface ContentEvent {
   type: ContentEventType;
-  /** 배너의 `IMPRESSION`·`AD_CLICK` 만 비울 수 있다. */
+  /** 배너의 `IMPRESSION`·`AD_CLICK` 만 비울 수 있다. `CARD_IMPRESSION` 은 `JOB`·`BOOTCAMP` 만 싣는다. */
   targetType: ContentTargetType | null;
   targetId: number | null;
-  /** 광고 노출 id. 광고 이벤트는 필수이고, 상세 이벤트는 광고를 눌러 들어왔을 때만 채운다. */
+  /** 광고 노출 id. 광고 이벤트는 필수이고, 상세 이벤트는 광고를 눌러 들어왔을 때만 채운다. `CARD_IMPRESSION` 은 비워야 한다. */
   exposureId: number | null;
   source: ContentEventSource;
   /** `SCROLL` 만. 0~100 정수. */
   scrollPercent?: number;
   /** `SCROLL` 만. 화면이 보인 시간. */
   durationMs?: number;
+}
+
+/** 일반 카드 노출(`CARD_IMPRESSION`)의 유입 경로. 목록은 `LIST`, 검색 결과는 `SEARCH`, 그 밖의 자리(홈 인기 공고, 캘린더, 비슷한 공고)는 `OTHER` 다. */
+export type CardImpressionSource = Extract<ContentEventSource, 'LIST' | 'SEARCH' | 'OTHER'>;
+
+export interface CardImpressionInput {
+  targetType: ContentTargetType;
+  targetId: number;
+  /** 카드가 놓인 자리. 없으면 노출을 세지 않는 자리다(마이페이지 목록, 지원 현황, 스토리). */
+  source: CardImpressionSource | undefined;
+  /** 광고 카드인지. 광고 카드는 `IMPRESSION` 만 보내므로(광고 공고 칸 쪽) 여기서는 보내지 않는다. */
+  isAd: boolean;
+}
+
+/**
+ * 일반 카드의 노출 이벤트(`CARD_IMPRESSION`). 서버가 저장하는 경우만 만든다 — 대상이 채용공고나 부트캠프이고, 광고 노출 id 가
+ * 없어야 한다(`ContentEventType.accepts`). 알 수 없는 이벤트가 섞이면 서버가 요청 전체를 400 으로 거부하므로, 못 만들 때는
+ * 이벤트를 보내지 않는 쪽으로 닫는다. 광고 카드(`isAd`)와 자리가 정해지지 않은 카드(`source` 없음)는 `null` 이다.
+ * 카드 컴포넌트가 이 한 곳에서 광고 여부를 가른다.
+ */
+export function cardImpressionEvent({
+  targetType,
+  targetId,
+  source,
+  isAd,
+}: CardImpressionInput): ContentEvent | null {
+  if (isAd || !source || (targetType !== 'JOB' && targetType !== 'BOOTCAMP')) {
+    return null;
+  }
+  return { type: 'CARD_IMPRESSION', targetType, targetId, exposureId: null, source };
 }
 
 export interface ContentEventsRequest {

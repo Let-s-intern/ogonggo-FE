@@ -63,6 +63,7 @@ export async function SimilarJobs({ excludeJobId, jobRole }: SimilarJobsProps) {
               jobId={job.id}
               jobInfo={toJobInfo(job)}
               tracking={{ listSource: 'similar', listPosition: index + 1, pageNumber: 1 }}
+              impressionSource="OTHER"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs text-gray-500">{job.companyName}</p>

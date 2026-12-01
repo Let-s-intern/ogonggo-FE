@@ -149,6 +149,7 @@ function TabList({ tab, items, selected }: { tab: TabKey; items: PickCard[]; sel
               variant="featured"
               job={job}
               ad={ad}
+              impressionSource="OTHER"
               // 광고 공고는 노출의 추천 문구, 운영자 PICK 은 공고의 추천 문구다. 둘 다 같은 상자로 보인다(계약 9절).
               recommendation={
                 tab === 'pick' ? (ad ? recommendation : recommendationOf(job)) : undefined
