@@ -2,19 +2,11 @@ import { formatCount, formatRate } from './format';
 import type { AdReport } from './types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
 /** `2026-11-05` 두 날짜 사이 일수(양 끝 포함). 날짜 문자열은 UTC 자정으로 읽어 시간대에 흔들리지 않는다. */
 export function inclusiveDays(from: string, to: string): number {
   const diff = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
   return Math.max(0, Math.round(diff) + 1);
-}
-
-/** `2026-11-19` → `11.19 (목)`. 오늘이면 뒤에 `· 집계 중` 을 붙인다. 오늘은 하루치가 다 모이지 않았다. */
-export function dayLabel(ymd: string, today: string): string {
-  const weekday = WEEKDAYS[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
-  const label = `${ymd.slice(5, 7)}.${ymd.slice(8, 10)} (${weekday})`;
-  return ymd === today ? `${label} · 집계 중` : label;
 }
 
 /** 게시 진행. 게시 기간 중 오늘까지 지난 날(시작 전 0, 끝난 뒤 전체)과 전체 일수. */
@@ -125,9 +117,6 @@ export function statusCounts(byGrade: AdReport['audience']['byGrade']): {
     unset: sum((row) => row.grade == null),
   };
 }
-
-/** `조회` → `조회율`, `클릭` → `클릭률`. */
-export const rateLabelOf = (clickLabel: string) => (clickLabel === '클릭' ? '클릭률' : '조회율');
 
 /** 비교 표의 한 줄. 값은 모두 화면 글자이고 없는 값은 `-` 다(0 은 `0` 으로 보인다). */
 export interface ComparisonRow {
