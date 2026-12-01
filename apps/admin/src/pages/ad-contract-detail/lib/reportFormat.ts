@@ -36,6 +36,23 @@ export const formatPercent = (value: number | null | undefined) =>
 export const formatSeconds = (value: number | null | undefined) =>
   value == null ? '-' : `${value.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}초`;
 
+/** 오늘 날짜(KST, `YYYY-MM-DD`). */
+export function todayKst(): string {
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * 머리의 기간 한 줄. `2026.11.17 ~ 12.16` 처럼 끝이 같은 해면 해를 뗀다. 끝이 null 이면 `진행 중`(상시 채용), 시작이 없으면
+ * `-`. 줄이 끊기지 않게 쓰는 쪽이 한 줄로 둔다.
+ */
+export function formatPeriodShort(start?: string | null, end?: string | null): string {
+  if (!start) return '-';
+  if (!end) return `${formatDate(start)} ~ 진행 중`;
+  const endText =
+    start.slice(0, 4) === end.slice(0, 4) ? formatDate(end).slice(5) : formatDate(end);
+  return `${formatDate(start)} ~ ${endText}`;
+}
+
 export function addDays(date: string, days: number): string {
   const time = Date.parse(`${date}T00:00:00Z`) + days * 24 * 60 * 60 * 1000;
   return new Date(time).toISOString().slice(0, 10);
@@ -72,6 +89,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function inclusiveDays(from: string, to: string): number {
   const diff = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
   return Math.max(0, Math.round(diff) + 1);
+}
+
+/**
+ * 대상 공고들의 게시 기간을 한 줄로. 가장 이른 시작과 가장 늦은 끝이다(PRD 5.2). 끝이 없는 공고(상시 채용)가 하나라도
+ * 있으면 끝은 null 이다. 시작을 아는 공고가 없으면 null 이라 화면이 대시로 보인다.
+ */
+export function publicationPeriodOf(
+  report: ContractProductReport,
+): { start: string; end: string | null } | null {
+  const known = report.targets.filter((target) => target.publicationStartAt);
+  if (known.length === 0) return null;
+  const start = known.map((target) => target.publicationStartAt as string).sort()[0] as string;
+  if (known.some((target) => !target.publicationEndAt)) return { start, end: null };
+  const end = known
+    .map((target) => target.publicationEndAt as string)
+    .sort()
+    .at(-1) as string;
+  return { start, end };
 }
 
 const won = (value: number) => `${Math.round(value).toLocaleString('ko-KR')}원`;

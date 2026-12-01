@@ -15,7 +15,6 @@ import { exportPdf } from '@/shared/lib/exportPdf';
 import { EChart } from '@/shared/ui/EChart';
 import {
   SOURCE_LABELS,
-  addDays,
   clickLabelOf,
   costEfficiency,
   dailyChartOption,
@@ -35,8 +34,11 @@ import {
   scrollStepLabel,
   scrollStepValue,
   statusCounts,
+  todayKst,
 } from '../lib/reportFormat';
 import { Tile } from './reportParts';
+import { ReportComparison } from './ReportComparison';
+import { ReportHeaderCard } from './ReportHeaderCard';
 import { ReportInsightsEditor } from './ReportInsightsEditor';
 import { ReportSettingsCard } from './ReportSettingsCard';
 
@@ -50,10 +52,6 @@ const UNAVAILABLE_MESSAGES: Record<string, string> = {
   NOT_EXPOSABLE:
     '인스타그램·카카오 채널 상품은 오공고가 숫자를 모으지 않아 리포트가 없습니다(집계 대상 아님).',
 };
-
-function todayKst(): string {
-  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
 
 /** 리포트 머리의 상품 설명: 기간과 진행 상태. */
 function productPeriodLabel(product: ReportableContractProduct): string {
@@ -99,7 +97,7 @@ export function ProductReportModal({
     <Modal
       open
       title={product ? `${product.productName} 리포트` : '상품 리포트'}
-      description={product ? productPeriodLabel(product) : undefined}
+      description={product && !product.reportAvailable ? productPeriodLabel(product) : undefined}
       onClose={onClose}
       className="w-[min(72rem,calc(100vw-var(--assistant-width)-2rem))]"
     >
@@ -157,69 +155,86 @@ function ProductReport({
   };
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-4 bg-white">
-      <div className="flex flex-wrap items-center gap-2" data-pdf-block>
-        <div className="flex items-center gap-1.5">
-          <Input
-            type="date"
-            aria-label="리포트 시작일"
-            value={range.from || report?.from || ''}
-            min={product.startDate ?? undefined}
-            max={product.endDate ?? undefined}
-            onChange={(event) => setRange((current) => ({ ...current, from: event.target.value }))}
-            className="h-9 w-36 px-2 text-sm"
-          />
-          <span className="text-sm text-gray-400">~</span>
-          <Input
-            type="date"
-            aria-label="리포트 종료일"
-            value={range.to || report?.to || ''}
-            min={product.startDate ?? undefined}
-            max={product.endDate ?? undefined}
-            onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
-            className="h-9 w-36 px-2 text-sm"
-          />
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          data-pdf-hide
-          disabled={!range.from && !range.to}
-          onClick={() => setRange({ from: '', to: '' })}
-        >
-          상품 기간 전체
-        </Button>
-        <div className="ml-auto flex gap-2" data-pdf-hide>
+    <div className="mx-auto flex w-full max-w-[65rem] flex-col gap-6">
+      {/* 기간 입력과 내려받기 도구는 PDF 에 넣지 않으므로 그림으로 뜨는 영역(`rootRef`) 밖에 둔다. */}
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700">
+            리포트 시작일
+            <Input
+              type="date"
+              value={range.from || report?.from || ''}
+              min={product.startDate ?? undefined}
+              max={product.endDate ?? undefined}
+              onChange={(event) =>
+                setRange((current) => ({ ...current, from: event.target.value }))
+              }
+              className="h-10 w-40 px-2 text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-gray-700">
+            리포트 종료일
+            <Input
+              type="date"
+              value={range.to || report?.to || ''}
+              min={product.startDate ?? undefined}
+              max={product.endDate ?? undefined}
+              onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
+              className="h-10 w-40 px-2 text-sm"
+            />
+          </label>
           <Button
             size="sm"
             variant="secondary"
-            disabled={!report || isFetching || exporting !== null}
-            onClick={() => void run('pdf')}
+            disabled={!range.from && !range.to}
+            onClick={() => setRange({ from: '', to: '' })}
           >
-            {exporting === 'pdf' ? 'PDF 만드는 중' : 'PDF로 저장'}
+            상품 기간 전체
           </Button>
+          <span className="mb-2.5 rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">
+            어드민 전용
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="secondary"
             disabled={!report || isFetching || exporting !== null}
             onClick={() => void run('csv')}
           >
-            {exporting === 'csv' ? 'CSV 받는 중' : 'CSV 다운로드'}
+            {exporting === 'csv' ? 'CSV 받는 중' : 'CSV로 내려받기'}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!report || isFetching || exporting !== null}
+            onClick={() => void run('pdf')}
+          >
+            {exporting === 'pdf' ? 'PDF 만드는 중' : 'PDF로 저장하기'}
           </Button>
         </div>
       </div>
-      {rangeInvalid ? <Callout tone="error">시작일은 종료일과 같거나 앞서야 해요.</Callout> : null}
-      {exportError ? <Callout tone="error">{exportError}</Callout> : null}
+      <div ref={rootRef} className="flex flex-col gap-6 bg-white">
+        {rangeInvalid ? (
+          <Callout tone="error">시작일은 종료일과 같거나 앞서야 해요.</Callout>
+        ) : null}
+        {exportError ? <Callout tone="error">{exportError}</Callout> : null}
 
-      {isError ? (
-        <Callout tone="error">
-          {advertisementErrorMessage(error, '리포트를 불러오지 못했습니다.')}
-        </Callout>
-      ) : isPending || !report ? (
-        <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
-      ) : (
-        <ReportBody contractId={contract.id} report={report} chartOption={chartOption} />
-      )}
+        {isError ? (
+          <Callout tone="error">
+            {advertisementErrorMessage(error, '리포트를 불러오지 못했습니다.')}
+          </Callout>
+        ) : isPending || !report ? (
+          <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
+        ) : (
+          <ReportBody
+            contractId={contract.id}
+            companyName={contract.companyName}
+            report={report}
+            chartOption={chartOption}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -227,27 +242,43 @@ function ProductReport({
 function Section({
   title,
   badge,
+  pill,
+  note,
   children,
 }: {
   title: string;
-  /** 제목 옆에 붙이는 작은 표시. */
+  /** 제목 옆에 붙이는 작은 표시(운영자용). */
   badge?: string;
+  /** 제목 옆의 파란 알약. */
+  pill?: string;
+  /** 제목 아래 한두 줄 설명. */
+  note?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2" data-pdf-block>
-      <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
-        {title}
-        {badge ? (
-          // 운영자용 표시라 PDF 저장에는 넣지 않는다.
-          <span
-            data-pdf-hide
-            className="rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-medium text-orange-600"
-          >
-            {badge}
-          </span>
+    <section className="flex flex-col gap-4" data-pdf-block>
+      <div>
+        <h3 className="flex flex-wrap items-center gap-2 text-balance text-[15px] font-bold text-gray-900">
+          {title}
+          {pill ? (
+            <span className="rounded-full bg-blue-600 px-2.5 py-1 text-xs font-bold text-white">
+              {pill}
+            </span>
+          ) : null}
+          {badge ? (
+            // 운영자용 표시라 PDF 저장에는 넣지 않는다.
+            <span
+              data-pdf-hide
+              className="rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-medium text-orange-600"
+            >
+              {badge}
+            </span>
+          ) : null}
+        </h3>
+        {note ? (
+          <p className="mt-1.5 text-pretty text-[13px] leading-relaxed text-gray-500">{note}</p>
         ) : null}
-      </h3>
+      </div>
       {children}
     </section>
   );
@@ -255,14 +286,16 @@ function Section({
 
 function ReportBody({
   contractId,
+  companyName,
   report,
   chartOption,
 }: {
   contractId: number;
+  companyName: string;
   report: ContractProductReport;
   chartOption: ReturnType<typeof dailyChartOption> | null;
 }) {
-  const { summary, audience } = report;
+  const { summary } = report;
   const banner = isBannerReport(report);
   const cost = costEfficiency(report);
   /*
@@ -274,15 +307,9 @@ function ReportBody({
   const costHiddenFromBusiness =
     featureFlags !== undefined &&
     featureFlags.find((flag) => flag.key === 'ad_report_cost_efficiency')?.enabled !== true;
-  // 공고 전체 조회 중 광고에서 나온 비중. 대상 공고가 여럿이면 합친다.
-  const totalViews = report.targets.reduce((acc, target) => acc + target.total.views, 0);
   const detail = showsDetail(report);
-  const ownLabel = banner ? '배너' : '광고 카드';
   // 배너는 상세 페이지가 아니라 스크롤·체류를 보이지 않는다(광고할 공고 표 포함, API 계약 5절).
   const scrolls = !banner;
-  const notCollected = report.from < report.collectedSince;
-  const dayBeforeCollection = addDays(report.collectedSince, -1);
-  const lastUncollected = dayBeforeCollection < report.to ? dayBeforeCollection : report.to;
 
   const clickLabel = clickLabelOf(report);
   // 집계 전 날짜는 숫자 대신 `집계 전`, 아니면 값을 그린다.
@@ -355,61 +382,6 @@ function ReportBody({
     },
   ];
 
-  const targetColumns: DataTableColumn<Target>[] = [
-    {
-      key: 'title',
-      header: '대상',
-      render: (row) => `${row.targetType === 'BOOTCAMP' ? '[부트캠프] ' : ''}${row.title}`,
-    },
-    {
-      key: 'views',
-      header: '조회',
-      align: 'right',
-      render: (row) => formatCount(row.total.views),
-    },
-    {
-      key: 'uniqueVisitors',
-      header: '조회한 사람',
-      align: 'right',
-      render: (row) => formatCount(row.total.uniqueVisitors),
-    },
-    {
-      key: 'memberViews',
-      header: '회원 조회',
-      align: 'right',
-      render: (row) => formatCount(row.total.memberViews),
-    },
-    {
-      key: 'ctaClicks',
-      header: '지원하기 클릭',
-      align: 'right',
-      render: (row) => formatCount(row.total.ctaClicks),
-    },
-    { key: 'saves', header: '저장', align: 'right', render: (row) => formatCount(row.total.saves) },
-    {
-      key: 'shares',
-      header: '공유',
-      align: 'right',
-      render: (row) => formatCount(row.total.shares),
-    },
-    ...(scrolls
-      ? ([
-          {
-            key: 'scroll',
-            header: '평균 스크롤 깊이',
-            align: 'right',
-            render: (row) => formatPercent(row.total.avgScrollPercent),
-          },
-          {
-            key: 'duration',
-            header: '평균 체류',
-            align: 'right',
-            render: (row) => formatSeconds(row.total.avgDurationSeconds),
-          },
-        ] satisfies DataTableColumn<Target>[])
-      : []),
-  ];
-
   const sources = report.targets[0]?.bySource.map((item) => item.source) ?? [];
   const sourceColumns: DataTableColumn<Target>[] = [
     { key: 'title', header: '대상', render: (row) => row.title },
@@ -425,78 +397,15 @@ function ReportBody({
   ];
 
   return (
-    <>
-      <p className="text-sm text-gray-500" data-pdf-block>
-        {report.product.name}({enumLabel('AdvertisementProductCategory', report.product.category)})
-        · 게시 기간 {formatDateRange(report.product.startDate, report.product.endDate)} · 보는 기간{' '}
-        {formatDateRange(report.from, report.to)}
-        {notCollected
-          ? ` · ${formatDateRange(report.from, lastUncollected)} 은 집계 전이라 숫자가 없습니다.`
-          : ''}
-      </p>
+    <div className="flex flex-col gap-12">
+      <ReportHeaderCard companyName={companyName} report={report} />
 
-      <Section title="한눈에 보기 — 광고가 지원까지 이어진 흐름">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Tile label="노출" value={formatCount(summary.impressions)} />
-          <Tile
-            label={clickLabel}
-            value={formatCount(summary.adClicks)}
-            hint={`${rateLabelOf(clickLabel)} ${formatRate(summary.adClickRate)}`}
-          />
-          {detail ? (
-            <Tile
-              label="지원하기 클릭"
-              value={formatCount(summary.ctaClicks)}
-              hint={`지원 전환율 ${formatRate(ratioOf(summary.ctaClicks, summary.adClicks))}`}
-            />
-          ) : null}
-        </div>
-        {!banner && totalViews > 0 ? (
-          <p className="text-sm text-gray-600">
-            이 공고의 조회 {formatCount(totalViews)}회 중 {formatCount(summary.views)}회(
-            {Math.round(Math.min(1, summary.views / totalViews) * 100)}%)가 광고 카드에서 나왔어요.
-          </p>
-        ) : null}
-      </Section>
-
-      <Section title={`01 · 광고 구좌 성과 — 이 상품의 ${ownLabel}로 들어온 것만`}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          <Tile label="노출" value={formatCount(summary.impressions)} />
-          <Tile
-            label="도달"
-            value={audience.reach == null ? '-' : `${formatCount(audience.reach)}명`}
-            hint={`기간 동안 ${ownLabel}를 본 사람 수 (중복 제외)`}
-          />
-          <Tile
-            label="평균 빈도"
-            value={audience.avgFrequency == null ? '-' : `${audience.avgFrequency.toFixed(1)}회`}
-            hint="한 사람이 평균 몇 번 봤는지"
-          />
-          <Tile label={clickLabel} value={formatCount(summary.adClicks)} />
-          <Tile
-            label={`${clickLabel}한 사람`}
-            value={
-              audience.adClickVisitors == null ? '-' : `${formatCount(audience.adClickVisitors)}명`
-            }
-            hint="중복 제외"
-          />
-          <Tile label={rateLabelOf(clickLabel)} value={formatRate(summary.adClickRate)} />
-          {detail ? (
-            <>
-              <Tile label="지원하기 클릭" value={formatCount(summary.ctaClicks)} />
-              <Tile
-                label="지원 전환율"
-                value={formatRate(ratioOf(summary.ctaClicks, summary.adClicks))}
-                hint="지원하기 클릭 ÷ 조회"
-              />
-            </>
-          ) : null}
-        </div>
-        {detail ? null : (
-          <p className="text-xs text-gray-500">
-            배너 링크가 공고 상세가 아니어서 지원하기 클릭은 세지 않아요.
-          </p>
-        )}
+      <Section
+        title="01 · 성과 — 공고 전체와 광고 구좌"
+        pill="KPI 지원 전환율"
+        note="공고 전체는 모든 경로를 합친 숫자, 광고 구좌는 이 상품의 광고 카드로 들어온 것만이에요. 같은 지표를 같은 식으로 셌어요."
+      >
+        <ReportComparison report={report} />
         {/* 소재가 하나면 요약과 같은 숫자라 표를 두지 않는다(API 계약 5절). */}
         {report.exposures.length >= 2 ? (
           <>
@@ -514,13 +423,7 @@ function ReportBody({
         ) : null}
       </Section>
 
-      <Section title="02 · 공고 전체 성과 — 유입 경로 무관, 모든 경로를 합친 숫자">
-        <DataTable
-          columns={targetColumns}
-          rows={report.targets}
-          rowKey={(row) => `${row.targetType}:${row.targetId}`}
-          emptyMessage="연결한 광고할 공고가 없습니다. 위 계약 정보의 광고할 공고에서 연결하세요."
-        />
+      <Section title="유입 경로별 조회와 지원하기 클릭">
         {report.targets.length > 0 ? (
           <>
             <p className="flex flex-wrap items-center gap-2 pt-2 text-xs text-gray-500">
@@ -539,7 +442,9 @@ function ReportBody({
               rowKey={(row) => `${row.targetType}:${row.targetId}`}
             />
           </>
-        ) : null}
+        ) : (
+          <p className="text-sm text-gray-500">연결한 광고할 공고가 없습니다.</p>
+        )}
       </Section>
 
       {scrolls && summary.scrollFunnel ? (
@@ -612,7 +517,7 @@ function ReportBody({
         contractId={contractId}
         report={report}
       />
-    </>
+    </div>
   );
 }
 
