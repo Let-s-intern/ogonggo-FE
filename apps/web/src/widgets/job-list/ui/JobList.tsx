@@ -4,11 +4,12 @@ import { JobCard } from '@/entities/job/ui/JobCard';
 import type { JobSummary } from '@/entities/job/model/types';
 import type { AdSlot } from '@/shared/ads/adPosting';
 import { fetchAdPostings, toAdSlot } from '@/shared/ads/fetchAdPostings';
+import type { CardImpressionSource } from '@/shared/analytics/contentEventQueue';
 import { RememberListHref } from '@/shared/ui/ListReturnLink';
 import { NumberedPagination } from '@/shared/ui/NumberedPagination';
 import { SortToggle, type SortOption } from '@/shared/ui/SortToggle';
 import { adJobFields } from '../lib/adPostings';
-import { buildJobListHref, buildJobsApiUrl, type JobListQuery } from '../lib/query';
+import { buildJobListHref, buildJobsApiUrl, pickKeyword, type JobListQuery } from '../lib/query';
 import { JobFilterSidebar } from './JobFilterSidebar';
 import { JobListPendingArea, JobListPendingProvider } from './JobListPending';
 import { JobRoleChips } from './JobRoleChips';
@@ -116,7 +117,13 @@ export async function JobList(query: JobListProps) {
             {ads.length + items.length === 0 ? (
               <p className="py-16 text-center text-sm text-gray-500">채용공고가 없습니다.</p>
             ) : (
-              <JobListItems ads={ads} items={items} pageNumber={pageInfo.pageNum} />
+              <JobListItems
+                ads={ads}
+                items={items}
+                pageNumber={pageInfo.pageNum}
+                // 검색어가 실제로 걸린 목록(`buildJobsApiUrl` 과 같은 판정)이 검색 결과다. 노출의 유입 경로를 가른다(PRD 5.5).
+                impressionSource={pickKeyword(query.q) ? 'SEARCH' : 'LIST'}
+              />
             )}
           </JobListPendingArea>
           <NumberedPagination
@@ -138,10 +145,12 @@ function JobListItems({
   ads,
   items,
   pageNumber,
+  impressionSource,
 }: {
   ads: { job: JobSummary; ad: AdSlot }[];
   items: JobSummary[];
   pageNumber: number;
+  impressionSource: CardImpressionSource;
 }) {
   const cards: { job: JobSummary; ad?: AdSlot }[] = [...ads, ...items.map((job) => ({ job }))];
   return (
@@ -151,6 +160,7 @@ function JobListItems({
           <JobCard
             job={job}
             ad={ad}
+            impressionSource={impressionSource}
             tracking={{
               listSource: 'main',
               listPosition: index + 1,

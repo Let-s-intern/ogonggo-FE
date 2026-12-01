@@ -92,6 +92,8 @@ export async function BootcampList(query: BootcampListProps) {
     fetchBootcampPage(query),
     fetchListAds(query),
   ]);
+  // 검색어가 실제로 걸린 목록이 검색 결과다(`buildBootcampsRequestUrl` 과 같은 판정). 노출의 유입 경로를 가른다(PRD 5.5).
+  const impressionSource = pickBootcampKeyword(query.q) ? 'SEARCH' : 'LIST';
   const adBootcampIds = new Set(ads.map(({ bootcamp }) => bootcamp.id));
   const cards: { bootcamp: BootcampSummary; ad?: AdSlot }[] = [
     ...ads,
@@ -111,6 +113,7 @@ export async function BootcampList(query: BootcampListProps) {
               <BootcampCard
                 bootcamp={bootcamp}
                 ad={ad}
+                impressionSource={impressionSource}
                 tracking={{ listPosition: index + 1, pageNumber: pageInfo.pageNum }}
               />
             </li>
