@@ -3,7 +3,12 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 import { recordAdClick, type AdClick } from '@/shared/analytics/contentEvents';
-import { staysInThisTab } from '@/shared/analytics/contentEventQueue';
+import {
+  cardImpressionEvent,
+  staysInThisTab,
+  type CardImpressionSource,
+} from '@/shared/analytics/contentEventQueue';
+import { ImpressionTracker } from '@/shared/analytics/ImpressionTracker';
 import { track, type DataLayerEvent, type DataLayerParams } from '@/shared/analytics/dataLayer';
 import { rememberListSource } from '../model/listSource';
 
@@ -26,6 +31,12 @@ export type JobCardLinkProps = ComponentProps<typeof Link> & {
   extraEvents?: DataLayerEvent[];
   /** 광고 카드면 그 값. 누를 때 `AD_CLICK` 을 보내고 상세로 노출 id 를 넘긴다. */
   adClick?: AdClick;
+  /**
+   * 일반 카드의 노출(`CARD_IMPRESSION`)을 센다면 카드가 놓인 자리의 유입 경로. 없으면 세지 않는다. 광고 카드(`adClick`)는 광고
+   * 노출(`IMPRESSION`)을 감싼 쪽이 보내므로 여기서는 보내지 않는다. 링크를 `ImpressionTracker` 로 감싸는 칸이라 줄이나 막대처럼
+   * 링크만 있는 자리가 쓴다. 카드(`JobCard`)는 자기가 감싸 이 값을 넘기지 않는다.
+   */
+  impressionSource?: CardImpressionSource;
 };
 
 /**
@@ -41,11 +52,12 @@ export function JobCardLink({
   tracking,
   extraEvents,
   adClick,
+  impressionSource,
   onClick,
   onAuxClick,
   ...props
 }: JobCardLinkProps) {
-  return (
+  const link = (
     <Link
       // 상세 조회수는 상세 페이지의 서버 렌더가 올린다. 화면에 들어온 카드를 미리 불러오면 열지도 않은
       // 공고의 조회수가 오르므로 기본으로 끈다. 필요한 자리만 `prefetch` 를 넘겨 다시 켠다.
@@ -77,5 +89,16 @@ export function JobCardLink({
         onAuxClick?.(e);
       }}
     />
+  );
+  const contentEvent = cardImpressionEvent({
+    targetType: 'JOB',
+    targetId: jobId,
+    source: impressionSource,
+    isAd: Boolean(adClick),
+  });
+  return contentEvent ? (
+    <ImpressionTracker contentEvent={contentEvent}>{link}</ImpressionTracker>
+  ) : (
+    link
   );
 }

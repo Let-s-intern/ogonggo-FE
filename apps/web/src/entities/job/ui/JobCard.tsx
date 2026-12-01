@@ -11,7 +11,12 @@ import {
 } from '@/shared/lib/dday';
 import { adParams, adPostingClickEvent, type AdSlot } from '@/shared/ads/adPosting';
 import { AdLabel } from '@/shared/ads/AdLabel';
+import {
+  cardImpressionEvent,
+  type CardImpressionSource,
+} from '@/shared/analytics/contentEventQueue';
 import { ImpressionTracker } from '@/shared/analytics/ImpressionTracker';
+import type { ContentEvent } from '@/shared/analytics/contentEvents';
 import { ViewCount } from '@/shared/ui/ViewCount';
 import { toJobInfo } from '../model/analytics';
 import { getJobMajor } from '../model/job-major';
@@ -47,6 +52,11 @@ export interface JobCardProps {
    * 관찰은 가려진 요소도 보인다고 판정해 보이지 않는 노출이 세어진다(A10). 켜지면 그때부터 지켜본다. 기본은 켠다.
    */
   trackImpression?: boolean;
+  /**
+   * 일반 카드의 노출(`CARD_IMPRESSION`)을 셀 때 카드가 놓인 자리의 유입 경로. 없으면 세지 않는다(마이페이지 목록, 스토리).
+   * 광고 카드(`ad`)는 이 값과 상관없이 `IMPRESSION` 만 보낸다.
+   */
+  impressionSource?: CardImpressionSource;
 }
 
 /**
@@ -114,6 +124,7 @@ export function JobCard({
   variant = 'grid',
   ad,
   trackImpression = true,
+  impressionSource,
 }: JobCardProps) {
   const featured = variant === 'featured';
   const dday = computeDday(job.recruitmentType, job.recruitmentEndAt);
@@ -278,18 +289,26 @@ export function JobCard({
     </div>
   );
 
-  // 광고 카드는 광고 리포트의 노출(`IMPRESSION`, PRD 6.5)을 센다. 공고 카드에는 GTM 노출 이벤트가 없어 그것만 보낸다.
-  return ad ? (
-    <ImpressionTracker
-      active={trackImpression}
-      contentEvent={{
+  // 광고 카드는 광고 리포트의 노출(`IMPRESSION`, PRD 6.5)을, 일반 카드는 자리가 정해졌을 때 `CARD_IMPRESSION`(PRD 5.5)을 센다.
+  // 광고 여부는 `cardImpressionEvent` 가 가른다. 공고 카드에는 GTM 노출 이벤트가 없어 그것만 보낸다.
+  const adImpression: ContentEvent | null = ad
+    ? {
         type: 'IMPRESSION',
         targetType: 'JOB',
         targetId: job.id,
         exposureId: ad.adId,
         source: 'AD_CARD',
-      }}
-    >
+      }
+    : null;
+  const contentEvent =
+    cardImpressionEvent({
+      targetType: 'JOB',
+      targetId: job.id,
+      source: impressionSource,
+      isAd: Boolean(ad),
+    }) ?? adImpression;
+  return contentEvent ? (
+    <ImpressionTracker active={trackImpression} contentEvent={contentEvent}>
       {card}
     </ImpressionTracker>
   ) : (

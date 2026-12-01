@@ -125,7 +125,10 @@ export function startPageView(): void {
   impressions.reset();
 }
 
-/** 광고 노출(`IMPRESSION`)을 보낸다. 이 페이지 조회에서 이미 센 노출이면 보내지 않는다. */
+/**
+ * 노출(광고의 `IMPRESSION`, 일반 카드의 `CARD_IMPRESSION`)을 보낸다. 이 페이지 조회에서 이미 센 노출이면 보내지 않는다. 키는 유입 경로,
+ * 노출 id, 대상이다(`createImpressionRegistry`).
+ */
 export function sendImpression(event: ContentEvent): void {
   if (impressions.claim(event)) {
     sendContentEvent(event);

@@ -4,6 +4,11 @@ import {
   type DataLayerEvent,
   type ProgramCardTracking,
 } from '@/shared/analytics/dataLayer';
+import {
+  cardImpressionEvent,
+  type CardImpressionSource,
+} from '@/shared/analytics/contentEventQueue';
+import type { ContentEvent } from '@/shared/analytics/contentEvents';
 import { ImpressionTracker } from '@/shared/analytics/ImpressionTracker';
 import { TrackedLink } from '@/shared/analytics/TrackedLink';
 import { adParams, adPostingClickEvent, type AdSlot } from '@/shared/ads/adPosting';
@@ -24,6 +29,11 @@ export interface BootcampCardProps {
    * 노출 때 `program_impression` 이 나가고, 누르면 `ad_posting_click` 이 더 나간다. 카드 모양은 그대로다.
    */
   ad?: AdSlot;
+  /**
+   * 일반 카드의 노출(`CARD_IMPRESSION`)을 셀 때 카드가 놓인 자리의 유입 경로. 없으면 세지 않는다. 광고 카드(`ad`)는 이 값과
+   * 상관없이 `IMPRESSION` 만 보낸다.
+   */
+  impressionSource?: CardImpressionSource;
 }
 
 /**
@@ -44,7 +54,7 @@ export interface BootcampCardProps {
  * 자주 들어온다 — 양산직업학교 940x540(2026-10-21). 로고로 그리면 큰 배너가 작은 띠가 된다.
  * 진짜 로고는 작거나 정사각형에 가까워 판정에서 로고로 돌아간다.
  */
-export function BootcampCard({ bootcamp, tracking, ad }: BootcampCardProps) {
+export function BootcampCard({ bootcamp, tracking, ad, impressionSource }: BootcampCardProps) {
   const metaParts = [bootcamp.programType, TUITION_TYPE_LABELS[bootcamp.tuitionType]];
   const badge = (
     <BootcampBadge
@@ -109,22 +119,30 @@ export function BootcampCard({ bootcamp, tracking, ad }: BootcampCardProps) {
     </div>
   );
 
-  // 광고 카드는 광고 리포트의 노출(`IMPRESSION`, PRD 6.5)도 같은 때에 센다.
-  const contentEvent = ad
-    ? ({
+  // 광고 카드는 광고 리포트의 노출(`IMPRESSION`, PRD 6.5)도 같은 때에, 일반 카드는 자리가 정해졌을 때 `CARD_IMPRESSION`(PRD 5.5)을
+  // 센다. 광고 여부는 `cardImpressionEvent` 가 가른다.
+  const adImpression: ContentEvent | null = ad
+    ? {
         type: 'IMPRESSION',
         targetType: 'BOOTCAMP',
         targetId: bootcamp.id,
         exposureId: ad.adId,
         source: 'AD_CARD',
-      } as const)
-    : undefined;
+      }
+    : null;
+  const contentEvent =
+    cardImpressionEvent({
+      targetType: 'BOOTCAMP',
+      targetId: bootcamp.id,
+      source: impressionSource,
+      isAd: Boolean(ad),
+    }) ?? adImpression;
   const programImpression = listParams && isPromoted(info);
   return programImpression || contentEvent ? (
     <ImpressionTracker
       event={programImpression ? 'program_impression' : undefined}
       params={programImpression ? listParams : undefined}
-      contentEvent={contentEvent}
+      contentEvent={contentEvent ?? undefined}
     >
       {card}
     </ImpressionTracker>
