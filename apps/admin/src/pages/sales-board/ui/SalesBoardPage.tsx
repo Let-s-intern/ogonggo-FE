@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { Button, Callout, cn } from '@ogonggo/ui';
 import { useAllSalesLeads } from '@/entities/sales-lead/api/useSalesLeads';
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
+import { FollowUpChip } from '@/entities/sales-lead/ui/FollowUpChip';
 import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { SearchBox } from '@/widgets/list-toolbar';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
@@ -19,7 +20,7 @@ const VIEWS = [
 type View = (typeof VIEWS)[number]['value'];
 
 /**
- * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 같은 리드를 목록·칸반·캘린더로 본다. 세 보기가 검색과 `팔로업만` 을
+ * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 같은 리드를 목록·칸반·캘린더로 본다. 세 보기가 검색과 `오늘 팔로업`(`?followUp=1`)을
  * 함께 쓴다. 보기와 검색어·열린 리드는 주소(`?view=`·`?keyword=`·`?lead=`)에 둬서 새로고침해도 남는다. 기본 보기는 칸반이다.
  *
  * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 맨 위 입력줄(②③④)은 메모를 AI 로 정리해 기록·단계·다음 액션을 한 번에
@@ -32,8 +33,9 @@ export function SalesBoardPage() {
     ? (searchParams.get('view') as View)
     : 'kanban';
   const openLeadId = Number(searchParams.get('lead'));
+  // 팔로업 보기는 주소에 둔다. 리드 목록의 `오늘 팔로업` 칩이 이 보기로 바로 온다.
+  const followUpOnly = searchParams.get('followUp') === '1';
   const [isAdding, setIsAdding] = useState(false);
-  const [followUpOnly, setFollowUpOnly] = useState(false);
 
   const { data: leads, isPending, isError } = useAllSalesLeads(keyword);
   const today = todayInSeoul();
@@ -48,6 +50,9 @@ export function SalesBoardPage() {
 
   const all = leads ?? [];
   const dueCount = all.filter((lead) => lead.nextActionDate && lead.nextActionDate <= today).length;
+  const overdueCount = all.filter(
+    (lead) => lead.nextActionDate && lead.nextActionDate < today,
+  ).length;
   const visible = followUpOnly
     ? all.filter((lead) => lead.nextActionDate && lead.nextActionDate <= today)
     : all;
@@ -58,7 +63,7 @@ export function SalesBoardPage() {
         <h1 className="text-xl font-bold text-gray-900">세일즈 보드</h1>
         <span className="text-sm text-gray-500">{leads ? `${all.length}건` : ''}</span>
         <div className="ml-auto flex items-center gap-2">
-          <div role="tablist" aria-label="보기" className="flex rounded-lg bg-gray-100 p-[3px]">
+          <div role="tablist" aria-label="보기" className="flex h-9 rounded-lg bg-gray-100 p-[3px]">
             {VIEWS.map((item) => (
               <button
                 key={item.value}
@@ -67,7 +72,8 @@ export function SalesBoardPage() {
                 aria-selected={view === item.value}
                 onClick={() => setParam('view', item.value === 'kanban' ? '' : item.value)}
                 className={cn(
-                  'rounded-md px-3 py-1.5 text-[13px] transition-colors',
+                  // 바깥 상자를 옆 `+ 리드 추가`(`Button size="sm"`)와 같은 h-9 로 두고 버튼은 그 안을 채운다.
+                  'h-full rounded-md px-3 text-[13px] transition-colors',
                   view === item.value
                     ? 'bg-white font-bold text-gray-900 shadow-sm'
                     : 'text-gray-600 hover:text-gray-900',
@@ -93,26 +99,13 @@ export function SalesBoardPage() {
             placeholder="회사명·이름·연락처 검색"
           />
         </div>
-        <button
-          type="button"
-          aria-pressed={followUpOnly}
-          onClick={() => setFollowUpOnly((value) => !value)}
-          className={cn(
-            'h-11 rounded-md border px-3 text-sm transition-colors',
-            followUpOnly
-              ? 'border-orange-300 bg-orange-50 font-semibold text-orange-800'
-              : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400',
-          )}
-        >
-          팔로업만 {dueCount > 0 ? dueCount : ''}
-        </button>
+        <FollowUpChip
+          dueCount={dueCount}
+          overdueCount={overdueCount}
+          pressed={followUpOnly}
+          onClick={() => setParam('followUp', followUpOnly ? '' : '1')}
+        />
       </div>
-
-      {dueCount > 0 && !followUpOnly ? (
-        <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-800">
-          ⏰ 오늘 팔로업할 리드 <b>{dueCount}명</b> — 다음 액션일이 지났거나 오늘입니다.
-        </p>
-      ) : null}
 
       {isError ? (
         <Callout tone="error">리드를 불러오지 못했습니다.</Callout>

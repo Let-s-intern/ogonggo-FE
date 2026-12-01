@@ -4,6 +4,7 @@ import { Button, Callout, DataTable, Pagination, Select, type DataTableColumn } 
 import type { AdminSalesLeadSummaryResponse } from '@ogonggo/api/src/admin';
 import {
   type SalesLeadListFilters,
+  useAllSalesLeads,
   useSalesLeadList,
   useSalesLeadMemberCandidateCounts,
 } from '@/entities/sales-lead/api/useSalesLeads';
@@ -16,6 +17,7 @@ import {
   salesLeadSourceLabel,
   todayInSeoul,
 } from '@/entities/sales-lead/model/labels';
+import { FollowUpChip } from '@/entities/sales-lead/ui/FollowUpChip';
 import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { PageHeader } from '@/widgets/page-header';
 import { ListToolbar, SearchBox } from '@/widgets/list-toolbar';
@@ -28,7 +30,7 @@ import { SalesLeadCsvImportModal } from './SalesLeadCsvImportModal';
  * 단계별로 보는 것은 세일즈 보드(칸반)가 맡는다. 여기서는 단계를 칸 하나로만 보인다.
  *
  * 열린 리드는 `?lead=<id>` 에 둬서 뒤로가기로 닫히고 새로고침해도 남는다. 목록은 서버가 등록 역순으로 준다.
- * 서버에 다음 액션일 필터가 없어 `오늘 팔로업` 배너는 지금 보는 페이지 안에서만 센다.
+ * `오늘 팔로업` 칩은 세일즈 보드의 팔로업 보기로 간다. 보드는 리드 전체를 읽어 세므로 숫자가 이 페이지에 갇히지 않는다.
  */
 export function SalesLeadListPage() {
   const { get, page, setFilter, setPage } = useListQuery();
@@ -55,7 +57,14 @@ export function SalesLeadListPage() {
   const { data: candidateCounts } = useSalesLeadMemberCandidateCounts();
   const rows = data?.items ?? [];
   const today = todayInSeoul();
-  const dueCount = rows.filter((row) => isFollowUpDue(row.nextActionDate, today)).length;
+  // 팔로업 수는 페이지가 아니라 리드 전체로 센다. 세일즈 보드와 같은 조회라 캐시를 함께 쓴다.
+  const { data: allLeads } = useAllSalesLeads('');
+  const dueCount = (allLeads ?? []).filter((lead) =>
+    isFollowUpDue(lead.nextActionDate, today),
+  ).length;
+  const overdueCount = (allLeads ?? []).filter(
+    (lead) => lead.nextActionDate && lead.nextActionDate < today,
+  ).length;
 
   const columns: DataTableColumn<AdminSalesLeadSummaryResponse>[] = [
     {
@@ -156,14 +165,14 @@ export function SalesLeadListPage() {
           value={filters.memberStatus}
           onChange={(event) => setFilter('memberStatus', event.target.value)}
           aria-label="오공고 가입"
+          className="h-9 w-44 text-sm"
+        />
+        <FollowUpChip
+          dueCount={dueCount}
+          overdueCount={overdueCount}
+          href="/sales/board?view=list&followUp=1"
         />
       </ListToolbar>
-
-      {dueCount > 0 ? (
-        <Callout tone="warning" className="mb-4">
-          ⏰ 이 페이지에 오늘 팔로업할 리드 {dueCount}명 — 다음 액션일이 지났거나 오늘입니다.
-        </Callout>
-      ) : null}
 
       {isError ? (
         <Callout tone="error">목록을 불러오지 못했습니다.</Callout>
