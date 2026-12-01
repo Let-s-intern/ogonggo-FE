@@ -94,7 +94,20 @@ export interface AdReport {
     targetType: 'JOB' | 'BOOTCAMP';
     targetId: number;
     title: string;
+    /** 공고 게시 첫날. 값이 없거나 공고 행이 없으면 null. */
+    publicationStartAt?: string | null;
+    /** 공고 게시 마지막 날. 상시 채용처럼 끝이 없거나 값이 없으면 null. */
+    publicationEndAt?: string | null;
     total: ReportDetailMetrics & {
+      /**
+       * 공고 전체 노출. 광고 노출과 일반 자리 공고 카드 노출의 합이다. 공고 카드 노출을 모으기 전 날짜가 기간에 걸리면
+       * null 이다(0 이 아니다). 배너 노출은 대상 공고에 붙지 않아 들어 있지 않다.
+       */
+      impressions?: number | null;
+      /** 공고 전체 도달. 노출이 null 이거나 원본 보관 기간(365일) 밖이 걸리면 null. */
+      reach?: number | null;
+      /** 노출 ÷ 도달. 노출이나 도달이 null 이거나 도달이 0 이면 null. */
+      avgFrequency?: number | null;
       /** 기간 안에 저장했고 지금도 저장 중인 사람 수. */
       saves: number;
       shares: number;

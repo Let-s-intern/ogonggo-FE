@@ -4,21 +4,26 @@ import type { ReportDailyRow } from '../model/types';
 
 /** 어드민 통계(`apps/admin/src/pages/stats/lib/chartOptions.ts`)와 같은 색 순서·글꼴·축 모양. */
 const COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'];
+/** 날짜별 추이의 색(시안): 노출 막대는 파랑, 조회 선은 주황, 지원하기 클릭 선은 초록. */
+const BAR_IMPRESSION = '#2670d0';
+const LINE_VIEW = '#e8603c';
+const LINE_CTA = '#15965f';
 const FONT_FAMILY = "'Pretendard Variable', Pretendard, -apple-system, system-ui, sans-serif";
 const AXIS_LABEL = { color: '#6b7280', fontSize: 12 };
 const GRID_LINE = { lineStyle: { color: '#ecedf0' } };
 
 /**
- * 날짜별 추이. 노출은 수가 커서 왼쪽 축 막대로, 조회(배너는 클릭)·지원하기 클릭은 오른쪽 축 선으로 그린다. 수집 시작일 앞은
+ * 날짜별 추이. 노출은 수가 커서 왼쪽 축 막대로, 조회와 지원하기 클릭은 오른쪽 축 선으로 그린다(광고 구좌 기준). 수집 시작일 앞은
  * 0 이 아니라 빈칸으로 두고 회색 칸에 "집계 전" 을 적는다 — 0 으로 그리면 숫자가 없었던 날로 읽힌다.
  */
 export function trendOption(
   daily: ReportDailyRow[],
   collectedSince: string,
-  /** 클릭 선의 이름. 광고 카드는 `조회`, 배너는 `클릭`(목업 용어). */
-  clickLabel: string,
-  /** 지원하기 클릭 선을 그릴지. 배너 링크가 공고 상세가 아니면 0 뿐이라 뺀다. */
-  withApply = true,
+  /**
+   * 조회와 지원하기 클릭 선을 그릴지. 배너 링크가 공고 상세가 아니면 둘 다 0 뿐이라 false 로 두고 광고 클릭 선 하나만
+   * 그린다.
+   */
+  detail = true,
 ): EChartsCoreOption {
   const dates = daily.map((row) => row.date);
   const before = (date: string) => date < collectedSince;
@@ -26,9 +31,11 @@ export function trendOption(
     daily.map((row) => (before(row.date) ? null : pick(row)));
   const pre = dates.filter(before);
   const showSymbol = dates.length <= 16;
-  const line = (name: string, pick: (row: ReportDailyRow) => number) => ({
+  const line = (name: string, color: string, pick: (row: ReportDailyRow) => number) => ({
     name,
     type: 'line',
+    itemStyle: { color },
+    lineStyle: { color },
     yAxisIndex: 1,
     data: values(pick),
     showSymbol,
@@ -78,7 +85,7 @@ export function trendOption(
         type: 'bar',
         data: values((row) => row.impressions),
         barMaxWidth: 18,
-        itemStyle: { color: '#c7dcf5', borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: BAR_IMPRESSION, borderRadius: [3, 3, 0, 0] },
         markArea:
           pre.length > 0
             ? {
@@ -89,8 +96,12 @@ export function trendOption(
               }
             : undefined,
       },
-      line(clickLabel, (row) => row.adClicks),
-      ...(withApply ? [line('지원하기 클릭', (row) => row.ctaClicks)] : []),
+      ...(detail
+        ? [
+            line('조회', LINE_VIEW, (row) => row.views),
+            line('지원하기 클릭', LINE_CTA, (row) => row.ctaClicks),
+          ]
+        : [line('광고 클릭', LINE_VIEW, (row) => row.adClicks)]),
     ],
   };
 }

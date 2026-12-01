@@ -15,6 +15,18 @@ export const shortDate = (ymd: string) => `${ymd.slice(5, 7)}.${ymd.slice(8, 10)
 /** `2026-11-05` → `2026.11.05`. */
 export const dotDate = (ymd: string) => ymd.replaceAll('-', '.');
 
+/**
+ * 날짜 범위를 `2026.11.17 ~ 12.16` 으로. 끝이 시작과 같은 해면 연도를 줄인다. 한쪽이 없으면 그 자리는 `-` 이고 둘 다
+ * 없으면 `-` 하나다.
+ */
+export function formatPeriod(start: string | null, end: string | null): string {
+  if (start == null && end == null) return '-';
+  const from = start == null ? '-' : dotDate(start);
+  const to =
+    end == null ? '-' : start?.slice(0, 4) === end.slice(0, 4) ? shortDate(end) : dotDate(end);
+  return `${from} ~ ${to}`;
+}
+
 export const formatCount = (value: number) => value.toLocaleString('ko-KR');
 
 /** 0~1 비율을 `2.4%` 로. 분모가 0 이라 null 이면 `-`. */
