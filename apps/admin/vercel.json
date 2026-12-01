@@ -34,6 +34,10 @@
       "destination": "/api/assistant"
     },
     {
+      "source": "/csv-mapping-api",
+      "destination": "/api/csv-mapping"
+    },
+    {
       "source": "/logo-api/candidates",
       "destination": "/api/logo-candidates"
     },

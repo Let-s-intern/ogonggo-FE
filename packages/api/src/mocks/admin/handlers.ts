@@ -5,6 +5,7 @@ import { advertisementReportHandlers } from './advertisementReports';
 import { advertisementAdminHandlers } from './advertisements';
 import { companyPriorityHandlers } from './company-priority';
 import { concernHandlers } from './concerns';
+import { csvMappingHandlers } from './csvMapping';
 import { contentHandlers } from './content';
 import { dashboardHandlers } from './dashboard';
 import { ec2InstanceHandlers } from './ec2-instances';
@@ -48,6 +49,8 @@ export const adminHandlers: HttpHandler[] = [
   ...concernHandlers,
   ...memberHandlers,
   ...salesLeadHandlers,
+  // 어드민 서버리스 함수(`apps/admin/api/csv-mapping.ts`)의 목이다. 백엔드 API 가 아니다.
+  ...csvMappingHandlers,
   ...proxyRegistrationHandlers,
   ...noticeHandlers,
   ...serviceFeedbackHandlers,

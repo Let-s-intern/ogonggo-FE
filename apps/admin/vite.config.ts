@@ -132,6 +132,53 @@ const redashDevApi: Plugin = {
       }
     });
 
+    // 리드 CSV 열 매핑의 `POST /csv-mapping-api`. 배포본은 `api/csv-mapping.ts` 가 받는다. 위와 같은 이유로
+    // 함수 파일의 `mapCsvColumns` 를 그대로 부르고, 호출자 검증은 하지 않는다.
+    server.middlewares.use('/csv-mapping-api', async (req, res) => {
+      const { CsvMappingFailure, mapCsvColumns, parseCsvMappingInput } =
+        (await server.ssrLoadModule('/api/csv-mapping.ts')) as typeof import('./api/csv-mapping');
+      const { llmConfigFrom } = (await server.ssrLoadModule(
+        '/api/assistant.ts',
+      )) as typeof import('./api/assistant');
+      const send = (status: number, body: unknown) => {
+        res.statusCode = status;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify(body));
+      };
+      const config = llmConfigFrom(STATS_LLM_ENV);
+      if (!config) {
+        send(503, {
+          status: 503,
+          code: 'CSV_MAPPING_NOT_CONFIGURED',
+          message: '.env.local 에 STATS_LLM_* 가 없습니다.',
+        });
+        return;
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) {
+        chunks.push(chunk as Buffer);
+      }
+      let input = null;
+      try {
+        input = parseCsvMappingInput(JSON.parse(Buffer.concat(chunks).toString()));
+      } catch {
+        // 아래에서 400 으로 답한다.
+      }
+      if (!input) {
+        send(400, { status: 400, code: 'INVALID_REQUEST', message: '보낼 수 없는 요청입니다.' });
+        return;
+      }
+      try {
+        send(200, await mapCsvColumns(config, input));
+      } catch (error) {
+        if (error instanceof CsvMappingFailure) {
+          send(error.status, { status: error.status, code: error.code, message: error.message });
+          return;
+        }
+        throw error;
+      }
+    });
+
     // 공고 편집 로고 추천의 `POST /logo-api/candidates`. 배포본은 `api/logo-candidates.ts` 가 받는다. 위와
     // 같은 이유로 함수 파일의 `findLogoCandidates` 를 그대로 부르고, 호출자 검증은 하지 않는다.
     server.middlewares.use('/logo-api/candidates', async (req, res) => {
