@@ -152,7 +152,17 @@ export const NAV_SECTIONS: NavSection[] = [
     // 비즈니스 회원은 비즈니스 구역에서 본다. 제목은 서비스 구역의 `회원` 과 같은 말을 쓴다.
     area: 'business',
     title: '회원',
-    items: [{ path: '/members/companies', label: '비즈니스 회원' }],
+    items: [
+      { path: '/members/companies', label: '비즈니스 회원' },
+      // 영업 리드(LC-3686, 시안 v13 ⑨). 영업 대상 담당자 목록이다.
+      { path: '/members/leads', label: '리드' },
+    ],
+  },
+  {
+    // 영업 진행을 보는 곳(시안 v13 ①). 지금은 리드 단계별 칸반 하나다. 목록·캘린더 보기는 백엔드 확장 뒤에 더한다.
+    area: 'business',
+    title: '세일즈',
+    items: [{ path: '/sales/board', label: '세일즈 보드' }],
   },
   {
     area: 'service',

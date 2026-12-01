@@ -4,6 +4,7 @@
  * Ogonggo User API
  * OpenAPI spec version: v1
  */
+import type { CompanyPostPerformanceDailyResponse } from './companyPostPerformanceDailyResponse';
 
 export interface CompanyPostPerformanceItemResponse {
   /** 채용공고 또는 부트캠프 식별자 */
@@ -17,4 +18,6 @@ export interface CompanyPostPerformanceItemResponse {
   views: number;
   /** 지원하기 클릭 수. 지원 전환율은 지원하기 클릭 나누기 조회로 클라이언트가 계산한다 */
   ctaClicks: number;
+  /** 하루씩의 성과. 읽은 기간(from~to)의 모든 날짜를 오래된 날부터 주고 이벤트가 없는 날도 0으로 있다. 조회와 지원하기 클릭의 합계는 이 값의 합이다 */
+  daily: CompanyPostPerformanceDailyResponse[];
 }

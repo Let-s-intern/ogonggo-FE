@@ -26,6 +26,7 @@ import type {
 import type {
   AddAdminAdvertisementContractProductRequest,
   AddAdminAdvertisementContractTargetRequest,
+  AdminSalesLeadMemberRequest,
   AiBootcampRequest,
   AiJobAnalysisRequest,
   AiJobRegistrationRequest,
@@ -48,6 +49,8 @@ import type {
   CreateAdminAdvertisementExposureRequest,
   CreateAdminAdvertisementProductRequest,
   CreateAdminAnnouncementRequest,
+  CreateAdminSalesLeadActivityRequest,
+  CreateAdminSalesLeadRequest,
   CreateNotificationBatchRequest,
   CreateProxyBootcampRequest,
   CreateProxyJobRequest,
@@ -59,6 +62,7 @@ import type {
   GetAiJobParams,
   GetNotificationBatchStatisticsParams,
   GetWork24ApiResponseParams,
+  ImportSalesLeadCsvBody,
   ListAdvertisementContractsParams,
   ListAdvertisementExposuresParams,
   ListAdvertisementInquiriesParams,
@@ -74,6 +78,7 @@ import type {
   ListGeneralMembersParams,
   ListJobsParams,
   ListRecruitmentPostsParams,
+  ListSalesLeadsParams,
   ListServiceFeedbacksParams,
   MoveAdminAdvertisementExposureRequest,
   ReplaceAdminAdvertisementProductRequest,
@@ -81,6 +86,8 @@ import type {
   ReplaceAdminBootcampRequest,
   ReplaceAdminCompanyContentPriorityRequest,
   ReplaceAdminLetsCareerContentRecommendWeightsRequest,
+  ReplaceAdminSalesLeadActivityRequest,
+  ReplaceAdminSalesLeadRequest,
   ReplaceAdminTodayJobsRequest,
   ReplaceAdminWork24JobFieldRequest,
   SuccessResponseAdminAdvertisementContractDetailResponse,
@@ -106,6 +113,11 @@ import type {
   SuccessResponseAdminNotificationBatchResultResponse,
   SuccessResponseAdminNotificationBatchStatisticsResponse,
   SuccessResponseAdminNotificationRecentResultsResponse,
+  SuccessResponseAdminSalesLeadActivityResponse,
+  SuccessResponseAdminSalesLeadCsvImportResponse,
+  SuccessResponseAdminSalesLeadDetailResponse,
+  SuccessResponseAdminSalesLeadMemberCandidateCountResponse,
+  SuccessResponseAdminSalesLeadStageCountResponse,
   SuccessResponseAdminWelcomeEmailResendResponse,
   SuccessResponseAdminWork24JobFieldResponse,
   SuccessResponseAiBootcampLookupResponse,
@@ -139,6 +151,7 @@ import type {
   SuccessResponsePageResponseAdminGeneralMemberResponse,
   SuccessResponsePageResponseAdminJobSummaryResponse,
   SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse,
+  SuccessResponsePageResponseAdminSalesLeadSummaryResponse,
   SuccessResponsePageResponseAdminServiceFeedbackResponse,
   SuccessResponseUnit,
   UpdateAdminAdvertisementExposureRequest,
@@ -1080,6 +1093,730 @@ export const useReplaceWork24JobField = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getReplaceWork24JobFieldMutationOptions(options), queryClient);
+    }
+
+export type getSalesLeadResponse200 = {
+  data: SuccessResponseAdminSalesLeadDetailResponse
+  status: 200
+}
+
+export type getSalesLeadResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type getSalesLeadResponseSuccess = (getSalesLeadResponse200) & {
+  headers: Headers;
+};
+export type getSalesLeadResponseError = (getSalesLeadResponse404) & {
+  headers: Headers;
+};
+
+export type getSalesLeadResponse = (getSalesLeadResponseSuccess | getSalesLeadResponseError)
+
+export const getGetSalesLeadUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}`
+}
+
+/**
+ * 메모와 컨택 기록(연락한 날이 늦은 순)을 함께 반환합니다.
+ * @summary 리드 상세 조회
+ */
+export const getSalesLead = async (salesLeadId: number, options?: Parameters<typeof httpClient>[1]): Promise<getSalesLeadResponse> => {
+
+  return httpClient<getSalesLeadResponse>(getGetSalesLeadUrl(salesLeadId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesLeadQueryKey = (salesLeadId: number,) => {
+    return [
+    `/api/v1/admin/sales-leads/${salesLeadId}`
+    ] as const;
+    }
+
+
+export const getGetSalesLeadQueryOptions = <TData = Awaited<ReturnType<typeof getSalesLead>>, TError = ErrorResponse>(salesLeadId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLead>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesLeadQueryKey(salesLeadId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesLead>>> = ({ signal }) => getSalesLead(salesLeadId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: salesLeadId !== null && salesLeadId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesLead>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesLeadQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesLead>>>
+export type GetSalesLeadQueryError = ErrorResponse
+
+
+export function useGetSalesLead<TData = Awaited<ReturnType<typeof getSalesLead>>, TError = ErrorResponse>(
+ salesLeadId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLead>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesLead>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesLead>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesLead<TData = Awaited<ReturnType<typeof getSalesLead>>, TError = ErrorResponse>(
+ salesLeadId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLead>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesLead>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesLead>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesLead<TData = Awaited<ReturnType<typeof getSalesLead>>, TError = ErrorResponse>(
+ salesLeadId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLead>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 리드 상세 조회
+ */
+
+export function useGetSalesLead<TData = Awaited<ReturnType<typeof getSalesLead>>, TError = ErrorResponse>(
+ salesLeadId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLead>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesLeadQueryOptions(salesLeadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type replaceSalesLeadResponse200 = {
+  data: SuccessResponseAdminSalesLeadDetailResponse
+  status: 200
+}
+
+export type replaceSalesLeadResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type replaceSalesLeadResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type replaceSalesLeadResponseSuccess = (replaceSalesLeadResponse200) & {
+  headers: Headers;
+};
+export type replaceSalesLeadResponseError = (replaceSalesLeadResponse400 | replaceSalesLeadResponse404) & {
+  headers: Headers;
+};
+
+export type replaceSalesLeadResponse = (replaceSalesLeadResponseSuccess | replaceSalesLeadResponseError)
+
+export const getReplaceSalesLeadUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}`
+}
+
+/**
+ *
+ *             리드 정보를 통째로 바꾸고 수정된 리드 전체를 반환합니다. 보내지 않거나 비운 선택 값은 지웁니다.
+ *             단계 이동도 이 API로 합니다. 컨택 기록은 바뀌지 않습니다.
+ * @summary 리드 수정
+ */
+export const replaceSalesLead = async (salesLeadId: number,
+    replaceAdminSalesLeadRequest: ReplaceAdminSalesLeadRequest, options?: Parameters<typeof httpClient>[1]): Promise<replaceSalesLeadResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<replaceSalesLeadResponse>(getReplaceSalesLeadUrl(salesLeadId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(replaceAdminSalesLeadRequest)
+  }
+);}
+
+
+
+
+
+export const getReplaceSalesLeadMutationKey = () => ['replaceSalesLead'] as const;
+
+export const getReplaceSalesLeadMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLead>>, TError,ReplaceSalesLeadMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLead>>, TError,ReplaceSalesLeadMutationVariables, TContext> => {
+
+const mutationKey = getReplaceSalesLeadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceSalesLead>>, ReplaceSalesLeadMutationVariables> = (props) => {
+          const {salesLeadId,data} = props ?? {};
+
+          return  replaceSalesLead(salesLeadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceSalesLeadMutationResult = NonNullable<Awaited<ReturnType<typeof replaceSalesLead>>>
+    export type ReplaceSalesLeadMutationBody = ReplaceAdminSalesLeadRequest
+    export type ReplaceSalesLeadMutationError = ErrorResponse
+    export type ReplaceSalesLeadMutationVariables = {salesLeadId: number;data: ReplaceAdminSalesLeadRequest}
+
+    /**
+ * @summary 리드 수정
+ */
+export const useReplaceSalesLead = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLead>>, TError,ReplaceSalesLeadMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceSalesLead>>,
+        TError,
+        ReplaceSalesLeadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceSalesLeadMutationOptions(options), queryClient);
+    }
+
+export type deleteSalesLeadResponse200 = {
+  data: SuccessResponseUnit
+  status: 200
+}
+
+export type deleteSalesLeadResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteSalesLeadResponseSuccess = (deleteSalesLeadResponse200) & {
+  headers: Headers;
+};
+export type deleteSalesLeadResponseError = (deleteSalesLeadResponse404) & {
+  headers: Headers;
+};
+
+export type deleteSalesLeadResponse = (deleteSalesLeadResponseSuccess | deleteSalesLeadResponseError)
+
+export const getDeleteSalesLeadUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}`
+}
+
+/**
+ * 소프트 삭제합니다. 이미 삭제한 리드를 다시 삭제해도 성공합니다.
+ * @summary 리드 삭제
+ */
+export const deleteSalesLead = async (salesLeadId: number, options?: Parameters<typeof httpClient>[1]): Promise<deleteSalesLeadResponse> => {
+
+  return httpClient<deleteSalesLeadResponse>(getDeleteSalesLeadUrl(salesLeadId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSalesLeadMutationKey = () => ['deleteSalesLead'] as const;
+
+export const getDeleteSalesLeadMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLead>>, TError,DeleteSalesLeadMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLead>>, TError,DeleteSalesLeadMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSalesLeadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSalesLead>>, DeleteSalesLeadMutationVariables> = (props) => {
+          const {salesLeadId} = props ?? {};
+
+          return  deleteSalesLead(salesLeadId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSalesLeadMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSalesLead>>>
+
+    export type DeleteSalesLeadMutationError = ErrorResponse
+    export type DeleteSalesLeadMutationVariables = {salesLeadId: number}
+
+    /**
+ * @summary 리드 삭제
+ */
+export const useDeleteSalesLead = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLead>>, TError,DeleteSalesLeadMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSalesLead>>,
+        TError,
+        DeleteSalesLeadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSalesLeadMutationOptions(options), queryClient);
+    }
+
+export type linkSalesLeadMemberResponse200 = {
+  data: SuccessResponseAdminSalesLeadDetailResponse
+  status: 200
+}
+
+export type linkSalesLeadMemberResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type linkSalesLeadMemberResponseSuccess = (linkSalesLeadMemberResponse200) & {
+  headers: Headers;
+};
+export type linkSalesLeadMemberResponseError = (linkSalesLeadMemberResponse404) & {
+  headers: Headers;
+};
+
+export type linkSalesLeadMemberResponse = (linkSalesLeadMemberResponseSuccess | linkSalesLeadMemberResponseError)
+
+export const getLinkSalesLeadMemberUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/member-link`
+}
+
+/**
+ *
+ *             후보 카드에서 고르거나 기업 회원 목록(GET /api/v1/admin/company-members)에서 직접 찾은 회원과 리드를 잇습니다.
+ *             다른 회원과 이어져 있으면 바꿉니다. 후보 아님으로 둔 회원도 연결할 수 있습니다. 연결한 리드 상세를 반환합니다.
+ * @summary 오공고 회원 연결
+ */
+export const linkSalesLeadMember = async (salesLeadId: number,
+    adminSalesLeadMemberRequest: AdminSalesLeadMemberRequest, options?: Parameters<typeof httpClient>[1]): Promise<linkSalesLeadMemberResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<linkSalesLeadMemberResponse>(getLinkSalesLeadMemberUrl(salesLeadId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesLeadMemberRequest)
+  }
+);}
+
+
+
+
+
+export const getLinkSalesLeadMemberMutationKey = () => ['linkSalesLeadMember'] as const;
+
+export const getLinkSalesLeadMemberMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkSalesLeadMember>>, TError,LinkSalesLeadMemberMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkSalesLeadMember>>, TError,LinkSalesLeadMemberMutationVariables, TContext> => {
+
+const mutationKey = getLinkSalesLeadMemberMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkSalesLeadMember>>, LinkSalesLeadMemberMutationVariables> = (props) => {
+          const {salesLeadId,data} = props ?? {};
+
+          return  linkSalesLeadMember(salesLeadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkSalesLeadMemberMutationResult = NonNullable<Awaited<ReturnType<typeof linkSalesLeadMember>>>
+    export type LinkSalesLeadMemberMutationBody = AdminSalesLeadMemberRequest
+    export type LinkSalesLeadMemberMutationError = ErrorResponse
+    export type LinkSalesLeadMemberMutationVariables = {salesLeadId: number;data: AdminSalesLeadMemberRequest}
+
+    /**
+ * @summary 오공고 회원 연결
+ */
+export const useLinkSalesLeadMember = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkSalesLeadMember>>, TError,LinkSalesLeadMemberMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkSalesLeadMember>>,
+        TError,
+        LinkSalesLeadMemberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLinkSalesLeadMemberMutationOptions(options), queryClient);
+    }
+
+export type unlinkSalesLeadMemberResponse200 = {
+  data: SuccessResponseUnit
+  status: 200
+}
+
+export type unlinkSalesLeadMemberResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type unlinkSalesLeadMemberResponseSuccess = (unlinkSalesLeadMemberResponse200) & {
+  headers: Headers;
+};
+export type unlinkSalesLeadMemberResponseError = (unlinkSalesLeadMemberResponse404) & {
+  headers: Headers;
+};
+
+export type unlinkSalesLeadMemberResponse = (unlinkSalesLeadMemberResponseSuccess | unlinkSalesLeadMemberResponseError)
+
+export const getUnlinkSalesLeadMemberUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/member-link`
+}
+
+/**
+ * 연결이 없어도 성공합니다. 끊은 뒤에는 다시 후보로 보일 수 있습니다.
+ * @summary 오공고 회원 연결 끊기
+ */
+export const unlinkSalesLeadMember = async (salesLeadId: number, options?: Parameters<typeof httpClient>[1]): Promise<unlinkSalesLeadMemberResponse> => {
+
+  return httpClient<unlinkSalesLeadMemberResponse>(getUnlinkSalesLeadMemberUrl(salesLeadId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnlinkSalesLeadMemberMutationKey = () => ['unlinkSalesLeadMember'] as const;
+
+export const getUnlinkSalesLeadMemberMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkSalesLeadMember>>, TError,UnlinkSalesLeadMemberMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof unlinkSalesLeadMember>>, TError,UnlinkSalesLeadMemberMutationVariables, TContext> => {
+
+const mutationKey = getUnlinkSalesLeadMemberMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkSalesLeadMember>>, UnlinkSalesLeadMemberMutationVariables> = (props) => {
+          const {salesLeadId} = props ?? {};
+
+          return  unlinkSalesLeadMember(salesLeadId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnlinkSalesLeadMemberMutationResult = NonNullable<Awaited<ReturnType<typeof unlinkSalesLeadMember>>>
+
+    export type UnlinkSalesLeadMemberMutationError = ErrorResponse
+    export type UnlinkSalesLeadMemberMutationVariables = {salesLeadId: number}
+
+    /**
+ * @summary 오공고 회원 연결 끊기
+ */
+export const useUnlinkSalesLeadMember = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkSalesLeadMember>>, TError,UnlinkSalesLeadMemberMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unlinkSalesLeadMember>>,
+        TError,
+        UnlinkSalesLeadMemberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnlinkSalesLeadMemberMutationOptions(options), queryClient);
+    }
+
+export type replaceSalesLeadActivityResponse200 = {
+  data: SuccessResponseAdminSalesLeadActivityResponse
+  status: 200
+}
+
+export type replaceSalesLeadActivityResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type replaceSalesLeadActivityResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type replaceSalesLeadActivityResponseSuccess = (replaceSalesLeadActivityResponse200) & {
+  headers: Headers;
+};
+export type replaceSalesLeadActivityResponseError = (replaceSalesLeadActivityResponse400 | replaceSalesLeadActivityResponse404) & {
+  headers: Headers;
+};
+
+export type replaceSalesLeadActivityResponse = (replaceSalesLeadActivityResponseSuccess | replaceSalesLeadActivityResponseError)
+
+export const getReplaceSalesLeadActivityUrl = (salesLeadId: number,
+    activityId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/activities/${activityId}`
+}
+
+/**
+ * 연락한 날과 내용을 함께 바꾸고 바꾼 기록을 반환합니다. 목록의 마지막 컨택일도 바뀐 날짜로 다시 셉니다.
+ * @summary 컨택 기록 수정
+ */
+export const replaceSalesLeadActivity = async (salesLeadId: number,
+    activityId: number,
+    replaceAdminSalesLeadActivityRequest: ReplaceAdminSalesLeadActivityRequest, options?: Parameters<typeof httpClient>[1]): Promise<replaceSalesLeadActivityResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<replaceSalesLeadActivityResponse>(getReplaceSalesLeadActivityUrl(salesLeadId,activityId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(replaceAdminSalesLeadActivityRequest)
+  }
+);}
+
+
+
+
+
+export const getReplaceSalesLeadActivityMutationKey = () => ['replaceSalesLeadActivity'] as const;
+
+export const getReplaceSalesLeadActivityMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadActivity>>, TError,ReplaceSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadActivity>>, TError,ReplaceSalesLeadActivityMutationVariables, TContext> => {
+
+const mutationKey = getReplaceSalesLeadActivityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceSalesLeadActivity>>, ReplaceSalesLeadActivityMutationVariables> = (props) => {
+          const {salesLeadId,activityId,data} = props ?? {};
+
+          return  replaceSalesLeadActivity(salesLeadId,activityId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceSalesLeadActivityMutationResult = NonNullable<Awaited<ReturnType<typeof replaceSalesLeadActivity>>>
+    export type ReplaceSalesLeadActivityMutationBody = ReplaceAdminSalesLeadActivityRequest
+    export type ReplaceSalesLeadActivityMutationError = ErrorResponse
+    export type ReplaceSalesLeadActivityMutationVariables = {salesLeadId: number;activityId: number;data: ReplaceAdminSalesLeadActivityRequest}
+
+    /**
+ * @summary 컨택 기록 수정
+ */
+export const useReplaceSalesLeadActivity = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadActivity>>, TError,ReplaceSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceSalesLeadActivity>>,
+        TError,
+        ReplaceSalesLeadActivityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceSalesLeadActivityMutationOptions(options), queryClient);
+    }
+
+export type deleteSalesLeadActivityResponse200 = {
+  data: SuccessResponseUnit
+  status: 200
+}
+
+export type deleteSalesLeadActivityResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteSalesLeadActivityResponseSuccess = (deleteSalesLeadActivityResponse200) & {
+  headers: Headers;
+};
+export type deleteSalesLeadActivityResponseError = (deleteSalesLeadActivityResponse404) & {
+  headers: Headers;
+};
+
+export type deleteSalesLeadActivityResponse = (deleteSalesLeadActivityResponseSuccess | deleteSalesLeadActivityResponseError)
+
+export const getDeleteSalesLeadActivityUrl = (salesLeadId: number,
+    activityId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/activities/${activityId}`
+}
+
+/**
+ * 소프트 삭제합니다. 이미 삭제한 기록을 다시 삭제해도 성공합니다.
+ * @summary 컨택 기록 삭제
+ */
+export const deleteSalesLeadActivity = async (salesLeadId: number,
+    activityId: number, options?: Parameters<typeof httpClient>[1]): Promise<deleteSalesLeadActivityResponse> => {
+
+  return httpClient<deleteSalesLeadActivityResponse>(getDeleteSalesLeadActivityUrl(salesLeadId,activityId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSalesLeadActivityMutationKey = () => ['deleteSalesLeadActivity'] as const;
+
+export const getDeleteSalesLeadActivityMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadActivity>>, TError,DeleteSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadActivity>>, TError,DeleteSalesLeadActivityMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSalesLeadActivityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSalesLeadActivity>>, DeleteSalesLeadActivityMutationVariables> = (props) => {
+          const {salesLeadId,activityId} = props ?? {};
+
+          return  deleteSalesLeadActivity(salesLeadId,activityId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSalesLeadActivityMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSalesLeadActivity>>>
+
+    export type DeleteSalesLeadActivityMutationError = ErrorResponse
+    export type DeleteSalesLeadActivityMutationVariables = {salesLeadId: number;activityId: number}
+
+    /**
+ * @summary 컨택 기록 삭제
+ */
+export const useDeleteSalesLeadActivity = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadActivity>>, TError,DeleteSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSalesLeadActivity>>,
+        TError,
+        DeleteSalesLeadActivityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSalesLeadActivityMutationOptions(options), queryClient);
     }
 
 export type getLetsCareerContentRecommendWeightsResponse200 = {
@@ -4007,6 +4744,552 @@ export const useCreateAiBootcamp = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getCreateAiBootcampMutationOptions(options), queryClient);
+    }
+
+export type listSalesLeadsResponse200 = {
+  data: SuccessResponsePageResponseAdminSalesLeadSummaryResponse
+  status: 200
+}
+
+export type listSalesLeadsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listSalesLeadsResponseSuccess = (listSalesLeadsResponse200) & {
+  headers: Headers;
+};
+export type listSalesLeadsResponseError = (listSalesLeadsResponse400) & {
+  headers: Headers;
+};
+
+export type listSalesLeadsResponse = (listSalesLeadsResponseSuccess | listSalesLeadsResponseError)
+
+export const getListSalesLeadsUrl = (params?: ListSalesLeadsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/sales-leads?${stringifiedParams}` : `/api/v1/admin/sales-leads`
+}
+
+/**
+ *
+ *             삭제되지 않은 리드를 등록 역순으로 반환합니다. 목록에는 메모와 컨택 기록을 싣지 않습니다.
+ *             keyword는 회사명·담당자 이름·연락처에서 대소문자를 가리지 않고 부분 일치로 찾습니다.
+ *             lastContactedDate는 컨택 기록 중 가장 늦은 날입니다.
+ *             memberStatus는 오공고 회원 연결 상태이고, 같은 이름의 필터로 배너를 눌렀을 때 후보가 있는 리드만 볼 수 있습니다.
+ * @summary 리드 목록 조회
+ */
+export const listSalesLeads = async (params?: ListSalesLeadsParams, options?: Parameters<typeof httpClient>[1]): Promise<listSalesLeadsResponse> => {
+
+  return httpClient<listSalesLeadsResponse>(getListSalesLeadsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSalesLeadsQueryKey = (params?: ListSalesLeadsParams,) => {
+    return [
+    `/api/v1/admin/sales-leads`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSalesLeadsQueryOptions = <TData = Awaited<ReturnType<typeof listSalesLeads>>, TError = ErrorResponse>(params?: ListSalesLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesLeads>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSalesLeadsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalesLeads>>> = ({ signal }) => listSalesLeads(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalesLeads>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSalesLeadsQueryResult = NonNullable<Awaited<ReturnType<typeof listSalesLeads>>>
+export type ListSalesLeadsQueryError = ErrorResponse
+
+
+export function useListSalesLeads<TData = Awaited<ReturnType<typeof listSalesLeads>>, TError = ErrorResponse>(
+ params: undefined |  ListSalesLeadsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesLeads>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSalesLeads>>,
+          TError,
+          Awaited<ReturnType<typeof listSalesLeads>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSalesLeads<TData = Awaited<ReturnType<typeof listSalesLeads>>, TError = ErrorResponse>(
+ params?: ListSalesLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesLeads>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSalesLeads>>,
+          TError,
+          Awaited<ReturnType<typeof listSalesLeads>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSalesLeads<TData = Awaited<ReturnType<typeof listSalesLeads>>, TError = ErrorResponse>(
+ params?: ListSalesLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesLeads>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 리드 목록 조회
+ */
+
+export function useListSalesLeads<TData = Awaited<ReturnType<typeof listSalesLeads>>, TError = ErrorResponse>(
+ params?: ListSalesLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesLeads>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSalesLeadsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type createSalesLeadResponse201 = {
+  data: SuccessResponseAdminSalesLeadDetailResponse
+  status: 201
+}
+
+export type createSalesLeadResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createSalesLeadResponseSuccess = (createSalesLeadResponse201) & {
+  headers: Headers;
+};
+export type createSalesLeadResponseError = (createSalesLeadResponse400) & {
+  headers: Headers;
+};
+
+export type createSalesLeadResponse = (createSalesLeadResponseSuccess | createSalesLeadResponseError)
+
+export const getCreateSalesLeadUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-leads`
+}
+
+/**
+ * 등록한 리드 전체를 반환합니다. 같은 연락처의 리드가 있어도 막지 않습니다.
+ * @summary 리드 추가
+ */
+export const createSalesLead = async (createAdminSalesLeadRequest: CreateAdminSalesLeadRequest, options?: Parameters<typeof httpClient>[1]): Promise<createSalesLeadResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<createSalesLeadResponse>(getCreateSalesLeadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createAdminSalesLeadRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateSalesLeadMutationKey = () => ['createSalesLead'] as const;
+
+export const getCreateSalesLeadMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesLead>>, TError,CreateSalesLeadMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSalesLead>>, TError,CreateSalesLeadMutationVariables, TContext> => {
+
+const mutationKey = getCreateSalesLeadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSalesLead>>, CreateSalesLeadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSalesLead(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSalesLeadMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesLead>>>
+    export type CreateSalesLeadMutationBody = CreateAdminSalesLeadRequest
+    export type CreateSalesLeadMutationError = ErrorResponse
+    export type CreateSalesLeadMutationVariables = {data: CreateAdminSalesLeadRequest}
+
+    /**
+ * @summary 리드 추가
+ */
+export const useCreateSalesLead = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesLead>>, TError,CreateSalesLeadMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSalesLead>>,
+        TError,
+        CreateSalesLeadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSalesLeadMutationOptions(options), queryClient);
+    }
+
+export type dismissSalesLeadMemberCandidateResponse200 = {
+  data: SuccessResponseAdminSalesLeadDetailResponse
+  status: 200
+}
+
+export type dismissSalesLeadMemberCandidateResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type dismissSalesLeadMemberCandidateResponseSuccess = (dismissSalesLeadMemberCandidateResponse200) & {
+  headers: Headers;
+};
+export type dismissSalesLeadMemberCandidateResponseError = (dismissSalesLeadMemberCandidateResponse404) & {
+  headers: Headers;
+};
+
+export type dismissSalesLeadMemberCandidateResponse = (dismissSalesLeadMemberCandidateResponseSuccess | dismissSalesLeadMemberCandidateResponseError)
+
+export const getDismissSalesLeadMemberCandidateUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/member-candidate-dismissals`
+}
+
+/**
+ *
+ *             후보 카드의 "아님"입니다. 이 리드의 후보와 배너 숫자에서 회원을 뺍니다. 연결한 회원이면 연결도 끊깁니다.
+ *             반복해도 같은 결과입니다. 리드 상세를 반환합니다.
+ * @summary 오공고 회원 후보 아님
+ */
+export const dismissSalesLeadMemberCandidate = async (salesLeadId: number,
+    adminSalesLeadMemberRequest: AdminSalesLeadMemberRequest, options?: Parameters<typeof httpClient>[1]): Promise<dismissSalesLeadMemberCandidateResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<dismissSalesLeadMemberCandidateResponse>(getDismissSalesLeadMemberCandidateUrl(salesLeadId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesLeadMemberRequest)
+  }
+);}
+
+
+
+
+
+export const getDismissSalesLeadMemberCandidateMutationKey = () => ['dismissSalesLeadMemberCandidate'] as const;
+
+export const getDismissSalesLeadMemberCandidateMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissSalesLeadMemberCandidate>>, TError,DismissSalesLeadMemberCandidateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissSalesLeadMemberCandidate>>, TError,DismissSalesLeadMemberCandidateMutationVariables, TContext> => {
+
+const mutationKey = getDismissSalesLeadMemberCandidateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissSalesLeadMemberCandidate>>, DismissSalesLeadMemberCandidateMutationVariables> = (props) => {
+          const {salesLeadId,data} = props ?? {};
+
+          return  dismissSalesLeadMemberCandidate(salesLeadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissSalesLeadMemberCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof dismissSalesLeadMemberCandidate>>>
+    export type DismissSalesLeadMemberCandidateMutationBody = AdminSalesLeadMemberRequest
+    export type DismissSalesLeadMemberCandidateMutationError = ErrorResponse
+    export type DismissSalesLeadMemberCandidateMutationVariables = {salesLeadId: number;data: AdminSalesLeadMemberRequest}
+
+    /**
+ * @summary 오공고 회원 후보 아님
+ */
+export const useDismissSalesLeadMemberCandidate = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissSalesLeadMemberCandidate>>, TError,DismissSalesLeadMemberCandidateMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissSalesLeadMemberCandidate>>,
+        TError,
+        DismissSalesLeadMemberCandidateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDismissSalesLeadMemberCandidateMutationOptions(options), queryClient);
+    }
+
+export type createSalesLeadActivityResponse201 = {
+  data: SuccessResponseAdminSalesLeadActivityResponse
+  status: 201
+}
+
+export type createSalesLeadActivityResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createSalesLeadActivityResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type createSalesLeadActivityResponseSuccess = (createSalesLeadActivityResponse201) & {
+  headers: Headers;
+};
+export type createSalesLeadActivityResponseError = (createSalesLeadActivityResponse400 | createSalesLeadActivityResponse404) & {
+  headers: Headers;
+};
+
+export type createSalesLeadActivityResponse = (createSalesLeadActivityResponseSuccess | createSalesLeadActivityResponseError)
+
+export const getCreateSalesLeadActivityUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/activities`
+}
+
+/**
+ * 추가한 기록을 반환합니다.
+ * @summary 컨택 기록 추가
+ */
+export const createSalesLeadActivity = async (salesLeadId: number,
+    createAdminSalesLeadActivityRequest: CreateAdminSalesLeadActivityRequest, options?: Parameters<typeof httpClient>[1]): Promise<createSalesLeadActivityResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<createSalesLeadActivityResponse>(getCreateSalesLeadActivityUrl(salesLeadId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createAdminSalesLeadActivityRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateSalesLeadActivityMutationKey = () => ['createSalesLeadActivity'] as const;
+
+export const getCreateSalesLeadActivityMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadActivity>>, TError,CreateSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadActivity>>, TError,CreateSalesLeadActivityMutationVariables, TContext> => {
+
+const mutationKey = getCreateSalesLeadActivityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSalesLeadActivity>>, CreateSalesLeadActivityMutationVariables> = (props) => {
+          const {salesLeadId,data} = props ?? {};
+
+          return  createSalesLeadActivity(salesLeadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSalesLeadActivityMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesLeadActivity>>>
+    export type CreateSalesLeadActivityMutationBody = CreateAdminSalesLeadActivityRequest
+    export type CreateSalesLeadActivityMutationError = ErrorResponse
+    export type CreateSalesLeadActivityMutationVariables = {salesLeadId: number;data: CreateAdminSalesLeadActivityRequest}
+
+    /**
+ * @summary 컨택 기록 추가
+ */
+export const useCreateSalesLeadActivity = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadActivity>>, TError,CreateSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSalesLeadActivity>>,
+        TError,
+        CreateSalesLeadActivityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSalesLeadActivityMutationOptions(options), queryClient);
+    }
+
+export type importSalesLeadCsvResponse200 = {
+  data: SuccessResponseAdminSalesLeadCsvImportResponse
+  status: 200
+}
+
+export type importSalesLeadCsvResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type importSalesLeadCsvResponseSuccess = (importSalesLeadCsvResponse200) & {
+  headers: Headers;
+};
+export type importSalesLeadCsvResponseError = (importSalesLeadCsvResponse400) & {
+  headers: Headers;
+};
+
+export type importSalesLeadCsvResponse = (importSalesLeadCsvResponseSuccess | importSalesLeadCsvResponseError)
+
+export const getImportSalesLeadCsvUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/csv-import`
+}
+
+/**
+ *
+ *             정해진 양식의 CSV로 리드를 한꺼번에 넣습니다. 한 행이 리드 한 명입니다.
+ *             열(순서 자유, 회사명만 필수): 회사명, 이름, 직함, 연락 채널, 연락처, 출처, 카테고리, 웹사이트, 사업자등록번호, 단계, 다음 액션일, 다음 액션, 메모, 컨택일, 컨택 기록.
+ *             선택지 열은 enum의 desc(화면 라벨) 또는 name을 받습니다. 단계를 비우면 발굴입니다.
+ *             날짜는 2025-11-14, 2025.11.14, 2025/11/14를 받습니다. 컨택 기록이 있으면 기록 하나를 만들고, 컨택일이 비면 올린 날로 둡니다.
+ *             UTF-8(BOM 포함)과 엑셀 기본 저장(EUC-KR)을 읽습니다. 행은 2,000개까지입니다.
+ *             한 행이라도 잘못되면 아무것도 넣지 않고 400으로 모든 문제(헤더를 1행으로 센 행 번호와 열)를 message에 담습니다.
+ *             연락처가 같은 리드(대소문자 무시)가 이미 있거나 파일 앞 행과 같으면 그 행은 건너뜁니다.
+ * @summary 리드 CSV 업로드
+ */
+export const importSalesLeadCsv = async (importSalesLeadCsvBody?: ImportSalesLeadCsvBody, options?: Parameters<typeof httpClient>[1]): Promise<importSalesLeadCsvResponse> => {
+    const formData = new FormData();
+if(importSalesLeadCsvBody?.file !== undefined) {
+ formData.append(`file`, importSalesLeadCsvBody.file);
+ }
+
+  return httpClient<importSalesLeadCsvResponse>(getImportSalesLeadCsvUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getImportSalesLeadCsvMutationKey = () => ['importSalesLeadCsv'] as const;
+
+export const getImportSalesLeadCsvMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSalesLeadCsv>>, TError,ImportSalesLeadCsvMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof importSalesLeadCsv>>, TError,ImportSalesLeadCsvMutationVariables, TContext> => {
+
+const mutationKey = getImportSalesLeadCsvMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importSalesLeadCsv>>, ImportSalesLeadCsvMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importSalesLeadCsv(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportSalesLeadCsvMutationResult = NonNullable<Awaited<ReturnType<typeof importSalesLeadCsv>>>
+    export type ImportSalesLeadCsvMutationBody = ImportSalesLeadCsvBody | undefined
+    export type ImportSalesLeadCsvMutationError = ErrorResponse
+    export type ImportSalesLeadCsvMutationVariables = {data?: ImportSalesLeadCsvBody}
+
+    /**
+ * @summary 리드 CSV 업로드
+ */
+export const useImportSalesLeadCsv = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSalesLeadCsv>>, TError,ImportSalesLeadCsvMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importSalesLeadCsv>>,
+        TError,
+        ImportSalesLeadCsvMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportSalesLeadCsvMutationOptions(options), queryClient);
     }
 
 export type createNotificationBatchResponse201 = {
@@ -9358,6 +10641,234 @@ export function useListServiceFeedbacks<TData = Awaited<ReturnType<typeof listSe
 
 
 
+export type getSalesLeadStageCountsResponse200 = {
+  data: SuccessResponseAdminSalesLeadStageCountResponse
+  status: 200
+}
+
+export type getSalesLeadStageCountsResponseSuccess = (getSalesLeadStageCountsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getSalesLeadStageCountsResponse = (getSalesLeadStageCountsResponseSuccess)
+
+export const getGetSalesLeadStageCountsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/stage-counts`
+}
+
+/**
+ * 목록의 단계 탭에 보일 숫자입니다.
+ * @summary 리드 단계별 수 조회
+ */
+export const getSalesLeadStageCounts = async ( options?: Parameters<typeof httpClient>[1]): Promise<getSalesLeadStageCountsResponse> => {
+
+  return httpClient<getSalesLeadStageCountsResponse>(getGetSalesLeadStageCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesLeadStageCountsQueryKey = () => {
+    return [
+    `/api/v1/admin/sales-leads/stage-counts`
+    ] as const;
+    }
+
+
+export const getGetSalesLeadStageCountsQueryOptions = <TData = Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesLeadStageCountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesLeadStageCounts>>> = ({ signal }) => getSalesLeadStageCounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesLeadStageCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesLeadStageCounts>>>
+export type GetSalesLeadStageCountsQueryError = unknown
+
+
+export function useGetSalesLeadStageCounts<TData = Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesLeadStageCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesLeadStageCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesLeadStageCounts<TData = Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesLeadStageCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesLeadStageCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesLeadStageCounts<TData = Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 리드 단계별 수 조회
+ */
+
+export function useGetSalesLeadStageCounts<TData = Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadStageCounts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesLeadStageCountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getSalesLeadMemberCandidateCountsResponse200 = {
+  data: SuccessResponseAdminSalesLeadMemberCandidateCountResponse
+  status: 200
+}
+
+export type getSalesLeadMemberCandidateCountsResponseSuccess = (getSalesLeadMemberCandidateCountsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getSalesLeadMemberCandidateCountsResponse = (getSalesLeadMemberCandidateCountsResponseSuccess)
+
+export const getGetSalesLeadMemberCandidateCountsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/member-candidate-counts`
+}
+
+/**
+ * 보드 상단 배너 숫자입니다. 연결하지 않은 리드 중 사람 후보가 있는 리드 수와, 회사 후보만 있는 리드 수입니다.
+ * @summary 오공고 회원 후보 수 조회
+ */
+export const getSalesLeadMemberCandidateCounts = async ( options?: Parameters<typeof httpClient>[1]): Promise<getSalesLeadMemberCandidateCountsResponse> => {
+
+  return httpClient<getSalesLeadMemberCandidateCountsResponse>(getGetSalesLeadMemberCandidateCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesLeadMemberCandidateCountsQueryKey = () => {
+    return [
+    `/api/v1/admin/sales-leads/member-candidate-counts`
+    ] as const;
+    }
+
+
+export const getGetSalesLeadMemberCandidateCountsQueryOptions = <TData = Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesLeadMemberCandidateCountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>> = ({ signal }) => getSalesLeadMemberCandidateCounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesLeadMemberCandidateCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>>
+export type GetSalesLeadMemberCandidateCountsQueryError = unknown
+
+
+export function useGetSalesLeadMemberCandidateCounts<TData = Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesLeadMemberCandidateCounts<TData = Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesLeadMemberCandidateCounts<TData = Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 오공고 회원 후보 수 조회
+ */
+
+export function useGetSalesLeadMemberCandidateCounts<TData = Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesLeadMemberCandidateCounts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesLeadMemberCandidateCountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type listRecruitmentPostsResponse200 = {
   data: SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse
   status: 200
@@ -12905,6 +14416,20 @@ export const getDeleteAiBootcampResponseMock = (overrideResponse: Partial<Extrac
 
 export const getReplaceWork24JobFieldResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminWork24JobFieldResponse, object>> = {}): SuccessResponseAdminWork24JobFieldResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{jobField: faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), enabled: faker.datatype.boolean()}, undefined]), ...overrideResponse})
 
+export const getGetSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getReplaceSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getDeleteSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
+
+export const getLinkSalesLeadMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getUnlinkSalesLeadMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
+
+export const getReplaceSalesLeadActivityResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadActivityResponse, object>> = {}): SuccessResponseAdminSalesLeadActivityResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getDeleteSalesLeadActivityResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
+
 export const getGetLetsCareerContentRecommendWeightsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminLetsCareerContentRecommendWeightsResponse, object>> = {}): SuccessResponseAdminLetsCareerContentRecommendWeightsResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{roleScore: faker.number.int(), fieldScore: faker.number.int(), topicScore: faker.number.int(), maxTopicMatches: faker.number.int(), programBonus: faker.number.int(), materialBonus: faker.number.int(), blogBonus: faker.number.int(), maxPerGroup: faker.number.int()}, undefined]), ...overrideResponse})
 
 export const getReplaceLetsCareerContentRecommendWeightsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminLetsCareerContentRecommendWeightsResponse, object>> = {}): SuccessResponseAdminLetsCareerContentRecommendWeightsResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{roleScore: faker.number.int(), fieldScore: faker.number.int(), topicScore: faker.number.int(), maxTopicMatches: faker.number.int(), programBonus: faker.number.int(), materialBonus: faker.number.int(), blogBonus: faker.number.int(), maxPerGroup: faker.number.int()}, undefined]), ...overrideResponse})
@@ -12956,6 +14481,16 @@ export const getCloseAiJobResponseMock = (overrideResponse: Partial<Extract<Succ
 export const getGetAiBootcampResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAiBootcampLookupResponse, object>> = {}): SuccessResponseAiBootcampLookupResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{bootcampId: faker.number.int()}, undefined]), ...overrideResponse})
 
 export const getCreateAiBootcampResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAiBootcampRegistrationResponse, object>> = {}): SuccessResponseAiBootcampRegistrationResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{bootcampId: faker.number.int()}, undefined]), ...overrideResponse})
+
+export const getListSalesLeadsResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminSalesLeadSummaryResponse, object>> = {}): SuccessResponsePageResponseAdminSalesLeadSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
+
+export const getCreateSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getDismissSalesLeadMemberCandidateResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getCreateSalesLeadActivityResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadActivityResponse, object>> = {}): SuccessResponseAdminSalesLeadActivityResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getImportSalesLeadCsvResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadCsvImportResponse, object>> = {}): SuccessResponseAdminSalesLeadCsvImportResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{createdCount: faker.number.int(), skippedCount: faker.number.int()}, undefined]), ...overrideResponse})
 
 export const getCreateNotificationBatchResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminNotificationBatchCreatedResponse, object>> = {}): SuccessResponseAdminNotificationBatchCreatedResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{batchId: faker.string.alpha({length: {min: 10, max: 20}}), targetUserCount: faker.number.int(), recipientUserCount: faker.number.int(), enqueuedCount: faker.number.int(), skippedNoTokenUserCount: faker.number.int(), skippedInactiveUserCount: faker.number.int(), deliveryTargetType: faker.helpers.arrayElement(['DIRECT','TOPIC'] as const), noTokenUserCount: faker.number.int(), advertisement: faker.datatype.boolean(), noMarketingConsentUserCount: faker.number.int(), imageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), imageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), ...overrideResponse})
 
@@ -13046,6 +14581,12 @@ export const getGetWork24ApiResponseResponseMock = (overrideResponse: Partial<Ex
 export const getGetWork24JobFieldsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseListAdminWork24JobFieldResponse, object>> = {}): SuccessResponseListAdminWork24JobFieldResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({jobField: faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), enabled: faker.datatype.boolean()})), undefined]), ...overrideResponse})
 
 export const getListServiceFeedbacksResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminServiceFeedbackResponse, object>> = {}): SuccessResponsePageResponseAdminServiceFeedbackResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), userId: faker.helpers.arrayElement([faker.number.int(), undefined]), userName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), userNickname: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), userEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), satisfaction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), improvement: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
+
+export const getGetSalesLeadStageCountsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadStageCountResponse, object>> = {}): SuccessResponseAdminSalesLeadStageCountResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{total: faker.number.int(), counts: {
+        [faker.string.alphanumeric(5)]: faker.number.int()
+      }}, undefined]), ...overrideResponse})
+
+export const getGetSalesLeadMemberCandidateCountsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadMemberCandidateCountResponse, object>> = {}): SuccessResponseAdminSalesLeadMemberCandidateCountResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{candidate: faker.number.int(), companyCandidate: faker.number.int()}, undefined]), ...overrideResponse})
 
 export const getListRecruitmentPostsResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse, object>> = {}): SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), recruitmentType: faker.helpers.arrayElement(['SIDE_PROJECT','STUDY'] as const), progressMethod: faker.helpers.arrayElement(['ONLINE','OFFLINE','HYBRID'] as const), capacity: faker.number.int(), activityDurationMonths: faker.number.int(), positions: faker.helpers.arrayElements(['BACKEND','FRONTEND','DESIGN','PM','MARKETING','ETC'] as const), technologyStacks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), recruitmentStartDate: faker.date.past().toISOString().slice(0, 10), recruitmentEndDate: faker.date.past().toISOString().slice(0, 10), recruitmentStatus: faker.helpers.arrayElement(['RECRUITING','CLOSED'] as const), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), viewCount: faker.number.int(), bookmarkCount: faker.number.int(), commentCount: faker.number.int(), visibility: faker.helpers.arrayElement(['VISIBLE','HIDDEN'] as const), authorUserId: faker.number.int(), authorNickname: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
 
@@ -13193,6 +14734,90 @@ export const getReplaceWork24JobFieldMockHandler = (overrideResponse?: SuccessRe
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getReplaceWork24JobFieldResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetSalesLeadMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadDetailResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadDetailResponse> | SuccessResponseAdminSalesLeadDetailResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-leads/:salesLeadId', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSalesLeadResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReplaceSalesLeadMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadDetailResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadDetailResponse> | SuccessResponseAdminSalesLeadDetailResponse), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v1/admin/sales-leads/:salesLeadId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceSalesLeadResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteSalesLeadMockHandler = (overrideResponse?: SuccessResponseUnit | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<SuccessResponseUnit> | SuccessResponseUnit), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/admin/sales-leads/:salesLeadId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteSalesLeadResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getLinkSalesLeadMemberMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadDetailResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadDetailResponse> | SuccessResponseAdminSalesLeadDetailResponse), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v1/admin/sales-leads/:salesLeadId/member-link', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLinkSalesLeadMemberResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUnlinkSalesLeadMemberMockHandler = (overrideResponse?: SuccessResponseUnit | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<SuccessResponseUnit> | SuccessResponseUnit), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/admin/sales-leads/:salesLeadId/member-link', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUnlinkSalesLeadMemberResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReplaceSalesLeadActivityMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadActivityResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadActivityResponse> | SuccessResponseAdminSalesLeadActivityResponse), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v1/admin/sales-leads/:salesLeadId/activities/:activityId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceSalesLeadActivityResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteSalesLeadActivityMockHandler = (overrideResponse?: SuccessResponseUnit | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<SuccessResponseUnit> | SuccessResponseUnit), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/admin/sales-leads/:salesLeadId/activities/:activityId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteSalesLeadActivityResponseMock(),
       { status: 200
       })
   }, options)
@@ -13506,6 +15131,66 @@ export const getCreateAiBootcampMockHandler = (overrideResponse?: SuccessRespons
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getCreateAiBootcampResponseMock(),
       { status: 201
+      })
+  }, options)
+}
+
+export const getListSalesLeadsMockHandler = (overrideResponse?: SuccessResponsePageResponseAdminSalesLeadSummaryResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponsePageResponseAdminSalesLeadSummaryResponse> | SuccessResponsePageResponseAdminSalesLeadSummaryResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-leads', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListSalesLeadsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateSalesLeadMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadDetailResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadDetailResponse> | SuccessResponseAdminSalesLeadDetailResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-leads', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateSalesLeadResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getDismissSalesLeadMemberCandidateMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadDetailResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadDetailResponse> | SuccessResponseAdminSalesLeadDetailResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-leads/:salesLeadId/member-candidate-dismissals', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDismissSalesLeadMemberCandidateResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateSalesLeadActivityMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadActivityResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadActivityResponse> | SuccessResponseAdminSalesLeadActivityResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-leads/:salesLeadId/activities', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateSalesLeadActivityResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getImportSalesLeadCsvMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadCsvImportResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadCsvImportResponse> | SuccessResponseAdminSalesLeadCsvImportResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-leads/csv-import', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportSalesLeadCsvResponseMock(),
+      { status: 200
       })
   }, options)
 }
@@ -14050,6 +15735,30 @@ export const getListServiceFeedbacksMockHandler = (overrideResponse?: SuccessRes
   }, options)
 }
 
+export const getGetSalesLeadStageCountsMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadStageCountResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadStageCountResponse> | SuccessResponseAdminSalesLeadStageCountResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-leads/stage-counts', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSalesLeadStageCountsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetSalesLeadMemberCandidateCountsMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadMemberCandidateCountResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadMemberCandidateCountResponse> | SuccessResponseAdminSalesLeadMemberCandidateCountResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-leads/member-candidate-counts', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSalesLeadMemberCandidateCountsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getListRecruitmentPostsMockHandler = (overrideResponse?: SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse> | SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/admin/recruitment-posts', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -14371,6 +16080,13 @@ export const getOgonggoAdminAPIMock = () => [
   getReplaceAiBootcampMockHandler(),
   getDeleteAiBootcampMockHandler(),
   getReplaceWork24JobFieldMockHandler(),
+  getGetSalesLeadMockHandler(),
+  getReplaceSalesLeadMockHandler(),
+  getDeleteSalesLeadMockHandler(),
+  getLinkSalesLeadMemberMockHandler(),
+  getUnlinkSalesLeadMemberMockHandler(),
+  getReplaceSalesLeadActivityMockHandler(),
+  getDeleteSalesLeadActivityMockHandler(),
   getGetLetsCareerContentRecommendWeightsMockHandler(),
   getReplaceLetsCareerContentRecommendWeightsMockHandler(),
   getReplaceJobInspectionMockHandler(),
@@ -14397,6 +16113,11 @@ export const getOgonggoAdminAPIMock = () => [
   getCloseAiJobMockHandler(),
   getGetAiBootcampMockHandler(),
   getCreateAiBootcampMockHandler(),
+  getListSalesLeadsMockHandler(),
+  getCreateSalesLeadMockHandler(),
+  getDismissSalesLeadMemberCandidateMockHandler(),
+  getCreateSalesLeadActivityMockHandler(),
+  getImportSalesLeadCsvMockHandler(),
   getCreateNotificationBatchMockHandler(),
   getCreateWelcomeEmailResendMockHandler(),
   getStopEc2InstanceMockHandler(),
@@ -14442,6 +16163,8 @@ export const getOgonggoAdminAPIMock = () => [
   getGetWork24ApiResponseMockHandler(),
   getGetWork24JobFieldsMockHandler(),
   getListServiceFeedbacksMockHandler(),
+  getGetSalesLeadStageCountsMockHandler(),
+  getGetSalesLeadMemberCandidateCountsMockHandler(),
   getListRecruitmentPostsMockHandler(),
   getGetRecentNotificationResultsMockHandler(),
   getGetNotificationBatchMockHandler(),

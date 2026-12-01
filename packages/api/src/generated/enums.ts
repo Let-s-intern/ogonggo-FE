@@ -963,4 +963,44 @@ export const ENUM_CATALOG = {
     { name: 'EXTERNAL', desc: '외부 유입', parent: null },
     { name: 'OTHER', desc: '기타', parent: null },
   ],
+  SalesLeadStage: [
+    { name: 'DISCOVERED', desc: '발굴', parent: null },
+    { name: 'CONTACTED', desc: '컨택', parent: null },
+    { name: 'RESPONDED', desc: '응답', parent: null },
+    { name: 'MEETING', desc: '미팅·제안', parent: null },
+    { name: 'ON_HOLD', desc: '보류', parent: null },
+  ],
+  SalesLeadSource: [
+    { name: 'COLD_EMAIL', desc: '콜드 메일', parent: null },
+    { name: 'COLD_CALL', desc: '콜드콜', parent: null },
+    { name: 'LINKEDIN_DM', desc: '링크드인 DM', parent: null },
+    { name: 'RESEARCH', desc: '리서치', parent: null },
+    { name: 'ETC', desc: '기타', parent: null },
+  ],
+  SalesLeadContactChannel: [
+    { name: 'EMAIL', desc: '이메일', parent: null },
+    { name: 'PHONE', desc: '전화', parent: null },
+    { name: 'LINKEDIN', desc: '링크드인', parent: null },
+    { name: 'ETC', desc: '기타', parent: null },
+  ],
+  SalesLeadCategory: [
+    { name: 'EDUCATION_PLATFORM', desc: '교육 플랫폼', parent: null },
+    { name: 'ETC', desc: '기타', parent: null },
+  ],
+  SalesLeadMemberStatus: [
+    { name: 'LINKED', desc: '연결됨', parent: null },
+    { name: 'CANDIDATE', desc: '후보 · 확인 필요', parent: null },
+    { name: 'COMPANY_CANDIDATE', desc: '회사 후보', parent: null },
+    { name: 'NONE', desc: '연결 없음', parent: null },
+  ],
+  SalesLeadMemberLinkStatus: [
+    { name: 'LINKED', desc: '연결', parent: null },
+    { name: 'DISMISSED', desc: '후보 아님', parent: null },
+  ],
+  SalesLeadMemberMatchReason: [
+    { name: 'EMAIL', desc: '이메일 일치', parent: null },
+    { name: 'NAME_AND_COMPANY', desc: '이름·회사 일치', parent: null },
+    { name: 'EMAIL_DOMAIN', desc: '같은 이메일 도메인', parent: null },
+    { name: 'BUSINESS_NUMBER', desc: '사업자등록번호 일치', parent: null },
+  ],
 } as const;

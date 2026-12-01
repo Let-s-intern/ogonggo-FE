@@ -18,6 +18,7 @@ import { proxyRegistrationHandlers } from './proxy-registration';
 import { recommendWeightsHandlers } from './recommend-weights';
 import { work24JobFieldHandlers } from './work24-job-fields';
 import { rejectionHandlers } from './rejections';
+import { salesLeadHandlers } from './salesLeads';
 import { reviewHandlers } from './review';
 import { serviceFeedbackHandlers } from './serviceFeedbacks';
 import { todayJobHandlers } from './today-jobs';
@@ -46,6 +47,7 @@ export const adminHandlers: HttpHandler[] = [
   ...contentHandlers,
   ...concernHandlers,
   ...memberHandlers,
+  ...salesLeadHandlers,
   ...proxyRegistrationHandlers,
   ...noticeHandlers,
   ...serviceFeedbackHandlers,

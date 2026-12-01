@@ -29,6 +29,8 @@ import { ProxyBootcampNewPage } from '@/pages/proxy-bootcamp-new';
 import { ProxyJobNewPage } from '@/pages/proxy-job-new';
 import { RecommendWeightsPage } from '@/pages/recommend-weights';
 import { RejectionsPage } from '@/pages/rejections';
+import { SalesBoardPage } from '@/pages/sales-board';
+import { SalesLeadListPage } from '@/pages/sales-lead-list';
 import { ReviewQueuePage } from '@/pages/review-queue';
 import { ServerInstancesPage } from '@/pages/server-instances';
 import { ServiceFeedbackListPage } from '@/pages/service-feedback-list';
@@ -132,6 +134,10 @@ export const router = createBrowserRouter([
       { path: 'members/users', element: <UserMemberListPage /> },
       { path: 'members/users/:memberId', element: <UserMemberDetailPage /> },
       { path: 'members/companies', element: <CompanyMemberListPage /> },
+      // 영업 리드(LC-3686). 비즈니스 회원과 같은 `회원` 묶음이다. 상세는 목록 위 모달(`?lead=<id>`)이다.
+      { path: 'members/leads', element: <SalesLeadListPage /> },
+      // 세일즈 보드(칸반). 리드를 단계별 칸에 놓는다. 상세는 리드 목록과 같은 모달(`?lead=<id>`)이다.
+      { path: 'sales/board', element: <SalesBoardPage /> },
       { path: 'members/companies/:memberId', element: <CompanyMemberDetailPage /> },
       // 비즈니스 회원 대신 공고를 올린다(FE #568). 메뉴에는 없고 회원 상세의 버튼으로 들어온다.
       { path: 'members/companies/:memberId/jobs/new', element: <ProxyJobNewPage /> },
