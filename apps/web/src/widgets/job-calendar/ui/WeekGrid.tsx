@@ -350,6 +350,7 @@ export function WeekGrid({ items, initialDate, bookmarkedOnly, dateBasis }: Week
               jobInfo={job ? toJobInfo(job) : undefined}
               // 막대는 목록이 아니라 격자에 흩어져 있어 순서가 없다.
               tracking={{ listSource: 'calendar', listPosition: null, pageNumber: 1 }}
+              impressionSource="OTHER"
             >
               {/*
                 v6 막대는 로고 없이 기업명만 있고 한쪽 끝에 세로 띠가 있다(`barClass`). 띠의 자리가
@@ -445,6 +446,7 @@ function MobileDayList({
               jobId={item.id}
               jobInfo={toJobInfo(item)}
               tracking={{ listSource: 'calendar', listPosition: index + 1, pageNumber: 1 }}
+              impressionSource="OTHER"
             >
               <DayPreviewRow item={item} dateBasis={dateBasis} highlighted={false} />
             </JobCardLink>

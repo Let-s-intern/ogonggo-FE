@@ -94,6 +94,8 @@ export function DayJobCard({
         jobId={job.id}
         jobInfo={jobInfo}
         tracking={{ listSource: 'calendar', listPosition, pageNumber: 1 }}
+        // 광고 칸(`adClick`)은 `JobCardLink` 가 건너뛰고 아래 `ImpressionTracker` 가 `IMPRESSION` 만 보낸다.
+        impressionSource="OTHER"
         extraEvents={ad ? [adPostingClickEvent(ad, 'job', job.id)] : undefined}
         adClick={
           ad
