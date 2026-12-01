@@ -155,8 +155,10 @@ function ProductReport({
     }
   };
 
+  // 줄바꿈 규칙(시안): 한글이 단어 한가운데서 끊기지 않게 하고(`break-keep`), 표의 머리와 칸은 한 줄로 둔다. 표가 좁은 화면보다
+  // 넓으면 표 상자가 가로로 민다. 폭은 비즈니스 리포트 본문(1040px)과 같게 맞추고, 모달이 그보다 넓으면 가운데에 둔다.
   return (
-    <div className="mx-auto flex w-full max-w-[65rem] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-[65rem] flex-col gap-6 break-keep wrap-break-word [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
       {/* 기간 입력과 내려받기 도구는 PDF 에 넣지 않으므로 그림으로 뜨는 영역(`rootRef`) 밖에 둔다. */}
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-gray-200 px-5 py-4">
         <div className="flex flex-wrap items-end gap-3">

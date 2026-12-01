@@ -22,7 +22,7 @@ const current: AdminFeatureFlagResponse[] = [
   {
     key: 'ad_report_cost_efficiency',
     enabled: true,
-    description: '비즈니스 광고 리포트의 05 비용 효율 섹션과 지표 정의의 비용 효율 줄을 보인다',
+    description: '비즈니스 광고 리포트의 06 비용 효율 섹션과 지표 정의의 비용 효율 줄을 보인다',
     updatedAt: '2026-11-24T17:20:00',
   },
   {
