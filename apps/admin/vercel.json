@@ -30,6 +30,10 @@
       "destination": "/api/preview-deployments"
     },
     {
+      "source": "/sales-note-api",
+      "destination": "/api/sales-note"
+    },
+    {
       "source": "/assistant-api/chat",
       "destination": "/api/assistant"
     },

@@ -9,6 +9,7 @@ import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
 import { CalendarView } from './CalendarView';
 import { KanbanView } from './KanbanView';
 import { ListView } from './ListView';
+import { NoteBar } from './NoteBar';
 
 const VIEWS = [
   { value: 'list', label: '목록' },
@@ -21,7 +22,8 @@ type View = (typeof VIEWS)[number]['value'];
  * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 같은 리드를 목록·칸반·캘린더로 본다. 세 보기가 검색과 `팔로업만` 을
  * 함께 쓴다. 보기와 검색어·열린 리드는 주소(`?view=`·`?keyword=`·`?lead=`)에 둬서 새로고침해도 남는다. 기본 보기는 칸반이다.
  *
- * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다.
+ * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 맨 위 입력줄(②③④)은 메모를 AI 로 정리해 기록·단계·다음 액션을 한 번에
+ * 저장한다(`NoteBar`).
  */
 export function SalesBoardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -80,6 +82,8 @@ export function SalesBoardPage() {
           </Button>
         </div>
       </div>
+
+      <NoteBar leads={all} today={today} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="w-80">

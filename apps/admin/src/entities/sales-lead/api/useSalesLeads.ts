@@ -213,3 +213,59 @@ export function useMoveSalesLeadStage() {
 }
 
 export type SalesLeadStage = ReplaceAdminSalesLeadRequest['stage'];
+
+/** 세일즈 보드 입력줄에서 확정한 메모 한 건. 비어 있는 부분은 바꾸지 않는다. */
+export interface SalesNoteSave {
+  salesLeadId: number;
+  activity: { contactedDate: string; content: string } | null;
+  stage: SalesLeadStage | null;
+  nextAction: { date: string | null; text: string } | null;
+}
+
+/**
+ * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 단계 이동, 다음 액션 변경을 차례로 보낸다.
+ *
+ * 서버에 셋을 한 번에 받는 경로가 없어 두 번 부른다 — 기록 `POST`, 그다음 단계·다음 액션이 바뀌면 상세를 읽고 `PUT`(통째 교체).
+ * 기록이 저장된 뒤 `PUT` 이 실패하면 기록만 남는다. 그때는 오류에 그렇게 적어 운영자가 단계를 직접 고치게 한다.
+ */
+export function useSaveSalesNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ salesLeadId, activity, stage, nextAction }: SalesNoteSave) => {
+      if (activity) {
+        await unwrapData(createSalesLeadActivity(salesLeadId, activity));
+      }
+      if (!stage && !nextAction) return;
+      try {
+        const lead = await unwrapData(getSalesLead(salesLeadId));
+        if (!lead) throw new Error('리드를 찾을 수 없습니다.');
+        await unwrapData(
+          replaceSalesLead(salesLeadId, {
+            companyName: lead.companyName,
+            name: lead.name,
+            title: lead.title,
+            contactChannel: lead.contactChannel,
+            contact: lead.contact,
+            source: lead.source,
+            category: lead.category,
+            websiteUrl: lead.websiteUrl,
+            businessNumber: lead.businessNumber,
+            stage: stage ?? lead.stage,
+            nextActionDate: nextAction ? (nextAction.date ?? undefined) : lead.nextActionDate,
+            nextAction: nextAction ? nextAction.text : lead.nextAction,
+            memo: lead.memo,
+          }),
+        );
+      } catch (error) {
+        if (!activity) throw error;
+        throw new Error(
+          '기록은 저장했지만 단계·다음 액션을 바꾸지 못했습니다. 상세에서 직접 고쳐 주세요.',
+          {
+            cause: error,
+          },
+        );
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ALL_KEY }),
+  });
+}

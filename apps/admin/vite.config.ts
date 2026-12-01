@@ -88,6 +88,53 @@ const redashDevApi: Plugin = {
       }
     });
 
+    // 세일즈 보드 메모 정리의 `POST /sales-note-api`. 배포본은 `api/sales-note.ts` 가 받는다. 아래 AI 비서와 같은
+    // 이유로 함수 파일의 `organizeSalesNote` 를 그대로 부르고, 호출자 검증은 하지 않는다.
+    server.middlewares.use('/sales-note-api', async (req, res) => {
+      const { SalesNoteFailure, organizeSalesNote, parseSalesNoteInput } =
+        (await server.ssrLoadModule('/api/sales-note.ts')) as typeof import('./api/sales-note');
+      const { llmConfigFrom } = (await server.ssrLoadModule(
+        '/api/assistant.ts',
+      )) as typeof import('./api/assistant');
+      const send = (status: number, body: unknown) => {
+        res.statusCode = status;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify(body));
+      };
+      const config = llmConfigFrom(STATS_LLM_ENV);
+      if (!config) {
+        send(503, {
+          status: 503,
+          code: 'SALES_NOTE_NOT_CONFIGURED',
+          message: '.env.local 에 STATS_LLM_* 가 없습니다.',
+        });
+        return;
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) {
+        chunks.push(chunk as Buffer);
+      }
+      let input = null;
+      try {
+        input = parseSalesNoteInput(JSON.parse(Buffer.concat(chunks).toString()));
+      } catch {
+        // 아래에서 400 으로 답한다.
+      }
+      if (!input) {
+        send(400, { status: 400, code: 'INVALID_REQUEST', message: '보낼 수 없는 요청입니다.' });
+        return;
+      }
+      try {
+        send(200, await organizeSalesNote(config, input));
+      } catch (error) {
+        if (error instanceof SalesNoteFailure) {
+          send(error.status, { status: error.status, code: error.code, message: error.message });
+          return;
+        }
+        throw error;
+      }
+    });
+
     // AI 비서의 `POST /assistant-api/chat`. 배포본은 `api/assistant.ts` 가 받는다. 위와 같은 이유로 함수
     // 파일의 `chatWithAssistant` 를 그대로 부르고, 호출자 검증은 하지 않는다.
     server.middlewares.use('/assistant-api/chat', async (req, res) => {

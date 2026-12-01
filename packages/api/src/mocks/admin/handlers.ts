@@ -21,6 +21,7 @@ import { work24JobFieldHandlers } from './work24-job-fields';
 import { rejectionHandlers } from './rejections';
 import { salesLeadHandlers } from './salesLeads';
 import { reviewHandlers } from './review';
+import { salesNoteHandlers } from './salesNote';
 import { serviceFeedbackHandlers } from './serviceFeedbacks';
 import { todayJobHandlers } from './today-jobs';
 
@@ -66,5 +67,7 @@ export const adminHandlers: HttpHandler[] = [
   ...advertisementAdminHandlers,
   ...advertisementInquiryHandlers,
   ...ec2InstanceHandlers,
+  // 어드민 서버리스 함수(`apps/admin/api/sales-note.ts`)의 목이다. 백엔드 API 가 아니다.
+  ...salesNoteHandlers,
   ...previewDeploymentHandlers,
 ];
