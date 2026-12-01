@@ -16,6 +16,7 @@ import {
   todayYmd,
 } from '../model/format';
 import type { AdReport } from '../model/types';
+import { ComparisonTable } from './ComparisonTable';
 
 /**
  * 광고 성과 리포트 본문. 구성과 문구는 목업(`오공고 광고 성과 리포트.html`, 2026-11-23 사용자)을 따른다:
@@ -107,223 +108,22 @@ function Stat({
 const countOrDash = (value: number | null, unit: string) =>
   value == null ? '-' : `${formatCount(value)}${unit}`;
 
-/** 한눈에 보기: 노출 → 조회 → 지원하기 클릭, 그리고 이 공고의 조회 중 광고에서 나온 비중. */
-function Overview({ report }: { report: AdReport }) {
-  const { summary } = report;
+/** 01. 성과: 공고 전체와 광고 구좌를 표 하나에 나란히 놓고 비교한다. KPI 는 지원 전환율이다. */
+function PerformanceSection({ report, no }: { report: AdReport; no: string }) {
   const banner = isBannerReport(report);
-  const withApply = !banner || hasDetailNumbers(report);
-  const unit = banner ? '배너' : '광고 카드';
-  const clickLabel = banner ? '클릭' : '조회';
-  const steps = [
-    {
-      label: '노출',
-      value: formatCount(summary.impressions),
-      sub: `${unit}가 화면에 보인 횟수`,
-      rate: `→ ${rateLabelOf(clickLabel)} ${formatRate(summary.adClickRate)}`,
-    },
-    {
-      label: clickLabel,
-      value: formatCount(summary.adClicks),
-      sub: banner ? '배너를 누른 횟수' : '광고 카드를 눌러 공고를 연 횟수',
-      rate: withApply
-        ? `→ 지원 전환율 ${formatRate(ratio(summary.ctaClicks, summary.adClicks))}`
-        : null,
-    },
-    ...(withApply
-      ? [
-          {
-            label: '지원하기 클릭',
-            value: formatCount(summary.ctaClicks),
-            sub: '지원 버튼을 누른 횟수',
-            rate: null,
-          },
-        ]
-      : []),
-  ];
-  // 공고 전체 조회 중 광고 카드에서 나온 것. 대상 공고가 여럿이면 합친다.
-  const totalViews = report.targets.reduce((acc, target) => acc + target.total.views, 0);
-  const adShare = ratio(summary.views, totalViews);
-  return (
-    <Section eyebrow="한눈에 보기" title="광고가 지원까지 이어진 흐름">
-      <div className={cn('grid gap-3', steps.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
-        {steps.map((step) => (
-          <div
-            key={step.label}
-            className="flex min-w-0 flex-col gap-1.5 rounded-2xl bg-gray-50 p-5"
-          >
-            <span className="text-sm text-gray-500">{step.label}</span>
-            <span className="text-4xl font-extrabold tracking-tight text-gray-950 tabular-nums">
-              {step.value}
-            </span>
-            <span className="text-[13px] break-keep text-gray-500">{step.sub}</span>
-            {step.rate ? (
-              <span className="mt-2 self-start rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[13px] font-bold text-blue-700">
-                {step.rate}
-              </span>
-            ) : null}
-          </div>
-        ))}
-      </div>
-      {!banner && adShare != null && totalViews > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl bg-blue-600 px-6 py-5 text-white">
-          <span className="text-4xl font-extrabold tracking-tight tabular-nums">
-            {Math.round(Math.min(adShare, 1) * 100)}%
-          </span>
-          <span className="min-w-0 flex-1 basis-72 text-base leading-relaxed break-keep">
-            이 공고의 조회 {formatCount(totalViews)}회 중 {formatCount(summary.views)}회가 광고
-            카드에서 나왔어요.
-          </span>
-        </div>
-      ) : null}
-    </Section>
-  );
-}
-
-/** 01. 광고 구좌 성과: 노출, 도달, 평균 빈도, 조회, 조회한 사람, 조회율. */
-function SlotSection({ report, no }: { report: AdReport; no: string }) {
-  const { summary, audience } = report;
-  const banner = isBannerReport(report);
-  const unit = banner ? '배너' : '광고 카드';
-  const clickLabel = banner ? '클릭' : '조회';
   return (
     <Section
-      eyebrow={`${no} · 광고 구좌 성과`}
-      title={`몇 명에게 보였고, 몇 번 ${clickLabel}됐나요?`}
-      description={`이 상품의 ${unit}로 발생한 숫자만 셉니다.`}
+      eyebrow={`${no} · 성과`}
+      title="공고 전체와 광고 구좌"
+      description="공고 전체는 모든 경로를 합친 숫자, 광고 구좌는 이 상품의 광고로 들어온 것만이에요. 같은 지표를 같은 식으로 셌어요. KPI는 지원 전환율이에요."
     >
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat
-          label="노출"
-          value={formatCount(summary.impressions)}
-          sub={`${unit}가 절반 이상, 1초 넘게 보인 횟수`}
-        />
-        <Stat
-          label="도달"
-          value={countOrDash(audience.reach, '명')}
-          sub={`기간 동안 ${unit}를 본 사람 수 (중복 제외)`}
-          isNew
-        />
-        <Stat
-          label="평균 빈도"
-          value={audience.avgFrequency == null ? '-' : `${audience.avgFrequency.toFixed(1)}회`}
-          sub="한 사람이 평균 몇 번 봤는지"
-          isNew
-        />
-        <Stat
-          label={clickLabel}
-          value={formatCount(summary.adClicks)}
-          sub={banner ? '배너를 누른 횟수' : '카드를 눌러 공고를 연 횟수'}
-        />
-        <Stat
-          label={banner ? '클릭한 사람' : '조회한 사람'}
-          value={countOrDash(audience.adClickVisitors, '명')}
-          sub={banner ? '배너를 누른 사람 수 (중복 제외)' : '공고를 연 사람 수 (중복 제외)'}
-          isNew
-        />
-        <Stat
-          label={rateLabelOf(clickLabel)}
-          value={formatRate(summary.adClickRate)}
-          sub={`${clickLabel} ÷ 노출`}
-        />
-      </div>
-      <ExposureTable report={report} />
+      <ComparisonTable report={report} banner={banner} />
     </Section>
   );
 }
 
 const TH = 'px-2 py-2 text-right font-medium first:text-left';
 const TD = 'px-2 py-2.5 text-right tabular-nums first:text-left';
-
-/** 광고물(노출 소재)별 표. 하나뿐이면 요약 카드와 같은 숫자라 보이지 않는다(2026-11-19 사용자). */
-function ExposureTable({ report }: { report: AdReport }) {
-  if (report.exposures.length < 2) return null;
-  const clickLabel = isBannerReport(report) ? '클릭' : '조회';
-  return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-gray-50 p-5">
-      <span className="text-base font-bold text-gray-950">광고물별 성과</span>
-      <table className="w-full table-fixed text-xs sm:text-sm">
-        <thead className="text-gray-500">
-          <tr>
-            <th className={cn(TH, 'w-[40%]')}>광고물</th>
-            <th className={TH}>노출</th>
-            <th className={TH}>{clickLabel}</th>
-            <th className={TH}>{rateLabelOf(clickLabel)}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-200">
-          {report.exposures.map((exposure) => (
-            <tr key={exposure.exposureId}>
-              <td className={cn(TD, 'break-keep')}>{exposure.name}</td>
-              <td className={TD}>{formatCount(exposure.impressions)}</td>
-              <td className={TD}>{formatCount(exposure.adClicks)}</td>
-              <td className={cn(TD, 'font-semibold')}>{formatRate(exposure.adClickRate)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** 02. 공고 전체 성과: 대상 공고마다 조회, 조회한 사람, 회원 조회, 지원하기 클릭, 저장, 공유. 유입 경로별은 어드민 리포트에만 둔다. */
-function PostingSection({ report, no }: { report: AdReport; no: string }) {
-  return (
-    <Section
-      eyebrow={`${no} · 공고 전체 성과`}
-      title="공고는 얼마나 읽혔고, 지원으로 이어졌나요?"
-      description="광고 카드뿐 아니라 일반 목록, 검색, 외부 링크 등 모든 경로를 합친 숫자예요."
-    >
-      {report.targets.length === 0 ? (
-        <p className="py-4 text-center text-sm text-gray-500">이 계약에 연결된 공고가 없어요.</p>
-      ) : (
-        <div className="flex flex-col gap-8">
-          {report.targets.map((target) => (
-            <div key={`${target.targetType}-${target.targetId}`} className="flex flex-col gap-4">
-              {report.targets.length > 1 ? (
-                <p className="font-semibold break-keep text-gray-900">
-                  <span className="mr-2 text-xs font-normal text-gray-500">
-                    {target.targetType === 'JOB' ? '채용공고' : '부트캠프'}
-                  </span>
-                  {target.title}
-                </p>
-              ) : null}
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-                <Stat label="조회" value={formatCount(target.total.views)} sub="모든 경로 합계" />
-                <Stat
-                  label="조회한 사람"
-                  value={`${formatCount(target.total.uniqueVisitors)}명`}
-                  sub="공고를 연 서로 다른 사람"
-                />
-                <Stat
-                  label="회원 조회"
-                  value={formatCount(target.total.memberViews)}
-                  sub="로그인 상태로 연 조회"
-                />
-                <Stat
-                  label="지원하기 클릭"
-                  value={formatCount(target.total.ctaClicks)}
-                  sub="지원 페이지로 이동한 횟수"
-                />
-                <Stat
-                  label="저장"
-                  value={formatCount(target.total.saves)}
-                  sub="북마크한 사람 수"
-                  isNew
-                />
-                <Stat
-                  label="공유"
-                  value={formatCount(target.total.shares)}
-                  sub="링크 공유 횟수"
-                  isNew
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </Section>
-  );
-}
 
 /** 03. 공고 몰입도: 평균 체류·스크롤 깊이(공고 전체 기준을 옆에), 어디까지 읽었나요. 배너는 상세 페이지가 아니라 없다. */
 function EngagementSection({ report, no }: { report: AdReport; no: string }) {
@@ -674,7 +474,7 @@ function Definitions({ report, showCost }: { report: AdReport; showCost: boolean
   );
 }
 
-type SectionKey = 'slot' | 'posting' | 'engagement' | 'audience' | 'cost' | 'trend' | 'insights';
+type SectionKey = 'slot' | 'engagement' | 'audience' | 'cost' | 'trend' | 'insights';
 
 /** 타깃 적합도 칸을 그릴지. 본 사람도 희망 직무도 없으면 그리지 않는다. */
 const hasAudience = (report: AdReport) =>
@@ -688,7 +488,6 @@ function numberSections(report: AdReport, showCost: boolean): Record<SectionKey,
   const banner = isBannerReport(report);
   const shown: [SectionKey, boolean][] = [
     ['slot', true],
-    ['posting', true],
     ['engagement', !banner],
     ['audience', hasAudience(report)],
     ['cost', showCost && costEfficiency(report, banner) != null],
@@ -697,7 +496,6 @@ function numberSections(report: AdReport, showCost: boolean): Record<SectionKey,
   ];
   const numbers: Record<SectionKey, string> = {
     slot: '',
-    posting: '',
     engagement: '',
     audience: '',
     cost: '',
@@ -750,9 +548,7 @@ export function ReportBody({
           요약 숫자에 그 앞 날짜는 들어가지 않아요.
         </p>
       ) : null}
-      <Overview report={report} />
-      <SlotSection report={report} no={no.slot} />
-      <PostingSection report={report} no={no.posting} />
+      <PerformanceSection report={report} no={no.slot} />
       {isBannerReport(report) ? null : <EngagementSection report={report} no={no.engagement} />}
       {hasAudience(report) ? <AudienceSection report={report} no={no.audience} /> : null}
       {showCostEfficiency ? <CostSection report={report} no={no.cost} /> : null}

@@ -1,4 +1,4 @@
-import { formatCount } from './format';
+import { formatCount, formatRate } from './format';
 import type { AdReport } from './types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -128,3 +128,175 @@ export function statusCounts(byGrade: AdReport['audience']['byGrade']): {
 
 /** `조회` → `조회율`, `클릭` → `클릭률`. */
 export const rateLabelOf = (clickLabel: string) => (clickLabel === '클릭' ? '클릭률' : '조회율');
+
+/** 비교 표의 한 줄. 값은 모두 화면 글자이고 없는 값은 `-` 다(0 은 `0` 으로 보인다). */
+export interface ComparisonRow {
+  key: string;
+  label: string;
+  sub: string;
+  total: string;
+  slot: string;
+  versus: string;
+  /** KPI 줄. 배경색으로 강조한다. */
+  kpi: boolean;
+  /** 공고 전체 대비 칸을 파랗게 보일지. 광고 구좌가 높을 때만 true 이고 낮거나 같으면 회색이다. */
+  versusHigh: boolean;
+}
+
+type Count = number | null;
+
+/**
+ * 대상 공고들의 공고 전체 열을 한 줄로 합친다. 노출, 조회, 지원하기 클릭은 더한다. 서로 다른 사람 수(도달, 조회한 사람)와
+ * 평균 빈도는 공고가 여럿이면 같은 사람이 겹쳐 더할 수 없어 null 이다. 대상이 없으면 모두 null 이다. 한 공고라도 값이
+ * null 이면 합도 null 이다.
+ */
+function totalColumn(targets: AdReport['targets']) {
+  const one = targets.length === 1 ? targets[0]!.total : null;
+  const add = (pick: (total: AdReport['targets'][number]['total']) => Count | undefined): Count =>
+    targets.length === 0
+      ? null
+      : targets.reduce<Count>((acc, target) => {
+          const value = pick(target.total) ?? null;
+          return acc == null || value == null ? null : acc + value;
+        }, 0);
+  return {
+    impressions: add((total) => total.impressions),
+    reach: one ? (one.reach ?? null) : null,
+    avgFrequency: one ? (one.avgFrequency ?? null) : null,
+    views: add((total) => total.views),
+    uniqueVisitors: one ? one.uniqueVisitors : null,
+    ctaClicks: add((total) => total.ctaClicks),
+  };
+}
+
+const countText = (value: Count, unit = '') =>
+  value == null ? '-' : `${formatCount(value)}${unit}`;
+
+/**
+ * 비교 표(01 성과)의 줄. 공고 전체와 광고 구좌가 같은 식을 쓴다: 조회율 = 조회 ÷ 노출, 지원 전환율 = 지원하기 클릭 ÷ 조회.
+ * 응답의 `summary.ctaClickRate` 는 방문자 단위라 쓰지 않는다. 광고 클릭은 광고 구좌에만 있는 지표라 공고 전체는 `-` 다.
+ *
+ * 공고 전체 대비 칸: 개수는 광고 구좌가 공고 전체에서 차지하는 비중, 비율은 차이(%p), 평균 빈도와 광고 클릭은 `-` 다.
+ * 배너 상품은 배너 노출이 공고 전체 노출에 들어가지 않아 비교할 수 없으므로 이 칸 전체가 `-` 다. 광고 구좌가 공고
+ * 전체보다 크게 나오는 개수도 틀린 값이라 `-` 로 비운다.
+ */
+export function comparisonRows(report: AdReport, banner: boolean): ComparisonRow[] {
+  const { summary, audience } = report;
+  const total = totalColumn(report.targets);
+  const slot = {
+    impressions: summary.impressions as Count,
+    reach: audience.reach,
+    avgFrequency: audience.avgFrequency,
+    adClicks: summary.adClicks as Count,
+    views: summary.views as Count,
+    uniqueVisitors: summary.uniqueVisitors as Count,
+    ctaClicks: summary.ctaClicks as Count,
+  };
+  const rates = {
+    totalView: total.impressions == null ? null : ratio(total.views ?? 0, total.impressions),
+    slotView: ratio(summary.views, summary.impressions),
+    totalCta: total.views == null ? null : ratio(total.ctaClicks ?? 0, total.views),
+    slotCta: ratio(summary.ctaClicks, summary.views),
+  };
+
+  const share = (slotValue: Count, totalValue: Count): string => {
+    if (banner || slotValue == null || totalValue == null || totalValue <= 0) return '-';
+    if (slotValue > totalValue) return '-';
+    return `공고 전체의 ${((slotValue / totalValue) * 100).toFixed(1)}%`;
+  };
+  /** 차이(%p). 소수 첫째 자리로 맞춘 값으로 부호를 정한다. */
+  const diff = (slotRate: number | null, totalRate: number | null) => {
+    if (banner || slotRate == null || totalRate == null) return { text: '-', high: false };
+    const points = Math.round((slotRate - totalRate) * 1000) / 10;
+    const text = points > 0 ? `+${points.toFixed(1)}%p` : `${points.toFixed(1)}%p`;
+    return { text: points === 0 ? '0.0%p' : text, high: points > 0 };
+  };
+  const frequency = (value: Count) => (value == null ? '-' : `${value.toFixed(1)}회`);
+
+  const viewDiff = diff(rates.slotView, rates.totalView);
+  const ctaDiff = diff(rates.slotCta, rates.totalCta);
+  const unit = banner ? '배너' : '광고 카드';
+  const row = (
+    key: string,
+    label: string,
+    sub: string,
+    totalText: string,
+    slotText: string,
+    versus: { text: string; high?: boolean },
+    kpi = false,
+  ): ComparisonRow => ({
+    key,
+    label,
+    sub,
+    total: totalText,
+    slot: slotText,
+    versus: versus.text,
+    kpi,
+    versusHigh: versus.high ?? false,
+  });
+  return [
+    row(
+      'impressions',
+      '노출',
+      '화면에 보인 횟수',
+      countText(total.impressions),
+      countText(slot.impressions),
+      { text: share(slot.impressions, total.impressions) },
+    ),
+    row(
+      'reach',
+      '도달',
+      '본 서로 다른 사람 수',
+      countText(total.reach, '명'),
+      countText(slot.reach, '명'),
+      { text: share(slot.reach, total.reach) },
+    ),
+    row(
+      'avgFrequency',
+      '평균 빈도',
+      '노출 ÷ 도달',
+      frequency(total.avgFrequency),
+      frequency(slot.avgFrequency),
+      { text: '-' },
+    ),
+    row('adClicks', '광고 클릭', `${unit}를 누른 횟수`, '-', countText(slot.adClicks), {
+      text: '-',
+    }),
+    row('views', '조회', '공고를 연 횟수', countText(total.views), countText(slot.views), {
+      text: share(slot.views, total.views),
+    }),
+    row(
+      'uniqueVisitors',
+      '조회한 사람',
+      '공고를 연 서로 다른 사람',
+      countText(total.uniqueVisitors, '명'),
+      countText(slot.uniqueVisitors, '명'),
+      { text: share(slot.uniqueVisitors, total.uniqueVisitors) },
+    ),
+    row(
+      'viewRate',
+      '조회율',
+      '조회 ÷ 노출',
+      formatRate(rates.totalView),
+      formatRate(rates.slotView),
+      { text: viewDiff.text },
+    ),
+    row(
+      'ctaClicks',
+      '지원하기 클릭',
+      '지원 버튼을 누른 횟수',
+      countText(total.ctaClicks),
+      countText(slot.ctaClicks),
+      { text: share(slot.ctaClicks, total.ctaClicks) },
+    ),
+    row(
+      'ctaRate',
+      '지원 전환율 · KPI',
+      '지원하기 클릭 ÷ 조회',
+      formatRate(rates.totalCta),
+      formatRate(rates.slotCta),
+      { text: ctaDiff.text, high: ctaDiff.high },
+      true,
+    ),
+  ];
+}

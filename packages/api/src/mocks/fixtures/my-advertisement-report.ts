@@ -11,7 +11,8 @@ import type { MyContractProductFixture } from './my-advertisement-contracts';
  * - 데이터 없는 날(`zeroDays`)은 모든 칸이 0 이다
  * - 진행 중인 상품은 오늘까지만 준다
  * - 공고 전체 노출·도달·평균 빈도(BE LC-3694)는 세 가지다. 광고 공고 상품은 값이 있고, 배너 상품은 배너 노출이 대상 공고에
- *   안 붙어 공고 전체 노출이 광고 구좌 노출보다 작으며, 공고 카드 노출을 모으기 전 기간(상품 21)은 셋 다 null 이다
+ *   안 붙어 공고 전체 노출이 광고 구좌 노출보다 작다. 공고 카드 노출을 모으기 시작한 날(`cardImpressionsSince`) 앞이
+ *   걸린 기간은 셋 다 null 이다. 상품 11 은 11.08 부터 모았다고 해 시작일을 11.08 이후로 좁히면 값이 나온다
  * - 공고 게시 기간(`publicationStartAt`, `publicationEndAt`)은 끝이 null 인 경우(상품 11, 상시 채용)가 있다
  */
 
@@ -217,8 +218,11 @@ interface ReportPlan {
   target: { targetType: 'JOB' | 'BOOTCAMP'; targetId: number; title: string };
   /** 대상 공고의 게시 기간. 끝이 null 이면 상시 채용처럼 끝이 없다. */
   publication: { start: string | null; end: string | null };
-  /** true 면 공고 카드 노출을 모으기 전 기간이라 공고 전체 노출·도달·평균 빈도가 null 이다. */
-  totalExposureUncollected?: boolean;
+  /**
+   * 이 대상의 공고 카드 노출을 모으기 시작한 날. 리포트 기간이 이 날 앞에 걸치면 공고 전체 노출·도달·평균 빈도가 null 이다
+   * (BE LC-3694). 없으면 기간 전체를 모은 것이다.
+   */
+  cardImpressionsSince?: string;
   /** 광고 공고 상품의 대상 공고 회사명. 광고 공고 소재 이름(`<제목> · <회사명>`, 계약 5절)에 쓴다. 배너는 null. */
   targetCompanyName: string | null;
 }
@@ -235,6 +239,7 @@ const PLANS: Record<number, ReportPlan> = {
     zeroDays: ['2026-11-09'],
     target: { targetType: 'JOB', targetId: 15818, title: '2027 상반기 신입 백엔드 개발자' },
     publication: { start: '2026-10-20', end: null },
+    cardImpressionsSince: '2026-11-08',
     targetCompanyName: null,
   },
   12: {
@@ -255,7 +260,7 @@ const PLANS: Record<number, ReportPlan> = {
     zeroDays: [],
     target: { targetType: 'BOOTCAMP', targetId: 501, title: '프론트엔드 부트캠프 12기' },
     publication: { start: '2026-09-29', end: '2026-10-26' },
-    totalExposureUncollected: true,
+    cardImpressionsSince: '2026-12-01',
     targetCompanyName: null,
   },
 };
@@ -372,15 +377,17 @@ const dayTotal = (rows: MockReportMetrics[]): MockReportMetrics => {
 /**
  * 공고 전체 노출·도달·평균 빈도. 광고 공고 상품은 광고 노출에 일반 자리 노출을 더해 광고 구좌보다 크다. 배너 상품은
  * 배너 노출이 대상 공고에 붙지 않아 일반 자리 노출만 있어 광고 구좌 노출보다 작을 수 있다. 공고 카드 노출을 모으기 전
- * 기간은 셋 다 null 이다.
+ * 기간(`cardImpressionsSince` 앞이 걸린 기간)은 셋 다 null 이다.
  */
 function totalExposureOf(
   product: MyContractProductFixture,
   plan: ReportPlan,
+  from: string,
   slotImpressions: number,
   otherViews: number,
 ): { impressions: number | null; reach: number | null; avgFrequency: number | null } {
-  if (plan.totalExposureUncollected) return { impressions: null, reach: null, avgFrequency: null };
+  if (plan.cardImpressionsSince && from < plan.cardImpressionsSince)
+    return { impressions: null, reach: null, avgFrequency: null };
   // 일반 자리 노출은 일반 경로 조회를 6% 쯤의 조회율로 거꾸로 센다.
   const general = Math.round(otherViews / 0.06);
   const impressions = isBanner(product) ? general : slotImpressions + general;
@@ -491,6 +498,7 @@ export function buildReport(
   const targetExposure = totalExposureOf(
     product,
     plan,
+    from,
     total.impressions,
     targetViews - total.views,
   );
