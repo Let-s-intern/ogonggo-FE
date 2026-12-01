@@ -47,6 +47,7 @@ import type {
   DownloadMyAdvertisementContractProductReportCsvParams,
   ErrorResponse,
   GetMyAdvertisementContractProductReportParams,
+  GetMyPostingPerformanceParams,
   GetRecruitmentPostCommentRepliesParams,
   GetRecruitmentPostCommentsParams,
   GetRecruitmentPostsParams,
@@ -86,6 +87,7 @@ import type {
   SuccessResponseAuthTokenResponse,
   SuccessResponseCompanyBootcampDetailResponse,
   SuccessResponseCompanyJobDetailResponse,
+  SuccessResponseCompanyPostPerformanceResponse,
   SuccessResponseConcernDetailResponse,
   SuccessResponseCreateAdvertisementContractResponse,
   SuccessResponseCreateAdvertisementInquiryResponse,
@@ -6451,14 +6453,14 @@ export const getCreateContentEventsUrl = () => {
 
 /**
  *
- *             공고·부트캠프·취준고민·모집글 상세의 조회(VIEW)·CTA 클릭(CTA_CLICK)·스크롤(SCROLL)·공유(SHARE)와 광고의 노출(IMPRESSION)·클릭(AD_CLICK)을
- *             한 번에 1~20건 묶어 보냅니다. 광고 성과 리포트가 이것을 셉니다.
+ *             공고·부트캠프·취준고민·모집글 상세의 조회(VIEW)·CTA 클릭(CTA_CLICK)·스크롤(SCROLL)·공유(SHARE), 광고가 아닌 자리의 공고·부트캠프 카드 노출(CARD_IMPRESSION),
+ *             광고의 노출(IMPRESSION)·클릭(AD_CLICK)을 한 번에 1~20건 묶어 보냅니다. 광고 성과 리포트가 이것을 셉니다.
  *
  *             로그인 없이 보낼 수 있습니다. 액세스 토큰을 보내면 회원을 함께 기록합니다.
  *             Content-Type은 application/json과 text/plain(같은 JSON) 둘 다 받습니다. 페이지를 떠날 때 navigator.sendBeacon으로 보내기 위해서입니다.
  *
  *             저장할 수 없는 건은 오류 없이 그 건만 버리고 나머지를 저장합니다: 종류에 필요한 대상·노출이 없음, 스크롤이 아닌데 scrollPercent·durationMs가 있음,
- *             대상이 없거나 게시 중이 아님, 노출이 없거나 지워짐, 광고 공고 노출의 대상과 이벤트의 대상이 다름.
+ *             대상이 없거나 게시 중이 아님, 공고 카드 노출에 광고 노출이 붙었거나 대상이 취준고민·모집글임, 노출이 없거나 지워짐, 광고 공고 노출의 대상과 이벤트의 대상이 다름.
  *             시각은 서버가 받은 시각(KST)으로 적습니다. 같은 방문자의 재조회도 모두 저장하며 1분 안 재조회를 한 번으로 세는 것은 집계가 합니다.
  *
  *             저장한 조회(VIEW)는 대상의 누적 조회수(viewCount)도 1 올립니다. 같은 방문자(회원이면 회원)가 같은 대상을 직전 조회로부터 1분 안에
@@ -9628,6 +9630,159 @@ export function useListMyRecruitmentPostApplications<TData = Awaited<ReturnType<
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListMyRecruitmentPostApplicationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getMyPostingPerformanceResponse200 = {
+  data: SuccessResponseCompanyPostPerformanceResponse
+  status: 200
+}
+
+export type getMyPostingPerformanceResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type getMyPostingPerformanceResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type getMyPostingPerformanceResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type getMyPostingPerformanceResponseSuccess = (getMyPostingPerformanceResponse200) & {
+  headers: Headers;
+};
+export type getMyPostingPerformanceResponseError = (getMyPostingPerformanceResponse400 | getMyPostingPerformanceResponse401 | getMyPostingPerformanceResponse403) & {
+  headers: Headers;
+};
+
+export type getMyPostingPerformanceResponse = (getMyPostingPerformanceResponseSuccess | getMyPostingPerformanceResponseError)
+
+export const getGetMyPostingPerformanceUrl = (params?: GetMyPostingPerformanceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["jobIds","bootcampIds"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/users/me/posting-performance?${stringifiedParams}` : `/api/v1/users/me/posting-performance`
+}
+
+/**
+ *
+ *     기업회원이 자기 채용공고와 부트캠프의 성과(노출, 조회, 지원하기 클릭)를 봅니다. 대시보드가 보여 주는 공고 몇 건의 번호를 jobIds, bootcampIds에 담아 보냅니다.
+ *     각각 20개까지 받습니다. 본인이 올렸고 삭제하지 않은 공고만 읽으며, 남의 공고와 삭제한 공고와 없는 번호는 오류 없이 결과에서 빠집니다.
+ *     숫자는 등록 경로와 광고 여부와 상관없이 그 공고가 받은 전체입니다. 노출은 이 공고를 대상으로 한 광고 노출과 광고가 아닌 자리의 공고 카드 노출의 합입니다.
+ *     지원 전환율은 지원하기 클릭 나누기 조회로 클라이언트가 계산합니다.
+ *     from·to(yyyy-MM-dd, 포함)를 비우면 공고 카드 노출을 모으기 시작한 날(impressionCollectedSince)부터 오늘까지입니다. 최근 7일은 from을 오늘에서 6일 뺀 날로 보냅니다.
+ *     from이 impressionCollectedSince보다 앞이면 그 앞날의 노출을 센 적이 없어 impressions는 null입니다(0과 다릅니다). 조회와 지원하기 클릭은 값을 줍니다.
+ *     전날까지는 일별 집계, 오늘은 원본에서 셉니다. 응답의 from·to는 실제로 읽은 기간입니다(to는 오늘을 넘지 않습니다).
+ * @summary 내 공고 성과 조회
+ */
+export const getMyPostingPerformance = async (params?: GetMyPostingPerformanceParams, options?: Parameters<typeof httpClient>[1]): Promise<getMyPostingPerformanceResponse> => {
+
+  return httpClient<getMyPostingPerformanceResponse>(getGetMyPostingPerformanceUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyPostingPerformanceQueryKey = (params?: GetMyPostingPerformanceParams,) => {
+    return [
+    `/api/v1/users/me/posting-performance`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMyPostingPerformanceQueryOptions = <TData = Awaited<ReturnType<typeof getMyPostingPerformance>>, TError = ErrorResponse>(params?: GetMyPostingPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPostingPerformance>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyPostingPerformanceQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyPostingPerformance>>> = ({ signal }) => getMyPostingPerformance(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyPostingPerformance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyPostingPerformanceQueryResult = NonNullable<Awaited<ReturnType<typeof getMyPostingPerformance>>>
+export type GetMyPostingPerformanceQueryError = ErrorResponse
+
+
+export function useGetMyPostingPerformance<TData = Awaited<ReturnType<typeof getMyPostingPerformance>>, TError = ErrorResponse>(
+ params: undefined |  GetMyPostingPerformanceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPostingPerformance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyPostingPerformance>>,
+          TError,
+          Awaited<ReturnType<typeof getMyPostingPerformance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyPostingPerformance<TData = Awaited<ReturnType<typeof getMyPostingPerformance>>, TError = ErrorResponse>(
+ params?: GetMyPostingPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPostingPerformance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyPostingPerformance>>,
+          TError,
+          Awaited<ReturnType<typeof getMyPostingPerformance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyPostingPerformance<TData = Awaited<ReturnType<typeof getMyPostingPerformance>>, TError = ErrorResponse>(
+ params?: GetMyPostingPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPostingPerformance>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 내 공고 성과 조회
+ */
+
+export function useGetMyPostingPerformance<TData = Awaited<ReturnType<typeof getMyPostingPerformance>>, TError = ErrorResponse>(
+ params?: GetMyPostingPerformanceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPostingPerformance>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyPostingPerformanceQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -14640,6 +14795,8 @@ export const getListMyRecruitmentPostApplicationsResponseMock = (overrideRespons
         [faker.string.alphanumeric(5)]: faker.number.int()
       }}, undefined]), ...overrideResponse})
 
+export const getGetMyPostingPerformanceResponseMock = (overrideResponse: Partial<Extract<SuccessResponseCompanyPostPerformanceResponse, object>> = {}): SuccessResponseCompanyPostPerformanceResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{from: faker.date.past().toISOString().slice(0, 10), to: faker.date.past().toISOString().slice(0, 10), impressionCollectedSince: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), undefined]), jobs: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), impressions: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), views: faker.number.int(), ctaClicks: faker.number.int()})), bootcamps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), impressions: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), views: faker.number.int(), ctaClicks: faker.number.int()}))}, undefined]), ...overrideResponse})
+
 export const getListMyNotificationsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserNotificationPageResponse, object>> = {}): SuccessResponseUserNotificationPageResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), type: faker.helpers.arrayElement(['SIDE_STUDY_COMMENT_REPLY','CONCERN_COMMENT','ADMIN_NOTIFICATION'] as const), actorNickname: faker.string.alpha({length: {min: 10, max: 20}}), actorProfileImageUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), postTitle: faker.string.alpha({length: {min: 10, max: 20}}), preview: faker.string.alpha({length: {min: 10, max: 20}}), postId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), commentId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), isRead: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', url: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), batchId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), body: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), sourceId: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.string.alpha({length: {min: 10, max: 20}})})), nextCursor: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), hasNext: faker.datatype.boolean()}, undefined]), ...overrideResponse})
 
 export const getGetMyNotificationUnreadCountResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserNotificationUnreadCountResponse, object>> = {}): SuccessResponseUserNotificationUnreadCountResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{count: faker.number.int()}, undefined]), ...overrideResponse})
@@ -14652,7 +14809,7 @@ export const getGetMyAdvertisementContractResponseMock = (overrideResponse: Part
 
 export const getGetMyAdvertisementContractReportSummaryResponseMock = (overrideResponse: Partial<Extract<SuccessResponseMyAdvertisementReportTotalResponse, object>> = {}): SuccessResponseMyAdvertisementReportTotalResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{total: {impressions: faker.number.int(), uniqueImpressions: faker.number.int(), adClicks: faker.number.int(), adClickRate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), views: faker.number.int(), ctaClicks: faker.number.int()}, products: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractProductId: faker.number.int(), category: faker.helpers.arrayElement(['JOB_POSTING','BANNER','INSTAGRAM_1','INSTAGRAM_2','KAKAO_1','KAKAO_2','KAKAO_CRM'] as const), position: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.helpers.arrayElement(['JOB_HOME_TOP_BANNER','JOB_HOME_BOTTOM_BANNER','JOB_DETAIL_BANNER','BOOTCAMP_LIST_TOP_BANNER','BOOTCAMP_LIST_BOTTOM_BANNER','BOOTCAMP_DETAIL_BANNER','JOB_LIST','BOOTCAMP_LIST','JOB_DETAIL_SIDE','JOB_PICK','CALENDAR_DAY','MYPAGE_SCRAP','BOOTCAMP_DETAIL_SIDE','BOOTCAMP_MYPAGE_SCRAP'] as const), null]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), startDate: faker.date.past().toISOString().slice(0, 10), endDate: faker.date.past().toISOString().slice(0, 10), impressions: faker.number.int(), uniqueImpressions: faker.number.int(), adClicks: faker.number.int(), views: faker.number.int(), ctaClicks: faker.number.int()}))}, undefined]), ...overrideResponse})
 
-export const getGetMyAdvertisementContractProductReportResponseMock = (overrideResponse: Partial<Extract<SuccessResponseMyAdvertisementReportResponse, object>> = {}): SuccessResponseMyAdvertisementReportResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{product: {contractProductId: faker.number.int(), productId: faker.number.int(), category: faker.helpers.arrayElement(['JOB_POSTING','BANNER','INSTAGRAM_1','INSTAGRAM_2','KAKAO_1','KAKAO_2','KAKAO_CRM'] as const), position: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.helpers.arrayElement(['JOB_HOME_TOP_BANNER','JOB_HOME_BOTTOM_BANNER','JOB_DETAIL_BANNER','BOOTCAMP_LIST_TOP_BANNER','BOOTCAMP_LIST_BOTTOM_BANNER','BOOTCAMP_DETAIL_BANNER','JOB_LIST','BOOTCAMP_LIST','JOB_DETAIL_SIDE','JOB_PICK','CALENDAR_DAY','MYPAGE_SCRAP','BOOTCAMP_DETAIL_SIDE','BOOTCAMP_MYPAGE_SCRAP'] as const), null]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), startDate: faker.date.past().toISOString().slice(0, 10), endDate: faker.date.past().toISOString().slice(0, 10), price: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined])}, from: faker.date.past().toISOString().slice(0, 10), to: faker.date.past().toISOString().slice(0, 10), collectedSince: faker.date.past().toISOString().slice(0, 10), uniqueCountsApproximate: faker.datatype.boolean(), rawCountsApproximate: faker.datatype.boolean(), summary: {impressions: faker.number.int(), uniqueImpressions: faker.number.int(), adClicks: faker.number.int(), adClickRate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), views: faker.number.int(), uniqueVisitors: faker.number.int(), memberViews: faker.number.int(), memberUniqueVisitors: faker.number.int(), ctaClicks: faker.number.int(), ctaUniqueVisitors: faker.number.int(), ctaUniqueMembers: faker.number.int(), ctaClickRate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), avgScrollPercent: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), scrollFunnel: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({threshold: faker.number.int(), visitors: faker.number.int(), rate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])})), undefined]), avgDurationSeconds: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])}, daily: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({date: faker.date.past().toISOString().slice(0, 10), impressions: faker.number.int(), uniqueImpressions: faker.number.int(), reach: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), adClicks: faker.number.int(), views: faker.number.int(), uniqueVisitors: faker.number.int(), memberViews: faker.number.int(), ctaClicks: faker.number.int(), ctaUniqueVisitors: faker.number.int(), avgScrollPercent: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), avgDurationSeconds: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])})), exposures: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({exposureId: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), impressions: faker.number.int(), adClicks: faker.number.int(), adClickRate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])})), targets: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({targetType: faker.helpers.arrayElement(['JOB','BOOTCAMP'] as const), targetId: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), total: {saves: faker.number.int(), shares: faker.number.int(), views: faker.number.int(), uniqueVisitors: faker.number.int(), memberViews: faker.number.int(), ctaClicks: faker.number.int(), ctaUniqueVisitors: faker.number.int(), avgScrollPercent: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), avgDurationSeconds: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])}, bySource: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({source: faker.helpers.arrayElement(['AD_CARD','BANNER','LIST','SEARCH','DIRECT','EXTERNAL','OTHER'] as const), views: faker.number.int(), ctaClicks: faker.number.int()}))})), byJobField: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({jobField: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), null]), undefined]), label: faker.string.alpha({length: {min: 10, max: 20}}), memberUniqueVisitors: faker.number.int(), memberViews: faker.number.int(), ctaUniqueMembers: faker.number.int(), adClickMembers: faker.number.int()})), audience: {reach: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), avgFrequency: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), adClickVisitors: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), targetJobFields: faker.helpers.arrayElements(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), targetMatch: {matchedMembers: faker.number.int(), members: faker.number.int(), rate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])}, byGrade: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({grade: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.helpers.arrayElement(['FIRST','SECOND','THIRD','FOURTH','ETC','GRADUATE'] as const), null]), undefined]), label: faker.string.alpha({length: {min: 10, max: 20}}), memberUniqueVisitors: faker.number.int()}))}, insights: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({title: faker.string.alpha({length: {min: 10, max: 20}}), body: faker.string.alpha({length: {min: 10, max: 20}})})), settings: {csvDownloadVisible: faker.datatype.boolean(), pdfDownloadVisible: faker.datatype.boolean()}}, undefined]), ...overrideResponse})
+export const getGetMyAdvertisementContractProductReportResponseMock = (overrideResponse: Partial<Extract<SuccessResponseMyAdvertisementReportResponse, object>> = {}): SuccessResponseMyAdvertisementReportResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{product: {contractProductId: faker.number.int(), productId: faker.number.int(), category: faker.helpers.arrayElement(['JOB_POSTING','BANNER','INSTAGRAM_1','INSTAGRAM_2','KAKAO_1','KAKAO_2','KAKAO_CRM'] as const), position: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.helpers.arrayElement(['JOB_HOME_TOP_BANNER','JOB_HOME_BOTTOM_BANNER','JOB_DETAIL_BANNER','BOOTCAMP_LIST_TOP_BANNER','BOOTCAMP_LIST_BOTTOM_BANNER','BOOTCAMP_DETAIL_BANNER','JOB_LIST','BOOTCAMP_LIST','JOB_DETAIL_SIDE','JOB_PICK','CALENDAR_DAY','MYPAGE_SCRAP','BOOTCAMP_DETAIL_SIDE','BOOTCAMP_MYPAGE_SCRAP'] as const), null]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), startDate: faker.date.past().toISOString().slice(0, 10), endDate: faker.date.past().toISOString().slice(0, 10), price: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined])}, from: faker.date.past().toISOString().slice(0, 10), to: faker.date.past().toISOString().slice(0, 10), collectedSince: faker.date.past().toISOString().slice(0, 10), uniqueCountsApproximate: faker.datatype.boolean(), rawCountsApproximate: faker.datatype.boolean(), summary: {impressions: faker.number.int(), uniqueImpressions: faker.number.int(), adClicks: faker.number.int(), adClickRate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), views: faker.number.int(), uniqueVisitors: faker.number.int(), memberViews: faker.number.int(), memberUniqueVisitors: faker.number.int(), ctaClicks: faker.number.int(), ctaUniqueVisitors: faker.number.int(), ctaUniqueMembers: faker.number.int(), ctaClickRate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), avgScrollPercent: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), scrollFunnel: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({threshold: faker.number.int(), visitors: faker.number.int(), rate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])})), undefined]), avgDurationSeconds: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])}, daily: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({date: faker.date.past().toISOString().slice(0, 10), impressions: faker.number.int(), uniqueImpressions: faker.number.int(), reach: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), adClicks: faker.number.int(), views: faker.number.int(), uniqueVisitors: faker.number.int(), memberViews: faker.number.int(), ctaClicks: faker.number.int(), ctaUniqueVisitors: faker.number.int(), avgScrollPercent: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), avgDurationSeconds: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])})), exposures: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({exposureId: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), impressions: faker.number.int(), adClicks: faker.number.int(), adClickRate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])})), targets: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({targetType: faker.helpers.arrayElement(['JOB','BOOTCAMP'] as const), targetId: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), publicationStartAt: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), undefined]), publicationEndAt: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), undefined]), total: {impressions: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), reach: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), avgFrequency: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), saves: faker.number.int(), shares: faker.number.int(), views: faker.number.int(), uniqueVisitors: faker.number.int(), memberViews: faker.number.int(), ctaClicks: faker.number.int(), ctaUniqueVisitors: faker.number.int(), avgScrollPercent: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), avgDurationSeconds: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])}, bySource: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({source: faker.helpers.arrayElement(['AD_CARD','BANNER','LIST','SEARCH','DIRECT','EXTERNAL','OTHER'] as const), views: faker.number.int(), ctaClicks: faker.number.int()}))})), byJobField: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({jobField: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), null]), undefined]), label: faker.string.alpha({length: {min: 10, max: 20}}), memberUniqueVisitors: faker.number.int(), memberViews: faker.number.int(), ctaUniqueMembers: faker.number.int(), adClickMembers: faker.number.int()})), audience: {reach: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), avgFrequency: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined]), adClickVisitors: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), targetJobFields: faker.helpers.arrayElements(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), targetMatch: {matchedMembers: faker.number.int(), members: faker.number.int(), rate: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), undefined])}, byGrade: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({grade: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.helpers.arrayElement(['FIRST','SECOND','THIRD','FOURTH','ETC','GRADUATE'] as const), null]), undefined]), label: faker.string.alpha({length: {min: 10, max: 20}}), memberUniqueVisitors: faker.number.int()}))}, insights: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({title: faker.string.alpha({length: {min: 10, max: 20}}), body: faker.string.alpha({length: {min: 10, max: 20}})})), settings: {csvDownloadVisible: faker.datatype.boolean(), pdfDownloadVisible: faker.datatype.boolean()}}, undefined]), ...overrideResponse})
 
 export const getDownloadMyAdvertisementContractProductReportCsvResponseMock = (): string => (faker.word.sample())
 
@@ -15715,6 +15872,18 @@ export const getListMyRecruitmentPostApplicationsMockHandler = (overrideResponse
   }, options)
 }
 
+export const getGetMyPostingPerformanceMockHandler = (overrideResponse?: SuccessResponseCompanyPostPerformanceResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseCompanyPostPerformanceResponse> | SuccessResponseCompanyPostPerformanceResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/users/me/posting-performance', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetMyPostingPerformanceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getListMyNotificationsMockHandler = (overrideResponse?: SuccessResponseUserNotificationPageResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseUserNotificationPageResponse> | SuccessResponseUserNotificationPageResponse), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/users/me/notifications', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -16232,6 +16401,7 @@ export const getOgonggoUserAPIMock = () => [
   getListMyRecruitmentPostsMockHandler(),
   getGetMyRecruitmentPostFormMockHandler(),
   getListMyRecruitmentPostApplicationsMockHandler(),
+  getGetMyPostingPerformanceMockHandler(),
   getListMyNotificationsMockHandler(),
   getGetMyNotificationUnreadCountMockHandler(),
   getListMyActiveAdvertisementReportsMockHandler(),
