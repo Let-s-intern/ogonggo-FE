@@ -59,6 +59,7 @@ export * from './companyJobSummaryResponseRegion';
 export * from './companyJobSummaryResponseReviewStatus';
 export * from './companyJobSummaryResponseSubRegion';
 export * from './companyPasswordResetRequest';
+export * from './companyPostPerformanceDailyResponse';
 export * from './companyPostPerformanceItemResponse';
 export * from './companyPostPerformanceResponse';
 export * from './companySignInRequest';

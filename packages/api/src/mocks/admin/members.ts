@@ -173,7 +173,10 @@ const listCompanyMembersHandler = http.get('*/api/v1/admin/company-members', ({ 
   );
 
   const filtered = COMPANY_MEMBER_FIXTURES.filter((member) => {
-    if (keyword && !matches(`${member.companyName} ${member.managerName}`, keyword)) {
+    if (
+      keyword &&
+      !matches(`${member.companyName} ${member.managerName} ${member.managerEmail}`, keyword)
+    ) {
       return false;
     }
     if (status && member.status !== status) {
