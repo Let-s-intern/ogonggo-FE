@@ -25,6 +25,7 @@ import { EMPLOYMENT_TYPE_LABELS, EXPERIENCE_TYPE_LABELS } from '../model/labels'
 import type { JobRecommendation, JobSummary } from '../model/types';
 import { CompanyLogo } from './CompanyLogo';
 import { JobCardLink, type JobCardTracking } from './JobCardLink';
+import { JobEducationSegment } from './JobEducationSegment';
 import { NewJobMark } from './NewJobMark';
 import { JobThumbnail } from './JobThumbnail';
 
@@ -202,7 +203,19 @@ export function JobCard({
           !(featured && hasRecommendation) && 'mt-auto',
         )}
       >
-        <span className="min-w-0 truncate">{metaParts.join(' · ')}</span>
+        <span className="min-w-0 truncate">
+          {metaParts.join(' · ')}
+          {/*
+           * 학력은 메타 줄 맨 끝이다(2026-12-01 PRD F1, 시안 6번). 기능 플래그 `job_card_education_level` 이 켜졌을 때만
+           * 붙고, 고졸은 표기하지 않는다 — 규칙은 `JobEducationSegment` 와 `education-card-label.ts` 에 있다.
+           * 같은 `truncate` 칸 안이라 길어져도 조회수는 줄지 않고 학력부터 말줄임된다.
+           * `featured` 모바일의 회색 작은 글(`roleLabel`)에는 넣지 않는다 — 직무 한 줄이 우선이라 더 잘리지 않게 한다(PRD Q2).
+           */}
+          <JobEducationSegment
+            educationLevel={job.educationLevel}
+            withSeparator={metaParts.length > 0}
+          />
+        </span>
         <ViewCount count={job.viewCount} />
       </div>
     </>

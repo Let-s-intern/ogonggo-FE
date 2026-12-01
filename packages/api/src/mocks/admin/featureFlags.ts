@@ -31,6 +31,21 @@ const current: AdminFeatureFlagResponse[] = [
     description: '광고 리포트의 유입 경로별 조회와 지원하기 클릭 표를 비즈니스 리포트에도 보인다',
     updatedAt: '2026-12-01T10:00:00',
   },
+  // 아래 둘은 그룹화된 기능 플래그 화면(2026-12-01 PRD F3)에서 그룹이 여럿 보이도록 둔다.
+  // `industry_trend_report_sale` 은 웹이 읽는 키인데 `ogonggo-BE/docs/schema` 에 insert SQL 이 없어 운영 설명 문구를 모른다 —
+  // 아래 설명은 목 전용이다.
+  {
+    key: 'industry_trend_report_sale',
+    enabled: true,
+    description: '웹에 산업 리포트 판매 진입점(헤더 메뉴·마이페이지)을 보인다',
+    updatedAt: '2026-11-28T15:00:00',
+  },
+  {
+    key: 'job_card_education_level',
+    enabled: false,
+    description: '공고 목록 카드 메타 줄에 학력(학력무관·학사 이상 등, 고졸은 숨김)을 보인다',
+    updatedAt: '2026-12-01T18:00:00',
+  },
 ];
 
 const shouldFail = () => {
