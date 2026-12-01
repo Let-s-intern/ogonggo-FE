@@ -5,6 +5,7 @@
  *
  * - `data-pdf-block` 이 붙은 요소(카드)의 아래 끝에서만 페이지를 나눈다
  * - `data-pdf-hide` 가 붙은 요소(상품 고르기, 기간, 버튼, 그래프·표 전환)는 뜨지 않는다
+ * - 접힌 `details`(지표 설명)는 만드는 동안 열어 두고, 끝나면 사용자가 둔 상태로 되돌린다. 닫힌 채로 뜨면 내용이 빠진다
  *
  * 두 라이브러리는 버튼을 누를 때 불러온다. 리포트를 여는 것만으로 번들이 커지지 않게 한다.
  */
@@ -18,6 +19,21 @@ const MIN_PAGE_FILL = 0.4;
 export async function exportReportPdf(root: HTMLElement, fileName: string): Promise<void> {
   const [{ toCanvas }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')]);
 
+  const closed = [...root.querySelectorAll<HTMLDetailsElement>('details:not([open])')];
+  for (const details of closed) details.open = true;
+  try {
+    await renderPdf(root, fileName, toCanvas, jsPDF);
+  } finally {
+    for (const details of closed) details.open = false;
+  }
+}
+
+async function renderPdf(
+  root: HTMLElement,
+  fileName: string,
+  toCanvas: typeof import('html-to-image').toCanvas,
+  jsPDF: typeof import('jspdf').jsPDF,
+): Promise<void> {
   const rootTop = root.getBoundingClientRect().top;
   const blockBottoms = [...root.querySelectorAll<HTMLElement>('[data-pdf-block]')].map(
     (element) => element.getBoundingClientRect().bottom - rootTop,

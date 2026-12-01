@@ -75,7 +75,10 @@ export function costEfficiency(report: AdReport, banner: boolean): CostEfficienc
   const cost = prorated ? (price * days) / total : price;
   const { summary } = report;
   const per = (count: number) => (count > 0 ? won(cost / count) : '-');
+  // 광고 카드는 조회(눌러서 공고를 연 횟수)로, 배너는 클릭으로 나눈다. 광고 카드의 조회는 01 성과 표의 조회와 같은 값이어야
+  // 같은 리포트가 두 곳에서 같은 숫자를 보인다(`adClicks` 는 광고 카드를 누른 횟수라 조회와 다를 수 있다).
   const clickLabel = banner ? '클릭' : '조회';
+  const clicks = banner ? summary.adClicks : summary.views;
   const items: CostItem[] = [
     {
       label: '노출 1,000회당 비용',
@@ -84,8 +87,8 @@ export function costEfficiency(report: AdReport, banner: boolean): CostEfficienc
     },
     {
       label: `${clickLabel}당 비용`,
-      value: per(summary.adClicks),
-      sub: `광고비 ÷ ${clickLabel} ${formatCount(summary.adClicks)}`,
+      value: per(clicks),
+      sub: `광고비 ÷ ${clickLabel} ${formatCount(clicks)}`,
     },
   ];
   if (!banner || summary.ctaClicks > 0) {
@@ -139,7 +142,7 @@ type Count = number | null;
  * 평균 빈도는 공고가 여럿이면 같은 사람이 겹쳐 더할 수 없어 null 이다. 대상이 없으면 모두 null 이다. 한 공고라도 값이
  * null 이면 합도 null 이다.
  */
-function totalColumn(targets: AdReport['targets']) {
+export function totalColumn(targets: AdReport['targets']) {
   const one = targets.length === 1 ? targets[0]!.total : null;
   const add = (pick: (total: AdReport['targets'][number]['total']) => Count | undefined): Count =>
     targets.length === 0
@@ -287,5 +290,58 @@ export function comparisonRows(report: AdReport, banner: boolean): ComparisonRow
       { text: ctaDiff.text, high: ctaDiff.high },
       true,
     ),
+  ];
+}
+
+export interface SourceRow {
+  key: string;
+  label: string;
+  views: string;
+  ctaClicks: string;
+  applyRate: string;
+  /** 마지막 합계 줄. */
+  total: boolean;
+}
+
+/**
+ * 유입 경로별 표의 줄(`ad_report_source_breakdown` 플래그가 켜졌을 때). 대상 공고가 여럿이면 경로마다 합친다. 마지막 줄은
+ * 경로별 값을 더한 것이 아니라 01 성과의 공고 전체 열 값을 그대로 적어 두 곳이 어긋나면 눈에 띄게 한다. 지원 전환율은
+ * 01 성과와 같은 식(지원하기 클릭 ÷ 조회)이다. 대상 공고가 없으면 빈 배열이다.
+ */
+export function sourceRows(
+  report: AdReport,
+  slotSource: 'AD_CARD' | 'BANNER',
+  label: (source: string) => string,
+): SourceRow[] {
+  if (report.targets.length === 0) return [];
+  const order = report.targets[0]!.bySource.map((item) => item.source);
+  const rate = (clicks: Count, views: Count) =>
+    clicks == null || views == null ? '-' : formatRate(ratio(clicks, views));
+  const rows: SourceRow[] = order.map((source) => {
+    const items = report.targets.flatMap((target) =>
+      target.bySource.filter((item) => item.source === source),
+    );
+    const views = items.reduce((sum, item) => sum + item.views, 0);
+    const clicks = items.reduce((sum, item) => sum + item.ctaClicks, 0);
+    return {
+      key: source,
+      label: source === slotSource ? `${label(source)} (광고 구좌)` : label(source),
+      views: formatCount(views),
+      ctaClicks: formatCount(clicks),
+      applyRate: rate(clicks, views),
+      total: false,
+    };
+  });
+  const total = totalColumn(report.targets);
+  return [
+    ...rows,
+    {
+      key: 'total',
+      label: '합계 = 공고 전체',
+      views: countText(total.views),
+      ctaClicks: countText(total.ctaClicks),
+      applyRate: rate(total.ctaClicks, total.views),
+      total: true,
+    },
   ];
 }

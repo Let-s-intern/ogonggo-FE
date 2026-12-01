@@ -3,10 +3,11 @@
 import { type ReactNode, useMemo } from 'react';
 import { enumLabel } from '@ogonggo/api';
 import { cn } from '@ogonggo/ui';
+import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
 import { CONTACT_EMAIL } from '@/shared/config/site';
 import { EChart } from '@/shared/ui/EChart';
 import { trendOption } from '../lib/chartOptions';
-import { costEfficiency, statusCounts } from '../model/derive';
+import { costEfficiency, sourceRows, statusCounts } from '../model/derive';
 import {
   dotDate,
   formatCount,
@@ -23,8 +24,9 @@ import { ScrollFunnel } from './ScrollFunnel';
 /**
  * 광고 성과 리포트 본문. 구성과 문구는 통일 양식 시안(2026-11-30, `prd-ad-report-unified-format.md` 5.1)을 따른다:
  * 01 성과(공고 전체와 광고 구좌 비교 표) → 02 공고 몰입도 → 03 타깃 적합도 → 04 날짜별 추이 → 05 인사이트 → 06 비용 효율
- * → 지표 설명(접힌 드롭다운). 02 ~ 04 는 광고 구좌 기준만 보인다. 번호는 그려지는 칸에만 01 부터 빈칸 없이 붙인다
- * (`numberSections`). 비용 효율은 플래그 `ad_report_cost_efficiency` 가 켜졌을 때만 그린다.
+ * → 유입 경로별 표 → 지표 설명(접힌 드롭다운). 02 ~ 04 는 광고 구좌 기준만 보인다. 번호는 그려지는 칸에만 01 부터 빈칸 없이
+ * 붙인다(`numberSections`). 비용 효율은 플래그 `ad_report_cost_efficiency`, 유입 경로별 표(번호 없음)는
+ * `ad_report_source_breakdown` 가 켜졌을 때만 그린다.
  * 용어: 광고 카드를 누른 것은 `광고 클릭`, 그 뒤 공고를 연 것은 `조회`, 지원 버튼을 누른 것은 `지원하기 클릭` 이다.
  */
 
@@ -271,6 +273,62 @@ function CostSection({ report, no }: { report: AdReport; no: string }) {
   );
 }
 
+const SOURCE_TH =
+  'bg-gray-50 px-4 py-3 text-right text-[13px] font-medium whitespace-nowrap text-gray-600 first:text-left';
+
+/** 유입 경로별 조회와 지원하기 클릭. 번호 없는 칸이고 플래그가 꺼져 있으면 그리지 않는다. 합계 줄은 01 성과의 공고 전체 열과 같다. */
+function SourceSection({ report }: { report: AdReport }) {
+  const rows = sourceRows(report, isBannerReport(report) ? 'BANNER' : 'AD_CARD', (source) =>
+    enumLabel('ContentEventSource', source),
+  );
+  if (rows.length === 0) return null;
+  return (
+    <Section
+      title="유입 경로별 조회와 지원하기 클릭"
+      description="경로별 합계가 01 성과의 공고 전체 숫자와 같아요."
+    >
+      <div className="overflow-x-auto rounded-2xl border border-gray-200">
+        <table
+          aria-label="유입 경로별 조회와 지원하기 클릭"
+          className="w-full min-w-[480px] border-collapse text-sm tabular-nums"
+        >
+          <thead>
+            <tr>
+              <th scope="col" className={SOURCE_TH}>
+                유입 경로
+              </th>
+              <th scope="col" className={SOURCE_TH}>
+                조회
+              </th>
+              <th scope="col" className={SOURCE_TH}>
+                지원하기 클릭
+              </th>
+              <th scope="col" className={SOURCE_TH}>
+                지원 전환율
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.key} className={cn(row.total && 'bg-gray-50 font-bold')}>
+                <th
+                  scope="row"
+                  className={cn(TD, 'text-left font-normal', row.total && 'font-bold')}
+                >
+                  {row.label}
+                </th>
+                <td className={TD}>{row.views}</td>
+                <td className={TD}>{row.ctaClicks}</td>
+                <td className={TD}>{row.applyRate}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Section>
+  );
+}
+
 /** 04. 날짜별 추이: 노출 막대와 조회·지원하기 클릭 선의 콤보 차트. 수집 시작일 앞 날짜는 "집계 전" 이다. */
 function TrendSection({ report, no }: { report: AdReport; no: string }) {
   const banner = isBannerReport(report);
@@ -367,21 +425,29 @@ function Definitions({ report, showCost }: { report: AdReport; showCost: boolean
     ([, , kind]) => !(banner && kind === 'scroll') && !(!showCost && kind === 'cost'),
   );
   return (
-    <section data-pdf-block className="flex flex-col gap-3.5 px-1 py-2">
-      <h3 className="text-base font-extrabold text-gray-950">지표는 이렇게 셌어요</h3>
-      <dl className="grid gap-x-8 md:grid-cols-2">
-        {rows.map(([term, description]) => (
-          <div
-            key={term}
-            className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-t border-gray-200 py-2 text-[13px] leading-relaxed"
-          >
-            <dt className="font-bold text-gray-900">{term}</dt>
-            <dd className="break-keep text-gray-600">{description}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-xs text-gray-500">문의 {CONTACT_EMAIL}</p>
-    </section>
+    <details data-pdf-block className="group rounded-2xl border border-gray-200 px-5">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold text-gray-900 [&::-webkit-details-marker]:hidden">
+        <span className="break-keep">지표는 이렇게 셌어요</span>
+        <span className="shrink-0 text-[13px] font-medium text-gray-500" data-pdf-hide>
+          <span className="group-open:hidden">펼치기</span>
+          <span className="hidden group-open:inline">접기</span>
+        </span>
+      </summary>
+      <div className="flex flex-col gap-3.5 pt-1 pb-5">
+        <dl className="grid gap-x-8 md:grid-cols-2">
+          {rows.map(([term, description]) => (
+            <div
+              key={term}
+              className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-t border-gray-200 py-2 text-[13px] leading-relaxed"
+            >
+              <dt className="font-bold text-gray-900">{term}</dt>
+              <dd className="break-keep text-gray-600">{description}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs text-gray-500">문의 {CONTACT_EMAIL}</p>
+      </div>
+    </details>
   );
 }
 
@@ -401,9 +467,9 @@ function numberSections(report: AdReport, showCost: boolean): Record<SectionKey,
     ['slot', true],
     ['engagement', !banner],
     ['audience', hasAudience(report)],
-    ['cost', showCost && costEfficiency(report, banner) != null],
     ['trend', true],
     ['insights', (report.insights ?? []).length > 0],
+    ['cost', showCost && costEfficiency(report, banner) != null],
   ];
   const numbers: Record<SectionKey, string> = {
     slot: '',
@@ -432,6 +498,7 @@ export function ReportBody({
   report: AdReport;
   showCostEfficiency: boolean;
 }) {
+  const showSourceBreakdown = useFeatureFlag('ad_report_source_breakdown');
   const allBefore = report.to < report.collectedSince;
   const partlyBefore = !allBefore && report.from < report.collectedSince;
 
@@ -462,9 +529,10 @@ export function ReportBody({
       <PerformanceSection report={report} no={no.slot} />
       {isBannerReport(report) ? null : <EngagementSection report={report} no={no.engagement} />}
       {hasAudience(report) ? <AudienceSection report={report} no={no.audience} /> : null}
-      {showCostEfficiency ? <CostSection report={report} no={no.cost} /> : null}
       <TrendSection report={report} no={no.trend} />
       <InsightsSection report={report} no={no.insights} />
+      {showCostEfficiency ? <CostSection report={report} no={no.cost} /> : null}
+      {showSourceBreakdown ? <SourceSection report={report} /> : null}
       <Definitions report={report} showCost={showCostEfficiency} />
     </div>
   );
