@@ -109,6 +109,16 @@ export function useLinkCustomerMember(customerId: number) {
   );
 }
 
+/**
+ * 방금 만든 고객사를 기업 회원에 잇는다. `useLinkCustomerMember` 는 고객사 id 를 훅을 만들 때 받는데, 만든 고객사의
+ * id 는 저장한 뒤에야 나와서 호출할 때 받는다. 고객사 생성과 연결은 서버에서 따로 도는 두 호출이다.
+ */
+export function useLinkCreatedCustomerMember() {
+  return useCustomerMutation(({ customerId, userId }: { customerId: number; userId: number }) =>
+    unwrapData(linkCustomerMember(customerId, { userId })),
+  );
+}
+
 export function useUnlinkCustomerMember(customerId: number) {
   return useCustomerMutation(() => unlinkCustomerMember(customerId));
 }
