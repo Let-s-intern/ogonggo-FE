@@ -156,6 +156,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/members/companies', label: '비즈니스 회원' },
       // 영업 리드(LC-3686, 시안 v13 ⑨). 영업 대상 담당자 목록이다.
       { path: '/members/leads', label: '리드' },
+      // 고객사(LC-3685). 한 행이 고객사 담당자 한 명이다. 리드와는 이어져 있지 않다.
+      { path: '/members/customers', label: '고객사' },
     ],
   },
   {
