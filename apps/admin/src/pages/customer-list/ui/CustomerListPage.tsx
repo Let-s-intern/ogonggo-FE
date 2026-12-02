@@ -50,11 +50,21 @@ const VIEW_FILTERS: Record<string, ViewFilter> = {
 const SELECT_UNSET = 'text-gray-500';
 const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
 
+/** 같은 회사인지 가르는 값. 앞뒤 공백과 대소문자는 무시한다. */
+const companyKey = (row: AdminCustomerSummaryResponse) => row.companyName.trim().toLowerCase();
+
+/** 회사명 순으로 정렬한다. 정렬은 안정이라 같은 회사 안에서는 서버가 준 순서가 남는다. */
+const sortByCompany = (items: AdminCustomerSummaryResponse[]) =>
+  [...items].sort((a, b) => companyKey(a).localeCompare(companyKey(b), 'ko'));
+
 /**
  * 비즈니스 > 회원 > 고객사(백엔드 LC-3685). 한 행이 고객사 담당자 한 명이고 회사는 글자로만 있다.
  *
  * 칩 숫자는 검색어·담당자 조건에 맞는 고객사만 센다(서버 규칙). 칩으로 고른 가입·딜 조건은 숫자에 들어가지 않아
  * 칩을 바꿔도 다른 칩의 숫자는 그대로다.
+ *
+ * 서버가 회사 순서를 정하지 않아 정렬은 현재 페이지 안에서만 한다. 페이지를 넘나드는 같은 회사는 붙지 않는다.
+ * 앞 행과 같은 회사인 행은 회사명을 흐리게 해 한 회사의 담당자들이 묶여 보이게 한다.
  */
 export function CustomerListPage() {
   const { get, page, setFilter, setPage } = useListQuery();
@@ -86,13 +96,23 @@ export function CustomerListPage() {
     managerUserId: filters.managerUserId,
   });
   const { data: managerOptions } = useCustomerManagerOptions();
-  const rows = data?.items ?? [];
+  const rows = sortByCompany(data?.items ?? []);
+  const repeatedIds = new Set(
+    rows
+      .filter((row, index) => index > 0 && companyKey(row) === companyKey(rows[index - 1]!))
+      .map((row) => row.id),
+  );
 
   const columns: DataTableColumn<AdminCustomerSummaryResponse>[] = [
     {
       key: 'companyName',
       header: '회사',
-      render: (row) => <span className="font-semibold text-gray-900">{row.companyName}</span>,
+      render: (row) =>
+        repeatedIds.has(row.id) ? (
+          <span className="text-gray-400">{row.companyName}</span>
+        ) : (
+          <span className="font-semibold text-gray-900">{row.companyName}</span>
+        ),
     },
     {
       key: 'name',
