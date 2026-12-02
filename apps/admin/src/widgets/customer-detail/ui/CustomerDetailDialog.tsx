@@ -12,6 +12,7 @@ import {
 import { CustomerFormModal } from '@/features/customer-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount, formatDate } from '@/shared/lib/format';
+import { MemberLinkSection } from './MemberLinkSection';
 
 /** AI 비서 패널이 열려 있으면 그 폭만큼 비켜 선다(`SalesLeadDetailDialog` 와 같은 방식). */
 const DIALOG_CLASS =
@@ -113,6 +114,8 @@ export function CustomerDetailDialog({
                   { label: '마지막 연락일', value: customer.lastContactedDate ?? '-' },
                 ]}
               />
+
+              <MemberLinkSection customer={customer} />
 
               <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
