@@ -1,4 +1,13 @@
-import { Callout, Chip, DataTable, Pagination, Select, type DataTableColumn } from '@ogonggo/ui';
+import { useState } from 'react';
+import {
+  Button,
+  Callout,
+  Chip,
+  DataTable,
+  Pagination,
+  Select,
+  type DataTableColumn,
+} from '@ogonggo/ui';
 import type { AdminCustomerSummaryResponse } from '@ogonggo/api/src/admin';
 import {
   type CustomerListFilters,
@@ -12,6 +21,7 @@ import {
   customerDealStatusLabel,
   customerSourceLabel,
 } from '@/entities/customer/model/labels';
+import { CustomerFormModal } from '@/features/customer-form';
 import { PageHeader } from '@/widgets/page-header';
 import { ListToolbar, SearchBox } from '@/widgets/list-toolbar';
 import { formatCount } from '@/shared/lib/format';
@@ -46,6 +56,7 @@ const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
  */
 export function CustomerListPage() {
   const { get, page, setFilter, setPage } = useListQuery();
+  const [isAdding, setIsAdding] = useState(false);
 
   // 주소에 모르는 값이 있으면 전체로 본다.
   const viewFilter = VIEW_FILTERS[get('view')];
@@ -151,7 +162,10 @@ export function CustomerListPage() {
 
   return (
     <>
-      <PageHeader title="고객사" />
+      <PageHeader
+        title="고객사"
+        action={<Button onClick={() => setIsAdding(true)}>+ 고객사 추가</Button>}
+      />
 
       <div className="flex flex-wrap items-center gap-2 pb-3">
         {VIEWS.map((item) => (
@@ -195,6 +209,8 @@ export function CustomerListPage() {
           <Pagination page={page} totalPages={data?.pageInfo.totalPages ?? 1} onChange={setPage} />
         </>
       )}
+
+      {isAdding ? <CustomerFormModal onClose={() => setIsAdding(false)} /> : null}
     </>
   );
 }
