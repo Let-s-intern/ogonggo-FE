@@ -225,7 +225,16 @@ const getCompanyMemberHandler = http.get('*/api/v1/admin/company-members/:userId
     viewCount: job.viewCount,
   }));
 
-  return HttpResponse.json(ok({ ...toCompanyMember(member), jobs }), { status: 200 });
+  // 가입 때 낸 정보는 지어낸 값이다. 리드·고객사 폼 채움을 목에서 보려고 직책·홈페이지·사업자번호(서버는 숫자만 준다)를 채운다.
+  const signupInfo = {
+    managerTitle: '채용 담당',
+    homepageUrl: `https://company${member.id}.example.com`,
+    businessNumberType: 'BUSINESS_REGISTRATION' as const,
+    businessNumber: member.businessRegistrationNumber.replace(/\D/g, ''),
+  };
+  return HttpResponse.json(ok({ ...toCompanyMember(member), ...signupInfo, jobs }), {
+    status: 200,
+  });
 });
 
 /**

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   Button,
@@ -9,6 +10,8 @@ import {
   type DataTableColumn,
 } from '@ogonggo/ui';
 import { useCompanyMemberDetail, type CompanyMemberJob } from '@/entities/member/api/useMembers';
+import { salesLeadPrefillFromMember } from '@/entities/sales-lead/model/prefill';
+import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { PageHeader } from '@/widgets/page-header';
 import { JobReviewStatusBadge, VisibilityBadge, MemberStatusBadge } from '@/shared/config/labels';
 import { companyInfoItems, managerInfoItems } from '@/entities/member/model/companySignupInfo';
@@ -25,6 +28,9 @@ export function CompanyMemberDetailPage() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const { data, isPending, isError } = useCompanyMemberDetail(Number(memberId));
+  const [isAddingLead, setIsAddingLead] = useState(false);
+  /** 추가한 리드의 id. 저장하면 이동하지 않고 이 화면에 성공을 남긴다. */
+  const [addedLeadId, setAddedLeadId] = useState<number | null>(null);
 
   if (isPending) {
     return <p className="text-sm text-gray-500">불러오는 중입니다.</p>;
@@ -82,25 +88,43 @@ export function CompanyMemberDetailPage() {
         title={data.organizationName ?? '비즈니스 회원'}
         backTo={{ to: '/members/companies', label: '비즈니스 회원 목록' }}
         action={
-          // 정지·탈퇴 회원에게는 백엔드가 대리 등록을 거절한다(409 `COMPANY_MEMBER_NOT_ACTIVE`).
-          data.status === 'ACTIVE' ? (
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => navigate(`/members/companies/${data.userId}/jobs/new`)}
-              >
-                채용공고 대리 등록
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => navigate(`/members/companies/${data.userId}/bootcamps/new`)}
-              >
-                부트캠프 대리 등록
-              </Button>
-            </div>
-          ) : null
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setIsAddingLead(true)}>
+              리드로 추가
+            </Button>
+            {/* 정지·탈퇴 회원에게는 백엔드가 대리 등록을 거절한다(409 `COMPANY_MEMBER_NOT_ACTIVE`). */}
+            {data.status === 'ACTIVE' ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => navigate(`/members/companies/${data.userId}/jobs/new`)}
+                >
+                  채용공고 대리 등록
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => navigate(`/members/companies/${data.userId}/bootcamps/new`)}
+                >
+                  부트캠프 대리 등록
+                </Button>
+              </>
+            ) : null}
+          </div>
         }
       />
+
+      {addedLeadId !== null ? (
+        <Callout tone="success" className="mb-4 flex items-center justify-between gap-2">
+          <span>리드로 추가했습니다.</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => navigate(`/members/leads?lead=${addedLeadId}`)}
+          >
+            리드 보기
+          </Button>
+        </Callout>
+      ) : null}
 
       <Card>
         <CardTitle>기본 정보</CardTitle>
@@ -172,6 +196,14 @@ export function CompanyMemberDetailPage() {
           emptyMessage="등록한 공고가 없습니다."
         />
       </div>
+
+      {isAddingLead ? (
+        <SalesLeadFormModal
+          initialValues={salesLeadPrefillFromMember(data)}
+          onClose={() => setIsAddingLead(false)}
+          onSaved={setAddedLeadId}
+        />
+      ) : null}
     </>
   );
 }
