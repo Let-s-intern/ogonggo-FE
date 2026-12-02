@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   Button,
   Callout,
@@ -22,6 +23,7 @@ import {
   customerSourceLabel,
 } from '@/entities/customer/model/labels';
 import { CustomerFormModal } from '@/features/customer-form';
+import { CustomerDetailDialog } from '@/widgets/customer-detail';
 import { PageHeader } from '@/widgets/page-header';
 import { ListToolbar, SearchBox } from '@/widgets/list-toolbar';
 import { formatCount } from '@/shared/lib/format';
@@ -56,6 +58,14 @@ const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
  */
 export function CustomerListPage() {
   const { get, page, setFilter, setPage } = useListQuery();
+  const [, setSearchParams] = useSearchParams();
+  /** 상세를 여닫는다. `setFilter` 와 달리 페이지를 1로 돌리지 않는다. */
+  const setOpenCustomer = (customerId: number | null) => {
+    const next = new URLSearchParams(window.location.search);
+    if (customerId) next.set('customer', String(customerId));
+    else next.delete('customer');
+    setSearchParams(next);
+  };
   const [isAdding, setIsAdding] = useState(false);
 
   // 주소에 모르는 값이 있으면 전체로 본다.
@@ -67,6 +77,8 @@ export function CustomerListPage() {
     managerUserId: get('managerUserId'),
     ...(viewFilter ?? ALL_VIEW),
   };
+
+  const openCustomerId = Number(get('customer'));
 
   const { data, isPending, isError } = useCustomerList(filters);
   const { data: counts } = useCustomerFilterCounts({
@@ -203,6 +215,7 @@ export function CustomerListPage() {
             columns={columns}
             rows={rows}
             rowKey={(row) => row.id}
+            onRowClick={(row) => setOpenCustomer(row.id)}
             isLoading={isPending}
             emptyMessage="조건에 맞는 고객사가 없습니다."
           />
@@ -210,7 +223,16 @@ export function CustomerListPage() {
         </>
       )}
 
-      {isAdding ? <CustomerFormModal onClose={() => setIsAdding(false)} /> : null}
+      {Number.isInteger(openCustomerId) && openCustomerId > 0 ? (
+        <CustomerDetailDialog
+          customerId={openCustomerId}
+          onClose={() => setOpenCustomer(null)}
+          onOpenCustomer={setOpenCustomer}
+        />
+      ) : null}
+      {isAdding ? (
+        <CustomerFormModal onClose={() => setIsAdding(false)} onSaved={setOpenCustomer} />
+      ) : null}
     </>
   );
 }
