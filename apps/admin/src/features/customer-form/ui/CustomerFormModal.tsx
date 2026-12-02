@@ -6,6 +6,7 @@ import {
   useCustomerManagerOptions,
   useReplaceCustomer,
 } from '@/entities/customer/api/useCustomers';
+import type { CustomerFormPrefill } from '@/entities/customer/model/prefill';
 import {
   CUSTOMER_CATEGORY_OPTIONS,
   CUSTOMER_SOURCE_OPTIONS,
@@ -80,6 +81,8 @@ export interface CustomerFormModalProps {
   customer?: AdminCustomerDetailResponse;
   /** 추가할 때 회사명을 미리 채운다. 같은 회사 사람을 더할 때 쓴다. */
   initialCompanyName?: string;
+  /** 추가할 때 미리 채울 값. 비즈니스 회원·리드의 값으로 고객사를 만들 때 쓴다. `initialCompanyName` 보다 앞선다. */
+  initialValues?: CustomerFormPrefill;
   onClose: () => void;
   /** 추가하면 만든 고객사의 id 를 넘긴다. 목록이 그 고객사 상세를 바로 연다. */
   onSaved?: (customerId: number) => void;
@@ -92,12 +95,15 @@ export interface CustomerFormModalProps {
 export function CustomerFormModal({
   customer,
   initialCompanyName,
+  initialValues,
   onClose,
   onSaved,
 }: CustomerFormModalProps) {
   const isEdit = customer !== undefined;
   const [values, setValues] = useState<FormValues>(
-    customer ? valuesFrom(customer) : { ...EMPTY, companyName: initialCompanyName ?? '' },
+    customer
+      ? valuesFrom(customer)
+      : { ...EMPTY, companyName: initialCompanyName ?? '', ...initialValues },
   );
   const [touched, setTouched] = useState(false);
   const create = useCreateCustomer();

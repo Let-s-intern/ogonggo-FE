@@ -4,6 +4,7 @@ import type {
   AdminSalesLeadDetailResponse,
   CreateAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
+import type { SalesLeadFormPrefill } from '@/entities/sales-lead/model/prefill';
 import { useCreateSalesLead, useReplaceSalesLead } from '@/entities/sales-lead/api/useSalesLeads';
 import {
   SALES_LEAD_CATEGORY_OPTIONS,
@@ -97,6 +98,8 @@ const withEmpty = (label: string, options: { value: string; label: string }[]) =
 export interface SalesLeadFormModalProps {
   /** 있으면 수정, 없으면 추가다. */
   lead?: AdminSalesLeadDetailResponse;
+  /** 추가할 때 미리 채울 값. 다른 화면의 값(비즈니스 회원)으로 리드를 만들 때 쓴다. 수정에서는 쓰지 않는다. */
+  initialValues?: SalesLeadFormPrefill;
   onClose: () => void;
   /** 추가하면 만든 리드의 id 를 넘긴다. 목록이 그 리드 상세를 바로 연다. */
   onSaved?: (salesLeadId: number) => void;
@@ -106,9 +109,16 @@ export interface SalesLeadFormModalProps {
  * 리드 추가·수정(시안 ⑩). 서버 규칙대로 추가는 회사명·이름·단계가 필수, 수정은 이름을 비울 수 있다.
  * 회사 자동완성·회원 후보 카드는 백엔드에서 뺐다(PR #172 `뺀 것`). 후보는 저장한 뒤 상세에서 본다.
  */
-export function SalesLeadFormModal({ lead, onClose, onSaved }: SalesLeadFormModalProps) {
+export function SalesLeadFormModal({
+  lead,
+  initialValues,
+  onClose,
+  onSaved,
+}: SalesLeadFormModalProps) {
   const isEdit = lead !== undefined;
-  const [values, setValues] = useState<FormValues>(lead ? valuesFrom(lead) : EMPTY);
+  const [values, setValues] = useState<FormValues>(
+    lead ? valuesFrom(lead) : { ...EMPTY, ...initialValues },
+  );
   const [touched, setTouched] = useState(false);
   const create = useCreateSalesLead();
   const replace = useReplaceSalesLead(lead?.id ?? 0);
