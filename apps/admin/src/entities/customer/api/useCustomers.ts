@@ -14,6 +14,7 @@ import {
   type GetCustomerFilterCountsParams,
   type ListCustomersParams,
 } from '@ogonggo/api/src/admin';
+import { companyCandidates } from '@/entities/customer/model/companyCandidates';
 import { omitEmpty } from '@/shared/api/omitEmpty';
 import { unwrapData } from '@/shared/api/unwrapData';
 import { companySearchKeyword, normalizeCompanyName } from '@/shared/lib/companyName';
@@ -176,5 +177,24 @@ export function useCustomerDuplicates(companyName: string, name: string, enabled
           normalizeCompanyName(customer.companyName) === key && sameName(customer.name, person),
       ),
     enabled: enabled && key !== '' && keyword !== '' && person !== '',
+  });
+}
+
+/**
+ * 회사명 자동완성 후보. 고객사 목록을 `keyword` 로 한 번에 100건까지 가져와 같은 회사끼리 묶는다(`companyCandidates`).
+ * 100건을 넘는 회사가 없으면 모두 뜬다. 입력이 멈춘 뒤에 부르고, 글자가 없으면 부르지 않는다.
+ */
+export function useCustomerCompanyCandidates(companyName: string, enabled: boolean) {
+  const typed = useDebouncedValue(companyName, 300);
+  const keyword = companySearchKeyword(typed);
+  return useQuery({
+    queryKey: [...ALL_KEY, 'company-candidates', keyword],
+    queryFn: () => unwrapData(listCustomers({ keyword, size: 100 })),
+    select: (data) =>
+      companyCandidates(
+        (data?.items ?? []).map((customer) => customer.companyName),
+        typed,
+      ),
+    enabled: enabled && keyword !== '',
   });
 }

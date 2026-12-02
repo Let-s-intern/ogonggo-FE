@@ -12,6 +12,7 @@ import {
   CUSTOMER_CATEGORY_OPTIONS,
   CUSTOMER_SOURCE_OPTIONS,
 } from '@/entities/customer/model/labels';
+import { CompanyNameCombobox } from './CompanyNameCombobox';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 
 /** 폼 칸. 입력 그대로라 모두 문자열이고 빈 문자열은 값 없음이다. */
@@ -166,13 +167,23 @@ export function CustomerFormModal({
         ) : null}
         <div className="grid grid-cols-2 gap-4">
           <Field label="회사명" htmlFor="customer-company" required error={companyError}>
-            <Input
-              id="customer-company"
-              value={values.companyName}
-              onChange={(event) => set('companyName')(event.target.value)}
-              placeholder="예: 클래스101"
-              maxLength={150}
-            />
+            {isEdit ? (
+              <Input
+                id="customer-company"
+                value={values.companyName}
+                onChange={(event) => set('companyName')(event.target.value)}
+                placeholder="예: 클래스101"
+                maxLength={150}
+              />
+            ) : (
+              <CompanyNameCombobox
+                id="customer-company"
+                value={values.companyName}
+                onChange={set('companyName')}
+                placeholder="예: 클래스101"
+                maxLength={150}
+              />
+            )}
           </Field>
           <Field label="담당자 이름" htmlFor="customer-name" required error={nameError}>
             <Input
