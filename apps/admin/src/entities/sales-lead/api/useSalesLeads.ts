@@ -21,6 +21,7 @@ import {
 } from '@ogonggo/api/src/admin';
 import { omitEmpty } from '@/shared/api/omitEmpty';
 import { unwrapData } from '@/shared/api/unwrapData';
+import { companySearchKeyword, normalizeCompanyName } from '@/shared/lib/companyName';
 import { useDebouncedValue } from '@/shared/lib/useDebouncedValue';
 
 /**
@@ -271,23 +272,26 @@ export function useSaveSalesNote() {
   });
 }
 
-/** 중복 비교용. 앞뒤 공백을 떼고 대소문자를 가리지 않는다. */
-const sameText = (a: string | undefined, b: string) => (a ?? '').trim().toLowerCase() === b;
+/** 이름 비교용. 앞뒤 공백을 떼고 대소문자를 가리지 않는다. */
+const sameName = (a: string | undefined, b: string) => (a ?? '').trim().toLowerCase() === b;
 
 /**
- * 같은 회사명·이름의 리드. 서버는 중복을 막지 않아 저장 전에 알리는 데만 쓴다. 회사명으로 조회한 뒤 이름까지 정확히
- * 같은 행을 고른다. 회사명과 이름이 모두 있을 때만 부르고, 입력이 멈춘 뒤에 부른다.
+ * 같은 회사명·이름의 리드. 서버는 중복을 막지 않아 저장 전에 알리는 데만 쓴다. 회사는 법인 표기·공백을 뺀 값으로
+ * (`normalizeCompanyName`) 이름은 정확히 같은 행을 고른다. 회사명과 이름이 모두 있을 때만 부르고, 입력이 멈춘 뒤에
+ * 부른다.
  */
 export function useSalesLeadDuplicates(companyName: string, name: string, enabled: boolean) {
-  const company = useDebouncedValue(companyName.trim().toLowerCase());
+  const company = useDebouncedValue(companyName);
   const person = useDebouncedValue(name.trim().toLowerCase());
+  const key = normalizeCompanyName(company);
+  const keyword = companySearchKeyword(company);
   return useQuery({
-    queryKey: [...ALL_KEY, 'duplicates', company, person],
-    queryFn: () => unwrapData(listSalesLeads({ keyword: company, size: 100 })),
+    queryKey: [...ALL_KEY, 'duplicates', keyword, key, person],
+    queryFn: () => unwrapData(listSalesLeads({ keyword, size: 100 })),
     select: (data) =>
       (data?.items ?? []).filter(
-        (lead) => sameText(lead.companyName, company) && sameText(lead.name, person),
+        (lead) => normalizeCompanyName(lead.companyName) === key && sameName(lead.name, person),
       ),
-    enabled: enabled && company !== '' && person !== '',
+    enabled: enabled && key !== '' && keyword !== '' && person !== '',
   });
 }

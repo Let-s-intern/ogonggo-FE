@@ -153,6 +153,25 @@ function seed(): Store {
       registeredAt: at(-2),
       updatedAt: at(-2),
     },
+    // 같은 회사를 다르게 적은 행. 법인 표기·공백이 달라도 한 회사로 묶이는지 본다.
+    {
+      id: 8,
+      companyName: '(주)롯데컬처웍스',
+      name: '박서연',
+      title: '광고 담당',
+      email: 'seoyeon@lottecultureworks.example',
+      source: 'COLD_EMAIL',
+      registeredAt: at(-1),
+      updatedAt: at(-1),
+    },
+    {
+      id: 9,
+      companyName: '롯데 컬처웍스',
+      name: '최민재',
+      source: 'ETC',
+      registeredAt: at(-1),
+      updatedAt: at(-1),
+    },
   ];
   const deal = (
     contractId: number,
@@ -188,7 +207,7 @@ function seed(): Store {
     payments,
     links: new Map(),
     deletedIds: new Set(),
-    nextId: 8,
+    nextId: 10,
   };
 }
 

@@ -26,6 +26,7 @@ import { CustomerFormModal } from '@/features/customer-form';
 import { CustomerDetailDialog } from '@/widgets/customer-detail';
 import { PageHeader } from '@/widgets/page-header';
 import { ListToolbar, SearchBox } from '@/widgets/list-toolbar';
+import { normalizeCompanyName } from '@/shared/lib/companyName';
 import { formatCount } from '@/shared/lib/format';
 import { useListQuery } from '@/shared/lib/useListQuery';
 
@@ -50,8 +51,8 @@ const VIEW_FILTERS: Record<string, ViewFilter> = {
 const SELECT_UNSET = 'text-gray-500';
 const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
 
-/** 같은 회사인지 가르는 값. 앞뒤 공백과 대소문자는 무시한다. */
-const companyKey = (row: AdminCustomerSummaryResponse) => row.companyName.trim().toLowerCase();
+/** 같은 회사인지 가르는 값. 서버와 같은 규칙이라 `(주)롯데컬처웍스` 와 `롯데 컬처웍스` 가 같은 회사다. */
+const companyKey = (row: AdminCustomerSummaryResponse) => normalizeCompanyName(row.companyName);
 
 /** 회사명 순으로 정렬한다. 정렬은 안정이라 같은 회사 안에서는 서버가 준 순서가 남는다. */
 const sortByCompany = (items: AdminCustomerSummaryResponse[]) =>
