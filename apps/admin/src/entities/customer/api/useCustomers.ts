@@ -1,0 +1,130 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  createCustomer,
+  deleteCustomer,
+  getCustomer,
+  getCustomerFilterCounts,
+  linkCustomerMember,
+  listCompanyMembers,
+  listCustomers,
+  listGeneralMembers,
+  replaceCustomer,
+  unlinkCustomerMember,
+  type AdminCustomerRequest,
+  type GetCustomerFilterCountsParams,
+  type ListCustomersParams,
+} from '@ogonggo/api/src/admin';
+import { omitEmpty } from '@/shared/api/omitEmpty';
+import { unwrapData } from '@/shared/api/unwrapData';
+
+/**
+ * 고객사(`비즈니스 > 고객사`, 백엔드 LC-3685). 고객사 한 행 = 고객사 담당자 한 명이고, 회사는 글자로만 있다.
+ *
+ * 변경은 낙관적으로 하지 않는다. 성공하면 `ALL_KEY` 아래를 모두 다시 읽는다 — 목록의 가입 칸과 필터 칩 숫자가
+ * 상세에서 바꾼 회원 연결·회사명에 따라 함께 달라지기 때문이다.
+ */
+const ALL_KEY = ['admin', 'customers'] as const;
+
+/** 화면 필터. URL 쿼리 그대로라 모두 문자열이고 빈 문자열은 조건 없음이다. `joined`·`hasActiveDeal` 은 `true` 나 빈 값이다. */
+export type CustomerListFilters = {
+  page: number;
+  keyword: string;
+  managerUserId: string;
+  joined: string;
+  hasActiveDeal: string;
+};
+
+export function useCustomerList(filters: CustomerListFilters) {
+  return useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: [...ALL_KEY, 'list', filters],
+    // 값은 화면 선택지에서 오므로 스펙과 같다. 불리언은 URL 에 `true`·`false` 글자로 실린다.
+    queryFn: () => unwrapData(listCustomers(omitEmpty(filters) as unknown as ListCustomersParams)),
+  });
+}
+
+/** 필터 칩 숫자. 검색어·담당자 조건에 맞는 고객사만 센다(서버 규칙). 칩으로 고른 가입·딜 조건은 받지 않는다. */
+export function useCustomerFilterCounts(
+  filters: Pick<CustomerListFilters, 'keyword' | 'managerUserId'>,
+) {
+  return useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: [...ALL_KEY, 'filter-counts', filters],
+    queryFn: () =>
+      unwrapData(getCustomerFilterCounts(omitEmpty(filters) as GetCustomerFilterCountsParams)),
+  });
+}
+
+export function useCustomerDetail(customerId: number) {
+  return useQuery({
+    queryKey: [...ALL_KEY, 'detail', customerId],
+    queryFn: () => unwrapData(getCustomer(customerId)),
+    enabled: Number.isInteger(customerId),
+  });
+}
+
+/** 성공하면 고객사 화면 전체를 다시 읽는 변경. */
+function useCustomerMutation<V, R>(mutationFn: (variables: V) => Promise<R>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ALL_KEY }),
+  });
+}
+
+/** 같은 회사 사람 추가도 회사명을 채워 이걸로 한다. 중복은 서버가 막지 않는다. */
+export function useCreateCustomer() {
+  return useCustomerMutation((body: AdminCustomerRequest) => unwrapData(createCustomer(body)));
+}
+
+/** 수정·고정 메모 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). */
+export function useReplaceCustomer(customerId: number) {
+  return useCustomerMutation((body: AdminCustomerRequest) =>
+    unwrapData(replaceCustomer(customerId, body)),
+  );
+}
+
+/** 소프트 삭제. 오공고 회원 연결도 함께 끊긴다. */
+export function useDeleteCustomer() {
+  return useCustomerMutation((customerId: number) => deleteCustomer(customerId));
+}
+
+/** 오공고 기업 회원 연결·변경. 이미 연결돼 있으면 새 회원으로 바뀐다. */
+export function useLinkCustomerMember(customerId: number) {
+  return useCustomerMutation((userId: number) =>
+    unwrapData(linkCustomerMember(customerId, { userId })),
+  );
+}
+
+export function useUnlinkCustomerMember(customerId: number) {
+  return useCustomerMutation(() => unlinkCustomerMember(customerId));
+}
+
+/** 서버가 한 페이지에 주는 최대 건수(`size` 최대 100). */
+const MANAGER_PAGE_SIZE = 100;
+
+/**
+ * 담당자 선택 목록. 담당자는 관리자 회원이어야 해서(서버 규칙) 일반 회원 목록을 `role=ADMIN` 으로 거른다.
+ * 이름이 없으면 닉네임, 그것도 없으면 이메일을 라벨로 쓴다.
+ */
+export function useCustomerManagerOptions() {
+  return useQuery({
+    queryKey: ['admin', 'customer-managers'],
+    queryFn: () => unwrapData(listGeneralMembers({ role: 'ADMIN', size: MANAGER_PAGE_SIZE })),
+    select: (data) =>
+      (data?.items ?? []).map((member) => ({
+        value: String(member.userId),
+        label: member.name ?? member.nickname ?? member.email ?? `회원 ${member.userId}`,
+      })),
+  });
+}
+
+/** 회원 연결 대화상자의 기업 회원 검색. 검색어가 있을 때만 부른다. */
+export function useCustomerMemberSearch(keyword: string) {
+  const trimmed = keyword.trim();
+  return useQuery({
+    queryKey: ['admin', 'customer-member-search', trimmed],
+    queryFn: () => unwrapData(listCompanyMembers({ keyword: trimmed, size: 20 })),
+    enabled: trimmed !== '',
+  });
+}
