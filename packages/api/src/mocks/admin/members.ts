@@ -98,6 +98,13 @@ const roleStore = new Map<number, AdminGeneralMemberResponseRole>([
   [5, 'MENTOR'],
 ]);
 
+/**
+ * 일반 회원 목록이 보이는 이름. 목록은 렛츠커리어 프로필의 이름을 주고 프로필이 없으면 비어 있다.
+ * 고객사 담당자처럼 같은 회원을 다른 목에서 이름으로 보일 때 같은 이름이 나오게 한다.
+ */
+export const generalMemberName = (userId: number): string | undefined =>
+  GENERAL_PROFILES[(userId - 1) % GENERAL_PROFILES.length]?.name;
+
 const toGeneralMember = (member: UserMemberSummary): AdminGeneralMemberResponse => ({
   ...GENERAL_PROFILES[(member.id - 1) % GENERAL_PROFILES.length],
   userId: member.id,

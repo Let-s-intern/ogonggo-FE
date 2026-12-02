@@ -10,6 +10,7 @@ import type {
   AdminCustomerSummaryResponse,
 } from '../../generated/admin/models';
 import { COMPANY_MEMBER_FIXTURES, USER_MEMBER_FIXTURES } from '../fixtures/admin-member';
+import { generalMemberName } from './members';
 import { matches, notFound, ok, paginate, readPaging } from './paging';
 
 /**
@@ -22,7 +23,7 @@ import { matches, notFound, ok, paginate, readPaging } from './paging';
  * - 회원 후보는 이메일·이름과 회사·같은 이메일 도메인 중 하나가 맞는 기업 회원이다. 탈퇴 회원은 빼고, 연결이 있으면 비운다.
  * - 마지막 컨택일은 서버가 타임라인이 정해지기 전까지 늘 비워 준다. 목도 비운다.
  * - 진행 중 딜은 신청·협의 중 계약이다. 누적 거래액은 승인 계약 결제 금액 합이라 픽스처에 값으로 둔다.
- * - 담당자는 회원 픽스처에서 찾는다. 서버는 관리자 회원인지도 보지만 목은 회원인지만 본다.
+ * - 담당자는 회원 픽스처에서 찾고 이름은 일반 회원 목록이 보이는 이름과 같게 한다. 서버는 관리자 회원인지도 보지만 목은 회원인지만 본다.
  *
  * 메모리에만 두어 새로고침하면 처음으로 돌아간다.
  */
@@ -195,7 +196,7 @@ let store = seed();
 
 const managerOf = (userId: number | undefined): AdminCustomerManagerResponse | undefined => {
   const user = USER_MEMBER_FIXTURES.find((fixture) => fixture.id === userId);
-  return user ? { userId: user.id, name: user.nickname } : undefined;
+  return user ? { userId: user.id, name: generalMemberName(user.id) ?? user.nickname } : undefined;
 };
 
 const memberOf = (userId: number): AdminCustomerMemberResponse | undefined => {
