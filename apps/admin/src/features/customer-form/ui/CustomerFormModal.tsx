@@ -83,6 +83,8 @@ export interface CustomerFormModalProps {
   customer?: AdminCustomerDetailResponse;
   /** 추가할 때 회사명을 미리 채운다. 같은 회사 사람을 더할 때 쓴다. */
   initialCompanyName?: string;
+  /** 추가할 때 회사명을 고치지 못하게 한다. 같은 회사 사람 추가에서 `initialCompanyName` 과 함께 쓴다. */
+  companyNameLocked?: boolean;
   /** 추가할 때 미리 채울 값. 비즈니스 회원·리드의 값으로 고객사를 만들 때 쓴다. `initialCompanyName` 보다 앞선다. */
   initialValues?: CustomerFormPrefill;
   onClose: () => void;
@@ -97,11 +99,13 @@ export interface CustomerFormModalProps {
 export function CustomerFormModal({
   customer,
   initialCompanyName,
+  companyNameLocked = false,
   initialValues,
   onClose,
   onSaved,
 }: CustomerFormModalProps) {
   const isEdit = customer !== undefined;
+  const locked = !isEdit && companyNameLocked;
   const [values, setValues] = useState<FormValues>(
     customer
       ? valuesFrom(customer)
@@ -166,8 +170,21 @@ export function CustomerFormModal({
           </Callout>
         ) : null}
         <div className="grid grid-cols-2 gap-4">
-          <Field label="회사명" htmlFor="customer-company" required error={companyError}>
-            {isEdit ? (
+          <Field
+            label="회사명"
+            htmlFor="customer-company"
+            required
+            error={companyError}
+            hint={locked ? '같은 회사 사람을 추가해서 고칠 수 없습니다.' : undefined}
+          >
+            {locked ? (
+              <Input
+                id="customer-company"
+                value={values.companyName}
+                readOnly
+                className="bg-gray-50 text-gray-600"
+              />
+            ) : isEdit ? (
               <Input
                 id="customer-company"
                 value={values.companyName}

@@ -46,6 +46,7 @@ export function CustomerDetailDialog({
     return (
       <CustomerFormModal
         initialCompanyName={customer.companyName}
+        companyNameLocked
         onClose={() => setIsAddingColleague(false)}
         onSaved={onOpenCustomer}
       />
