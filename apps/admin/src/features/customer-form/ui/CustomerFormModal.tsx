@@ -3,6 +3,7 @@ import { Button, Callout, Field, Input, Modal, Select, Textarea } from '@ogonggo
 import type { AdminCustomerDetailResponse, AdminCustomerRequest } from '@ogonggo/api/src/admin';
 import {
   useCreateCustomer,
+  useCustomerDuplicates,
   useCustomerManagerOptions,
   useReplaceCustomer,
 } from '@/entities/customer/api/useCustomers';
@@ -110,6 +111,12 @@ export function CustomerFormModal({
   const replace = useReplaceCustomer(customer?.id ?? 0);
   const mutation = isEdit ? replace : create;
   const { data: managerOptions } = useCustomerManagerOptions();
+  // 채워서 연 폼만 중복을 알린다. 알리기만 하고 저장은 막지 않는다(서버도 막지 않는다).
+  const { data: duplicates } = useCustomerDuplicates(
+    values.companyName,
+    values.name,
+    !isEdit && initialValues !== undefined,
+  );
 
   // 담당자가 선택지(관리자 100명까지)에 없어도 현재 값을 잃지 않게 한 칸을 더한다.
   const managers = [...(managerOptions ?? [])];
@@ -151,6 +158,12 @@ export function CustomerFormModal({
       className="w-[min(44rem,calc(100vw-var(--assistant-width,0px)-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto"
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        {duplicates && duplicates.length > 0 ? (
+          <Callout tone="warning">
+            같은 회사명·이름의 고객사가 이미 {duplicates.length}건 있습니다. 그래도 저장할 수
+            있습니다.
+          </Callout>
+        ) : null}
         <div className="grid grid-cols-2 gap-4">
           <Field label="회사명" htmlFor="customer-company" required error={companyError}>
             <Input
