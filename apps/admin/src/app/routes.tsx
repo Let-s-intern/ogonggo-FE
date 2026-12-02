@@ -14,6 +14,7 @@ import { CompanyPriorityPage } from '@/pages/company-priority';
 import { ConcernDetailPage } from '@/pages/concern-detail';
 import { ConcernListPage } from '@/pages/concern-list';
 import { CompanyMemberListPage } from '@/pages/company-member-list';
+import { CustomerListPage } from '@/pages/customer-list';
 import { FeatureFlagsPage } from '@/pages/feature-flags';
 import { JobDetailPage } from '@/pages/job-detail';
 import { JobListPage } from '@/pages/job-list';
@@ -136,6 +137,8 @@ export const router = createBrowserRouter([
       { path: 'members/companies', element: <CompanyMemberListPage /> },
       // 영업 리드(LC-3686). 비즈니스 회원과 같은 `회원` 묶음이다. 상세는 목록 위 모달(`?lead=<id>`)이다.
       { path: 'members/leads', element: <SalesLeadListPage /> },
+      // 고객사(LC-3685). 한 행이 고객사 담당자 한 명이다. 상세는 목록 위 모달(`?customer=<id>`)이다.
+      { path: 'members/customers', element: <CustomerListPage /> },
       // 세일즈 보드(칸반). 리드를 단계별 칸에 놓는다. 상세는 리드 목록과 같은 모달(`?lead=<id>`)이다.
       { path: 'sales/board', element: <SalesBoardPage /> },
       { path: 'members/companies/:memberId', element: <CompanyMemberDetailPage /> },
