@@ -84,9 +84,22 @@ export function useReplaceCustomer(customerId: number) {
   );
 }
 
-/** 소프트 삭제. 오공고 회원 연결도 함께 끊긴다. */
+/**
+ * 소프트 삭제. 오공고 회원 연결도 함께 끊긴다.
+ *
+ * 지운 고객사의 상세는 다시 읽지 않는다. 상세 모달이 열린 채 다시 읽으면 404 를 세 번 되풀이한 뒤에야 끝나서
+ * 삭제 성공 뒤 모달이 닫히기까지 수 초가 걸린다. 목록과 필터 칩 숫자만 다시 읽는다.
+ */
 export function useDeleteCustomer() {
-  return useCustomerMutation((customerId: number) => deleteCustomer(customerId));
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (customerId: number) => deleteCustomer(customerId),
+    onSuccess: (_data, customerId) =>
+      queryClient.invalidateQueries({
+        queryKey: ALL_KEY,
+        predicate: (query) => !(query.queryKey[2] === 'detail' && query.queryKey[3] === customerId),
+      }),
+  });
 }
 
 /** 오공고 기업 회원 연결·변경. 이미 연결돼 있으면 새 회원으로 바뀐다. */
