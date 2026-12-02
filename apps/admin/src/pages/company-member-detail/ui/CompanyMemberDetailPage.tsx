@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   Button,
@@ -9,6 +10,11 @@ import {
   type DataTableColumn,
 } from '@ogonggo/ui';
 import { useCompanyMemberDetail, type CompanyMemberJob } from '@/entities/member/api/useMembers';
+import { useLinkCreatedCustomerMember } from '@/entities/customer/api/useCustomers';
+import { customerPrefillFromMember } from '@/entities/customer/model/prefill';
+import { salesLeadPrefillFromMember } from '@/entities/sales-lead/model/prefill';
+import { CustomerFormModal } from '@/features/customer-form';
+import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { PageHeader } from '@/widgets/page-header';
 import { JobReviewStatusBadge, VisibilityBadge, MemberStatusBadge } from '@/shared/config/labels';
 import { companyInfoItems, managerInfoItems } from '@/entities/member/model/companySignupInfo';
@@ -25,6 +31,16 @@ export function CompanyMemberDetailPage() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const { data, isPending, isError } = useCompanyMemberDetail(Number(memberId));
+  const [isAddingLead, setIsAddingLead] = useState(false);
+  const [isAddingCustomer, setIsAddingCustomer] = useState(false);
+  /** 저장 결과. 저장하면 이동하지 않고 이 화면에 남긴다. `to` 는 만든 것을 볼 수 있는 주소다. */
+  const [notice, setNotice] = useState<{
+    tone: 'success' | 'warning';
+    message: string;
+    to: string;
+    toLabel: string;
+  } | null>(null);
+  const linkMember = useLinkCreatedCustomerMember();
 
   if (isPending) {
     return <p className="text-sm text-gray-500">불러오는 중입니다.</p>;
@@ -82,25 +98,42 @@ export function CompanyMemberDetailPage() {
         title={data.organizationName ?? '비즈니스 회원'}
         backTo={{ to: '/members/companies', label: '비즈니스 회원 목록' }}
         action={
-          // 정지·탈퇴 회원에게는 백엔드가 대리 등록을 거절한다(409 `COMPANY_MEMBER_NOT_ACTIVE`).
-          data.status === 'ACTIVE' ? (
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => navigate(`/members/companies/${data.userId}/jobs/new`)}
-              >
-                채용공고 대리 등록
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => navigate(`/members/companies/${data.userId}/bootcamps/new`)}
-              >
-                부트캠프 대리 등록
-              </Button>
-            </div>
-          ) : null
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setIsAddingLead(true)}>
+              리드로 추가
+            </Button>
+            <Button variant="secondary" onClick={() => setIsAddingCustomer(true)}>
+              고객사로 추가
+            </Button>
+            {/* 정지·탈퇴 회원에게는 백엔드가 대리 등록을 거절한다(409 `COMPANY_MEMBER_NOT_ACTIVE`). */}
+            {data.status === 'ACTIVE' ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => navigate(`/members/companies/${data.userId}/jobs/new`)}
+                >
+                  채용공고 대리 등록
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => navigate(`/members/companies/${data.userId}/bootcamps/new`)}
+                >
+                  부트캠프 대리 등록
+                </Button>
+              </>
+            ) : null}
+          </div>
         }
       />
+
+      {notice ? (
+        <Callout tone={notice.tone} className="mb-4 flex items-center justify-between gap-2">
+          <span>{notice.message}</span>
+          <Button size="sm" variant="ghost" onClick={() => navigate(notice.to)}>
+            {notice.toLabel}
+          </Button>
+        </Callout>
+      ) : null}
 
       <Card>
         <CardTitle>기본 정보</CardTitle>
@@ -172,6 +205,51 @@ export function CompanyMemberDetailPage() {
           emptyMessage="등록한 공고가 없습니다."
         />
       </div>
+
+      {isAddingLead ? (
+        <SalesLeadFormModal
+          initialValues={salesLeadPrefillFromMember(data)}
+          onClose={() => setIsAddingLead(false)}
+          onSaved={(salesLeadId) =>
+            setNotice({
+              tone: 'success',
+              message: '리드로 추가했습니다.',
+              to: `/members/leads?lead=${salesLeadId}`,
+              toLabel: '리드 보기',
+            })
+          }
+        />
+      ) : null}
+      {isAddingCustomer ? (
+        <CustomerFormModal
+          initialValues={customerPrefillFromMember(data)}
+          onClose={() => setIsAddingCustomer(false)}
+          onSaved={(customerId) => {
+            const to = `/members/customers?customer=${customerId}`;
+            // 연결이 실패해도 고객사는 이미 만들어졌다. 지우지 않고 실패를 알린다.
+            linkMember.mutate(
+              { customerId, userId: data.userId },
+              {
+                onSuccess: () =>
+                  setNotice({
+                    tone: 'success',
+                    message: '고객사로 추가하고 이 회원과 연결했습니다.',
+                    to,
+                    toLabel: '고객사 보기',
+                  }),
+                onError: () =>
+                  setNotice({
+                    tone: 'warning',
+                    message:
+                      '고객사로 추가했지만 이 회원과 연결하지 못했습니다. 고객사 상세에서 다시 연결해 주세요.',
+                    to,
+                    toLabel: '고객사 보기',
+                  }),
+              },
+            );
+          }}
+        />
+      ) : null}
     </>
   );
 }

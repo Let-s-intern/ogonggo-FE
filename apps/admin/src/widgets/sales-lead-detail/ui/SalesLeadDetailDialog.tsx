@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Badge, Button, Callout, DescriptionList, Modal } from '@ogonggo/ui';
 import { useDeleteSalesLead, useSalesLeadDetail } from '@/entities/sales-lead/api/useSalesLeads';
 import {
@@ -10,6 +11,8 @@ import {
   salesLeadSourceLabel,
   todayInSeoul,
 } from '@/entities/sales-lead/model/labels';
+import { customerPrefillFromLead } from '@/entities/customer/model/prefill';
+import { CustomerFormModal } from '@/features/customer-form';
 import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { ActivityTimeline } from './ActivityTimeline';
@@ -35,9 +38,22 @@ export function SalesLeadDetailDialog({
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const remove = useDeleteSalesLead();
   const [isEditing, setIsEditing] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const navigate = useNavigate();
 
   if (isEditing && lead) {
     return <SalesLeadFormModal lead={lead} onClose={() => setIsEditing(false)} />;
+  }
+
+  // 리드는 지우지 않는다. 고객사를 만들면 그 고객사 상세로 가고, 닫으면 리드 상세로 돌아온다.
+  if (isRegistering && lead) {
+    return (
+      <CustomerFormModal
+        initialValues={customerPrefillFromLead(lead)}
+        onClose={() => setIsRegistering(false)}
+        onSaved={(customerId) => navigate(`/members/customers?customer=${customerId}`)}
+      />
+    );
   }
 
   const today = todayInSeoul();
@@ -61,6 +77,9 @@ export function SalesLeadDetailDialog({
               <Badge tone="neutral">{salesLeadCategoryLabel(lead.category)}</Badge>
             ) : null}
             <span className="flex-1" />
+            <Button size="sm" variant="secondary" onClick={() => setIsRegistering(true)}>
+              고객사로 등록
+            </Button>
             <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)}>
               수정 · 단계 이동
             </Button>
