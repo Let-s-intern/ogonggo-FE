@@ -4,11 +4,13 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { AdminSalesLeadManagerResponse } from './adminSalesLeadManagerResponse';
 import type { AdminSalesLeadSummaryResponseCategory } from './adminSalesLeadSummaryResponseCategory';
 import type { AdminSalesLeadSummaryResponseContactChannel } from './adminSalesLeadSummaryResponseContactChannel';
 import type { AdminSalesLeadSummaryResponseMemberStatus } from './adminSalesLeadSummaryResponseMemberStatus';
 import type { AdminSalesLeadSummaryResponseSource } from './adminSalesLeadSummaryResponseSource';
 import type { AdminSalesLeadSummaryResponseStage } from './adminSalesLeadSummaryResponseStage';
+import type { AdminSalesScheduledNoteResponse } from './adminSalesScheduledNoteResponse';
 
 export interface AdminSalesLeadSummaryResponse {
   id: number;
@@ -56,10 +58,10 @@ export interface AdminSalesLeadSummaryResponse {
      * | `ON_HOLD` | 5 | 보류 |
      */
   stage: AdminSalesLeadSummaryResponseStage;
-  nextActionDate?: string;
-  nextAction?: string;
-  /** 컨택 기록 중 가장 늦은 날. 기록이 없으면 null입니다. */
+  manager?: AdminSalesLeadManagerResponse;
+  /** 마지막 컨택일. 구분(기록·예정·상태변경)을 가리지 않고 타임라인 메모 중 가장 늦은 날짜입니다. 메모가 없으면 null입니다. */
   lastContactedDate?: string;
+  nextScheduledNote?: AdminSalesScheduledNoteResponse;
   /**
      * 오공고 회원 연결 상태. 연결이 있으면 LINKED, 없으면 사람 후보(CANDIDATE), 회사 후보(COMPANY_CANDIDATE) 순으로 봅니다. 자동으로 연결하지 않습니다.
      *

@@ -174,12 +174,22 @@ const getUserMemberHandler = http.get('*/api/v1/admin/general-members/:userId', 
   });
 });
 
+/** 공백·대소문자를 뺀 값. 회원 찾기용 `managerName` 필터가 같은 값만 찾을 때 쓴다. */
+const squash = (value: string | undefined) => (value ?? '').replace(/\s/g, '').toLowerCase();
+
 const listCompanyMembersHandler = http.get('*/api/v1/admin/company-members', ({ request }) => {
-  const { keyword, status, joinedFrom, joinedTo, page, size } = readMemberFilters(
-    new URL(request.url),
-  );
+  const url = new URL(request.url);
+  const { keyword, status, joinedFrom, joinedTo, page, size } = readMemberFilters(url);
+  // 리드·고객사 상세에서 연결할 회원을 찾는 값. 부분 일치가 아니라 같은 값을 찾는다(LC-3704 PR #181).
+  const managerName = squash(url.searchParams.get('managerName') ?? undefined);
+  const phone = (url.searchParams.get('phone') ?? '').replace(/\D/g, '');
+  const email = (url.searchParams.get('email') ?? '').trim().toLowerCase();
 
   const filtered = COMPANY_MEMBER_FIXTURES.filter((member) => {
+    if (managerName && squash(member.managerName) !== managerName) return false;
+    // 기업 회원 픽스처에는 담당자 전화번호가 없어 전화번호로 찾으면 아무도 나오지 않는다.
+    if (phone) return false;
+    if (email && member.managerEmail.toLowerCase() !== email) return false;
     if (
       keyword &&
       !matches(`${member.companyName} ${member.managerName} ${member.managerEmail}`, keyword)

@@ -6,6 +6,8 @@
  */
 
 /**
+ * 리드 단계(배지). 고객사면 null입니다.
+ *
  * | 값 | code | 설명 |
  * | --- | --- | --- |
  * | `DISCOVERED` | 1 | 발굴 |
@@ -14,10 +16,10 @@
  * | `MEETING` | 4 | 미팅·제안 |
  * | `ON_HOLD` | 5 | 보류 |
  */
-export type ReplaceAdminSalesLeadRequestStage = typeof ReplaceAdminSalesLeadRequestStage[keyof typeof ReplaceAdminSalesLeadRequestStage];
+export type AdminSalesBoardCardResponseLeadStage = typeof AdminSalesBoardCardResponseLeadStage[keyof typeof AdminSalesBoardCardResponseLeadStage];
 
 
-export const ReplaceAdminSalesLeadRequestStage = {
+export const AdminSalesBoardCardResponseLeadStage = {
   DISCOVERED: 'DISCOVERED',
   CONTACTED: 'CONTACTED',
   RESPONDED: 'RESPONDED',

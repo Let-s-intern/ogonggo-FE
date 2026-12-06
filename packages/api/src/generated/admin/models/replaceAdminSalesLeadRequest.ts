@@ -7,7 +7,6 @@
 import type { ReplaceAdminSalesLeadRequestCategory } from './replaceAdminSalesLeadRequestCategory';
 import type { ReplaceAdminSalesLeadRequestContactChannel } from './replaceAdminSalesLeadRequestContactChannel';
 import type { ReplaceAdminSalesLeadRequestSource } from './replaceAdminSalesLeadRequestSource';
-import type { ReplaceAdminSalesLeadRequestStage } from './replaceAdminSalesLeadRequestStage';
 
 export interface ReplaceAdminSalesLeadRequest {
   /**
@@ -67,23 +66,8 @@ export interface ReplaceAdminSalesLeadRequest {
      * @maxLength 20
      */
   businessNumber?: string;
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `DISCOVERED` | 1 | 발굴 |
-     * | `CONTACTED` | 2 | 컨택 |
-     * | `RESPONDED` | 3 | 응답 |
-     * | `MEETING` | 4 | 미팅·제안 |
-     * | `ON_HOLD` | 5 | 보류 |
-     */
-  stage: ReplaceAdminSalesLeadRequestStage;
-  nextActionDate?: string;
-  /**
-     * 다음 액션 내용. 예: 미팅, 팔로업, 담당자 찾기
-     * @minLength 0
-     * @maxLength 100
-     */
-  nextAction?: string;
+  /** 담당 관리자 식별자(users.id). 관리자 회원이어야 합니다. */
+  managerUserId?: number;
   /**
      * @minLength 0
      * @maxLength 10000

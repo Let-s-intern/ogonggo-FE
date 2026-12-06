@@ -6,6 +6,8 @@
  */
 
 /**
+ * 리드 단계. 바꾸려면 PATCH /sales-leads/{salesLeadId}/stage
+ *
  * | 값 | code | 설명 |
  * | --- | --- | --- |
  * | `DISCOVERED` | 1 | 발굴 |

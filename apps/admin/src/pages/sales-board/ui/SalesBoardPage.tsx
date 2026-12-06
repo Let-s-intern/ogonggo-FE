@@ -49,12 +49,14 @@ export function SalesBoardPage() {
   const open = (salesLeadId: number) => setParam('lead', String(salesLeadId));
 
   const all = leads ?? [];
-  const dueCount = all.filter((lead) => lead.nextActionDate && lead.nextActionDate <= today).length;
+  const dueCount = all.filter(
+    (lead) => lead.nextScheduledNote?.date && lead.nextScheduledNote?.date <= today,
+  ).length;
   const overdueCount = all.filter(
-    (lead) => lead.nextActionDate && lead.nextActionDate < today,
+    (lead) => lead.nextScheduledNote?.date && lead.nextScheduledNote?.date < today,
   ).length;
   const visible = followUpOnly
-    ? all.filter((lead) => lead.nextActionDate && lead.nextActionDate <= today)
+    ? all.filter((lead) => lead.nextScheduledNote?.date && lead.nextScheduledNote?.date <= today)
     : all;
 
   return (

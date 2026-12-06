@@ -137,7 +137,9 @@ function LeadCard({
 }) {
   const state = nextActionState(lead, today);
   const overdueDays =
-    state === 'overdue' && lead.nextActionDate ? daysBetween(lead.nextActionDate, today) : 0;
+    state === 'overdue' && lead.nextScheduledNote?.date
+      ? daysBetween(lead.nextScheduledNote?.date, today)
+      : 0;
 
   return (
     <button
@@ -191,7 +193,10 @@ function LeadCard({
           )}
         >
           다음:{' '}
-          {[lead.nextActionDate ? shortDate(lead.nextActionDate) : null, lead.nextAction]
+          {[
+            lead.nextScheduledNote?.date ? shortDate(lead.nextScheduledNote?.date) : null,
+            lead.nextScheduledNote?.content,
+          ]
             .filter(Boolean)
             .join(' ')}
         </p>

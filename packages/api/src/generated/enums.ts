@@ -1019,4 +1019,29 @@ export const ENUM_CATALOG = {
     { name: 'NAME_AND_COMPANY', desc: '이름·회사 일치', parent: null },
     { name: 'EMAIL_DOMAIN', desc: '같은 이메일 도메인', parent: null },
   ],
+  CustomerStage: [
+    { name: 'CONTACT_STARTED', desc: '컨택 시작', parent: null },
+    { name: 'IN_DISCUSSION', desc: '논의 진행 중', parent: null },
+    { name: 'AWAITING_CONTRACT', desc: '계약·결제 대기', parent: null },
+    { name: 'IN_BUSINESS', desc: '사업 진행 중', parent: null },
+    { name: 'AD_COMPLETED', desc: '광고 완료', parent: null },
+    { name: 'SETTLED', desc: '정산 완료', parent: null },
+  ],
+  SalesTimelineNoteType: [
+    { name: 'RECORD', desc: '기록', parent: null },
+    { name: 'SCHEDULED', desc: '예정', parent: null },
+    { name: 'STAGE_CHANGE', desc: '상태변경', parent: null },
+  ],
+  SalesTimelineNoteChannel: [
+    { name: 'PHONE', desc: '통화', parent: null },
+    { name: 'EMAIL', desc: '이메일', parent: null },
+    { name: 'ONLINE_MEETING', desc: '비대면 미팅', parent: null },
+    { name: 'OFFLINE_MEETING', desc: '대면 미팅', parent: null },
+    { name: 'MESSAGE', desc: '문자·메신저', parent: null },
+    { name: 'ETC', desc: '기타', parent: null },
+  ],
+  SalesTimelineNoteTargetType: [
+    { name: 'SALES_LEAD', desc: '리드', parent: null },
+    { name: 'CUSTOMER', desc: '고객사', parent: null },
+  ],
 } as const;

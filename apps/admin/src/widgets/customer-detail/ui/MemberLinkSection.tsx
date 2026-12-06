@@ -22,7 +22,8 @@ import { serverErrorMessage } from '@/shared/api/authErrorMessages';
  *
  * - 연결됨: 회원 카드와 `연결 해제`.
  * - 후보: 이메일·이름과 회사·같은 이메일 도메인이 맞은 회원. 근거를 칩으로 보인다. 연결이 있으면 서버가 비운다.
- * - 직접 검색: 비즈니스 회원 검색(`GET /company-members?keyword=`)을 쓴다. 회사명·담당자·로그인 이메일만 찾는다.
+ * - 직접 검색: 비즈니스 회원 검색(`GET /company-members`)을 쓴다. 회사명·담당자·로그인 이메일은 `keyword` 로, 전화번호(숫자 7자리
+ *   이상)는 `phone` 으로 찾는다.
  *
  * `오공고 가입` 은 연결이 없어도 회사명이 같은 기업 회원이 있으면 켜진다. 이 구역의 `연결됨` 과는 다른 말이다.
  */
@@ -181,7 +182,7 @@ function MemberSearch({
         <Input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="회사명·담당자·이메일"
+          placeholder="회사명·담당자·이메일·전화번호"
           aria-label="비즈니스 회원 검색"
           className="h-9 flex-1 text-sm"
           autoFocus

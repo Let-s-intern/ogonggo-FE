@@ -8,6 +8,8 @@ import type { AdminCustomerDealResponse } from './adminCustomerDealResponse';
 import type { AdminCustomerManagerResponse } from './adminCustomerManagerResponse';
 import type { AdminCustomerSummaryResponseCategory } from './adminCustomerSummaryResponseCategory';
 import type { AdminCustomerSummaryResponseSource } from './adminCustomerSummaryResponseSource';
+import type { AdminCustomerSummaryResponseStage } from './adminCustomerSummaryResponseStage';
+import type { AdminSalesScheduledNoteResponse } from './adminSalesScheduledNoteResponse';
 
 export interface AdminCustomerSummaryResponse {
   id: number;
@@ -33,6 +35,19 @@ export interface AdminCustomerSummaryResponse {
      * | `ETC` | 2 | 기타 |
      */
   category?: AdminCustomerSummaryResponseCategory;
+  /**
+     * 고객사 단계
+     *
+     * | 값 | code | 설명 |
+     * | --- | --- | --- |
+     * | `CONTACT_STARTED` | 1 | 컨택 시작 |
+     * | `IN_DISCUSSION` | 2 | 논의 진행 중 |
+     * | `AWAITING_CONTRACT` | 3 | 계약·결제 대기 |
+     * | `IN_BUSINESS` | 4 | 사업 진행 중 |
+     * | `AD_COMPLETED` | 5 | 광고 완료 |
+     * | `SETTLED` | 6 | 정산 완료 |
+     */
+  stage: AdminCustomerSummaryResponseStage;
   manager?: AdminCustomerManagerResponse;
   /** 오공고 가입. 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원이 있으면 true입니다. 탈퇴 회원은 보지 않습니다. */
   joined: boolean;
@@ -41,8 +56,9 @@ export interface AdminCustomerSummaryResponse {
   activeDealCount: number;
   /** 누적 거래액(원). 이 사람의 승인(APPROVED) 계약 결제 금액 합입니다. 계약 담당자 이메일이 같거나 연결한 회원이 신청한 계약을 이 사람의 계약으로 봅니다. */
   totalPaymentAmount: number;
-  /** 마지막 컨택일. 타임라인이 정해지기 전까지 늘 null입니다. */
+  /** 마지막 컨택일. 구분(기록·예정·상태변경)을 가리지 않고 타임라인 메모 중 가장 늦은 날짜입니다. 메모가 없으면 null입니다. */
   lastContactedDate?: string;
+  nextScheduledNote?: AdminSalesScheduledNoteResponse;
   registeredAt: string;
   updatedAt: string;
 }

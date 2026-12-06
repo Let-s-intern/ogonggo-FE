@@ -77,13 +77,8 @@ export interface CreateAdminSalesLeadRequest {
      * | `ON_HOLD` | 5 | 보류 |
      */
   stage: CreateAdminSalesLeadRequestStage;
-  nextActionDate?: string;
-  /**
-     * 다음 액션 내용. 예: 미팅, 팔로업, 담당자 찾기
-     * @minLength 0
-     * @maxLength 100
-     */
-  nextAction?: string;
+  /** 담당 관리자 식별자(users.id). 관리자 회원이어야 합니다. */
+  managerUserId?: number;
   /**
      * @minLength 0
      * @maxLength 10000

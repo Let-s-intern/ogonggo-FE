@@ -38,4 +38,22 @@ joinedFrom?: string;
  * 가입일 끝(포함)
  */
 joinedTo?: string;
+/**
+ * 담당자 이름(공백·대소문자 무시, 같은 값)
+ * @minLength 0
+ * @maxLength 100
+ */
+managerName?: string;
+/**
+ * 담당자 전화번호(숫자만 비교, 같은 값)
+ * @minLength 0
+ * @maxLength 30
+ */
+phone?: string;
+/**
+ * 로그인 또는 수신 이메일(대소문자 무시, 같은 값)
+ * @minLength 0
+ * @maxLength 255
+ */
+email?: string;
 };

@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  changeSalesLeadStage,
+  convertSalesLeadToCustomer,
   createSalesLead,
-  createSalesLeadActivity,
+  createSalesLeadTimelineNote,
   deleteSalesLead,
-  deleteSalesLeadActivity,
   dismissSalesLeadMemberCandidate,
   getSalesLead,
   getSalesLeadMemberCandidateCounts,
@@ -12,8 +13,8 @@ import {
   linkSalesLeadMember,
   listSalesLeads,
   replaceSalesLead,
-  replaceSalesLeadActivity,
   unlinkSalesLeadMember,
+  type AdminSalesLeadStageRequest,
   type AdminSalesLeadSummaryResponse,
   type CreateAdminSalesLeadRequest,
   type ListSalesLeadsParams,
@@ -87,7 +88,7 @@ export function useCreateSalesLead() {
   );
 }
 
-/** 수정·단계 이동. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). */
+/** 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). 단계는 여기서 바꾸지 않는다 — `useChangeSalesLeadStage`. */
 export function useReplaceSalesLead(salesLeadId: number) {
   return useSalesLeadMutation((body: ReplaceAdminSalesLeadRequest) =>
     unwrapData(replaceSalesLead(salesLeadId, body)),
@@ -98,28 +99,30 @@ export function useDeleteSalesLead() {
   return useSalesLeadMutation((salesLeadId: number) => deleteSalesLead(salesLeadId));
 }
 
-export interface SalesLeadActivityInput {
-  contactedDate: string;
-  content: string;
-}
-
-export function useCreateSalesLeadActivity(salesLeadId: number) {
-  return useSalesLeadMutation((body: SalesLeadActivityInput) =>
-    unwrapData(createSalesLeadActivity(salesLeadId, body)),
+/**
+ * 단계 변경. 서버가 `STAGE_CHANGE` 타임라인 메모를 함께 남기고, `content` 를 주면 그 메모의 내용이 된다(비워도 된다).
+ * 리드의 다른 칸은 건드리지 않는다.
+ */
+export function useChangeSalesLeadStage(salesLeadId: number) {
+  return useSalesLeadMutation((body: AdminSalesLeadStageRequest) =>
+    unwrapData(changeSalesLeadStage(salesLeadId, body)),
   );
 }
 
-export function useReplaceSalesLeadActivity(salesLeadId: number) {
-  return useSalesLeadMutation(
-    ({ activityId, ...body }: SalesLeadActivityInput & { activityId: number }) =>
-      unwrapData(replaceSalesLeadActivity(salesLeadId, activityId, body)),
-  );
-}
-
-export function useDeleteSalesLeadActivity(salesLeadId: number) {
-  return useSalesLeadMutation((activityId: number) =>
-    deleteSalesLeadActivity(salesLeadId, activityId),
-  );
+/**
+ * 리드를 고객사로 보낸다. 새 고객사가 생기고(201) 리드는 목록에서 빠진다 — 그래서 리드 화면 전체와 고객사 화면 전체를
+ * 다시 읽는다. 응답은 새 고객사 상세다.
+ */
+export function useConvertSalesLeadToCustomer(salesLeadId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrapData(convertSalesLeadToCustomer(salesLeadId)),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ALL_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'customers'] }),
+      ]),
+  });
 }
 
 /** 오공고 기업 회원 연결·변경. 이미 연결돼 있으면 새 회원으로 바뀐다. */
@@ -174,35 +177,16 @@ export function useAllSalesLeads(keyword: string) {
 }
 
 /**
- * 칸반에서 카드를 다른 칸에 놓았을 때의 단계 이동. 서버에 단계만 바꾸는 경로가 없고 수정이 PUT(통째로 교체)이라,
- * 상세를 먼저 읽어 다른 칸을 그대로 두고 단계만 바꿔 보낸다. 목록 항목에는 메모가 없어 목록 값으로 보내면 메모가 지워진다.
+ * 칸반에서 카드를 다른 칸에 놓았을 때의 단계 이동. 단계만 바꾸는 `PATCH` 라 상세를 다시 읽을 필요가 없다. 서버가
+ * `STAGE_CHANGE` 메모를 남긴다.
  *
  * 카드는 놓자마자 새 칸으로 옮겨 보이고(낙관적), 실패하면 다시 읽어 원래 칸으로 돌린다.
  */
 export function useMoveSalesLeadStage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ salesLeadId, stage }: { salesLeadId: number; stage: SalesLeadStage }) => {
-      const lead = await unwrapData(getSalesLead(salesLeadId));
-      if (!lead) throw new Error('리드를 찾을 수 없습니다.');
-      return unwrapData(
-        replaceSalesLead(salesLeadId, {
-          companyName: lead.companyName,
-          name: lead.name,
-          title: lead.title,
-          contactChannel: lead.contactChannel,
-          contact: lead.contact,
-          source: lead.source,
-          category: lead.category,
-          websiteUrl: lead.websiteUrl,
-          businessNumber: lead.businessNumber,
-          stage,
-          nextActionDate: lead.nextActionDate,
-          nextAction: lead.nextAction,
-          memo: lead.memo,
-        }),
-      );
-    },
+    mutationFn: ({ salesLeadId, stage }: { salesLeadId: number; stage: SalesLeadStage }) =>
+      unwrapData(changeSalesLeadStage(salesLeadId, { stage })),
     onMutate: async ({ salesLeadId, stage }) => {
       const boardKey = [...ALL_KEY, 'board'];
       await queryClient.cancelQueries({ queryKey: boardKey });
@@ -214,7 +198,7 @@ export function useMoveSalesLeadStage() {
   });
 }
 
-export type SalesLeadStage = ReplaceAdminSalesLeadRequest['stage'];
+export type SalesLeadStage = AdminSalesLeadStageRequest['stage'];
 
 /** 세일즈 보드 입력줄에서 확정한 메모 한 건. 비어 있는 부분은 바꾸지 않는다. */
 export interface SalesNoteSave {
@@ -225,46 +209,51 @@ export interface SalesNoteSave {
 }
 
 /**
- * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 단계 이동, 다음 액션 변경을 차례로 보낸다.
+ * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 단계 이동, 다음 일정 추가를 차례로 보낸다.
  *
- * 서버에 셋을 한 번에 받는 경로가 없어 두 번 부른다 — 기록 `POST`, 그다음 단계·다음 액션이 바뀌면 상세를 읽고 `PUT`(통째 교체).
- * 기록이 저장된 뒤 `PUT` 이 실패하면 기록만 남는다. 그때는 오류에 그렇게 적어 운영자가 단계를 직접 고치게 한다.
+ * 서버에 셋을 한 번에 받는 경로가 없어 따로 부른다 — 기록(`RECORD`) 메모 `POST`, 단계 `PATCH`, 예정(`SCHEDULED`) 메모
+ * `POST`. 앞의 것이 저장된 뒤 뒤의 것이 실패하면 앞의 것만 남는다. 그때는 오류에 그렇게 적어 운영자가 상세에서 직접
+ * 고치게 한다. 예정 메모는 날짜가 필수라(서버 규칙) 날짜 없는 다음 액션은 보내지 않고 오류로 알린다.
  */
 export function useSaveSalesNote() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ salesLeadId, activity, stage, nextAction }: SalesNoteSave) => {
-      if (activity) {
-        await unwrapData(createSalesLeadActivity(salesLeadId, activity));
+      if (nextAction && !nextAction.date) {
+        throw new Error('다음 액션은 날짜를 정해야 저장할 수 있습니다.');
       }
-      if (!stage && !nextAction) return;
+      let saved = 0;
       try {
-        const lead = await unwrapData(getSalesLead(salesLeadId));
-        if (!lead) throw new Error('리드를 찾을 수 없습니다.');
-        await unwrapData(
-          replaceSalesLead(salesLeadId, {
-            companyName: lead.companyName,
-            name: lead.name,
-            title: lead.title,
-            contactChannel: lead.contactChannel,
-            contact: lead.contact,
-            source: lead.source,
-            category: lead.category,
-            websiteUrl: lead.websiteUrl,
-            businessNumber: lead.businessNumber,
-            stage: stage ?? lead.stage,
-            nextActionDate: nextAction ? (nextAction.date ?? undefined) : lead.nextActionDate,
-            nextAction: nextAction ? nextAction.text : lead.nextAction,
-            memo: lead.memo,
-          }),
-        );
+        if (activity) {
+          await unwrapData(
+            createSalesLeadTimelineNote(salesLeadId, {
+              type: 'RECORD',
+              date: activity.contactedDate,
+              channels: [],
+              content: activity.content,
+            }),
+          );
+          saved += 1;
+        }
+        if (stage) {
+          await unwrapData(changeSalesLeadStage(salesLeadId, { stage }));
+          saved += 1;
+        }
+        if (nextAction?.date) {
+          await unwrapData(
+            createSalesLeadTimelineNote(salesLeadId, {
+              type: 'SCHEDULED',
+              date: nextAction.date,
+              channels: [],
+              content: nextAction.text,
+            }),
+          );
+        }
       } catch (error) {
-        if (!activity) throw error;
+        if (saved === 0) throw error;
         throw new Error(
-          '기록은 저장했지만 단계·다음 액션을 바꾸지 못했습니다. 상세에서 직접 고쳐 주세요.',
-          {
-            cause: error,
-          },
+          '일부만 저장했습니다. 상세에서 기록·단계·다음 일정을 확인하고 빠진 것을 직접 고쳐 주세요.',
+          { cause: error },
         );
       }
     },

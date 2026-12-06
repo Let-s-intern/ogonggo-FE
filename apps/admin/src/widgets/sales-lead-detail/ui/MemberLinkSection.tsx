@@ -6,7 +6,7 @@ import type {
   AdminSalesLeadMemberCandidateResponse,
   AdminSalesLeadMemberResponse,
 } from '@ogonggo/api/src/admin';
-import { useCompanyMemberList } from '@/entities/member/api/useMembers';
+import { useCustomerMemberSearch } from '@/entities/customer/api/useCustomers';
 import {
   useDismissSalesLeadMemberCandidate,
   useLinkSalesLeadMember,
@@ -21,8 +21,8 @@ import { serverErrorMessage } from '@/shared/api/authErrorMessages';
  * - 연결됨: 회원 카드와 `연결 해제`.
  * - 사람 후보: 이메일·이름+회사·같은 회사 도메인이 맞은 회원. 근거를 칩으로 보인다.
  * - 회사 후보: 사업자등록번호만 같은 회원. 같은 회사의 다른 담당자일 수 있어 따로 묶는다.
- * - 직접 검색: 기존 비즈니스 회원 검색(`GET /company-members?keyword=`)을 쓴다. 이 검색은 회사명·담당자·로그인 이메일만
- *   찾는다 — 전화번호는 찾지 못한다.
+ * - 직접 검색: 비즈니스 회원 검색(`GET /company-members`)을 쓴다. 회사명·담당자·로그인 이메일은 `keyword` 로, 전화번호(숫자 7자리
+ *   이상)는 `phone` 으로 찾는다. 고객사 상세와 같은 검색(`useCustomerMemberSearch`)이다.
  */
 export function MemberLinkSection({ lead }: { lead: AdminSalesLeadDetailResponse }) {
   const link = useLinkSalesLeadMember(lead.id);
@@ -189,12 +189,7 @@ function MemberSearch({
 }) {
   const [draft, setDraft] = useState('');
   const [keyword, setKeyword] = useState('');
-  const { data, isFetching } = useCompanyMemberList({
-    page: 1,
-    keyword,
-    status: '',
-    joinedWithinDays: '',
-  });
+  const { data, isFetching } = useCustomerMemberSearch(keyword);
   const members = keyword ? (data?.items ?? []) : [];
 
   return (
@@ -210,7 +205,7 @@ function MemberSearch({
         <Input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="회사명·담당자·이메일"
+          placeholder="회사명·담당자·이메일·전화번호"
           aria-label="비즈니스 회원 검색"
           className="h-9 flex-1 text-sm"
           autoFocus

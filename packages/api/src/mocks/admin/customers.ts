@@ -7,11 +7,23 @@ import type {
   AdminCustomerMemberCandidateResponse,
   AdminCustomerMemberResponse,
   AdminCustomerRequest,
+  AdminCustomerStageRequest,
   AdminCustomerSummaryResponse,
+  AdminSalesLeadContractResponse,
 } from '../../generated/admin/models';
 import { COMPANY_MEMBER_FIXTURES, USER_MEMBER_FIXTURES } from '../fixtures/admin-member';
 import { generalMemberName } from './members';
 import { matches, notFound, ok, paginate, readPaging } from './paging';
+import {
+  appendNote,
+  appendStageChange,
+  clearNotesOf,
+  dropNotes,
+  kstDay,
+  lastContactedDateOf,
+  nextScheduledNoteOf,
+  notesOf,
+} from './salesTimeline';
 
 /**
  * 고객사(`/api/v1/admin/customers`, 백엔드 LC-3685 PR #179). 한 행이 고객사 담당자 한 명이다.
@@ -21,7 +33,9 @@ import { matches, notFound, ok, paginate, readPaging } from './paging';
  *   `joined`·`hasActiveDeal` 로 거른다. filter-counts 는 `keyword`·`managerUserId` 만 받는다.
  * - 오공고 가입은 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원(탈퇴 제외)이 있는 경우다.
  * - 회원 후보는 이메일·이름과 회사·같은 이메일 도메인 중 하나가 맞는 기업 회원이다. 탈퇴 회원은 빼고, 연결이 있으면 비운다.
- * - 마지막 컨택일은 서버가 타임라인이 정해지기 전까지 늘 비워 준다. 목도 비운다.
+ * - 단계는 `PATCH .../stage` 로만 바꾼다. 바꾸면 오늘 날짜의 상태변경 메모가 타임라인에 남는다. 수정(PUT)은 단계를 받지 않는다.
+ * - 타임라인 메모는 `salesTimeline.ts` 가 리드·고객사 공용으로 가진다. 마지막 컨택일과 다음 일정은 거기서 센다.
+ * - `advertisementContracts` 는 상태 무관 전부, `activeDeals` 는 그중 신청·협의 중이다.
  * - 진행 중 딜은 신청·협의 중 계약이다. 누적 거래액은 승인 계약 결제 금액 합이라 픽스처에 값으로 둔다.
  * - 담당자는 회원 픽스처에서 찾고 이름은 일반 회원 목록이 보이는 이름과 같게 한다. 서버는 관리자 회원인지도 보지만 목은 회원인지만 본다.
  *
@@ -39,6 +53,7 @@ type Customer = {
   category?: AdminCustomerSummaryResponse['category'];
   managerUserId?: number;
   memo?: string;
+  stage: AdminCustomerSummaryResponse['stage'];
   registeredAt: string;
   updatedAt: string;
 };
@@ -47,6 +62,8 @@ interface Store {
   customers: Customer[];
   /** 고객사별 진행 중 딜. 등록 역순으로 둔다. */
   deals: Map<number, AdminCustomerDealResponse[]>;
+  /** 고객사별 끝난 계약(승인·반려). 진행 중 딜과 합쳐 `advertisementContracts` 가 된다. */
+  closedContracts: Map<number, AdminCustomerDealResponse[]>;
   /** 고객사별 누적 거래액(원). */
   payments: Map<number, number>;
   /** 고객사별 연결 회원 하나. */
@@ -56,10 +73,6 @@ interface Store {
   nextId: number;
 }
 
-const kstDay = (offset: number): string => {
-  const date = new Date(Date.now() + 9 * 3600_000 + offset * 86_400_000);
-  return date.toISOString().slice(0, 10);
-};
 const at = (offset: number) => `${kstDay(offset)}T10:00:00`;
 
 /** 담당자로 쓰는 관리자 회원. 회원 목 첫 번째 회원이 관리자 역할이다. */
@@ -73,6 +86,7 @@ function seed(): Store {
   const customers: Customer[] = [
     {
       id: 1,
+      stage: 'IN_BUSINESS',
       companyName: JOINED_MEMBER?.companyName ?? '셀리맥스',
       name: '한지우',
       title: '인사 담당',
@@ -87,6 +101,7 @@ function seed(): Store {
     },
     {
       id: 2,
+      stage: 'CONTACT_STARTED',
       companyName: JOINED_MEMBER?.companyName ?? '셀리맥스',
       name: '오세린',
       title: '마케터',
@@ -98,6 +113,7 @@ function seed(): Store {
     },
     {
       id: 3,
+      stage: 'IN_DISCUSSION',
       companyName: '클래스101',
       name: '김하늘',
       title: '매니저',
@@ -112,6 +128,7 @@ function seed(): Store {
     },
     {
       id: 4,
+      stage: 'CONTACT_STARTED',
       companyName: '와디즈',
       name: '이도윤',
       title: '채용 담당',
@@ -123,6 +140,7 @@ function seed(): Store {
     },
     {
       id: 5,
+      stage: 'AWAITING_CONTRACT',
       companyName: CANDIDATE_MEMBER?.companyName ?? '하이퍼앰',
       name: CANDIDATE_MEMBER?.managerName ?? '정민아',
       title: '팀장',
@@ -135,6 +153,7 @@ function seed(): Store {
     },
     {
       id: 6,
+      stage: 'CONTACT_STARTED',
       companyName: '에코마케팅',
       name: '송지안',
       title: '마케팅 리드',
@@ -146,6 +165,7 @@ function seed(): Store {
     },
     {
       id: 7,
+      stage: 'CONTACT_STARTED',
       companyName: '비나우',
       name: '윤태오',
       source: 'ETC',
@@ -156,6 +176,7 @@ function seed(): Store {
     // 같은 회사를 다르게 적은 행. 법인 표기·공백이 달라도 한 회사로 묶이는지 본다.
     {
       id: 8,
+      stage: 'CONTACT_STARTED',
       companyName: '(주)롯데컬처웍스',
       name: '박서연',
       title: '광고 담당',
@@ -166,6 +187,7 @@ function seed(): Store {
     },
     {
       id: 9,
+      stage: 'CONTACT_STARTED',
       companyName: '롯데 컬처웍스',
       name: '최민재',
       source: 'ETC',
@@ -197,6 +219,58 @@ function seed(): Store {
     [3, [deal(33, '콘텐츠 에디터 신입', 'REQUESTED', -1, 800_000)]],
     [5, [deal(35, '그로스 해커 경력직', 'NEGOTIATING', -5, 2_000_000)]],
   ]);
+  const closed = (
+    contractId: number,
+    recruitmentTitle: string,
+    status: AdminCustomerDealResponse['status'],
+    offset: number,
+    budgetAmount: number,
+    paymentAmount?: number,
+  ): AdminCustomerDealResponse => ({
+    contractId,
+    recruitmentTitle,
+    status,
+    budgetAmount,
+    paymentAmount,
+    registeredAt: at(offset),
+  });
+  const closedContracts = new Map<number, AdminCustomerDealResponse[]>([
+    [1, [closed(22, '2026 하반기 마케터 채용', 'APPROVED', -60, 3_000_000, 2_700_000)]],
+    [3, [closed(24, '디자이너 인턴', 'APPROVED', -40, 1_000_000, 900_000)]],
+  ]);
+  clearNotesOf('CUSTOMER');
+  // 타임라인 메모는 공용 저장소에 둔다. 고객사 id 는 시드 순서와 같다.
+  appendNote('CUSTOMER', 1, {
+    type: 'STAGE_CHANGE',
+    date: kstDay(-30),
+    fromStage: 'IN_DISCUSSION',
+    toStage: 'IN_BUSINESS',
+    content: '계약 체결',
+  });
+  appendNote('CUSTOMER', 1, {
+    type: 'RECORD',
+    date: kstDay(-3),
+    channels: ['EMAIL'],
+    content: '상반기 채용 광고 견적 회신',
+  });
+  appendNote('CUSTOMER', 1, {
+    type: 'SCHEDULED',
+    date: kstDay(5),
+    channels: ['PHONE'],
+    content: '견적 확정 전화',
+  });
+  appendNote('CUSTOMER', 3, {
+    type: 'RECORD',
+    date: kstDay(-2),
+    channels: ['PHONE', 'ONLINE_MEETING'],
+    content: '예산 마감 일정 확인',
+  });
+  appendNote('CUSTOMER', 5, {
+    type: 'RECORD',
+    date: kstDay(-5),
+    channels: ['MESSAGE'],
+    content: '견적서 전달',
+  });
   const payments = new Map<number, number>([
     [1, 4_200_000],
     [3, 900_000],
@@ -204,6 +278,7 @@ function seed(): Store {
   return {
     customers,
     deals,
+    closedContracts,
     payments,
     links: new Map(),
     deletedIds: new Set(),
@@ -300,7 +375,8 @@ const toSummary = (customer: Customer): AdminCustomerSummaryResponse => {
     latestActiveDeal: deals[0],
     activeDealCount: deals.length,
     totalPaymentAmount: store.payments.get(customer.id) ?? 0,
-    lastContactedDate: undefined,
+    lastContactedDate: lastContactedDateOf('CUSTOMER', customer.id),
+    nextScheduledNote: nextScheduledNoteOf('CUSTOMER', customer.id),
   };
 };
 
@@ -309,7 +385,13 @@ function toDetail(customer: Customer): AdminCustomerDetailResponse {
   const linkedUserId = store.links.get(customer.id);
   return {
     ...summary,
+    targetType: 'CUSTOMER',
     memo: customer.memo,
+    timelineNotes: notesOf('CUSTOMER', customer.id),
+    advertisementContracts: [
+      ...dealsOf(customer.id),
+      ...(store.closedContracts.get(customer.id) ?? []),
+    ].sort((a, b) => b.registeredAt.localeCompare(a.registeredAt)),
     activeDeals: dealsOf(customer.id),
     linkedMember: linkedUserId === undefined ? undefined : memberOf(linkedUserId),
     memberCandidates: candidatesOf(customer),
@@ -402,7 +484,9 @@ export const customerHandlers: HttpHandler[] = [
     const { page, size } = readPaging(url);
     const joined = url.searchParams.get('joined');
     const hasActiveDeal = url.searchParams.get('hasActiveDeal');
+    const stage = url.searchParams.get('stage');
     const rows = filterByKeywordAndManager(url)
+      .filter((customer) => !stage || customer.stage === stage)
       .filter((customer) => joined === null || isJoined(customer) === (joined === 'true'))
       .filter(
         (customer) =>
@@ -420,6 +504,7 @@ export const customerHandlers: HttpHandler[] = [
     const customer: Customer = {
       id: store.nextId++,
       ...fromRequest(body),
+      stage: 'CONTACT_STARTED',
       registeredAt: now,
       updatedAt: now,
     };
@@ -448,7 +533,20 @@ export const customerHandlers: HttpHandler[] = [
     store.customers = store.customers.filter((customer) => customer.id !== customerId);
     store.links.delete(customerId);
     store.deletedIds.add(customerId);
+    dropNotes('CUSTOMER', customerId);
     return HttpResponse.json(ok({}));
+  }),
+
+  http.patch('*/api/v1/admin/customers/:customerId/stage', async ({ params, request }) => {
+    const customer = findCustomer(params.customerId);
+    if (!customer) return customerNotFound();
+    const body = (await request.json()) as AdminCustomerStageRequest;
+    if (!body.stage) return badRequest('[stage] 단계는 비울 수 없습니다.');
+    if (body.stage !== customer.stage) {
+      appendStageChange('CUSTOMER', customer.id, customer.stage, body.stage, body.content);
+      Object.assign(customer, { stage: body.stage, updatedAt: new Date().toISOString() });
+    }
+    return HttpResponse.json(ok(toDetail(customer)));
   }),
 
   http.put('*/api/v1/admin/customers/:customerId/member-link', async ({ params, request }) => {
@@ -469,6 +567,64 @@ export const customerHandlers: HttpHandler[] = [
     return HttpResponse.json(ok({}));
   }),
 ];
+
+/**
+ * 리드를 고객사로 보낸다. 새 고객사를 만들고 상세를 돌려준다. 리드의 칸이 그대로 넘어가고, 단계는 `컨택 시작` 에서 시작하며,
+ * 연결한 회원과 광고 계약도 함께 간다. 타임라인 메모는 리드 목이 옮긴 뒤 `customerDetailOf` 로 상세를 다시 만든다.
+ */
+export function convertLeadToCustomer(input: {
+  lead: {
+    companyName: string;
+    name?: string;
+    title?: string;
+    contactChannel?: string;
+    contact?: string;
+    source?: string;
+    category?: string;
+    managerUserId?: number;
+    memo?: string;
+  };
+  linkedUserId?: number;
+  contracts: AdminSalesLeadContractResponse[];
+}): AdminCustomerDetailResponse {
+  const { lead } = input;
+  const now = new Date().toISOString();
+  const customer: Customer = {
+    id: store.nextId++,
+    companyName: lead.companyName,
+    name: lead.name ?? '',
+    title: lead.title,
+    email: lead.contactChannel === 'EMAIL' ? lead.contact : undefined,
+    phone: lead.contactChannel === 'PHONE' ? lead.contact : undefined,
+    // 리드와 고객사의 출처·카테고리는 같은 값을 쓴다.
+    source: lead.source as Customer['source'],
+    category: lead.category as Customer['category'],
+    managerUserId: lead.managerUserId,
+    memo: lead.memo,
+    stage: 'CONTACT_STARTED',
+    registeredAt: now,
+    updatedAt: now,
+  };
+  store.customers.push(customer);
+  if (input.linkedUserId !== undefined) store.links.set(customer.id, input.linkedUserId);
+  const active = input.contracts.filter(
+    (contract) => contract.status === 'REQUESTED' || contract.status === 'NEGOTIATING',
+  );
+  const closedOnes = input.contracts.filter((contract) => !active.includes(contract));
+  if (active.length > 0) store.deals.set(customer.id, active);
+  if (closedOnes.length > 0) store.closedContracts.set(customer.id, closedOnes);
+  return toDetail(customer);
+}
+
+/** 고객사 상세. 리드 목이 메모를 옮긴 뒤 새 고객사의 상세를 다시 만들 때 쓴다. */
+export const customerDetailOf = (customerId: number): AdminCustomerDetailResponse | undefined => {
+  const customer = store.customers.find((item) => item.id === customerId);
+  return customer ? toDetail(customer) : undefined;
+};
+
+/** 타임라인 메모 핸들러가 고객사가 있는지 볼 때 쓴다. */
+export const customerExists = (customerId: number): boolean =>
+  store.customers.some((customer) => customer.id === customerId);
 
 /** 테스트에서 처음 상태로 돌린다. */
 export function resetCustomerStore(): void {

@@ -25,5 +25,7 @@ export interface AdminCustomerDealResponse {
   status: AdminCustomerDealResponseStatus;
   /** 신청 때 적은 예정 예산(원). 없으면 null입니다. */
   budgetAmount?: number;
+  /** 협의로 정한 실제 결제 금액(원). 없으면 null입니다. */
+  paymentAmount?: number;
   registeredAt: string;
 }
