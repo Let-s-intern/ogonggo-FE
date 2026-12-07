@@ -117,8 +117,8 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
       note,
       contactedDate: today,
       stage: String(lead.stage.id),
-      nextDate: lead.nextScheduledNote?.date ?? '',
-      nextText: lead.nextScheduledNote?.content ?? '',
+      nextDate: lead.scheduledNote?.date ?? '',
+      nextText: lead.scheduledNote?.content ?? '',
     };
     try {
       const reply = await requestSalesNote({
@@ -127,8 +127,8 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
         stages: salesOptionChoices(stages),
         current: {
           stage: String(lead.stage.id),
-          nextActionDate: lead.nextScheduledNote?.date,
-          nextAction: lead.nextScheduledNote?.content,
+          nextActionDate: lead.scheduledNote?.date,
+          nextAction: lead.scheduledNote?.content,
         },
       });
       setDraft({

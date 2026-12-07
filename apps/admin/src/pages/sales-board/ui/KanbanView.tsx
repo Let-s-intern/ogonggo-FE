@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from 'react';
 import { Callout, cn } from '@ogonggo/ui';
 import type { AdminSalesOptionRefResponse } from '@ogonggo/api/src/admin';
-import { useMoveSalesLeadStage } from '@/entities/sales-lead/api/useSalesLeads';
+import { useMoveSalesBoardCard } from '@/entities/sales-board/api/useSalesBoard';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { salesStageStyle } from '@/entities/sales-option/model/stageStyle';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
@@ -33,7 +33,7 @@ export function KanbanView({
 }) {
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [draggingId, setDraggingId] = useState<number | null>(null);
-  const move = useMoveSalesLeadStage();
+  const move = useMoveSalesBoardCard();
   const stages = useSalesOptions('STAGE').data ?? [];
 
   const drop = (event: DragEvent, stage: AdminSalesOptionRefResponse) => {
@@ -132,8 +132,8 @@ function LeadCard({
 }) {
   const state = nextActionState(lead, today);
   const overdueDays =
-    state === 'overdue' && lead.nextScheduledNote?.date
-      ? daysBetween(lead.nextScheduledNote?.date, today)
+    state === 'overdue' && lead.scheduledNote?.date
+      ? daysBetween(lead.scheduledNote?.date, today)
       : 0;
 
   return (
@@ -156,11 +156,8 @@ function LeadCard({
     >
       <div className="flex items-center justify-between gap-1.5">
         {lead.source ? <Chip>{lead.source.name}</Chip> : <span />}
-        {lead.memberStatus === 'LINKED' ? (
-          <Chip className="bg-emerald-50 text-emerald-700">가입됨</Chip>
-        ) : lead.memberStatus === 'CANDIDATE' || lead.memberStatus === 'COMPANY_CANDIDATE' ? (
-          <Chip className="bg-amber-50 text-amber-700">회원 후보</Chip>
-        ) : null}
+        {/* 보드 카드는 회원 연결 여부만 준다. 후보는 상세에서 본다. */}
+        {lead.memberLinked ? <Chip className="bg-emerald-50 text-emerald-700">가입됨</Chip> : null}
       </div>
 
       <p className="text-[13px] leading-snug text-gray-900">
@@ -189,8 +186,8 @@ function LeadCard({
         >
           다음:{' '}
           {[
-            lead.nextScheduledNote?.date ? shortDate(lead.nextScheduledNote?.date) : null,
-            lead.nextScheduledNote?.content,
+            lead.scheduledNote?.date ? shortDate(lead.scheduledNote?.date) : null,
+            lead.scheduledNote?.content,
           ]
             .filter(Boolean)
             .join(' ')}

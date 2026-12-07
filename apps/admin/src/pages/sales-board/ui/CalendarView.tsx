@@ -41,10 +41,10 @@ export function CalendarView({
     byDate.set(date, [...(byDate.get(date) ?? []), entry]);
   };
   for (const lead of leads) {
-    add(lead.nextScheduledNote?.date, {
+    add(lead.scheduledNote?.date, {
       lead,
       kind: 'next',
-      label: lead.nextScheduledNote?.content ?? '다음 액션',
+      label: lead.scheduledNote?.content ?? '다음 액션',
     });
     add(lead.lastContactedDate, { lead, kind: 'contact', label: '컨택' });
   }

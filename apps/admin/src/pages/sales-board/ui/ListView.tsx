@@ -1,5 +1,4 @@
 import { DataTable, cn, type DataTableColumn } from '@ogonggo/ui';
-import { SalesLeadMemberStatusBadge } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
 import { type BoardLead, nextActionState, shortDate, sortByNextAction } from '../model/board';
@@ -71,8 +70,8 @@ export function ListView({
             )}
           >
             {[
-              row.nextScheduledNote ? shortDate(row.nextScheduledNote.date) : null,
-              row.nextScheduledNote?.content,
+              row.scheduledNote ? shortDate(row.scheduledNote.date) : null,
+              row.scheduledNote?.content,
             ]
               .filter(Boolean)
               .join(' ')}
@@ -82,10 +81,11 @@ export function ListView({
       },
     },
     {
-      key: 'memberStatus',
+      key: 'memberLinked',
       header: '오공고 가입',
       width: 'w-36',
-      render: (row) => <SalesLeadMemberStatusBadge value={row.memberStatus} />,
+      // 보드 카드는 회원 연결 여부만 준다. 후보는 상세에서 본다.
+      render: (row) => (row.memberLinked ? '연결' : '-'),
     },
   ];
 

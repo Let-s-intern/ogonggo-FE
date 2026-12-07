@@ -976,17 +976,11 @@ export const salesLeadHandlers: HttpHandler[] = [
   }),
 
   http.patch('*/api/v1/admin/sales-leads/:salesLeadId/stage', async ({ params, request }) => {
-    const row = findRow(params.salesLeadId);
-    if (!row) return leadNotFound();
     const body = (await request.json()) as AdminSalesLeadStageRequest;
-    if (body.stageOptionId == null) return badRequest('[stageOptionId] 비울 수 없습니다.');
-    const next = selectableOption('STAGE', body.stageOptionId);
-    if (!next) return optionUnavailable();
-    if (next.id !== row.stageOptionId) {
-      appendStageChange(row.id, stageRefOf(row).name, next.name, body.content);
-      Object.assign(row, { stageOptionId: next.id, updatedAt: kstNow() });
-    }
-    return HttpResponse.json(ok(toDetail(row)));
+    const failed = changeSalesLeadStage(Number(params.salesLeadId), body);
+    if (failed) return failed;
+    const row = findRow(params.salesLeadId);
+    return row ? HttpResponse.json(ok(toDetail(row))) : leadNotFound();
   }),
 
   http.patch('*/api/v1/admin/sales-leads/:salesLeadId/kind', async ({ params, request }) => {
@@ -1271,6 +1265,62 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
 
 /** 타임라인 메모 핸들러가 행이 있는지(지우지 않았는지) 볼 때 쓴다. */
 export const salesLeadExists = (salesLeadId: number): boolean => findRow(salesLeadId) !== undefined;
+
+/**
+ * 단계 바꾸기. 리드 단계 `PATCH` 와 세일즈 보드 카드 옮기기가 같은 서버 명령(`SalesLeadStageManager`)이라 목도 이 함수
+ * 하나를 함께 쓴다. 같은 단계면 메모 없이 그대로 둔다. 문제가 있으면 오류 응답을, 없으면 undefined 를 준다.
+ */
+export function changeSalesLeadStage(
+  salesLeadId: number,
+  body: AdminSalesLeadStageRequest,
+): Response | undefined {
+  const row = findRow(salesLeadId);
+  if (!row) return leadNotFound();
+  if (body.stageOptionId == null) return badRequest('[stageOptionId] 비울 수 없습니다.');
+  const next = selectableOption('STAGE', body.stageOptionId);
+  if (!next) return optionUnavailable();
+  if (next.id !== row.stageOptionId) {
+    appendStageChange(row.id, stageRefOf(row).name, next.name, body.content);
+    Object.assign(row, { stageOptionId: next.id, updatedAt: kstNow() });
+  }
+  return undefined;
+}
+
+/** 세일즈 보드 목이 카드를 묶을 때 읽는 행 하나. 행 저장소를 그대로 내보내지 않고 카드에 필요한 값만 준다. */
+export interface SalesBoardRow {
+  id: number;
+  kind: Kind;
+  companyName: string;
+  name?: string;
+  title?: string;
+  stageOptionId: number;
+  sourceOptionId?: number;
+  category?: Category;
+  managerUserId?: number;
+  manager?: AdminSalesLeadManagerResponse;
+  memberLinked: boolean;
+  /** 등록 역순. 상태 무관(반려 포함)이다. */
+  contracts: AdminSalesLeadContractResponse[];
+  registeredAt: string;
+}
+
+/** 지우지 않은 행 전부. 보드는 쪽을 나누지 않는다. */
+export const salesBoardRows = (): SalesBoardRow[] =>
+  liveRows().map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    companyName: row.companyName,
+    name: row.name,
+    title: row.title,
+    stageOptionId: row.stageOptionId,
+    sourceOptionId: row.sourceOptionId,
+    category: row.category,
+    managerUserId: row.managerUserId,
+    manager: managerOf(row.managerUserId),
+    memberLinked: store.links.has(row.id),
+    contracts: contractsOf(row.id),
+    registeredAt: row.registeredAt,
+  }));
 
 /** 테스트에서 처음 상태로 돌린다. */
 export function resetSalesLeadStore(): void {

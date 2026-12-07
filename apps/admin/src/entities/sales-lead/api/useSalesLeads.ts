@@ -19,7 +19,6 @@ import {
   type AdminSalesLeadKindRequest,
   type AdminSalesLeadStageRequest,
   type AdminSalesLeadSummaryResponse,
-  type AdminSalesOptionRefResponse,
   type CreateAdminSalesLeadRequest,
   type GetSalesLeadFilterCountsParams,
   type GetSalesLeadStageCountsParams,
@@ -36,9 +35,9 @@ import { useDebouncedValue } from '@/shared/lib/useDebouncedValue';
  * 리드·고객사(`sales_lead`, 구분 `kind` 가 `LEAD`·`CUSTOMER`). 한 행 = 영업 대상 담당자 한 명이고, 회사는 글자로만 있다.
  * 리드와 고객사는 한 표라 목록·상세·변경 경로가 같고 구분 조건만 다르다.
  *
- * 변경은 낙관적으로 하지 않는다(보드의 단계 이동만 예외). 성공하면 `ALL_KEY` 아래를 모두 다시 읽는다 — 목록 칸(마지막
- * 컨택일·회원 상태·가입)과 단계 탭·필터 칩 숫자가 상세에서 바꾼 값에 따라 함께 달라지고, 구분을 바꾸면 행이 리드 목록에서
- * 고객사 목록으로 옮겨 가기 때문이다.
+ * 변경은 낙관적으로 하지 않는다(보드의 칸 옮기기만 예외이고 `entities/sales-board` 에 있다). 성공하면 `ALL_KEY` 아래를
+ * 모두 다시 읽는다 — 목록 칸(마지막 컨택일·회원 상태·가입)과 단계 탭·필터 칩 숫자가 상세에서 바꾼 값에 따라 함께 달라지고,
+ * 구분을 바꾸면 행이 리드 목록에서 고객사 목록으로 옮겨 가기 때문이다. 보드 쿼리도 이 키 아래라 함께 다시 읽힌다.
  */
 const ALL_KEY = ['admin', 'sales-leads'] as const;
 
@@ -261,34 +260,6 @@ export function useAllSalesLeads(keyword: string) {
       }
       return [...rows.values()];
     },
-  });
-}
-
-/**
- * 칸반에서 카드를 다른 칸에 놓았을 때의 단계 이동. 단계만 바꾸는 `PATCH` 라 상세를 다시 읽을 필요가 없다. 서버가
- * `STAGE_CHANGE` 메모를 남긴다.
- *
- * 카드는 놓자마자 새 칸으로 옮겨 보이고(낙관적), 실패하면 다시 읽어 원래 칸으로 돌린다. 카드의 단계 배지가 바로 새
- * 이름을 쓰도록 놓은 칸의 단계(`{ id, name }`)를 통째로 받는다.
- */
-export function useMoveSalesLeadStage() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      salesLeadId,
-      stage,
-    }: {
-      salesLeadId: number;
-      stage: AdminSalesOptionRefResponse;
-    }) => unwrapData(changeSalesLeadStage(salesLeadId, { stageOptionId: stage.id })),
-    onMutate: async ({ salesLeadId, stage }) => {
-      const boardKey = [...ALL_KEY, 'board'];
-      await queryClient.cancelQueries({ queryKey: boardKey });
-      queryClient.setQueriesData<AdminSalesLeadSummaryResponse[]>({ queryKey: boardKey }, (rows) =>
-        rows?.map((row) => (row.id === salesLeadId ? { ...row, stage } : row)),
-      );
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ALL_KEY }),
   });
 }
 
