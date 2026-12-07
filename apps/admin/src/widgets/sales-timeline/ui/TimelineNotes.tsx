@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Badge, Button, Callout, Chip, Input, Textarea, type BadgeProps } from '@ogonggo/ui';
+import { Badge, Button, Callout, Input, Textarea, type BadgeProps } from '@ogonggo/ui';
 import type { AdminSalesTimelineNoteResponse } from '@ogonggo/api/src/admin';
 import {
   useCreateTimelineNote,
@@ -15,6 +15,7 @@ import {
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
+import { NoteChannelPicker, NoteTypeToggle } from './NoteFormControls';
 
 /** 구분별 배지 색. 기록은 회색, 예정은 파랑, 상태변경은 보라로 눈에 띄는 순서를 둔다. */
 const TYPE_TONES: Record<string, BadgeProps['tone']> = {
@@ -185,7 +186,7 @@ interface NoteFormValues {
  * 추가와 수정이 같은 칸을 쓴다. 기록·예정은 내용이 필수이고 예정은 날짜도 필수다. 상태변경 메모는 내용을 비울 수 있다.
  * 수정에서는 구분을 바꾸지 못한다(`lockType`).
  *
- * 채널 칩은 지금 있는 메모 채널 옵션만 보인다. 지운 채널이 달린 메모를 고치면 그 채널은 저장할 때 빠진다 — 서버가 지운
+ * 채널 목록은 지금 있는 메모 채널 옵션만 보인다. 지운 채널이 달린 메모를 고치면 그 채널은 저장할 때 빠진다 — 서버가 지운
  * 옵션 id 를 400 으로 거절해서, 그대로 보내면 다른 칸도 고칠 수 없다. 옵션을 아직 못 읽었으면 거르지 않고 보낸다.
  */
 function NoteForm({
@@ -242,18 +243,11 @@ function NoteForm({
         {lockType ? (
           <Badge tone={TYPE_TONES[type] ?? 'neutral'}>{salesTimelineNoteTypeLabel(type)}</Badge>
         ) : (
-          <div role="radiogroup" aria-label="메모 구분" className="flex gap-1">
-            {SALES_TIMELINE_NOTE_ADDABLE_TYPES.map((option) => (
-              <Chip
-                key={option.value}
-                tone={type === option.value ? 'blue' : 'gray'}
-                aria-pressed={type === option.value}
-                onClick={() => setType(option.value)}
-              >
-                {option.label}
-              </Chip>
-            ))}
-          </div>
+          <NoteTypeToggle
+            options={SALES_TIMELINE_NOTE_ADDABLE_TYPES}
+            value={type}
+            onChange={setType}
+          />
         )}
         <Input
           type="date"
@@ -261,6 +255,11 @@ function NoteForm({
           value={date}
           onChange={(event) => setDate(event.target.value)}
           className="h-9 w-40 text-sm"
+        />
+        <NoteChannelPicker
+          options={channelOptions ?? []}
+          value={channelOptionIds}
+          onToggle={toggleChannel}
         />
         <span className="flex-1" />
         {onCancel ? (
@@ -271,18 +270,6 @@ function NoteForm({
         <Button type="submit" size="sm" disabled={!canSubmit}>
           {pending ? '저장 중' : submitLabel}
         </Button>
-      </div>
-      <div className="flex flex-wrap gap-1" role="group" aria-label="메모 채널">
-        {(channelOptions ?? []).map((option) => (
-          <Chip
-            key={option.id}
-            tone={channelOptionIds.includes(option.id) ? 'blue' : 'gray'}
-            aria-pressed={channelOptionIds.includes(option.id)}
-            onClick={() => toggleChannel(option.id)}
-          >
-            {option.name}
-          </Chip>
-        ))}
       </div>
       <Textarea
         aria-label="메모 내용"
