@@ -46,7 +46,9 @@ import {
  *   거른다. `keyword` 는 회사명·이름·이메일·연락처를 보고, 숫자·하이픈·공백·`+` 뿐이면 전화번호도 숫자끼리 견준다.
  * - 필터 칩 수는 칩 자체의 조건(`memberStatus`·`joined`·`hasActiveDeal`)을, 단계 탭 수는 `stageOptionId` 를 빼고 센다.
  *   단계 탭은 지우지 않은 단계 옵션 전부를 옵션 순서대로 담고 행이 없으면 0 이다.
- * - 단계·출처·연락 수단은 세일즈 옵션 id 로 받고 `{ id, name }` 으로 준다(`salesOptions.ts`). 고를 수 없는 옵션이면 400.
+ * - 단계·출처는 세일즈 옵션 id 로 받고 `{ id, name }` 으로 준다(`salesOptions.ts`). 고를 수 없는 옵션이면 400.
+ * - 연락 수단은 받지도 주지도 않는다(LC-3706). 요청에 `contactChannelOptionId` 가 와도 무시하고, 수정(PUT)은 저장된 값을
+ *   그대로 둔다. 시드 행의 값은 운영 DB 에 남은 컬럼 값을 흉내 낸 것이다.
  * - 단계는 `PATCH .../stage` 로만 바꾼다. 바꾸면 오늘 날짜의 상태변경 메모가 그때 단계 이름 글자로 남는다.
  * - 구분은 추가 때 받고, 그 뒤로는 `PATCH .../kind` 로만 바꾼다. 바뀌면 오늘 날짜의 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)가
  *   남는다. 수정(PUT)은 단계와 구분을 받지 않는다.
@@ -717,7 +719,6 @@ function toSummary(row: Row): AdminSalesLeadSummaryResponse {
     companyName: row.companyName,
     name: row.name,
     title: row.title,
-    contactChannel: optionRef(row.contactChannelOptionId),
     contact: row.contact,
     email: row.email,
     phone: row.phone,
@@ -743,7 +744,6 @@ function toSummary(row: Row): AdminSalesLeadSummaryResponse {
 const OPTIONAL_SUMMARY_KEYS = [
   'name',
   'title',
-  'contactChannel',
   'contact',
   'email',
   'phone',
@@ -844,7 +844,7 @@ const blankToUndefined = (value: string | undefined) => (value?.trim() ? value.t
 
 /**
  * 추가·수정 요청을 행의 칸으로 바꾼다. 빈 문자열은 값이 없는 것으로 본다. PUT 은 통째로 바꾸므로 보내지 않은 칸은 지워진다
- * (돌려주는 칸에 모든 키가 있다). 문제가 있으면 오류 응답을 준다.
+ * (돌려주는 칸에 모든 키가 있다). 연락 수단만은 키가 없어 PUT 뒤에도 저장된 값이 남는다. 문제가 있으면 오류 응답을 준다.
  */
 function fromRequest(
   body: CreateAdminSalesLeadRequest | ReplaceAdminSalesLeadRequest,
@@ -859,17 +859,10 @@ function fromRequest(
   if (body.sourceOptionId != null && !selectableOption('SOURCE', body.sourceOptionId)) {
     return optionUnavailable();
   }
-  if (
-    body.contactChannelOptionId != null &&
-    !selectableOption('CONTACT_CHANNEL', body.contactChannelOptionId)
-  ) {
-    return optionUnavailable();
-  }
   return {
     companyName: body.companyName.trim(),
     name: blankToUndefined(body.name),
     title: blankToUndefined(body.title),
-    contactChannelOptionId: body.contactChannelOptionId ?? undefined,
     contact: blankToUndefined(body.contact),
     email,
     phone: blankToUndefined(body.phone),

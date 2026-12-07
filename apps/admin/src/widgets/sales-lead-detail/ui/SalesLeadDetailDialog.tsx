@@ -80,7 +80,6 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const { data: stages = [] } = useSalesOptions('STAGE');
   const { data: sources } = useSalesOptions('SOURCE');
-  const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   const { data: managerOptions } = useSalesManagerOptions();
   const remove = useDeleteSalesLead();
   const changeStage = useChangeSalesLeadStage(salesLeadId);
@@ -298,24 +297,6 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                     value: inline(lead, 'phone', <ContactValue value={lead.phone} />, (props) => (
                       <InlineInput {...props} label="전화번호" maxLength={20} />
                     )),
-                  },
-                  {
-                    label: '연락 채널',
-                    value: inline(
-                      lead,
-                      'contactChannelOptionId',
-                      lead.contactChannel?.name ?? '-',
-                      (props) => (
-                        <InlineSelect
-                          {...props}
-                          label="연락 채널"
-                          options={withEmpty(
-                            '선택 안 함',
-                            optionChoices(contactChannels, lead.contactChannel),
-                          )}
-                        />
-                      ),
-                    ),
                   },
                   {
                     label: '그 밖의 연락처',

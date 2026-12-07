@@ -32,7 +32,6 @@ const EMPTY: FormValues = {
   title: '',
   email: '',
   phone: '',
-  contactChannelOptionId: '',
   contact: '',
   sourceOptionId: '',
   category: '',
@@ -83,7 +82,6 @@ export function SalesLeadFormModal({
   const { data: managerOptions } = useSalesManagerOptions();
   const { data: stages } = useSalesOptions('STAGE');
   const { data: sources } = useSalesOptions('SOURCE');
-  const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   // 채워서 연 폼만 중복을 알린다. 알리기만 하고 저장은 막지 않는다(서버도 막지 않는다).
   const { data: duplicates } = useSalesLeadDuplicates(
     values.companyName,
@@ -226,18 +224,6 @@ export function SalesLeadFormModal({
               onChange={(event) => set('phone')(event.target.value)}
               placeholder="010-0000-0000"
               maxLength={20}
-            />
-          </Field>
-          <Field label="연락 수단" htmlFor="lead-channel">
-            <Select
-              className="w-full"
-              id="lead-channel"
-              options={withEmpty(
-                '선택 안 함',
-                optionChoices(contactChannels, lead?.contactChannel),
-              )}
-              value={values.contactChannelOptionId}
-              onChange={(event) => set('contactChannelOptionId')(event.target.value)}
             />
           </Field>
           <Field label="기타 연락처" htmlFor="lead-contact">
