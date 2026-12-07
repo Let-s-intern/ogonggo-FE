@@ -10,11 +10,21 @@ import {
 } from '@/entities/sales-board/api/useSalesBoard';
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
+import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import { daysBetween } from '../model/board';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 한 칸에 이만큼만 보이고 나머지는 `+N` 으로 접는다. 칸 높이가 들쭉날쭉하면 주가 어긋나 보인다. */
+export const CALENDAR_SCALES = [
+  { value: 'month', label: '월간' },
+  { value: 'week', label: '주간' },
+] as const;
+export type CalendarScale = (typeof CALENDAR_SCALES)[number]['value'];
+
+/**
+ * 월간에서 한 칸에 이만큼만 보이고 나머지는 `+N` 으로 접는다. 칸 높이가 들쭉날쭉하면 주가 어긋나 보인다. 주간은 한 줄뿐이라
+ * 어긋날 것이 없어 접지 않는다.
+ */
 const MAX_PER_DAY = 4;
 
 /** 한 주 안에 놓은 광고 기간 막대. `start`·`end` 는 그 주 안의 요일 칸(0~6)이다. */
@@ -26,7 +36,9 @@ interface Bar {
 }
 
 /**
- * 캘린더 보기(시안 ⑤, 월간). 보이는 달의 칸(앞뒤 달 날짜 포함) 기간으로 보드 캘린더 API 를 부르고, 보드와 같은 필터를 넘긴다.
+ * 캘린더 보기(시안 ⑤, 월간·주간). 보이는 칸 기간으로 보드 캘린더 API 를 부르고, 보드와 같은 필터를 넘긴다. 월간은 보이는 달의
+ * 칸(앞뒤 달 날짜 포함), 주간은 일요일부터 7일이다. 주간은 한 주를 높은 한 줄로 그리고 메모를 접지 않으며 긴 글도 줄을 바꿔 다
+ * 보인다. 막대 규칙은 둘이 같다.
  * - 예정 메모: 파란 점. 날짜가 지났으면(`overdue`) 빨강.
  * - 상태변경 메모: 회색 점과 옮긴 단계 이름.
  * - 광고 기간: 계약 상품의 게시 기간을 날짜 칸을 가로지르는 막대로 그린다. 막대는 접지 않는다 — 접은 `+N` 은 누를 수
@@ -38,17 +50,23 @@ export function CalendarView({
   filters,
   cardIds,
   today,
+  scale,
+  onScaleChange,
   onOpen,
 }: {
   filters: SalesBoardFilters;
   /** 넘기면 이 카드들의 일정만 그린다. 서버 필터에 없는 `오늘 팔로업` 을 화면에서 걸 때 쓴다. */
   cardIds?: ReadonlySet<number>;
   today: string;
+  scale: CalendarScale;
+  onScaleChange: (scale: CalendarScale) => void;
   onOpen: (salesLeadId: number) => void;
 }) {
-  const [month, setMonth] = useState(() => today.slice(0, 7));
-  const [year, monthIndex] = month.split('-').map(Number) as [number, number];
-  const cells = monthCells(year, monthIndex);
+  // 보는 기간을 정하는 날짜 하나. 월간은 이 날짜가 든 달, 주간은 이 날짜가 든 주(일요일 시작)를 그린다.
+  const [anchor, setAnchor] = useState(today);
+  const isWeek = scale === 'week';
+  const [year, monthIndex] = anchor.slice(0, 7).split('-').map(Number) as [number, number];
+  const cells = isWeek ? weekCells(anchor) : monthCells(year, monthIndex);
   const weeks = Array.from({ length: cells.length / 7 }, (_, index) =>
     cells.slice(index * 7, index * 7 + 7),
   );
@@ -67,26 +85,57 @@ export function CalendarView({
     notesByDate.set(note.date, [...(notesByDate.get(note.date) ?? []), note]);
   }
 
-  const shiftMonth = (delta: number) => {
+  const shift = (delta: number) => {
+    if (isWeek) {
+      setAnchor(addDays(cells[0]!.date, delta * 7));
+      return;
+    }
     const date = new Date(Date.UTC(year, monthIndex - 1 + delta, 1));
-    setMonth(date.toISOString().slice(0, 7));
+    setAnchor(date.toISOString().slice(0, 10));
+  };
+  // 월간 → 주간: 보던 달에 오늘이 있으면 오늘이 든 주, 없으면 그 달 첫 주. 주간 → 월간: 보던 주의 첫날이 든 달.
+  const changeScale = (next: CalendarScale) => {
+    if (next === scale) return;
+    if (next === 'week') {
+      const month = anchor.slice(0, 7);
+      setAnchor(today.startsWith(month) ? today : `${month}-01`);
+    } else {
+      setAnchor(cells[0]!.date);
+    }
+    onScaleChange(next);
   };
 
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
       <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-3">
         <h2 className="text-base font-bold text-gray-900">
-          {year}년 {monthIndex}월
+          {isWeek ? weekTitle(cells[0]!.date, cells[6]!.date) : `${year}년 ${monthIndex}월`}
         </h2>
-        <Button size="sm" variant="ghost" aria-label="지난달" onClick={() => shiftMonth(-1)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={isWeek ? '지난주' : '지난달'}
+          onClick={() => shift(-1)}
+        >
           ‹
         </Button>
-        <Button size="sm" variant="ghost" aria-label="다음달" onClick={() => shiftMonth(1)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={isWeek ? '다음주' : '다음달'}
+          onClick={() => shift(1)}
+        >
           ›
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => setMonth(today.slice(0, 7))}>
+        <Button size="sm" variant="secondary" onClick={() => setAnchor(today)}>
           오늘
         </Button>
+        <SegmentedToggle
+          label="캘린더 기간"
+          options={CALENDAR_SCALES}
+          value={scale}
+          onChange={changeScale}
+        />
         {isPending ? <span className="text-xs text-gray-400">불러오는 중</span> : null}
         <span className="ml-auto flex items-center gap-3 text-xs text-gray-500">
           <Legend markClass="size-2 rounded-full bg-blue-500">예정</Legend>
@@ -119,7 +168,10 @@ export function CalendarView({
           <div
             key={week[0]!.date}
             // 첫 줄은 날짜, 그다음 줄들은 광고 기간 막대, 마지막 줄은 그날의 메모다. 칸 배경은 모든 줄을 덮는다.
-            className="grid min-h-28 grid-cols-7 border-b border-gray-100 last:border-b-0"
+            className={cn(
+              'grid grid-cols-7 border-b border-gray-100 last:border-b-0',
+              isWeek ? 'min-h-96' : 'min-h-28',
+            )}
             style={{ gridTemplateRows: `auto repeat(${laneCount}, auto) 1fr` }}
           >
             {week.map(({ date, inMonth }, column) => (
@@ -172,14 +224,14 @@ export function CalendarView({
             })}
             {week.map(({ date }, column) => {
               const notes = sortNotes(notesByDate.get(date) ?? []);
-              const hidden = notes.length - MAX_PER_DAY;
+              const hidden = isWeek ? 0 : notes.length - MAX_PER_DAY;
               return (
                 <div
                   key={`notes-${date}`}
                   style={{ gridColumn: column + 1, gridRow: laneCount + 2 }}
                   className="flex min-w-0 flex-col gap-0.5 p-1.5 pt-0.5"
                 >
-                  {notes.slice(0, MAX_PER_DAY).map((note) => {
+                  {(isWeek ? notes : notes.slice(0, MAX_PER_DAY)).map((note) => {
                     const label = noteLabel(note);
                     return (
                       <button
@@ -188,7 +240,8 @@ export function CalendarView({
                         onClick={() => onOpen(note.card.id)}
                         title={`${salesLeadDisplayName(note.card)} · ${label}`}
                         className={cn(
-                          'flex items-center gap-1 truncate rounded px-1 text-left text-[11px] leading-5 hover:bg-gray-100',
+                          'flex gap-1 rounded px-1 text-left text-[11px] leading-5 hover:bg-gray-100',
+                          isWeek ? 'items-start' : 'items-center truncate',
                           note.type === 'STAGE_CHANGE' && 'text-gray-500',
                           note.type === 'SCHEDULED' && note.overdue && 'font-semibold text-red-700',
                           note.type === 'SCHEDULED' && !note.overdue && 'text-gray-800',
@@ -198,6 +251,7 @@ export function CalendarView({
                           aria-hidden
                           className={cn(
                             'size-1.5 shrink-0 rounded-full',
+                            isWeek && 'mt-[7px]',
                             note.type === 'STAGE_CHANGE'
                               ? 'bg-gray-300'
                               : note.overdue
@@ -205,7 +259,7 @@ export function CalendarView({
                                 : 'bg-blue-500',
                           )}
                         />
-                        <span className="truncate">
+                        <span className={isWeek ? 'min-w-0 break-words' : 'truncate'}>
                           {salesLeadDisplayName(note.card)} · {label}
                         </span>
                       </button>
@@ -269,6 +323,27 @@ function weekBars(
       laneEnds[lane] = end;
       return { period, lane, start, end };
     });
+}
+
+/** `YYYY-MM-DD` 에서 `days` 일 뒤(음수는 앞). */
+function addDays(date: string, days: number): string {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** 그 날짜가 든 주(일요일 시작)의 7칸. 주간은 달을 가르지 않아 모두 `inMonth` 로 둔다(흐리게 그리지 않는다). */
+function weekCells(date: string): { date: string; inMonth: boolean }[] {
+  const start = addDays(date, -new Date(`${date}T00:00:00Z`).getUTCDay());
+  return Array.from({ length: 7 }, (_, index) => ({ date: addDays(start, index), inMonth: true }));
+}
+
+/** 주간 제목. `2026년 12월 6일 – 12일`, 달이 넘어가면 `2026년 12월 27일 – 1월 2일`. */
+function weekTitle(start: string, end: string): string {
+  const [year, startMonth, startDay] = start.split('-').map(Number) as [number, number, number];
+  const [, endMonth, endDay] = end.split('-').map(Number) as [number, number, number];
+  const endText = endMonth === startMonth ? `${endDay}일` : `${endMonth}월 ${endDay}일`;
+  return `${year}년 ${startMonth}월 ${startDay}일 – ${endText}`;
 }
 
 /** 그 달을 덮는 주 단위 칸(일요일 시작). 앞뒤 달 날짜도 채워 6주 이하로 만든다. */

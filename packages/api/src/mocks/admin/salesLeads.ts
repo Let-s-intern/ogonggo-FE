@@ -571,6 +571,13 @@ function seedNotes(): void {
   note(14, 'STAGE_CHANGE', -12, undefined, { from: '컨택', to: '컨택 실패' });
   note(17, 'RECORD', -4, '데모 요청 회신', { channels: ['이메일'] });
   note(17, 'SCHEDULED', 1, '데모 일정 잡기', { channels: ['비대면 미팅'] });
+  // 캘린더 월간은 한 칸에 4건까지만 보이고 나머지를 `+N건` 으로 접는다. 주간이 접지 않고 다 보이는지 보려고 같은 날에 더 둔다.
+  note(4, 'SCHEDULED', 1, '견적 메일 회신 확인', { channels: ['이메일'] });
+  note(6, 'SCHEDULED', 1, '제안서 검토 결과 듣기. 예산 범위와 게시 기간을 함께 정하기로 함', {
+    channels: ['통화'],
+  });
+  note(9, 'SCHEDULED', 1, '계약서 초안 보내기', { channels: ['이메일'] });
+  note(10, 'SCHEDULED', 1, '채용 담당자 연락처 받기');
   note(23, 'RECORD', -1, '포트폴리오 공고 홍보에 관심 있다고 답장', { channels: ['문자·메신저'] });
 }
 

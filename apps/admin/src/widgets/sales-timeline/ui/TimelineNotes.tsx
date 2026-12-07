@@ -15,7 +15,8 @@ import {
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
-import { NoteChannelPicker, NoteTypeToggle } from './NoteFormControls';
+import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
+import { NoteChannelPicker } from './NoteFormControls';
 
 /** 구분별 배지 색. 기록은 회색, 예정은 파랑, 상태변경은 보라로 눈에 띄는 순서를 둔다. */
 const TYPE_TONES: Record<string, BadgeProps['tone']> = {
@@ -243,7 +244,9 @@ function NoteForm({
         {lockType ? (
           <Badge tone={TYPE_TONES[type] ?? 'neutral'}>{salesTimelineNoteTypeLabel(type)}</Badge>
         ) : (
-          <NoteTypeToggle
+          // 구분은 둘 중 하나라 붙은 토글로 둔다. 여러 개 고르는 메모 채널과 같은 칩이면 구분이 안 된다.
+          <SegmentedToggle
+            label="메모 구분"
             options={SALES_TIMELINE_NOTE_ADDABLE_TYPES}
             value={type}
             onChange={setType}

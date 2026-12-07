@@ -3,48 +3,6 @@ import { Checkbox, cn } from '@ogonggo/ui';
 import type { SalesOption } from '@/entities/sales-option/model/options';
 
 /**
- * 메모 구분(기록·예정) 토글. 두 칸이 붙은 한 덩어리라 "둘 중 하나" 로 읽힌다. 전에는 메모 채널과 같은 칩이라 여러 개
- * 고르는 채널과 구분이 안 됐다.
- */
-export function NoteTypeToggle<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label="메모 구분"
-      className="inline-flex h-9 overflow-hidden rounded-md border border-gray-300 bg-white"
-    >
-      {options.map((option, index) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              'px-3 text-sm font-medium transition-colors',
-              index > 0 && 'border-l border-gray-300',
-              selected ? 'bg-blue-500 text-white' : 'text-gray-600 hover:bg-gray-50',
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/**
  * 메모 채널 고르기. 여러 개를 고르는 것이라 체크 목록을 드롭다운으로 연다. 닫혀 있을 때는 고른 채널 이름을 쉼표로 잇고,
  * 없으면 `채널` 이다. 바깥을 누르거나 Esc 로 닫힌다. Esc 는 목록만 닫고 위로 올리지 않는다 — 올리면 상세 모달까지 닫힌다.
  */
