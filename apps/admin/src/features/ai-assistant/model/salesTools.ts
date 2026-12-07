@@ -373,7 +373,9 @@ async function readLead(args: Record<string, unknown>): Promise<string> {
             managerName: lead.linkedMember.managerName,
           })
         : undefined,
-      memberCandidates: (lead.memberCandidates ?? []).slice(0, MAX_DETAIL_ITEMS).map(memberCandidate),
+      memberCandidates: (lead.memberCandidates ?? [])
+        .slice(0, MAX_DETAIL_ITEMS)
+        .map(memberCandidate),
       companyCandidates: (lead.companyCandidates ?? [])
         .slice(0, MAX_DETAIL_ITEMS)
         .map(memberCandidate),
@@ -386,9 +388,11 @@ async function readLead(args: Record<string, unknown>): Promise<string> {
       advertisementContracts: (lead.advertisementContracts ?? [])
         .slice(0, MAX_DETAIL_ITEMS)
         .map(contract),
-      sameCompanyPeople: (lead.sameCompanyPeople ?? []).slice(0, 20).map((person) =>
-        dropEmpty({ id: person.id, kind: person.kind, name: person.name, title: person.title }),
-      ),
+      sameCompanyPeople: (lead.sameCompanyPeople ?? [])
+        .slice(0, 20)
+        .map((person) =>
+          dropEmpty({ id: person.id, kind: person.kind, name: person.name, title: person.title }),
+        ),
       timelineNoteCount: notes.length,
       ...cut,
       timelineNotes: shown.map((note) =>
@@ -473,9 +477,7 @@ async function countLeads(args: Record<string, unknown>): Promise<string> {
     managerUserId: int(args.managerUserId),
   });
   const [filterCounts, stageCounts] = await Promise.all([
-    unwrapData(
-      getSalesLeadFilterCounts({ ...filters, stageOptionId: int(args.stageOptionId) }),
-    ),
+    unwrapData(getSalesLeadFilterCounts({ ...filters, stageOptionId: int(args.stageOptionId) })),
     unwrapData(getSalesLeadStageCounts(filters)),
   ]);
   return JSON.stringify({
@@ -637,7 +639,10 @@ async function renameOption(args: Record<string, unknown>, context: ToolContext)
   });
 }
 
-async function reorderOptions(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+async function reorderOptions(
+  args: Record<string, unknown>,
+  context: ToolContext,
+): Promise<string> {
   const kind = oneOf(args.kind, SALES_OPTION_KINDS);
   const ids = Array.isArray(args.salesOptionIds) ? args.salesOptionIds.map(int) : [];
   if (!kind || ids.length === 0 || ids.some((id) => id === undefined)) {
@@ -767,7 +772,10 @@ function formFields(raw: unknown): {
     const field = key as SalesLeadTextKey;
     const textValue =
       typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : null;
-    if (textValue === null || (OPTION_ID_KEYS.includes(field) && textValue && !/^\d+$/.test(textValue))) {
+    if (
+      textValue === null ||
+      (OPTION_ID_KEYS.includes(field) && textValue && !/^\d+$/.test(textValue))
+    ) {
       rejected.push(`${key}=${JSON.stringify(value)}: 값이 맞지 않음`);
       continue;
     }
@@ -841,7 +849,8 @@ async function createLead(args: Record<string, unknown>, context: ToolContext): 
       return [
         '같은 사람으로 보이는 행이 있어 만들지 않았습니다(이메일이 같거나 회사명·이름이 같음):',
         ...same.map(
-          (row) => `- ${leadLabel(row)} ${row.kind === 'CUSTOMER' ? '고객사' : '리드'}, 단계 ${row.stage.name}`,
+          (row) =>
+            `- ${leadLabel(row)} ${row.kind === 'CUSTOMER' ? '고객사' : '리드'}, 단계 ${row.stage.name}`,
         ),
         '그 행을 고치려면 update_sales_lead 를 쓴다. 그래도 따로 만들려면 사용자에게 확인한 뒤 allowDuplicate=true 로 다시 부른다.',
       ].join('\n');
@@ -894,9 +903,10 @@ async function updateLead(args: Record<string, unknown>, context: ToolContext): 
     (key) => valueText(before, key) !== valueText(after, key),
   );
   if (changed.length === 0) {
-    return [`리드·고객사 ${leadLabel(lead)}: 넘긴 값이 지금 값과 같아 보내지 않았습니다.`, ...notes].join(
-      '\n',
-    );
+    return [
+      `리드·고객사 ${leadLabel(lead)}: 넘긴 값이 지금 값과 같아 보내지 않았습니다.`,
+      ...notes,
+    ].join('\n');
   }
   return writeLeads(context, async () => {
     await unwrapData(replaceSalesLead(salesLeadId, toReplaceRequest(after)));
@@ -946,7 +956,9 @@ async function changeStages(args: Record<string, unknown>, context: ToolContext)
     const failed: string[] = [];
     for (const salesLeadId of ids) {
       try {
-        const lead = await unwrapData(changeSalesLeadStage(salesLeadId, { stageOptionId, content }));
+        const lead = await unwrapData(
+          changeSalesLeadStage(salesLeadId, { stageOptionId, content }),
+        );
         stageName = lead?.stage.name ?? stageName;
       } catch (error) {
         failed.push(`- ${salesLeadId}: ${failureText(error)}`);
@@ -997,9 +1009,7 @@ const NOTE_TYPE_LABELS: Record<string, string> = {
 
 /** id 목록(메모 채널 옵션, 회원). 넘기지 않았으면(`null` 포함) `undefined`. 양의 정수가 아닌 값은 뺀다. */
 const idList = (value: unknown) =>
-  Array.isArray(value)
-    ? value.map(int).filter((id): id is number => id !== undefined)
-    : undefined;
+  Array.isArray(value) ? value.map(int).filter((id): id is number => id !== undefined) : undefined;
 
 /** 메모 추가. 기록(`RECORD`)은 날짜를 비우면 오늘, 예정(`SCHEDULED`)은 날짜가 꼭 있어야 한다(서버 규칙). */
 async function addNote(args: Record<string, unknown>, context: ToolContext): Promise<string> {
