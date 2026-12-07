@@ -7,12 +7,15 @@ import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
  *
  * 선택지 칸은 두 가지다(LC-3705).
  * - 카테고리·구분은 enum 이다. 서버가 화면 라벨과 enum 이름을 모두 받는다. 구분을 비우면 리드다.
- * - 출처·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행 오류). 선택지는
+ * - 첫 연락 수단·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행 오류). 선택지는
  *   옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로 선택지를 만든다. 단계를
  *   비우면 시작 전이다.
  *
  * 연락 채널 열은 양식에서 뺐다(LC-3706, 연락 수단 제거). 예전 양식 파일의 `연락 채널` 열은 짝지을 칸이 없어 가져오지 않는
  * 열이 된다. 서버도 그 열을 받아서 버린다.
+ *
+ * `첫 연락 수단` 열은 예전 이름이 `출처` 다(LC-3706). 예전 양식 파일의 그 열도 별칭으로 같은 칸에 짝짓는다. 서버도 두 이름을
+ * 같은 열로 받는다.
  *
  * 순서는 백엔드 `SalesLeadCsvParser.COLUMNS` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다.
  */
@@ -76,9 +79,9 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
     aliases: ['전화번호', '휴대폰', '휴대폰번호', '핸드폰', '연락처번호', 'phone', 'tel', 'mobile'],
   },
   {
-    key: '출처',
+    key: '첫 연락 수단',
     optionKind: 'SOURCE',
-    aliases: ['유입', '유입경로', '경로', 'source', 'leadsource'],
+    aliases: ['출처', '유입', '유입경로', '경로', 'source', 'leadsource'],
   },
   {
     key: '카테고리',

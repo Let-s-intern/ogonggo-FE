@@ -30,7 +30,7 @@ const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
 
 /**
  * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 리드와 고객사 카드를 목록·칸반·캘린더로 본다(보드 API, `entities/sales-board`).
- * 세 보기가 필터(구분·단계·출처·담당자·분기·검색어)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 필터는 서버가 걸고 팔로업은
+ * 세 보기가 필터(구분·단계·첫 연락 수단·담당자·분기·검색어)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 필터는 서버가 걸고 팔로업은
  * 받은 카드에서 고른다. 목록·칸반은 카드 목록을, 캘린더는 같은 필터로 보이는 달(주간이면 주)의 캘린더 API 를 읽는다. 보기·필터·열린 카드는 주소(`?view=`·`?kind=`·`?stageOptionId=`·`?sourceOptionId=`·`?managerUserId=`·
  * `?quarter=`·`?keyword=`·`?lead=`)에 둬서 새로고침해도 남는다. 캘린더의 월간·주간도 `?calendar=week` 로 남는다. 기본 보기는 칸반, 캘린더는 월간이다.
  *
@@ -144,7 +144,7 @@ export function SalesBoardPage() {
         </div>
         {filterSelect('kind', '구분', SALES_LEAD_KIND_OPTIONS, 'w-28')}
         {filterSelect('stageOptionId', '단계', salesOptionChoices(stageOptions ?? []))}
-        {filterSelect('sourceOptionId', '출처', salesOptionChoices(sourceOptions ?? []))}
+        {filterSelect('sourceOptionId', '첫 연락 수단', salesOptionChoices(sourceOptions ?? []))}
         {filterSelect('managerUserId', '담당자', managerOptions ?? [])}
         {filterSelect('quarter', '분기', recentQuarters(today), 'w-36')}
         <FollowUpChip

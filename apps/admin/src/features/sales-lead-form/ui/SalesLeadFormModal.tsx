@@ -235,7 +235,7 @@ export function SalesLeadFormModal({
               maxLength={255}
             />
           </Field>
-          <Field label="출처" htmlFor="lead-source">
+          <Field label="첫 연락 수단" htmlFor="lead-source">
             <Select
               className="w-full"
               id="lead-source"

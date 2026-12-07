@@ -308,11 +308,11 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                     ),
                   },
                   {
-                    label: '출처',
+                    label: '첫 연락 수단',
                     value: inline(lead, 'sourceOptionId', lead.source?.name ?? '-', (props) => (
                       <InlineSelect
                         {...props}
-                        label="출처"
+                        label="첫 연락 수단"
                         options={withEmpty('선택 안 함', optionChoices(sources, lead.source))}
                       />
                     )),

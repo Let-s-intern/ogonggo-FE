@@ -58,8 +58,8 @@ import {
  * - 오공고 가입은 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원(탈퇴 제외)이 있는 경우다.
  * - 회원 후보는 기업 회원 픽스처와 이메일·이름+회사·이메일 도메인으로 견준다. 사업자번호만 같으면 회사 후보다.
  *   서버처럼 탈퇴 회원은 빼고, `후보 아님` 으로 고른 회원도 뺀다.
- * - CSV 는 서버 양식대로 읽는다. 단계·출처 열은 옵션 이름으로 찾고, 한 행이라도 틀리면 아무것도 넣지 않고 400 이다.
- *   예전 양식의 `연락 채널` 열은 받아서 버린다(LC-3706).
+ * - CSV 는 서버 양식대로 읽는다. 단계·첫 연락 수단 열은 옵션 이름으로 찾고, 한 행이라도 틀리면 아무것도 넣지 않고 400 이다.
+ *   예전 양식의 `연락 채널` 열은 받아서 버리고, `출처` 열은 `첫 연락 수단` 열로 받는다(LC-3706).
  *   목은 UTF-8 만 읽는다.
  *
  * 메모리에만 두어 새로고침하면 처음으로 돌아간다.
@@ -1072,7 +1072,7 @@ const CSV_COLUMNS = [
   '이메일',
   '전화',
   '구분',
-  '출처',
+  '첫 연락 수단',
   '카테고리',
   '웹사이트',
   '사업자등록번호',
@@ -1152,7 +1152,10 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
   while (records.length > 0 && records.at(-1)?.every((cell) => !cell.trim())) records.pop();
   if (records.length === 0) return { errors: ['파일이 비어 있습니다.'] };
 
-  const header = (records[0] ?? []).map((cell) => cell.trim());
+  // 예전 양식의 `출처` 열은 `첫 연락 수단` 열로 읽는다(LC-3706). 둘 다 있으면 같은 열이 두 번이다.
+  const header = (records[0] ?? [])
+    .map((cell) => cell.trim())
+    .map((cell) => (cell === '출처' ? '첫 연락 수단' : cell));
   const unknown = header.filter((cell) => cell && !CSV_COLUMNS.includes(cell as CsvColumn));
   if (unknown.length > 0) {
     return {
@@ -1258,7 +1261,7 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
       contact: text('연락처', 255),
       email: text('이메일', 255),
       phone: text('전화', 20),
-      sourceOptionId: optionId('출처', sourceIds),
+      sourceOptionId: optionId('첫 연락 수단', sourceIds),
       category: enumValue('카테고리', CATEGORY_LABELS),
       websiteUrl: text('웹사이트', 2048),
       businessNumber: text('사업자등록번호', 20),

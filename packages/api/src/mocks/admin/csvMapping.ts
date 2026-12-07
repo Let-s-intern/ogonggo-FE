@@ -31,7 +31,7 @@ const EN: Record<string, string> = {
   title: '직함',
   email: '연락처',
   phone: '연락처',
-  source: '출처',
+  source: '첫 연락 수단',
   stage: '단계',
   status: '단계',
   note: '메모',

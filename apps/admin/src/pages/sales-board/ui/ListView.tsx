@@ -93,7 +93,7 @@ export function ListView({
     },
     {
       key: 'source',
-      header: '출처',
+      header: '첫 연락 수단',
       render: (row) => <ClampText text={row.source?.name} className="w-28" />,
     },
     {
