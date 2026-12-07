@@ -15,7 +15,6 @@ import type {
 } from '@ogonggo/api/src/admin';
 import {
   type SalesLeadListFilters,
-  useAllSalesLeads,
   useSalesLeadFilterCounts,
   useSalesLeadList,
   useSalesManagerOptions,
@@ -30,6 +29,7 @@ import {
   salesLeadDisplayName,
   todayInSeoul,
 } from '@/entities/sales-lead/model/labels';
+import { type SalesBoardFilters, useSalesBoard } from '@/entities/sales-board/api/useSalesBoard';
 import { FollowUpChip } from '@/entities/sales-lead/ui/FollowUpChip';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { type SalesOption, salesOptionChoices } from '@/entities/sales-option/model/options';
@@ -282,18 +282,28 @@ function MemberCandidateCallout({
   );
 }
 
+/** 조건 없는 보드 카드. 세일즈 보드를 필터 없이 열었을 때와 같은 값이라 같은 캐시를 쓴다. */
+const ALL_BOARD_CARDS: SalesBoardFilters = {
+  kind: '',
+  stageOptionId: '',
+  sourceOptionId: '',
+  managerUserId: '',
+  quarter: '',
+  keyword: '',
+};
+
 /**
- * 리드 탭의 `오늘 팔로업` 칩. 팔로업 수는 페이지가 아니라 리드 전체로 센다. 세일즈 보드와 같은 조회라 캐시를 함께 쓴다.
- * 전체를 읽는 무거운 조회라 고객사 탭에서는 부르지 않도록 칩만 따로 둔다.
+ * 리드 탭의 `오늘 팔로업` 칩. 팔로업 수는 페이지가 아니라 세일즈 보드 전체로 센다. 칩이 보드의 팔로업 보기로 가므로 그
+ * 보기와 같은 조회(조건 없는 보드 카드)를 쓰고 캐시도 함께 쓴다. 보드는 리드와 고객사를 함께 보여 숫자에 고객사도 든다.
+ * 전체를 읽는 조회라 고객사 탭에서는 부르지 않도록 칩만 따로 둔다.
  */
 function LeadFollowUpChip() {
   const today = todayInSeoul();
-  const { data: allLeads } = useAllSalesLeads('');
-  const dueCount = (allLeads ?? []).filter((lead) =>
-    isFollowUpDue(lead.nextScheduledNote?.date, today),
-  ).length;
-  const overdueCount = (allLeads ?? []).filter(
-    (lead) => lead.nextScheduledNote?.date && lead.nextScheduledNote.date < today,
+  const { data: board } = useSalesBoard(ALL_BOARD_CARDS);
+  const cards = board?.cards ?? [];
+  const dueCount = cards.filter((card) => isFollowUpDue(card.scheduledNote?.date, today)).length;
+  const overdueCount = cards.filter(
+    (card) => card.scheduledNote?.date && card.scheduledNote.date < today,
   ).length;
   return (
     <FollowUpChip

@@ -18,7 +18,6 @@ import {
   unlinkSalesLeadMember,
   type AdminSalesLeadKindRequest,
   type AdminSalesLeadStageRequest,
-  type AdminSalesLeadSummaryResponse,
   type CreateAdminSalesLeadRequest,
   type GetSalesLeadFilterCountsParams,
   type GetSalesLeadStageCountsParams,
@@ -238,28 +237,6 @@ export function useSalesLeadMemberSearch(keyword: string) {
         listCompanyMembers(isPhone ? { phone: trimmed, size: 20 } : { keyword: trimmed, size: 20 }),
       ),
     enabled: trimmed !== '',
-  });
-}
-
-/**
- * 세일즈 보드(칸반)가 보는 행 전부. 칸반은 페이지가 없어 100건씩 끝 페이지까지 읽는다. 읽는 동안 새 행이 들어오면
- * 등록 역순이라 한 건이 두 페이지에 걸칠 수 있어 id 로 한 번 거른다. Push 9 에서 보드 API 로 바꾼다.
- */
-export function useAllSalesLeads(keyword: string) {
-  return useQuery({
-    placeholderData: keepPreviousData,
-    queryKey: [...ALL_KEY, 'board', keyword],
-    queryFn: async () => {
-      const rows = new Map<number, AdminSalesLeadSummaryResponse>();
-      for (let page = 1; ; page += 1) {
-        const data = await unwrapData(
-          listSalesLeads({ page, size: MAX_PAGE_SIZE, ...(keyword ? { keyword } : {}) }),
-        );
-        for (const item of data?.items ?? []) rows.set(item.id, item);
-        if (!data || page >= data.pageInfo.totalPages) break;
-      }
-      return [...rows.values()];
-    },
   });
 }
 
