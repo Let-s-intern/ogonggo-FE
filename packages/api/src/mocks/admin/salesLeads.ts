@@ -739,6 +739,36 @@ function toSummary(row: Row): AdminSalesLeadSummaryResponse {
   };
 }
 
+/** 목록 행에서 없을 수 있는 칸. */
+const OPTIONAL_SUMMARY_KEYS = [
+  'name',
+  'title',
+  'contactChannel',
+  'contact',
+  'email',
+  'phone',
+  'source',
+  'category',
+  'websiteUrl',
+  'businessNumber',
+  'manager',
+  'latestActiveDeal',
+  'lastContactedDate',
+  'nextScheduledNote',
+] as const;
+
+/**
+ * 목록 행. 서버는 없는 값을 `null` 로 주지만 생성 타입은 `undefined` 만 적는다. 목록이 둘 다 견디는지 보려고 짝수 id 행은
+ * 빈 칸을 `null` 로 주고 홀수 id 행은 키를 뺀다(`undefined`). 실제 서버 응답에는 `undefined` 가 없다(합성 데이터).
+ */
+function toListSummary(row: Row): AdminSalesLeadSummaryResponse {
+  const summary = toSummary(row);
+  if (row.id % 2 !== 0) return summary;
+  const withNull: Record<string, unknown> = { ...summary };
+  for (const key of OPTIONAL_SUMMARY_KEYS) withNull[key] ??= null;
+  return withNull as unknown as AdminSalesLeadSummaryResponse;
+}
+
 function toDetail(row: Row): AdminSalesLeadDetailResponse {
   const linkedUserId = store.links.get(row.id);
   const { person, company } = candidatesOf(row);
@@ -928,7 +958,7 @@ export const salesLeadHandlers: HttpHandler[] = [
   http.get('*/api/v1/admin/sales-leads', ({ request }) => {
     const url = new URL(request.url);
     const { page, size } = readPaging(url);
-    return HttpResponse.json(ok(paginate(filterRows(url).map(toSummary), page, size)));
+    return HttpResponse.json(ok(paginate(filterRows(url).map(toListSummary), page, size)));
   }),
 
   http.post('*/api/v1/admin/sales-leads', async ({ request }) => {
