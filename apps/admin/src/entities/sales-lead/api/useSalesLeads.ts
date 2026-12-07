@@ -5,6 +5,7 @@ import {
   createSalesLead,
   createSalesLeadTimelineNote,
   deleteSalesLead,
+  deleteSalesLeads,
   dismissSalesLeadMemberCandidate,
   getSalesLead,
   getSalesLeadFilterCounts,
@@ -173,6 +174,26 @@ export function useDeleteSalesLead() {
         queryKey: ALL_KEY,
         predicate: (query) =>
           !(query.queryKey[2] === 'detail' && query.queryKey[3] === salesLeadId),
+      }),
+  });
+}
+
+/** 여러 건 삭제 한 번에 보낼 수 있는 행 수(서버 한도). */
+export const MAX_SALES_LEADS_PER_DELETE = 500;
+
+/**
+ * 여러 건 소프트 삭제(한 트랜잭션, 500건까지). 없거나 이미 지운 id 는 서버가 건너뛰고 수를 돌려준다. 한 건 삭제처럼 지운 행의
+ * 상세는 다시 읽지 않고 목록과 숫자만 다시 읽는다.
+ */
+export function useDeleteSalesLeads() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (salesLeadIds: number[]) => unwrapData(deleteSalesLeads({ salesLeadIds })),
+    onSuccess: (_data, salesLeadIds) =>
+      queryClient.invalidateQueries({
+        queryKey: ALL_KEY,
+        predicate: (query) =>
+          !(query.queryKey[2] === 'detail' && salesLeadIds.includes(query.queryKey[3] as number)),
       }),
   });
 }

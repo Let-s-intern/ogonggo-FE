@@ -4,7 +4,8 @@ import { cn } from '../lib/cn';
 export interface DataTableColumn<T> {
   /** React key 이자 컬럼 식별자. */
   key: string;
-  header: string;
+  /** 보통 글자. 머리줄에 이 페이지 전체 고르기 같은 칸을 둘 때 요소를 넘긴다. */
+  header: ReactNode;
   /** 숫자 칸은 오른쪽으로 붙인다. */
   align?: 'left' | 'right';
   /** `w-40` 같은 Tailwind 폭 클래스. 비우면 내용에 맞춰 늘어난다. */

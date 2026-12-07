@@ -56,7 +56,7 @@ import {
  * - 단계는 `PATCH .../stage` 로만 바꾼다. 바꾸면 오늘 날짜의 상태변경 메모가 그때 단계 이름 글자로 남는다.
  * - 구분은 추가 때 받고, 그 뒤로는 `PATCH .../kind` 로만 바꾼다. 바뀌면 오늘 날짜의 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)가
  *   남는다. 수정(PUT)은 단계와 구분을 받지 않는다.
- * - 삭제는 소프트 삭제다. 지운 행은 어디에도 보이지 않지만 메모는 남아 메모 채널 쓰는 수에 들어간다(서버와 같다).
+ * - 삭제는 소프트 삭제다(한 건 `DELETE`, 여러 건 `POST .../deletions`). 지운 행은 어디에도 보이지 않지만 메모는 남아 메모 채널 쓰는 수에 들어간다(서버와 같다).
  * - 광고 계약은 서버가 이메일·연결 회원으로 찾지만 목은 행마다 값으로 둔다. 진행 중 딜은 신청·협의 중, 누적 거래액은 승인 계약
  *   결제 금액 합이다.
  * - 오공고 가입은 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원(탈퇴 제외)이 있는 경우다.
@@ -932,9 +932,12 @@ export function salesOptionUsageCount(option: SalesOption): number {
   }
 }
 
-/** 리드에 없는 비즈니스 회원(LC-3707). 탈퇴하지 않았고 어느 행에도 연결되지 않은 회원이다. */
+/**
+ * 리드에 없는 비즈니스 회원(LC-3707). 탈퇴하지 않았고 지우지 않은 어느 행에도 연결되지 않은 회원이다. 지운 행에만 연결된
+ * 회원은 다시 나온다(서버와 같다).
+ */
 const unlinkedMembers = () => {
-  const linked = new Set(store.links.values());
+  const linked = new Set(liveRows().flatMap((row) => store.links.get(row.id) ?? []));
   return COMPANY_MEMBER_FIXTURES.filter(
     (member) => member.status !== 'WITHDRAWN' && !linked.has(member.id),
   ).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
@@ -954,6 +957,7 @@ const similarRowOf = (member: CompanyMemberFixture) =>
     .sort((a, b) => a.id - b.id)[0];
 
 const MAX_MEMBERS_PER_REQUEST = 500;
+const MAX_LEADS_PER_DELETE = 500;
 
 export const salesLeadHandlers: HttpHandler[] = [
   http.get('*/api/v1/admin/sales-leads/unlinked-company-members', ({ request }) => {
@@ -1027,6 +1031,29 @@ export const salesLeadHandlers: HttpHandler[] = [
       createdCount += 1;
     }
     return HttpResponse.json(ok({ createdCount, linkedCount, skippedCount }));
+  }),
+
+  // 여러 건 소프트 삭제(LC-3707). 없거나 이미 지운 id 는 건너뛰고, 겹친 id 는 한 번만 센다.
+  http.post('*/api/v1/admin/sales-leads/deletions', async ({ request }) => {
+    const { salesLeadIds } = (await request.json()) as { salesLeadIds?: number[] };
+    if (!Array.isArray(salesLeadIds) || salesLeadIds.length === 0) {
+      return badRequest('[salesLeadIds] 비울 수 없습니다.');
+    }
+    if (salesLeadIds.length > MAX_LEADS_PER_DELETE) {
+      return badRequest(`[salesLeadIds] 한 번에 ${MAX_LEADS_PER_DELETE}건까지입니다.`);
+    }
+    let deletedCount = 0;
+    let skippedCount = 0;
+    for (const id of new Set(salesLeadIds)) {
+      const row = findRow(id);
+      if (row) {
+        row.deleted = true;
+        deletedCount += 1;
+      } else {
+        skippedCount += 1;
+      }
+    }
+    return HttpResponse.json(ok({ deletedCount, skippedCount }));
   }),
 
   // `:salesLeadId` 보다 앞에 둔다. 아니면 `filter-counts`·`stage-counts` 를 id 로 받는다.

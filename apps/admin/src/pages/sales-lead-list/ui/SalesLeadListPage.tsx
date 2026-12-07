@@ -4,6 +4,7 @@ import {
   Button,
   Callout,
   Chip,
+  ConfirmDelete,
   DataTable,
   Pagination,
   Select,
@@ -15,7 +16,9 @@ import type {
   AdminSalesLeadSummaryResponse,
 } from '@ogonggo/api/src/admin';
 import {
+  MAX_SALES_LEADS_PER_DELETE,
   type SalesLeadListFilters,
+  useDeleteSalesLeads,
   useSalesLeadFilterCounts,
   useSalesLeadList,
   useSalesManagerOptions,
@@ -38,6 +41,7 @@ import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { PageHeader } from '@/widgets/page-header';
 import { ListToolbar, SearchBox } from '@/widgets/list-toolbar';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
+import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { normalizeCompanyName } from '@/shared/lib/companyName';
 import { formatCount } from '@/shared/lib/format';
 import { useListQuery } from '@/shared/lib/useListQuery';
@@ -89,6 +93,10 @@ const sortByCompany = (items: Row[]) =>
  *
  * CSV 가져오기는 두 탭에 다 있다. 연 탭의 구분이 가져오기 화면의 `가져올 구분` 기본값이다.
  *
+ * 여러 개 골라 지우기(PRD 목표 12)도 두 탭에 있다. 체크 칸은 고정 첫 열(`회사 - 이름`) 안에 두어 가로로 스크롤해도 보이고,
+ * 머리줄의 체크는 이 페이지 행 전부다. 고른 행은 페이지를 넘겨도 남고 탭을 바꾸면 비운다. 체크 칸 클릭은 행 클릭(상세 열기)
+ * 으로 올라가지 않는다. 지우기는 `ConfirmDelete`(문구를 쳐야 열림)에 건수·앞 10건·함께 일어나는 일을 적는다.
+ *
  * 필터는 구분마다 다르다.
  * - 리드: 아직 영업 중인 상대라 회원 연결(후보 확인)과 팔로업으로 거른다. 리드에 없는 비즈니스 회원을 접힌 영역에서 골라
  *   리드로 더한다(`UnlinkedMembersSection`). `오늘 팔로업` 칩은 세일즈 보드의 팔로업 보기로 간다.
@@ -121,6 +129,14 @@ export function SalesLeadListPage({
   };
   const [isAdding, setIsAdding] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  // 두 탭이 한 컴포넌트를 나눠 쓸 수 있어 고른 행을 구분과 함께 둔다. 다른 구분의 것은 비어 있는 것으로 본다.
+  const [selection, setSelection] = useState<{ kind: SalesLeadKind; rows: Map<number, Row> }>({
+    kind,
+    rows: new Map(),
+  });
+  const selected = selection.kind === kind ? selection.rows : new Map<number, Row>();
+  const removeMany = useDeleteSalesLeads();
 
   // 다른 구분의 조건은 화면에 칸이 없어 주소에 남아 있어도 걸지 않는다. 모르는 칩 값은 전체로 본다.
   const viewFilter = isCustomer ? VIEW_FILTERS[get('view')] : undefined;
@@ -155,7 +171,27 @@ export function SalesLeadListPage({
       : [],
   );
 
-  const columns = salesLeadColumns(stageOptions ?? [], today, repeatedIds);
+  const updateSelected = (change: (next: Map<number, Row>) => void) => {
+    const next = new Map(selected);
+    change(next);
+    setSelection({ kind, rows: next });
+  };
+  const pageAllSelected = rows.length > 0 && rows.every((row) => selected.has(row.id));
+  const select = {
+    isSelected: (row: Row) => selected.has(row.id),
+    toggle: (row: Row) =>
+      updateSelected((next) => (next.has(row.id) ? next.delete(row.id) : next.set(row.id, row))),
+    pageAllSelected,
+    togglePage: () =>
+      updateSelected((next) => {
+        for (const row of rows) {
+          if (pageAllSelected) next.delete(row.id);
+          else next.set(row.id, row);
+        }
+      }),
+  };
+  const columns = salesLeadColumns(stageOptions ?? [], today, repeatedIds, select);
+  const selectedRows = [...selected.values()];
 
   return (
     <>
@@ -230,6 +266,32 @@ export function SalesLeadListPage({
         )}
       </ListToolbar>
 
+      {selected.size > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 pb-3 text-sm">
+          <span className="font-semibold text-gray-900">{formatCount(selected.size)}건 고름</span>
+          <Button size="sm" variant="ghost" onClick={() => setSelection({ kind, rows: new Map() })}>
+            고르기 풀기
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="border-red-200 text-error"
+            disabled={selected.size > MAX_SALES_LEADS_PER_DELETE}
+            onClick={() => {
+              removeMany.reset();
+              setIsConfirmingDelete(true);
+            }}
+          >
+            선택 삭제
+          </Button>
+          {selected.size > MAX_SALES_LEADS_PER_DELETE ? (
+            <span className="text-xs text-error">
+              한 번에 {formatCount(MAX_SALES_LEADS_PER_DELETE)}건까지 지울 수 있어요.
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
       {isError ? (
         <Callout tone="error">목록을 불러오지 못했습니다.</Callout>
       ) : (
@@ -265,7 +327,63 @@ export function SalesLeadListPage({
       {isImporting ? (
         <SalesLeadCsvImportModal defaultKind={kind} onClose={() => setIsImporting(false)} />
       ) : null}
+      <ConfirmDelete
+        open={isConfirmingDelete}
+        targetName={`${kindLabel} ${formatCount(selectedRows.length)}건`}
+        description={<BulkDeleteWarning rows={selectedRows} />}
+        isDeleting={removeMany.isPending}
+        errorMessage={
+          removeMany.isError
+            ? (serverErrorMessage(removeMany.error) ??
+              '지우지 못했습니다. 잠시 뒤 다시 시도해 주세요.')
+            : undefined
+        }
+        onClose={() => setIsConfirmingDelete(false)}
+        onConfirm={() =>
+          removeMany.mutate(
+            selectedRows.map((row) => row.id),
+            {
+              onSuccess: () => {
+                setIsConfirmingDelete(false);
+                setSelection({ kind, rows: new Map() });
+              },
+            },
+          )
+        }
+      />
     </>
+  );
+}
+
+/** 경고에 이름을 적는 행 수. 나머지는 `외 N건` 이다. */
+const WARNING_NAME_COUNT = 10;
+
+/**
+ * 여러 건 삭제 경고. 지울 행 앞 10건의 `회사 - 이름`, 함께 일어나는 일, 진행 중 딜이 있는 행 수. 되돌릴 수 없다는 말은
+ * `ConfirmDelete` 가 이미 적는다. 진행 중 딜은 광고 계약이라
+ * 행을 지워도 계약은 남지만, 챙기던 거래의 상대가 목록에서 사라지므로 따로 알린다.
+ */
+function BulkDeleteWarning({ rows }: { rows: Row[] }) {
+  const withDeal = rows.filter((row) => row.activeDealCount > 0).length;
+  const rest = rows.length - WARNING_NAME_COUNT;
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="list-disc pl-5">
+        {rows.slice(0, WARNING_NAME_COUNT).map((row) => (
+          <li key={row.id}>{salesLeadDisplayName(row)}</li>
+        ))}
+        {rest > 0 ? <li className="list-none">외 {formatCount(rest)}건</li> : null}
+      </ul>
+      <ul className="list-disc pl-5">
+        <li>연결한 오공고 회원과의 연결이 끊겨요.</li>
+        <li>타임라인 메모와 추가 연락수단이 목록·상세에서 사라져요.</li>
+      </ul>
+      {withDeal > 0 ? (
+        <p className="font-semibold">
+          진행 중 딜(신청·협의 중 광고 계약)이 있는 행이 {formatCount(withDeal)}건 있어요.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -329,6 +447,42 @@ function LeadFollowUpChip() {
 /** 칸 안 둘째 줄의 작은 회색 글. */
 const sub = (text: string) => <span className="text-xs text-gray-500">{text}</span>;
 
+/** 행 고르기. 체크 칸은 고정 첫 열에 들어간다. */
+interface RowSelect {
+  isSelected: (row: Row) => boolean;
+  toggle: (row: Row) => void;
+  pageAllSelected: boolean;
+  togglePage: () => void;
+}
+
+/**
+ * 체크 칸. 칸을 둘러싼 넓은 영역을 눌러도 고르고, 클릭이 행으로 올라가 상세가 열리지 않게 막는다.
+ */
+function SelectBox({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+}) {
+  return (
+    <label
+      className="-my-3 -ml-4 flex cursor-pointer items-center self-stretch py-3 pr-2 pl-4"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        onChange={onChange}
+        className="size-4 cursor-pointer"
+      />
+    </label>
+  );
+}
+
 /**
  * 리드·고객사 두 탭이 같이 쓰는 열. `repeatedIds` 는 앞 행과 같은 회사라 회사명을 흐리게 할 행이다(고객사 탭만 채운다).
  */
@@ -336,30 +490,50 @@ function salesLeadColumns(
   stages: readonly SalesOption[],
   today: string,
   repeatedIds: ReadonlySet<number>,
+  select: RowSelect,
 ): DataTableColumn<Row>[] {
   return [
     {
       key: 'name',
-      header: '회사 - 이름',
+      header: (
+        <span className="flex items-center">
+          <SelectBox
+            checked={select.pageAllSelected}
+            onChange={select.togglePage}
+            label="이 페이지 모두 고르기"
+          />
+          회사 - 이름
+        </span>
+      ),
       render: (row) => (
-        <div className="flex w-56 flex-col gap-0.5">
-          {/* 회사명은 보통 굵기, 사람 이름은 칸반 카드처럼 굵게(2026-12-07 사용자 요청). */}
-          <span title={salesLeadDisplayName(row)} className="line-clamp-2 font-normal break-words">
-            <span className={repeatedIds.has(row.id) ? 'text-gray-400' : 'text-gray-900'}>
-              {row.companyName}
+        <div className="flex items-stretch">
+          <SelectBox
+            checked={select.isSelected(row)}
+            onChange={() => select.toggle(row)}
+            label={`${salesLeadDisplayName(row)} 고르기`}
+          />
+          <div className="flex w-56 flex-col gap-0.5">
+            {/* 회사명은 보통 굵기, 사람 이름은 칸반 카드처럼 굵게(2026-12-07 사용자 요청). */}
+            <span
+              title={salesLeadDisplayName(row)}
+              className="line-clamp-2 font-normal break-words"
+            >
+              <span className={repeatedIds.has(row.id) ? 'text-gray-400' : 'text-gray-900'}>
+                {row.companyName}
+              </span>
+              {row.name ? (
+                <>
+                  {' - '}
+                  <b className="font-bold text-gray-900">{row.name}</b>
+                </>
+              ) : null}
             </span>
-            {row.name ? (
-              <>
-                {' - '}
-                <b className="font-bold text-gray-900">{row.name}</b>
-              </>
+            {row.title ? (
+              <span title={row.title} className="truncate text-xs text-gray-500">
+                {row.title}
+              </span>
             ) : null}
-          </span>
-          {row.title ? (
-            <span title={row.title} className="truncate text-xs text-gray-500">
-              {row.title}
-            </span>
-          ) : null}
+          </div>
         </div>
       ),
     },
