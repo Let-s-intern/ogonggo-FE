@@ -807,6 +807,106 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'add_sales_note',
+      description:
+        '리드·고객사의 타임라인에 메모를 남긴다. RECORD 는 한 일(컨택 기록, 날짜를 빼면 오늘), SCHEDULED 는 할 일(다음 일정, 날짜 필수)이다. 상태변경 메모는 단계를 바꾸면 남으므로 여기서 만들지 않는다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          type: { type: 'string', enum: ['RECORD', 'SCHEDULED'] },
+          date: { type: 'string', description: 'YYYY-MM-DD' },
+          content: { type: 'string' },
+          channelOptionIds: {
+            type: 'array',
+            items: { type: 'integer' },
+            description: '메모 채널 옵션 id(선택)',
+          },
+        },
+        required: ['salesLeadId', 'type', 'content'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_sales_note',
+      description:
+        '타임라인 메모를 고친다. 넘긴 날짜·내용·채널만 바뀌고 나머지와 구분은 그대로다. noteId 는 get_sales_lead 의 timelineNotes 에서 얻는다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          noteId: { type: 'integer' },
+          date: { type: 'string', description: 'YYYY-MM-DD' },
+          content: { type: 'string' },
+          channelOptionIds: {
+            type: 'array',
+            items: { type: 'integer' },
+            description: '메모 채널 옵션 id 전체. 넘기면 통째로 바뀐다.',
+          },
+        },
+        required: ['salesLeadId', 'noteId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_sales_note',
+      description:
+        '타임라인 메모를 지운다. 되돌릴 수 없다. 어느 메모를 지울지 사용자에게 먼저 말하고 그러라고 한 뒤에 부른다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadId: { type: 'integer' }, noteId: { type: 'integer' } },
+        required: ['salesLeadId', 'noteId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'link_sales_lead_member',
+      description:
+        '리드·고객사 행에 오공고 기업 회원을 연결한다. 이미 연결돼 있으면 새 회원으로 바뀐다. userId 는 get_sales_lead 의 memberCandidates·companyCandidates 나 list_unlinked_sales_members 에서 얻는다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadId: { type: 'integer' }, userId: { type: 'integer' } },
+        required: ['salesLeadId', 'userId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'unlink_sales_lead_member',
+      description: '리드·고객사 행의 오공고 회원 연결을 끊는다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadId: { type: 'integer' } },
+        required: ['salesLeadId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'import_sales_members',
+      description:
+        '리드에 없는 비즈니스 회원을 리드로 옮긴다. 회원 값으로 새 리드를 만들어 연결하고, 같은 사람으로 보이는 연결 안 된 행이 있으면 새로 만들지 않고 그 행에 연결만 한다. 이미 연결됐거나 탈퇴했거나 기업명이 없는 회원은 건너뛴다. userIds 로 고르거나 all=true 로 전부(keyword 를 주면 그 검색 결과 전부)를 옮긴다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          userIds: { type: 'array', items: { type: 'integer' } },
+          all: { type: 'boolean' },
+          keyword: { type: 'string', description: 'all=true 일 때만 쓴다.' },
+        },
+      },
+    },
+  },
 ] as const;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.function.name));

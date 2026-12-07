@@ -3,8 +3,10 @@ import {
   changeSalesLeadKind,
   changeSalesLeadStage,
   createSalesLead,
+  createSalesLeadTimelineNote,
   createSalesOption,
   deleteSalesLeads,
+  deleteSalesLeadTimelineNote,
   deleteSalesOption,
   getSalesBoard,
   getSalesBoardCalendar,
@@ -14,9 +16,12 @@ import {
   listGeneralMembers,
   listSalesLeads,
   listSalesOptions,
+  linkSalesLeadMember,
   listUnlinkedCompanyMembers,
   replaceSalesLead,
+  replaceSalesLeadTimelineNote,
   replaceSalesOptionOrder,
+  unlinkSalesLeadMember,
   updateSalesOption,
   type AdminSalesLeadContractResponse,
   type AdminSalesLeadMemberCandidateResponse,
@@ -26,6 +31,7 @@ import {
   type GetSalesBoardParams,
   type ListSalesLeadsParams,
 } from '@ogonggo/api/src/admin';
+import { addSalesLeadsFromMembers } from '@/entities/sales-lead/api/useSalesLeads';
 import {
   SALES_LEADS_QUERY_KEY,
   SALES_OPTIONS_QUERY_KEY,
@@ -94,6 +100,12 @@ export const SALES_TOOL_NAMES: ReadonlySet<string> = new Set([
   'change_sales_leads_stage',
   'change_sales_lead_kind',
   'delete_sales_leads',
+  'add_sales_note',
+  'update_sales_note',
+  'delete_sales_note',
+  'link_sales_lead_member',
+  'unlink_sales_lead_member',
+  'import_sales_members',
 ]);
 
 /** 옵션 종류의 화면 이름. 결과 글에 쓴다. */
@@ -142,6 +154,20 @@ export function describeSalesToolCall(name: string, args: Record<string, unknown
       return `리드·고객사 ${String(args.salesLeadId)} 를 ${args.kind === 'CUSTOMER' ? '고객사' : '리드'}로 바꾸기`;
     case 'delete_sales_leads':
       return `리드·고객사 ${Array.isArray(args.salesLeadIds) ? args.salesLeadIds.length : 0}건 삭제`;
+    case 'add_sales_note':
+      return `리드·고객사 ${String(args.salesLeadId)} 에 ${args.type === 'SCHEDULED' ? '예정' : '기록'} 메모 추가`;
+    case 'update_sales_note':
+      return `리드·고객사 ${String(args.salesLeadId)} 메모 ${String(args.noteId)} 수정`;
+    case 'delete_sales_note':
+      return `리드·고객사 ${String(args.salesLeadId)} 메모 ${String(args.noteId)} 삭제`;
+    case 'link_sales_lead_member':
+      return `리드·고객사 ${String(args.salesLeadId)} 에 회원 ${String(args.userId)} 연결`;
+    case 'unlink_sales_lead_member':
+      return `리드·고객사 ${String(args.salesLeadId)} 회원 연결 끊기`;
+    case 'import_sales_members':
+      return Array.isArray(args.userIds)
+        ? `비즈니스 회원 ${args.userIds.length}명을 리드로 추가`
+        : '리드에 없는 비즈니스 회원 모두 리드로 추가';
     default:
       return null;
   }
@@ -963,6 +989,131 @@ async function deleteLeads(args: Record<string, unknown>, context: ToolContext):
   return `리드·고객사 ${result?.deletedCount ?? 0}건을 지웠습니다. 없거나 이미 지운 ${result?.skippedCount ?? 0}건은 건너뛰었습니다. 지운 행의 회원 연결도 끊겼습니다.`;
 }
 
+const NOTE_TYPE_LABELS: Record<string, string> = {
+  RECORD: '기록',
+  SCHEDULED: '예정',
+  STAGE_CHANGE: '상태변경',
+};
+
+/** id 목록(메모 채널 옵션, 회원). 넘기지 않았으면(`null` 포함) `undefined`. 양의 정수가 아닌 값은 뺀다. */
+const idList = (value: unknown) =>
+  Array.isArray(value)
+    ? value.map(int).filter((id): id is number => id !== undefined)
+    : undefined;
+
+/** 메모 추가. 기록(`RECORD`)은 날짜를 비우면 오늘, 예정(`SCHEDULED`)은 날짜가 꼭 있어야 한다(서버 규칙). */
+async function addNote(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const salesLeadId = int(args.salesLeadId);
+  const type = oneOf(args.type, ['RECORD', 'SCHEDULED'] as const);
+  const content = text(args.content);
+  const date = text(args.date);
+  if (!salesLeadId || !type || !content) {
+    return 'salesLeadId, type(RECORD|SCHEDULED), content 를 주세요.';
+  }
+  if ((type === 'SCHEDULED' && !date) || (date && !isDate(date))) {
+    return '날짜는 YYYY-MM-DD 로 주세요. 예정 메모는 날짜가 꼭 있어야 합니다.';
+  }
+  return writeLeads(context, async () => {
+    const note = await unwrapData(
+      createSalesLeadTimelineNote(salesLeadId, {
+        type,
+        date,
+        channelOptionIds: idList(args.channelOptionIds) ?? [],
+        content,
+      }),
+    );
+    return `리드·고객사 ${salesLeadId} 에 ${NOTE_TYPE_LABELS[type]} 메모(id ${note?.id ?? '?'}, ${note?.date ?? date ?? '오늘'})를 남겼습니다.`;
+  });
+}
+
+/**
+ * 메모 수정. 서버는 날짜·채널·내용을 통째로 바꾸고 구분은 원래 값을 받는다. 그래서 지금 메모를 상세에서 읽어 넘긴 것만
+ * 바꿔 보낸다.
+ */
+async function updateNote(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const salesLeadId = int(args.salesLeadId);
+  const noteId = int(args.noteId);
+  if (!salesLeadId || !noteId) {
+    return 'salesLeadId 와 noteId 를 주세요.';
+  }
+  const date = text(args.date);
+  if (date && !isDate(date)) {
+    return '날짜는 YYYY-MM-DD 로 주세요.';
+  }
+  const lead = await unwrapData(getSalesLead(salesLeadId));
+  const note = lead?.timelineNotes.find((item) => item.id === noteId);
+  if (!note) {
+    return `리드·고객사 ${salesLeadId} 에 메모 ${noteId} 가 없습니다.`;
+  }
+  const content = typeof args.content === 'string' ? args.content.trim() : (note.content ?? '');
+  return writeLeads(context, async () => {
+    await unwrapData(
+      replaceSalesLeadTimelineNote(salesLeadId, noteId, {
+        type: note.type,
+        date: date ?? note.date,
+        channelOptionIds:
+          idList(args.channelOptionIds) ?? (note.channels ?? []).map((channel) => channel.id),
+        content: content || undefined,
+      }),
+    );
+    return `리드·고객사 ${salesLeadId} 의 ${NOTE_TYPE_LABELS[note.type] ?? note.type} 메모 ${noteId} 를 고쳤습니다. 넘기지 않은 날짜·채널·내용은 그대로입니다.`;
+  });
+}
+
+async function deleteNote(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const salesLeadId = int(args.salesLeadId);
+  const noteId = int(args.noteId);
+  if (!salesLeadId || !noteId) {
+    return 'salesLeadId 와 noteId 를 주세요.';
+  }
+  return writeLeads(context, async () => {
+    await deleteSalesLeadTimelineNote(salesLeadId, noteId);
+    return `리드·고객사 ${salesLeadId} 의 메모 ${noteId} 를 지웠습니다.`;
+  });
+}
+
+async function linkMember(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const salesLeadId = int(args.salesLeadId);
+  const userId = int(args.userId);
+  if (!salesLeadId || !userId) {
+    return 'salesLeadId 와 userId 를 주세요.';
+  }
+  return writeLeads(context, async () => {
+    const lead = await unwrapData(linkSalesLeadMember(salesLeadId, { userId }));
+    const who = [lead?.linkedMember?.organizationName, lead?.linkedMember?.managerName]
+      .filter(Boolean)
+      .join(' ');
+    return `리드·고객사 ${lead ? leadLabel(lead) : salesLeadId} 에 회원 ${userId}${who ? `(${who})` : ''} 를 연결했습니다. 이미 다른 회원이 연결돼 있었으면 바뀌었습니다.`;
+  });
+}
+
+async function unlinkMember(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const salesLeadId = int(args.salesLeadId);
+  if (!salesLeadId) {
+    return 'salesLeadId 를 주세요.';
+  }
+  return writeLeads(context, async () => {
+    await unlinkSalesLeadMember(salesLeadId);
+    return `리드·고객사 ${salesLeadId} 의 회원 연결을 끊었습니다.`;
+  });
+}
+
+/** 리드에 없는 비즈니스 회원을 리드로 옮긴다. 고른 회원이거나, `all` 이면 검색어에 맞는 회원 전부다. */
+async function importMembers(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const userIds = idList(args.userIds);
+  if (!(userIds && userIds.length > 0) && args.all !== true) {
+    return 'userIds 를 주거나, 리드에 없는 회원 전부면 all=true(검색어에 맞는 회원만이면 keyword 도)를 주세요.';
+  }
+  return writeLeads(context, async () => {
+    const result = await addSalesLeadsFromMembers(
+      userIds && userIds.length > 0
+        ? { userIds }
+        : { all: true, keyword: text(args.keyword) ?? '' },
+    );
+    return `회원 ${result.requested}명 중 새 리드 ${result.createdCount}건을 만들고, 비슷한 기존 행 ${result.linkedCount}건에 연결만 했습니다. 건너뜀 ${result.skippedCount}명(이미 연결됨, 탈퇴, 기업명 없음).`;
+  });
+}
+
 export async function runSalesTool(
   name: string,
   args: Record<string, unknown>,
@@ -1004,6 +1155,18 @@ export async function runSalesTool(
         return await changeKind(args, context);
       case 'delete_sales_leads':
         return await deleteLeads(args, context);
+      case 'add_sales_note':
+        return await addNote(args, context);
+      case 'update_sales_note':
+        return await updateNote(args, context);
+      case 'delete_sales_note':
+        return await deleteNote(args, context);
+      case 'link_sales_lead_member':
+        return await linkMember(args, context);
+      case 'unlink_sales_lead_member':
+        return await unlinkMember(args, context);
+      case 'import_sales_members':
+        return await importMembers(args, context);
       default:
         return `${name} 는 없는 도구입니다.`;
     }
