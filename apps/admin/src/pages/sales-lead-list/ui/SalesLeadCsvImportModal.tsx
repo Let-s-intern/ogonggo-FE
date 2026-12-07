@@ -18,6 +18,7 @@ import {
   guessColumns,
   mappedFields,
   parseCsv,
+  rowErrors,
   rowKinds,
   syncValues,
   toTemplateFile,
@@ -336,24 +337,38 @@ function MappingStep({
   onBack: () => void;
   onClose: () => void;
 }) {
-  const fields = mappedFields(mapping);
+  const fields = useMemo(() => mappedFields(mapping), [mapping]);
   const converted = useMemo(
     () => convertRows(parsed, mapping, thisYear, choices, importKind),
     [parsed, mapping, thisYear, choices, importKind],
   );
   const kinds = rowKinds(fields, converted, choices);
-  const customerCount = kinds.filter((kind) => kind === 'CUSTOMER').length;
-  const leadCount = kinds.filter((kind) => kind === 'LEAD').length;
   const companyIndex = fields.indexOf('회사명');
-  const missingCompanyRows =
-    companyIndex < 0 ? parsed.rows.length : converted.filter((row) => !row[companyIndex]).length;
+  /*
+   * 서버가 거절할 행은 미리 찾아 오류로 보이고, 가져오기는 그 행을 빼고 보낸다(`오류 행 빼고 가져오기`). 서버는 한 행이라도
+   * 틀리면 파일 전체를 거절해서, 빼지 않으면 나머지도 들어가지 않는다.
+   */
+  const errors = useMemo(() => rowErrors(fields, converted, choices), [fields, converted, choices]);
+  const errorIndexes = useMemo(() => new Set(errors.map((error) => error.index)), [errors]);
+  const keptKinds = kinds.filter((_, index) => !errorIndexes.has(index));
+  const customerCount = keptKinds.filter((kind) => kind === 'CUSTOMER').length;
+  const leadCount = keptKinds.filter((kind) => kind === 'LEAD').length;
+  const keptCount = parsed.rows.length - errorIndexes.size;
   const unresolved = unresolvedValueCount(mapping);
-  const file = useMemo(
-    () => toTemplateFile(parsed, mapping, thisYear, choices, importKind),
-    [parsed, mapping, thisYear, choices, importKind],
-  );
+  const file = useMemo(() => {
+    const kept = { ...parsed, rows: parsed.rows.filter((_, index) => !errorIndexes.has(index)) };
+    return toTemplateFile(kept, mapping, thisYear, choices, importKind);
+  }, [parsed, mapping, thisYear, choices, importKind, errorIndexes]);
   const tooBig = file.size > MAX_BYTES;
-  const canImport = companyIndex >= 0 && !tooBig && !upload.isPending && !upload.isSuccess;
+  const canImport =
+    companyIndex >= 0 && keptCount > 0 && !tooBig && !upload.isPending && !upload.isSuccess;
+  // 이유별 행 번호. 헤더를 1행으로 센 번호이고 빈 줄은 세지 않는다.
+  const errorSummary = [...new Set(errors.flatMap((error) => error.reasons))].map((reason) => {
+    const rows = errors
+      .filter((error) => error.reasons.includes(reason))
+      .map((error) => error.index + 2);
+    return { reason, rows };
+  });
 
   const submitChat = (event: FormEvent) => {
     event.preventDefault();
@@ -368,6 +383,7 @@ function MappingStep({
           {upload.data.skippedCount > 0
             ? ` 연락처가 같은 ${upload.data.skippedCount}명은 건너뛰었어요.`
             : ''}
+          {errorIndexes.size > 0 ? ` 오류 행 ${errorIndexes.size}개는 빼고 보냈어요.` : ''}
         </Callout>
         <div className="flex justify-end">
           <Button onClick={onClose}>닫기</Button>
@@ -492,7 +508,7 @@ function MappingStep({
           미리보기{' '}
           <span className="font-normal text-gray-500">
             앞 {Math.min(PREVIEW_ROWS, converted.length)}행 · 리드 {leadCount}행 · 고객사{' '}
-            {customerCount}행
+            {customerCount}행{errorIndexes.size > 0 ? ` · 오류 ${errorIndexes.size}행` : ''}
           </span>
         </h3>
         {fields.length === 0 ? (
@@ -516,11 +532,17 @@ function MappingStep({
                     key={rowIndex}
                     className={cn(
                       'border-t border-gray-100',
-                      kinds[rowIndex] === 'CUSTOMER' && 'bg-blue-50/60',
+                      errorIndexes.has(rowIndex)
+                        ? 'bg-orange-50'
+                        : kinds[rowIndex] === 'CUSTOMER' && 'bg-blue-50/60',
                     )}
                   >
                     <td className="px-2.5 py-1.5 whitespace-nowrap">
-                      <KindMarker kind={kinds[rowIndex] ?? null} />
+                      {errorIndexes.has(rowIndex) ? (
+                        <span className="text-orange-700">오류 (빼고 보냄)</span>
+                      ) : (
+                        <KindMarker kind={kinds[rowIndex] ?? null} />
+                      )}
                     </td>
                     {row.map((cell, cellIndex) => (
                       <td
@@ -543,15 +565,25 @@ function MappingStep({
         <Callout tone="error">
           회사명은 필수예요. 회사명이 든 열을 `회사명` 칸에 짝지어 주세요.
         </Callout>
-      ) : missingCompanyRows > 0 ? (
+      ) : errors.length > 0 ? (
         <Callout tone="warning">
-          회사명이 빈 행이 {missingCompanyRows}개 있어요. 그대로 가져오면 서버가 전부 거절해요.
+          <p>
+            서버가 받지 않을 오류 행이 {errorIndexes.size}개 있어요. 가져오기는 이 행을 빼고 나머지{' '}
+            {keptCount}행만 보내요. 고치려면 원본 파일을 고쳐 다시 올리거나 위에서 짝을 고쳐 주세요.
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            {errorSummary.map(({ reason, rows }) => (
+              <li key={reason}>
+                {reason} {rows.length}행 ({rows.slice(0, 20).join(', ')}
+                {rows.length > 20 ? ` 외 ${rows.length - 20}행` : ''}행)
+              </li>
+            ))}
+          </ul>
         </Callout>
       ) : null}
       {unresolved > 0 ? (
         <Callout tone="warning">
-          선택지를 정하지 못한 값이 {unresolved}개 있어요. 그대로 보내면 서버가 그 행을 오류로 알려
-          줘요.
+          선택지를 정하지 못한 값이 {unresolved}개 있어요. 그 값이 든 행은 오류 행으로 빠져요.
         </Callout>
       ) : null}
       {tooBig ? (
@@ -572,7 +604,11 @@ function MappingStep({
             취소
           </Button>
           <Button type="button" disabled={!canImport} onClick={() => upload.mutate(file)}>
-            {upload.isPending ? '가져오는 중' : `${parsed.rows.length}행 가져오기`}
+            {upload.isPending
+              ? '가져오는 중'
+              : errorIndexes.size > 0
+                ? `오류 행 빼고 ${keptCount}행 가져오기`
+                : `${parsed.rows.length}행 가져오기`}
           </Button>
         </div>
       </div>

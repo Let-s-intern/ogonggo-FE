@@ -373,3 +373,35 @@ export function rowKinds(
     return choice?.value === 'LEAD' || choice?.value === 'CUSTOMER' ? choice.value : null;
   });
 }
+
+/** 바꾼 행 하나에서 서버가 거절할 것을 미리 찾은 결과. `index` 는 읽은 행 순서(빈 줄을 뺀 0부터)다. */
+export interface CsvRowError {
+  index: number;
+  reasons: string[];
+}
+
+const SERVER_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 서버가 그 행을 오류로 거절할 것을 화면에서 먼저 찾는다. 서버는 한 행이라도 틀리면 파일 전체를 거절하므로, 이 행들을 빼고
+ * 보낼 수 있게 하려는 것이다. 보는 것: 빈 회사명, 선택지에 없는 값(못 정한 값·모르는 구분), 날짜로 못 바꾼 값.
+ * 길이 같은 나머지 규칙은 서버가 그대로 알려 준다.
+ */
+export function rowErrors(fields: string[], rows: string[][], choices: CsvChoices): CsvRowError[] {
+  const errors: CsvRowError[] = [];
+  rows.forEach((row, index) => {
+    const reasons: string[] = [];
+    fields.forEach((fieldKey, cellIndex) => {
+      const value = row[cellIndex] ?? '';
+      const field = csvFieldByKey(fieldKey);
+      if (field?.required && !value) reasons.push(`${fieldKey} 비어 있음`);
+      if (!value || !field) return;
+      if (isChoiceField(field) && !choices[fieldKey]?.some((choice) => choice.label === value)) {
+        reasons.push(`${fieldKey} 값을 고르지 못함`);
+      }
+      if (field.date && !SERVER_DATE.test(value)) reasons.push(`${fieldKey} 날짜 아님`);
+    });
+    if (reasons.length > 0) errors.push({ index, reasons });
+  });
+  return errors;
+}
