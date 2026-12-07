@@ -1,25 +1,25 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Button, Callout, Input, Modal, Select, cn } from '@ogonggo/ui';
+import { Badge, Button, Callout, Input, Modal, Select, cn } from '@ogonggo/ui';
 import { useImportSalesLeadCsv } from '@/entities/sales-lead/api/useSalesLeads';
-import {
-  CSV_TEMPLATE_FIELDS,
-  csvFieldByKey,
-  csvFieldOptions,
-} from '@/entities/sales-lead/model/csvTemplate';
+import { CSV_TEMPLATE_FIELDS } from '@/entities/sales-lead/model/csvTemplate';
+import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { requestCsvMapping, type CsvMappingReply } from '@/shared/api/csvMapping';
 import {
   MAX_BYTES,
   MAX_ROWS,
   convertRows,
+  csvChoices,
   decodeCsv,
   enumValuesOf,
   guessColumns,
   mappedFields,
   parseCsv,
+  rowKinds,
   syncValues,
   toTemplateFile,
   unresolvedValueCount,
+  type CsvChoices,
   type CsvMapping,
   type ParsedCsv,
 } from '../model/csvMapping';
@@ -28,14 +28,13 @@ import {
 const MAX_SOURCE_BYTES = 5 * MAX_BYTES;
 const PREVIEW_ROWS = 5;
 
-const AI_TARGETS = CSV_TEMPLATE_FIELDS.map((field) => ({
-  key: field.key,
-  required: field.required,
-  options: csvFieldOptions(field)?.map((option) => ({
-    value: option.value as string,
-    label: option.label,
-  })),
-}));
+/** AI 에 알려 주는 양식 칸. 선택지 칸은 고를 수 있는 값(옵션 이름이나 enum 이름)과 라벨을 함께 보낸다. */
+const aiTargets = (choices: CsvChoices) =>
+  CSV_TEMPLATE_FIELDS.map((field) => ({
+    key: field.key,
+    required: field.required,
+    options: choices[field.key],
+  }));
 
 interface Loaded {
   fileName: string;
@@ -49,8 +48,11 @@ interface Loaded {
  * 2. 운영자는 드롭다운으로 고치거나, 아래 입력줄에 문장으로 요청해 AI 가 고치게 한다. AI 가 바꾼 칸은 파랗게 보인다.
  * 3. 바뀐 결과를 앞 5행 미리보기로 보고 가져온다. 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절).
  *
- * AI 에는 헤더와 선택지 칸(단계·출처·연락 채널·카테고리) 열의 고유값만 간다. 이름·연락처·메모 같은 행 데이터는 보내지 않는다.
- * AI 를 쓸 수 없으면(설정 없음·실패) 이름 매칭과 수동 수정만으로 진행한다.
+ * AI 에는 헤더와 선택지 칸(단계·출처·연락 채널·카테고리·구분) 열의 고유값만 간다. 이름·연락처·메모 같은 행 데이터는 보내지
+ * 않는다. AI 를 쓸 수 없으면(설정 없음·실패) 이름 매칭과 수동 수정만으로 진행한다.
+ *
+ * 단계·출처·연락 채널 선택지는 세일즈 옵션 목록이다. 목록을 받기 전에 매핑하면 모든 값이 `모름` 이 되므로 그때까지 파일을
+ * 고르지 못하게 한다.
  */
 export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -64,9 +66,23 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
   const abortRef = useRef<AbortController | null>(null);
   const upload = useImportSalesLeadCsv();
   const thisYear = new Date().getFullYear();
+  const stages = useSalesOptions('STAGE');
+  const sources = useSalesOptions('SOURCE');
+  const contactChannels = useSalesOptions('CONTACT_CHANNEL');
+  const choices = useMemo(
+    () =>
+      csvChoices({
+        STAGE: stages.data,
+        SOURCE: sources.data,
+        CONTACT_CHANNEL: contactChannels.data,
+      }),
+    [stages.data, sources.data, contactChannels.data],
+  );
+  // 세 훅이 한 쿼리를 나눠 쓰므로 하나만 봐도 된다.
+  const optionsReady = stages.isSuccess;
 
   const applyMapping = (parsed: ParsedCsv, next: CsvMapping) =>
-    setMapping({ columns: next.columns, values: syncValues(parsed, next) });
+    setMapping({ columns: next.columns, values: syncValues(parsed, next, choices) });
 
   const askAi = async (parsed: ParsedCsv, current: CsvMapping, text?: string) => {
     abortRef.current?.abort();
@@ -78,7 +94,7 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
       const reply: CsvMappingReply = await requestCsvMapping(
         {
           headers: parsed.headers,
-          targets: AI_TARGETS,
+          targets: aiTargets(choices),
           enumValues: enumValuesOf(parsed, current.columns),
           current,
           instruction: text,
@@ -149,7 +165,10 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
     const initial: CsvMapping = { columns: guessColumns(parsed.headers), values: {} };
     setLoaded({ fileName: file.name, parsed });
     applyMapping(parsed, initial);
-    void askAi(parsed, { columns: initial.columns, values: syncValues(parsed, initial) });
+    void askAi(parsed, {
+      columns: initial.columns,
+      values: syncValues(parsed, initial, choices),
+    });
   };
 
   const reset = () => {
@@ -171,6 +190,7 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
         <MappingStep
           parsed={loaded.parsed}
           mapping={mapping}
+          choices={choices}
           thisYear={thisYear}
           aiChanged={aiChanged}
           aiNote={aiNote}
@@ -211,7 +231,8 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
           <p className="text-sm text-gray-600">
             가진 CSV 를 그대로 올리세요. 열 이름을 보고 리드 양식 칸에 짝지어 드려요. 엑셀에서 CSV
             로 저장한 파일도 됩니다. AI 에는 첫 줄(열 이름)과 단계·출처 같은 분류 값만 보내고,
-            이름·연락처는 보내지 않아요.
+            이름·연락처는 보내지 않아요. 구분 칸에 고객사라고 적은 행은 고객사로, 나머지는 리드로
+            들어가요.
           </p>
           <a
             href="/sales-lead-template.csv"
@@ -224,9 +245,16 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
             type="file"
             accept=".csv,text/csv"
             aria-label="CSV 파일"
+            disabled={!optionsReady}
             onChange={(event) => void pickFile(event.target.files?.[0] ?? null)}
             className="text-sm text-gray-700 file:mr-3 file:rounded-md file:border file:border-gray-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold"
           />
+          {stages.isError ? (
+            <Callout tone="error">
+              단계·출처·연락 채널 목록을 불러오지 못해 파일을 고를 수 없어요. 잠시 뒤 다시 열어
+              주세요.
+            </Callout>
+          ) : null}
           {fileError ? <Callout tone="error">{fileError}</Callout> : null}
           <div className="flex justify-end">
             <Button type="button" variant="secondary" onClick={onClose}>
@@ -244,6 +272,7 @@ const NONE = '';
 function MappingStep({
   parsed,
   mapping,
+  choices,
   thisYear,
   aiChanged,
   aiNote,
@@ -260,6 +289,7 @@ function MappingStep({
 }: {
   parsed: ParsedCsv;
   mapping: CsvMapping;
+  choices: CsvChoices;
   thisYear: number;
   aiChanged: Set<string>;
   aiNote: string | null;
@@ -276,16 +306,19 @@ function MappingStep({
 }) {
   const fields = mappedFields(mapping);
   const converted = useMemo(
-    () => convertRows(parsed, mapping, thisYear),
-    [parsed, mapping, thisYear],
+    () => convertRows(parsed, mapping, thisYear, choices),
+    [parsed, mapping, thisYear, choices],
   );
+  const kinds = rowKinds(fields, converted, choices);
+  const customerCount = kinds.filter((kind) => kind === 'CUSTOMER').length;
+  const leadCount = kinds.filter((kind) => kind === 'LEAD').length;
   const companyIndex = fields.indexOf('회사명');
   const missingCompanyRows =
     companyIndex < 0 ? parsed.rows.length : converted.filter((row) => !row[companyIndex]).length;
   const unresolved = unresolvedValueCount(mapping);
   const file = useMemo(
-    () => toTemplateFile(parsed, mapping, thisYear),
-    [parsed, mapping, thisYear],
+    () => toTemplateFile(parsed, mapping, thisYear, choices),
+    [parsed, mapping, thisYear, choices],
   );
   const tooBig = file.size > MAX_BYTES;
   const canImport = companyIndex >= 0 && !tooBig && !upload.isPending && !upload.isSuccess;
@@ -367,8 +400,7 @@ function MappingStep({
           <h3 className="text-sm font-bold text-gray-900">선택지 값 짝짓기</h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {Object.entries(mapping.values).map(([fieldKey, map]) => {
-              const field = csvFieldByKey(fieldKey);
-              const options = field ? (csvFieldOptions(field) ?? []) : [];
+              const options = choices[fieldKey] ?? [];
               if (Object.keys(map).length === 0) return null;
               return (
                 <div key={fieldKey} className="rounded-lg border border-gray-200 p-3">
@@ -389,13 +421,7 @@ function MappingStep({
                           onChange={(event) =>
                             onValueChange(fieldKey, rawValue, event.target.value || null)
                           }
-                          options={[
-                            { value: NONE, label: '모름 (그대로 보냄)' },
-                            ...options.map((item) => ({
-                              value: item.value as string,
-                              label: item.label,
-                            })),
-                          ]}
+                          options={[{ value: NONE, label: '모름 (그대로 보냄)' }, ...options]}
                         />
                       </li>
                     ))}
@@ -432,7 +458,8 @@ function MappingStep({
         <h3 className="text-sm font-bold text-gray-900">
           미리보기{' '}
           <span className="font-normal text-gray-500">
-            앞 {Math.min(PREVIEW_ROWS, converted.length)}행
+            앞 {Math.min(PREVIEW_ROWS, converted.length)}행 · 리드 {leadCount}행 · 고객사{' '}
+            {customerCount}행
           </span>
         </h3>
         {fields.length === 0 ? (
@@ -442,6 +469,7 @@ function MappingStep({
             <table className="w-full text-xs">
               <thead className="bg-gray-50 text-left text-gray-500">
                 <tr>
+                  <th className="px-2.5 py-2 font-semibold whitespace-nowrap">들어갈 곳</th>
                   {fields.map((field) => (
                     <th key={field} className="px-2.5 py-2 font-semibold whitespace-nowrap">
                       {field}
@@ -451,7 +479,16 @@ function MappingStep({
               </thead>
               <tbody>
                 {converted.slice(0, PREVIEW_ROWS).map((row, rowIndex) => (
-                  <tr key={rowIndex} className="border-t border-gray-100">
+                  <tr
+                    key={rowIndex}
+                    className={cn(
+                      'border-t border-gray-100',
+                      kinds[rowIndex] === 'CUSTOMER' && 'bg-blue-50/60',
+                    )}
+                  >
+                    <td className="px-2.5 py-1.5 whitespace-nowrap">
+                      <KindMarker kind={kinds[rowIndex] ?? null} />
+                    </td>
                     {row.map((cell, cellIndex) => (
                       <td
                         key={cellIndex}
@@ -508,4 +545,11 @@ function MappingStep({
       </div>
     </div>
   );
+}
+
+/** 미리보기 행이 들어갈 탭. 고객사는 파란 배지로 리드와 나눠 보이고, 구분 값을 못 읽은 행은 서버가 오류로 알린다. */
+function KindMarker({ kind }: { kind: 'LEAD' | 'CUSTOMER' | null }) {
+  if (kind === 'CUSTOMER') return <Badge tone="main">고객사</Badge>;
+  if (kind === 'LEAD') return <span className="text-gray-500">리드</span>;
+  return <span className="text-orange-700">구분 오류</span>;
 }

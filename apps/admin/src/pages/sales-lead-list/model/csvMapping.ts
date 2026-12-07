@@ -1,7 +1,10 @@
 import {
   CSV_TEMPLATE_FIELDS,
+  csvEnumChoices,
   csvFieldByKey,
-  csvFieldOptions,
+  isChoiceField,
+  type CsvChoice,
+  type CsvOptionKind,
 } from '@/entities/sales-lead/model/csvTemplate';
 
 /**
@@ -9,7 +12,8 @@ import {
  *
  * 매핑은 두 겹이다.
  * - 열 매핑: 원본 헤더 → 양식 열(없으면 가져오지 않음). 한 양식 열에는 원본 열 하나만.
- * - 값 매핑: 선택지 칸(단계·출처·연락 채널·카테고리)의 원본 값 → enum 이름. 라벨·enum 이름과 이미 같은 값은 매핑이 없어도 된다.
+ * - 값 매핑: 선택지 칸의 원본 값 → 선택지 값. 단계·출처·연락 채널은 세일즈 옵션 이름, 카테고리·구분은 enum 이름이다.
+ *   선택지 값이나 라벨과 이미 같은 값(대소문자·공백 무시)은 매핑이 없어도 된다.
  *
  * 변환한 CSV 의 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절, 행별 오류).
  */
@@ -22,6 +26,31 @@ export interface ParsedCsv {
 export interface CsvMapping {
   columns: Record<string, string | null>;
   values: Record<string, Record<string, string | null>>;
+}
+
+/** 양식 열 이름 → 그 칸의 선택지. 선택지 칸만 키가 있다. */
+export type CsvChoices = Record<string, CsvChoice[]>;
+
+/**
+ * 선택지 칸마다 선택지를 만든다. enum 칸은 enum 카탈로그에서, 옵션 칸은 넘겨받은 옵션 목록(서버 순서)에서 온다. 옵션 칸의
+ * 값과 라벨은 둘 다 옵션 이름이다 — 서버가 이름으로 옵션을 찾는다. 목록을 아직 못 받은 종류는 빈 선택지다.
+ */
+export function csvChoices(
+  optionsByKind: Partial<Record<CsvOptionKind, readonly { name: string }[]>>,
+): CsvChoices {
+  const choices: CsvChoices = {};
+  for (const field of CSV_TEMPLATE_FIELDS) {
+    if (field.optionKind) {
+      choices[field.key] = (optionsByKind[field.optionKind] ?? []).map((option) => ({
+        value: option.name,
+        label: option.name,
+      }));
+    } else {
+      const enumChoices = csvEnumChoices(field);
+      if (enumChoices) choices[field.key] = enumChoices;
+    }
+  }
+  return choices;
 }
 
 /** 백엔드 한도(행 2,000·파일 1MB). 넘으면 보내기 전에 막는다. */
@@ -134,15 +163,16 @@ export function guessColumns(headers: string[]): CsvMapping['columns'] {
   return columns;
 }
 
-/** 원본 값이 그 선택지의 enum 이름이나 라벨과 같으면 그 enum 이름. 백엔드도 이 둘은 그대로 받는다. */
-function directOption(fieldKey: string, rawValue: string): string | null {
-  const field = csvFieldByKey(fieldKey);
-  const options = field ? csvFieldOptions(field) : undefined;
-  if (!options) return null;
+/**
+ * 원본 값이 그 칸 선택지의 값이나 라벨과 같으면(대소문자·공백·구두점 무시) 그 선택지 값. 없으면 null 이라 운영자나 AI 가
+ * 골라야 한다. 지금 없는 옵션 이름(예: 예전 첫 단계 `발굴`)이나 예전 enum 이름(`CONTACTED`)도 null 이다.
+ */
+function directOption(choices: CsvChoices, fieldKey: string, rawValue: string): string | null {
   const key = normalize(rawValue);
   return (
-    options.find((option) => normalize(option.value) === key || normalize(option.label) === key)
-      ?.value ?? null
+    choices[fieldKey]?.find(
+      (choice) => normalize(choice.value) === key || normalize(choice.label) === key,
+    )?.value ?? null
   );
 }
 
@@ -152,7 +182,7 @@ export function enumValuesOf(parsed: ParsedCsv, columns: CsvMapping['columns']) 
   parsed.headers.forEach((header, index) => {
     const fieldKey = columns[header];
     const field = fieldKey ? csvFieldByKey(fieldKey) : undefined;
-    if (!field?.enumName) return;
+    if (!field || !isChoiceField(field)) return;
     const values = new Set<string>();
     for (const row of parsed.rows) {
       const value = (row[index] ?? '').trim();
@@ -165,16 +195,20 @@ export function enumValuesOf(parsed: ParsedCsv, columns: CsvMapping['columns']) 
 }
 
 /**
- * 값 매핑을 지금 열 매핑에 맞춘다. 원본 값마다 이미 고른 것이 있으면 두고, 없으면 라벨·enum 이름과 같은지 본다.
+ * 값 매핑을 지금 열 매핑에 맞춘다. 원본 값마다 이미 고른 것이 있으면 두고, 없으면 선택지 값·라벨과 같은지 본다.
  * 열 매핑이 바뀌면 값 목록도 바뀌므로 매핑을 고칠 때마다 부른다.
  */
-export function syncValues(parsed: ParsedCsv, mapping: CsvMapping): CsvMapping['values'] {
+export function syncValues(
+  parsed: ParsedCsv,
+  mapping: CsvMapping,
+  choices: CsvChoices,
+): CsvMapping['values'] {
   const values: CsvMapping['values'] = {};
   for (const [fieldKey, rawValues] of Object.entries(enumValuesOf(parsed, mapping.columns))) {
     values[fieldKey] = {};
     for (const rawValue of rawValues) {
       values[fieldKey][rawValue] =
-        mapping.values[fieldKey]?.[rawValue] ?? directOption(fieldKey, rawValue);
+        mapping.values[fieldKey]?.[rawValue] ?? directOption(choices, fieldKey, rawValue);
     }
   }
   return values;
@@ -204,7 +238,12 @@ export function mappedFields(mapping: CsvMapping): string[] {
 }
 
 /** 매핑대로 바꾼 행(양식 열 순서). 미리보기와 업로드가 같은 결과를 쓴다. */
-export function convertRows(parsed: ParsedCsv, mapping: CsvMapping, thisYear: number): string[][] {
+export function convertRows(
+  parsed: ParsedCsv,
+  mapping: CsvMapping,
+  thisYear: number,
+  choices: CsvChoices,
+): string[][] {
   const fields = mappedFields(mapping);
   const sourceIndex = new Map<string, number>();
   parsed.headers.forEach((header, index) => {
@@ -217,11 +256,14 @@ export function convertRows(parsed: ParsedCsv, mapping: CsvMapping, thisYear: nu
       const field = csvFieldByKey(fieldKey);
       if (!raw) return '';
       if (field?.date) return normalizeDate(raw, thisYear);
-      if (field?.enumName) {
-        // 백엔드는 라벨과 enum 이름을 모두 받는다. 미리보기에서 읽기 쉽게 라벨로 보낸다. 못 정한 값은 원본 그대로다.
-        const option = mapping.values[fieldKey]?.[raw] ?? directOption(fieldKey, raw);
+      if (field && isChoiceField(field)) {
+        /*
+         * 라벨로 보낸다. 옵션 칸은 라벨이 곧 옵션 이름이라 서버가 받는 유일한 값이고, enum 칸은 서버가 라벨도 받으며
+         * 미리보기에서 읽기 쉽다. 못 정한 값은 원본 그대로 보내 서버가 그 행을 오류로 알려 주게 한다.
+         */
+        const option = mapping.values[fieldKey]?.[raw] ?? directOption(choices, fieldKey, raw);
         return option
-          ? (csvFieldOptions(field)?.find((item) => item.value === option)?.label ?? option)
+          ? (choices[fieldKey]?.find((item) => item.value === option)?.label ?? option)
           : raw;
       }
       return raw;
@@ -233,9 +275,14 @@ const quote = (value: string) =>
   /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
 /** 백엔드에 올릴 양식 CSV 파일(UTF-8 BOM). */
-export function toTemplateFile(parsed: ParsedCsv, mapping: CsvMapping, thisYear: number): File {
-  const lines = [mappedFields(mapping), ...convertRows(parsed, mapping, thisYear)].map((row) =>
-    row.map(quote).join(','),
+export function toTemplateFile(
+  parsed: ParsedCsv,
+  mapping: CsvMapping,
+  thisYear: number,
+  choices: CsvChoices,
+): File {
+  const lines = [mappedFields(mapping), ...convertRows(parsed, mapping, thisYear, choices)].map(
+    (row) => row.map(quote).join(','),
   );
   return new File([`﻿${lines.join('\r\n')}\r\n`], 'sales-leads.csv', { type: 'text/csv' });
 }
@@ -245,4 +292,20 @@ export function unresolvedValueCount(mapping: CsvMapping): number {
   return Object.values(mapping.values)
     .flatMap((map) => Object.values(map))
     .filter((value) => value === null).length;
+}
+
+/** 바꾼 행의 구분. 구분 칸이 없거나 비면 리드(서버 기본값)이고, 리드·고객사가 아닌 값은 null(서버가 행 오류로 알린다). */
+export function rowKinds(
+  fields: string[],
+  rows: string[][],
+  choices: CsvChoices,
+): ('LEAD' | 'CUSTOMER' | null)[] {
+  const index = fields.indexOf('구분');
+  const kindChoices = choices['구분'] ?? [];
+  return rows.map((row) => {
+    const value = index < 0 ? '' : (row[index] ?? '');
+    if (!value) return 'LEAD';
+    const choice = kindChoices.find((item) => item.label === value || item.value === value);
+    return choice?.value === 'LEAD' || choice?.value === 'CUSTOMER' ? choice.value : null;
+  });
 }

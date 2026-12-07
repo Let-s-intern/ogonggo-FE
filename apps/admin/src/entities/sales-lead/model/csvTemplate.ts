@@ -1,22 +1,40 @@
 import { enumOptions, type EnumName } from '@ogonggo/api';
+import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
 
 /**
  * 백엔드 리드 CSV 가져오기(LC-3686)가 받는 양식의 열. 열 이름이 그대로 CSV 헤더다. 회사명만 필수이고, 양식에 없는 열이 있으면
- * 서버가 거절한다. 선택지 칸은 화면 라벨과 enum 이름을 모두 받는다. 날짜는 `YYYY-MM-DD`·`YYYY.MM.DD`·`YYYY/MM/DD`.
+ * 서버가 거절한다. 날짜는 `YYYY-MM-DD`·`YYYY.MM.DD`·`YYYY/MM/DD`.
  *
- * 연락 채널·출처·단계는 enum 이 아니라 운영자가 바꾸는 세일즈 옵션이 되어 `enumName` 을 뺐다. 그 칸의 값은 값 매핑 없이
- * 적힌 글자 그대로 서버로 간다.
+ * 선택지 칸은 두 가지다(LC-3705).
+ * - 카테고리·구분은 enum 이다. 서버가 화면 라벨과 enum 이름을 모두 받는다. 구분을 비우면 리드다.
+ * - 연락 채널·출처·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행 오류). 선택지는
+ *   옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로 선택지를 만든다. 단계를
+ *   비우면 시작 전이다.
  *
- * 순서는 백엔드 PR 의 `CSV 양식` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다.
+ * 순서는 백엔드 `SalesLeadCsvParser.COLUMNS` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다.
  */
 export interface CsvTemplateField {
   key: string;
   required?: boolean;
-  /** 선택지 칸이면 그 enum. */
+  /** enum 선택지 칸이면 그 enum. */
   enumName?: EnumName;
+  /** 세일즈 옵션 선택지 칸이면 그 옵션 종류. */
+  optionKind?: CsvOptionKind;
   date?: boolean;
   /** 헤더 자동 매칭에 쓰는 다른 이름. 소문자·공백 없이 견준다. */
   aliases: string[];
+}
+
+/** CSV 에 쓰는 세일즈 옵션 종류. 메모 채널은 양식에 없다. */
+export type CsvOptionKind = Extract<
+  AdminSalesOptionResponseKind,
+  'STAGE' | 'SOURCE' | 'CONTACT_CHANNEL'
+>;
+
+/** 선택지 칸의 선택지 하나. `value` 가 값 매핑에 남는 값이다(enum 이름이나 옵션 이름). */
+export interface CsvChoice {
+  value: string;
+  label: string;
 }
 
 export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
@@ -47,30 +65,24 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
   },
   {
     key: '연락 채널',
+    optionKind: 'CONTACT_CHANNEL',
     aliases: ['연락채널', '연락수단', '채널', 'channel', 'contactchannel'],
   },
   {
     key: '연락처',
-    aliases: [
-      '이메일',
-      '메일',
-      '전화',
-      '전화번호',
-      '휴대폰',
-      '핸드폰',
-      '연락처',
-      'email',
-      'e-mail',
-      'mail',
-      'phone',
-      'tel',
-      'mobile',
-      'contact',
-      'linkedin',
-    ],
+    aliases: ['연락처', '연락처주소', 'contact', 'linkedin', '링크드인'],
+  },
+  {
+    key: '이메일',
+    aliases: ['메일', '이메일주소', '메일주소', 'email', 'e-mail', 'mail'],
+  },
+  {
+    key: '전화',
+    aliases: ['전화번호', '휴대폰', '휴대폰번호', '핸드폰', '연락처번호', 'phone', 'tel', 'mobile'],
   },
   {
     key: '출처',
+    optionKind: 'SOURCE',
     aliases: ['유입', '유입경로', '경로', 'source', 'leadsource'],
   },
   {
@@ -81,7 +93,13 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
   { key: '웹사이트', aliases: ['홈페이지', '사이트', 'url', 'website', 'homepage', 'site', 'web'] },
   { key: '사업자등록번호', aliases: ['사업자번호', '사업자', 'businessnumber', 'brn', 'taxid'] },
   {
+    key: '구분',
+    enumName: 'SalesLeadKind',
+    aliases: ['고객구분', '리드구분', '유형', 'kind', 'type'],
+  },
+  {
     key: '단계',
+    optionKind: 'STAGE',
     aliases: ['상태', '진행상태', '진행단계', 'stage', 'status'],
   },
   {
@@ -119,6 +137,15 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
 export const csvFieldByKey = (key: string) =>
   CSV_TEMPLATE_FIELDS.find((field) => field.key === key);
 
-/** 선택지 칸의 선택지(enum 이름·라벨). */
-export const csvFieldOptions = (field: CsvTemplateField) =>
-  field.enumName ? enumOptions(field.enumName) : undefined;
+/** 선택지 칸인가(enum 이나 세일즈 옵션). */
+export const isChoiceField = (field: CsvTemplateField) =>
+  Boolean(field.enumName || field.optionKind);
+
+/** enum 선택지 칸의 선택지(enum 이름·라벨). 옵션 칸은 옵션 목록을 받는 화면이 만든다. */
+export const csvEnumChoices = (field: CsvTemplateField): CsvChoice[] | undefined =>
+  field.enumName
+    ? enumOptions(field.enumName).map((option) => ({
+        value: option.value as string,
+        label: option.label,
+      }))
+    : undefined;
