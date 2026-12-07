@@ -15,6 +15,7 @@ import {
 } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { fixedFirstStage, salesOptionChoices } from '@/entities/sales-option/model/options';
+import { AdditionalContactsEditor } from './AdditionalContactsEditor';
 import { CompanyNameCombobox } from './CompanyNameCombobox';
 import { optionChoices, withEmpty } from '../model/choices';
 import {
@@ -22,6 +23,7 @@ import {
   toRequest,
   valuesFrom,
   type SalesLeadFormValues as FormValues,
+  type SalesLeadTextKey,
 } from '../model/request';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 
@@ -32,7 +34,7 @@ const EMPTY: FormValues = {
   title: '',
   email: '',
   phone: '',
-  contact: '',
+  additionalContacts: [],
   sourceOptionId: '',
   category: '',
   websiteUrl: '',
@@ -82,6 +84,7 @@ export function SalesLeadFormModal({
   const { data: managerOptions } = useSalesManagerOptions();
   const { data: stages } = useSalesOptions('STAGE');
   const { data: sources } = useSalesOptions('SOURCE');
+  const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   // 채워서 연 폼만 중복을 알린다. 알리기만 하고 저장은 막지 않는다(서버도 막지 않는다).
   const { data: duplicates } = useSalesLeadDuplicates(
     values.companyName,
@@ -102,7 +105,7 @@ export function SalesLeadFormModal({
   const stageOptionId = values.stageOptionId || String(fixedFirstStage(stages ?? [])?.id ?? '');
 
   const kindLabel = salesLeadKindLabel(values.kind);
-  const set = (key: keyof FormValues) => (value: string) =>
+  const set = (key: SalesLeadTextKey) => (value: string) =>
     setValues((previous) => ({ ...previous, [key]: value }));
 
   const companyError = touched && !values.companyName.trim() ? '회사명을 적어 주세요.' : undefined;
@@ -226,15 +229,6 @@ export function SalesLeadFormModal({
               maxLength={20}
             />
           </Field>
-          <Field label="기타 연락처" htmlFor="lead-contact">
-            <Input
-              id="lead-contact"
-              value={values.contact}
-              onChange={(event) => set('contact')(event.target.value)}
-              placeholder="예: 링크드인 프로필 URL"
-              maxLength={255}
-            />
-          </Field>
           <Field label="첫 연락 수단" htmlFor="lead-source">
             <Select
               className="w-full"
@@ -292,6 +286,19 @@ export function SalesLeadFormModal({
             />
           </Field>
         </div>
+        <fieldset className="pb-4">
+          <legend className="pb-1.5 text-sm font-medium text-gray-700">추가 연락수단</legend>
+          <AdditionalContactsEditor
+            lines={values.additionalContacts}
+            onChange={(additionalContacts) =>
+              setValues((previous) => ({ ...previous, additionalContacts }))
+            }
+            channels={optionChoices(
+              contactChannels,
+              (lead?.additionalContacts ?? []).map((line) => line.channel),
+            )}
+          />
+        </fieldset>
         <Field label="고정 메모" htmlFor="lead-memo">
           <Textarea
             id="lead-memo"

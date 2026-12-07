@@ -30,13 +30,14 @@ import {
   toReplaceRequest,
   valuesFrom,
   withEmpty,
-  type SalesLeadFormValues,
+  type SalesLeadTextKey,
 } from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount, formatDate } from '@/shared/lib/format';
 import { StageControl, TimelineNotes } from '@/widgets/sales-timeline';
 import {
   Editable,
+  InlineContacts,
   InlineInput,
   InlineSelect,
   InlineTextarea,
@@ -80,6 +81,7 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const { data: stages = [] } = useSalesOptions('STAGE');
   const { data: sources } = useSalesOptions('SOURCE');
+  const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   const { data: managerOptions } = useSalesManagerOptions();
   const remove = useDeleteSalesLead();
   const changeStage = useChangeSalesLeadStage(salesLeadId);
@@ -88,7 +90,9 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingColleague, setIsAddingColleague] = useState(false);
   const [isSearchingColleague, setIsSearchingColleague] = useState(false);
-  const [editingField, setEditingField] = useState<keyof SalesLeadFormValues | null>(null);
+  const [editingField, setEditingField] = useState<SalesLeadTextKey | 'additionalContacts' | null>(
+    null,
+  );
 
   if (isEditing && lead) {
     return <SalesLeadFormModal lead={lead} onClose={() => setIsEditing(false)} />;
@@ -107,12 +111,19 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
   const today = todayInSeoul();
 
   /**
-   * 더블클릭으로 고치는 칸. 한 번에 한 칸만 연다. 저장 중에는 다른 칸을 열지 않는다 — 앞 저장이 끝나 상세를 다시 읽기 전에
+   * 더블클릭으로 칸을 연다. 한 번에 한 칸만 연다. 저장 중에는 다른 칸을 열지 않는다 — 앞 저장이 끝나 상세를 다시 읽기 전에
    * 다음 칸을 저장하면 앞에서 바꾼 값이 빠진 상세로 PUT 이 가서 되돌려진다.
    */
+  const startEdit = (key: SalesLeadTextKey | 'additionalContacts') => {
+    if (replace.isPending) return;
+    replace.reset();
+    setEditingField(key);
+  };
+
+  /** 더블클릭으로 고치는 글자 칸. 지금 상세 값 전체에 이 칸만 바꿔 보낸다. */
   const inline = (
     current: AdminSalesLeadDetailResponse,
-    key: keyof SalesLeadFormValues,
+    key: SalesLeadTextKey,
     display: ReactNode,
     renderEditor: (props: InlineEditorProps) => ReactNode,
     inlineText = false,
@@ -120,11 +131,7 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
     <Editable
       inline={inlineText}
       editing={editingField === key}
-      onEdit={() => {
-        if (replace.isPending) return;
-        replace.reset();
-        setEditingField(key);
-      }}
+      onEdit={() => startEdit(key)}
       display={display}
       editor={() =>
         renderEditor({
@@ -299,15 +306,6 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                     )),
                   },
                   {
-                    label: '그 밖의 연락처',
-                    value: inline(
-                      lead,
-                      'contact',
-                      <ContactValue value={lead.contact} />,
-                      (props) => <InlineInput {...props} label="그 밖의 연락처" maxLength={255} />,
-                    ),
-                  },
-                  {
                     label: '첫 연락 수단',
                     value: inline(lead, 'sourceOptionId', lead.source?.name ?? '-', (props) => (
                       <InlineSelect
@@ -316,6 +314,35 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                         options={withEmpty('선택 안 함', optionChoices(sources, lead.source))}
                       />
                     )),
+                  },
+                  {
+                    label: '추가 연락수단',
+                    value: (
+                      <Editable
+                        editing={editingField === 'additionalContacts'}
+                        onEdit={() => startEdit('additionalContacts')}
+                        display={<AdditionalContactList lines={lead.additionalContacts} />}
+                        editor={() => (
+                          <InlineContacts
+                            initial={valuesFrom(lead).additionalContacts}
+                            channels={optionChoices(
+                              contactChannels,
+                              (lead.additionalContacts ?? []).map((line) => line.channel),
+                            )}
+                            pending={replace.isPending}
+                            error={replace.error}
+                            onSave={(additionalContacts) =>
+                              replace.mutate(
+                                toReplaceRequest({ ...valuesFrom(lead), additionalContacts }),
+                                { onSuccess: () => setEditingField(null) },
+                              )
+                            }
+                            onCancel={() => setEditingField(null)}
+                          />
+                        )}
+                      />
+                    ),
+                    full: true,
                   },
                   {
                     label: '누적 거래액',
@@ -512,18 +539,41 @@ function ContractList({ contracts }: { contracts: AdminSalesLeadContractResponse
 }
 
 /**
- * 이메일·전화·그 밖의 연락처를 누를 수 있게 한다. 그 밖의 연락처는 링크드인 URL 같은 글자이고, 칸을 나누기 전에 적은 행은
- * 이메일·전화가 여기 섞여 있을 수 있어 모양을 보고 고른다.
+ * 추가 연락수단 목록(`종류 · 값`). 값이 주소·이메일·전화 모양이면 누를 수 있다. 없으면 `-`.
+ */
+function AdditionalContactList({
+  lines,
+}: {
+  lines: AdminSalesLeadDetailResponse['additionalContacts'] | null | undefined;
+}) {
+  if (!lines?.length) return <>-</>;
+  return (
+    <ul className="flex flex-col gap-1">
+      {lines.map((line, index) => (
+        <li key={index} className="flex min-w-0 gap-1.5">
+          <span className="shrink-0 text-gray-500">{line.channel.name} ·</span>
+          <ContactValue value={line.value} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 이메일·전화·추가 연락수단 값을 누를 수 있게 한다. 추가 연락수단 값은 링크드인 주소·이메일·전화·아이디가 섞인 글자라
+ * 모양을 보고 고른다.
  */
 function ContactValue({ value }: { value: string | undefined }) {
   if (!value) return <>-</>;
   const href = /^https?:\/\//.test(value)
     ? value
-    : value.includes('@')
-      ? `mailto:${value}`
-      : /^[\d\s+-]+$/.test(value)
-        ? `tel:${value.replace(/[^\d+]/g, '')}`
-        : undefined;
+    : value.startsWith('www.')
+      ? `https://${value}`
+      : value.includes('@')
+        ? `mailto:${value}`
+        : /^[\d\s+-]+$/.test(value)
+          ? `tel:${value.replace(/[^\d+]/g, '')}`
+          : undefined;
   return href ? (
     <a href={href} target="_blank" rel="noreferrer" className="break-all text-blue-500 underline">
       {value}

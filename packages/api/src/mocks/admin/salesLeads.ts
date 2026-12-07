@@ -1,5 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type {
+  AdminSalesLeadContactRequest,
+  AdminSalesLeadContactResponse,
   AdminSalesLeadContractResponse,
   AdminSalesLeadDetailResponse,
   AdminSalesLeadFilterCountResponse,
@@ -43,12 +45,13 @@ import {
  *
  * 경로·요청·응답은 `ogonggo-api-admin` 의 `/v3/api-docs` 그대로다. 서버 규칙 중 화면이 보는 것만 흉내 낸다.
  * - 목록은 등록 역순(id 역순). `kind`·`stageOptionId`·`keyword`·`managerUserId`·`memberStatus`·`joined`·`hasActiveDeal` 로
- *   거른다. `keyword` 는 회사명·이름·이메일·연락처를 보고, 숫자·하이픈·공백·`+` 뿐이면 전화번호도 숫자끼리 견준다.
+ *   거른다. `keyword` 는 회사명·이름·이메일·추가 연락수단 값을 보고, 숫자·하이픈·공백·`+` 뿐이면 전화번호도 숫자끼리 견준다.
  * - 필터 칩 수는 칩 자체의 조건(`memberStatus`·`joined`·`hasActiveDeal`)을, 단계 탭 수는 `stageOptionId` 를 빼고 센다.
  *   단계 탭은 지우지 않은 단계 옵션 전부를 옵션 순서대로 담고 행이 없으면 0 이다.
  * - 단계·출처는 세일즈 옵션 id 로 받고 `{ id, name }` 으로 준다(`salesOptions.ts`). 고를 수 없는 옵션이면 400.
- * - 연락 수단은 받지도 주지도 않는다(LC-3706). 요청에 `contactChannelOptionId` 가 와도 무시하고, 수정(PUT)은 저장된 값을
- *   그대로 둔다. 시드 행의 값은 운영 DB 에 남은 컬럼 값을 흉내 낸 것이다.
+ * - 추가 연락수단(LC-3706)은 행마다 순서 있는 줄 목록이다(최대 20줄, 값 1~255자, 종류는 추가 연락수단 옵션). 수정(PUT)은
+ *   보내면 통째로 바꾸고(빈 배열이면 모두 지움), 보내지 않거나 null 이면 그대로 둔다. 줄의 종류 옵션이 없으면 이름이
+ *   `알 수 없는 추가 연락수단` 이다. 시드는 예전 `연락처` 값이 있던 행을 배포 전 SQL 처럼 첫 줄로 옮긴 모양이다.
  * - 단계는 `PATCH .../stage` 로만 바꾼다. 바꾸면 오늘 날짜의 상태변경 메모가 그때 단계 이름 글자로 남는다.
  * - 구분은 추가 때 받고, 그 뒤로는 `PATCH .../kind` 로만 바꾼다. 바뀌면 오늘 날짜의 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)가
  *   남는다. 수정(PUT)은 단계와 구분을 받지 않는다.
@@ -61,7 +64,8 @@ import {
  * - CSV 가져오기의 중복 처리(`duplicatePolicy`, LC-3707)는 쿼리로 받는다(서버는 multipart 칸으로도 받아 목도 둘 다 본다).
  *   같은 사람은 이메일이 같거나 회사명·이름이 같은 행이다(서버 `SalesLeadPersonIndex`).
  * - CSV 는 서버 양식대로 읽는다. 단계·첫 연락 수단 열은 옵션 이름으로 찾고, 한 행이라도 틀리면 아무것도 넣지 않고 400 이다.
- *   예전 양식의 `연락 채널` 열은 받아서 버리고, `출처` 열은 `첫 연락 수단` 열로 받는다(LC-3706).
+ *   `추가 연락수단`·`추가 연락처` 열이 한 줄이다(종류가 비고 값만 있으면 `기타`, 종류만 있으면 버림). 예전 이름 `출처`·
+ *   `연락 채널`·`연락처` 열은 새 이름 열로 받는다(LC-3706).
  *   목은 UTF-8 만 읽는다.
  *
  * 메모리에만 두어 새로고침하면 처음으로 돌아간다.
@@ -76,8 +80,8 @@ interface Row {
   companyName: string;
   name?: string;
   title?: string;
-  contactChannelOptionId?: number;
-  contact?: string;
+  /** 추가 연락수단 줄. 적은 순서다. */
+  contacts: { channelOptionId: number; value: string }[];
   email?: string;
   phone?: string;
   sourceOptionId?: number;
@@ -92,11 +96,11 @@ interface Row {
   deleted: boolean;
 }
 
-/** 추가·수정 요청에서 오는 칸. 구분·단계는 따로 받는다. */
+/** 추가·수정 요청에서 오는 칸. 구분·단계는 따로 받는다. 추가 연락수단이 없으면(수정에서 보내지 않음) 그대로 둔다. */
 type RowFields = Omit<
   Row,
-  'id' | 'kind' | 'stageOptionId' | 'registeredAt' | 'updatedAt' | 'deleted'
->;
+  'id' | 'kind' | 'stageOptionId' | 'registeredAt' | 'updatedAt' | 'deleted' | 'contacts'
+> & { contacts?: Row['contacts'] };
 
 interface Store {
   rows: Row[];
@@ -129,7 +133,9 @@ const contactChannel = (name: string) => seedOptionId('CONTACT_CHANNEL', name);
 const noteChannels = (...names: string[]) =>
   names.map((name) => seedOptionId('NOTE_CHANNEL', name));
 
-type RowSeed = Omit<Row, 'registeredAt' | 'updatedAt' | 'deleted'> & {
+type RowSeed = Omit<Row, 'registeredAt' | 'updatedAt' | 'deleted' | 'contacts'> & {
+  /** 추가 연락수단 줄. `[종류 이름, 값]`. */
+  contacts?: [string, string][];
   /** 등록일. 오늘 기준 며칠 전인지. */
   offset: number;
   /** 마지막 수정일. 비우면 등록일이다. */
@@ -144,7 +150,6 @@ function seedRows(): Row[] {
       companyName: LINKED_MEMBER?.companyName ?? '셀리맥스',
       name: '한지우',
       title: '인사 담당',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'jiwoo@sellymax.com',
       phone: '010-2345-6789',
       sourceOptionId: source('콜드 메일'),
@@ -161,8 +166,7 @@ function seedRows(): Row[] {
       companyName: '비나우',
       name: '송지안',
       title: '마케팅 리드',
-      contactChannelOptionId: contactChannel('링크드인'),
-      contact: 'https://www.linkedin.com/in/jian-song',
+      contacts: [['링크드인', 'https://www.linkedin.com/in/jian-song']],
       sourceOptionId: source('링크드인 DM'),
       stageOptionId: stage('보류'),
       memo: '올해 예산 소진. 내년 상반기 다시 연락.',
@@ -175,7 +179,10 @@ function seedRows(): Row[] {
       companyName: '클래스101',
       name: '김하늘',
       title: '매니저',
-      contactChannelOptionId: contactChannel('이메일'),
+      contacts: [
+        ['링크드인', 'www.linkedin.com/in/hanul-kim'],
+        ['기타', '카카오톡 hanul101'],
+      ],
       email: 'hanul@class101.net',
       phone: '02-555-0101',
       sourceOptionId: source('링크드인 DM'),
@@ -193,7 +200,6 @@ function seedRows(): Row[] {
       companyName: '와디즈',
       name: '이도윤',
       title: '채용 담당',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'doyoon@wadiz.com',
       sourceOptionId: source('콜드 메일'),
       category: 'ETC',
@@ -207,7 +213,6 @@ function seedRows(): Row[] {
       companyName: '에코마케팅',
       name: '정민아',
       title: '팀장',
-      contactChannelOptionId: contactChannel('전화'),
       phone: '010-1234-0000',
       sourceOptionId: source('콜드콜'),
       stageOptionId: stage('컨택'),
@@ -220,7 +225,6 @@ function seedRows(): Row[] {
       companyName: CANDIDATE_MEMBER?.companyName ?? '하이퍼앰',
       name: CANDIDATE_MEMBER?.managerName ?? '배수민',
       title: '팀장',
-      contactChannelOptionId: contactChannel('이메일'),
       email: CANDIDATE_MEMBER?.managerEmail ?? 'sumin.bae@hyperm.example',
       sourceOptionId: source('콜드 메일'),
       stageOptionId: stage('미팅·제안'),
@@ -235,7 +239,6 @@ function seedRows(): Row[] {
       companyName: '(주)롯데컬처웍스',
       name: '박서연',
       title: '광고 담당',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'seoyeon@lottecultureworks.example',
       sourceOptionId: source('콜드 메일'),
       stageOptionId: stage('컨택'),
@@ -256,7 +259,6 @@ function seedRows(): Row[] {
       companyName: '에듀월드',
       name: '문서윤',
       title: 'HR 매니저',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'seoyun@eduworld.example',
       phone: '010-5555-1212',
       sourceOptionId: source('리서치'),
@@ -281,7 +283,6 @@ function seedRows(): Row[] {
       companyName: '코드브릿지',
       name: '백승호',
       title: '대표',
-      contactChannelOptionId: contactChannel('전화'),
       phone: '010-3030-4040',
       sourceOptionId: source('콜드콜'),
       category: 'EDUCATION_PLATFORM',
@@ -295,7 +296,6 @@ function seedRows(): Row[] {
       companyName: '스텝업아카데미',
       name: '유채원',
       title: '교육 운영',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'chaewon@stepup-academy.example',
       businessNumber: COMPANY_CANDIDATE_MEMBER?.businessRegistrationNumber ?? '370-37-03700',
       sourceOptionId: source('리서치'),
@@ -309,7 +309,6 @@ function seedRows(): Row[] {
       companyName: '한빛러닝랩',
       name: '장우진',
       title: '교육사업팀장',
-      contactChannelOptionId: contactChannel('전화'),
       email: 'woojin@hanbit-learning.example',
       phone: '031-700-1234',
       sourceOptionId: source('기타'),
@@ -324,8 +323,7 @@ function seedRows(): Row[] {
       companyName: '모먼트커머스',
       name: '서지호',
       title: '그로스 매니저',
-      contactChannelOptionId: contactChannel('링크드인'),
-      contact: 'https://www.linkedin.com/in/jiho-seo',
+      contacts: [['링크드인', 'https://www.linkedin.com/in/jiho-seo']],
       sourceOptionId: source('링크드인 DM'),
       category: 'ETC',
       stageOptionId: stage('컨택 실패'),
@@ -338,7 +336,6 @@ function seedRows(): Row[] {
       companyName: '온새미로',
       name: '이수빈',
       title: '인사팀',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'subin@onsaemiro.example',
       sourceOptionId: source('콜드 메일'),
       stageOptionId: stage('시작 전'),
@@ -350,7 +347,6 @@ function seedRows(): Row[] {
       companyName: '클래스101',
       name: '박서준',
       title: '팀장',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'seojun@class101.net',
       sourceOptionId: source('링크드인 DM'),
       category: 'EDUCATION_PLATFORM',
@@ -364,7 +360,6 @@ function seedRows(): Row[] {
       companyName: '데이터온',
       name: '권민혁',
       title: 'CTO',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'minhyuk@dataon.example',
       sourceOptionId: source('콜드 메일'),
       category: 'ETC',
@@ -378,7 +373,6 @@ function seedRows(): Row[] {
       companyName: '위드런',
       name: '조하은',
       title: '채용 담당',
-      contactChannelOptionId: contactChannel('전화'),
       phone: '010-7777-8888',
       sourceOptionId: source('콜드콜'),
       stageOptionId: stage('컨택'),
@@ -390,8 +384,7 @@ function seedRows(): Row[] {
       companyName: '브릿지랩',
       name: '남궁연',
       title: '매니저',
-      contactChannelOptionId: contactChannel('기타'),
-      contact: '카카오톡 오픈채팅',
+      contacts: [['기타', '카카오톡 오픈채팅']],
       sourceOptionId: source('기타'),
       stageOptionId: stage('시작 전'),
       offset: -8,
@@ -412,7 +405,6 @@ function seedRows(): Row[] {
       companyName: '넥스트스텝',
       name: '오다인',
       title: '커리어팀',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'dain@nextstep.example',
       sourceOptionId: source('리서치'),
       category: 'EDUCATION_PLATFORM',
@@ -425,7 +417,6 @@ function seedRows(): Row[] {
       companyName: '러닝메이트',
       name: '허준',
       title: '대표',
-      contactChannelOptionId: contactChannel('전화'),
       phone: '010-2222-3333',
       sourceOptionId: source('콜드콜'),
       stageOptionId: stage('시작 전'),
@@ -437,8 +428,7 @@ function seedRows(): Row[] {
       companyName: '픽셀웍스',
       name: '표유나',
       title: '디자인 리드',
-      contactChannelOptionId: contactChannel('링크드인'),
-      contact: 'https://www.linkedin.com/in/yuna-pyo',
+      contacts: [['링크드인', 'https://www.linkedin.com/in/yuna-pyo']],
       sourceOptionId: source('링크드인 DM'),
       stageOptionId: stage('응답'),
       managerUserId: MANAGER_ID,
@@ -451,7 +441,6 @@ function seedRows(): Row[] {
       companyName: '그로우스쿨',
       name: '신다은',
       title: '사업개발',
-      contactChannelOptionId: contactChannel('이메일'),
       email: 'daeun@growschool.example',
       phone: '010-4545-6767',
       sourceOptionId: source('콜드 메일'),
@@ -469,8 +458,12 @@ function seedRows(): Row[] {
       offset: 0,
     },
   ];
-  return rows.map(({ offset, updatedOffset, ...row }) => ({
+  return rows.map(({ offset, updatedOffset, contacts, ...row }) => ({
     ...row,
+    contacts: (contacts ?? []).map(([channel, value]) => ({
+      channelOptionId: contactChannel(channel),
+      value,
+    })),
     registeredAt: at(offset),
     updatedAt: at(updatedOffset ?? offset),
     deleted: false,
@@ -714,6 +707,16 @@ const totalPaymentOf = (rowId: number) =>
 const stageRefOf = (row: Row) =>
   optionRef(row.stageOptionId) ?? { id: row.stageOptionId, name: '' };
 
+/** 추가 연락수단 줄의 응답. 지운 옵션도 이름을 찾고, 옵션이 아예 없으면 서버와 같은 이름을 쓴다. */
+const contactsOf = (row: Row): AdminSalesLeadContactResponse[] =>
+  row.contacts.map((line) => ({
+    channel: optionRef(line.channelOptionId) ?? {
+      id: line.channelOptionId,
+      name: '알 수 없는 추가 연락수단',
+    },
+    value: line.value,
+  }));
+
 function toSummary(row: Row): AdminSalesLeadSummaryResponse {
   const deals = activeDealsOf(row.id);
   return {
@@ -722,7 +725,7 @@ function toSummary(row: Row): AdminSalesLeadSummaryResponse {
     companyName: row.companyName,
     name: row.name,
     title: row.title,
-    contact: row.contact,
+    additionalContacts: contactsOf(row),
     email: row.email,
     phone: row.phone,
     source: optionRef(row.sourceOptionId),
@@ -747,7 +750,6 @@ function toSummary(row: Row): AdminSalesLeadSummaryResponse {
 const OPTIONAL_SUMMARY_KEYS = [
   'name',
   'title',
-  'contact',
   'email',
   'phone',
   'source',
@@ -808,7 +810,9 @@ const param = (url: URL, name: string) => url.searchParams.get(name)?.trim() || 
 /** `keyword` 가 숫자·하이픈·공백·`+` 뿐이면 전화번호도 숫자끼리 견준다. */
 function matchesKeyword(row: Row, keyword: string | undefined): boolean {
   if (!keyword) return true;
-  const text = `${row.companyName} ${row.name ?? ''} ${row.email ?? ''} ${row.contact ?? ''}`;
+  const text = [row.companyName, row.name, row.email, ...row.contacts.map((line) => line.value)]
+    .filter(Boolean)
+    .join(' ');
   if (matches(text, keyword)) return true;
   if (!/^[\d\-\s+]+$/.test(keyword)) return false;
   const keywordDigits = digits(keyword);
@@ -845,9 +849,32 @@ function filterRows(url: URL, except: { stage?: boolean; chips?: boolean } = {})
 const isKind = (value: unknown): value is Kind => value === 'LEAD' || value === 'CUSTOMER';
 const blankToUndefined = (value: string | undefined) => (value?.trim() ? value.trim() : undefined);
 
+const MAX_CONTACTS = 20;
+
+/** 추가 연락수단 요청 검사. 문제가 있으면 오류 응답, 보내지 않았으면(없거나 null) undefined. */
+function contactsFrom(
+  lines: AdminSalesLeadContactRequest[] | null | undefined,
+): Response | Row['contacts'] | undefined {
+  if (lines == null) return undefined;
+  if (lines.length > MAX_CONTACTS) {
+    return badRequest(`[additionalContacts] ${MAX_CONTACTS}개 이하여야 합니다.`);
+  }
+  const contacts: Row['contacts'] = [];
+  for (const line of lines) {
+    const value = line.value?.trim() ?? '';
+    if (value.length < 1 || value.length > 255) {
+      return badRequest('[additionalContacts[].value] 1자 이상 255자 이하여야 합니다.');
+    }
+    if (!selectableOption('CONTACT_CHANNEL', line.channelOptionId)) return optionUnavailable();
+    contacts.push({ channelOptionId: line.channelOptionId, value });
+  }
+  return contacts;
+}
+
 /**
  * 추가·수정 요청을 행의 칸으로 바꾼다. 빈 문자열은 값이 없는 것으로 본다. PUT 은 통째로 바꾸므로 보내지 않은 칸은 지워진다
- * (돌려주는 칸에 모든 키가 있다). 연락 수단만은 키가 없어 PUT 뒤에도 저장된 값이 남는다. 문제가 있으면 오류 응답을 준다.
+ * (돌려주는 칸에 모든 키가 있다). 추가 연락수단만은 보내지 않으면 키가 빠져 저장된 줄이 남는다. 문제가 있으면 오류 응답을
+ * 준다.
  */
 function fromRequest(
   body: CreateAdminSalesLeadRequest | ReplaceAdminSalesLeadRequest,
@@ -862,11 +889,13 @@ function fromRequest(
   if (body.sourceOptionId != null && !selectableOption('SOURCE', body.sourceOptionId)) {
     return optionUnavailable();
   }
+  const contacts = contactsFrom(body.additionalContacts);
+  if (contacts instanceof Response) return contacts;
   return {
     companyName: body.companyName.trim(),
     name: blankToUndefined(body.name),
     title: blankToUndefined(body.title),
-    contact: blankToUndefined(body.contact),
+    ...(contacts === undefined ? {} : { contacts }),
     email,
     phone: blankToUndefined(body.phone),
     sourceOptionId: body.sourceOptionId ?? undefined,
@@ -887,7 +916,9 @@ export function salesOptionUsageCount(option: SalesOption): number {
     case 'SOURCE':
       return rows.filter((row) => row.sourceOptionId === option.id).length;
     case 'CONTACT_CHANNEL':
-      return rows.filter((row) => row.contactChannelOptionId === option.id).length;
+      return rows
+        .flatMap((row) => row.contacts)
+        .filter((line) => line.channelOptionId === option.id).length;
     case 'NOTE_CHANNEL':
       return noteChannelUsageCount(option.id);
   }
@@ -977,6 +1008,7 @@ export const salesLeadHandlers: HttpHandler[] = [
         companyName: member.companyName,
         name: member.managerName,
         email: member.managerEmail,
+        contacts: [],
         businessNumber: member.businessRegistrationNumber,
         stageOptionId: fixedFirstStage().id,
         registeredAt: now,
@@ -1098,6 +1130,7 @@ export const salesLeadHandlers: HttpHandler[] = [
       id: store.nextId++,
       kind: body.kind ?? 'LEAD',
       ...fields,
+      contacts: fields.contacts ?? [],
       // 단계를 비우면 고정 첫 단계다. 추가할 때의 단계는 상태변경 메모를 남기지 않는다.
       stageOptionId: body.stageOptionId ?? fixedFirstStage().id,
       registeredAt: now,
@@ -1189,13 +1222,13 @@ export const salesLeadHandlers: HttpHandler[] = [
   ),
 ];
 
-/** 서버 양식의 열. 순서는 자유이고 없는 열은 빈 값이다. `연락 채널` 은 예전 양식 파일이 그대로 올라가도록 받기만 한다. */
+/** 서버 양식의 열. 순서는 자유이고 없는 열은 빈 값이다. */
 const CSV_COLUMNS = [
   '회사명',
   '이름',
   '직함',
-  '연락 채널',
-  '연락처',
+  '추가 연락수단',
+  '추가 연락처',
   '이메일',
   '전화',
   '구분',
@@ -1212,6 +1245,12 @@ const CSV_COLUMNS = [
 ] as const;
 type CsvColumn = (typeof CSV_COLUMNS)[number];
 
+/** 예전 양식의 열 이름 → 지금 열 이름(서버 `SalesLeadCsvParser.COLUMN_ALIASES`). */
+const CSV_COLUMN_ALIASES: Record<string, CsvColumn> = {
+  출처: '첫 연락 수단',
+  '연락 채널': '추가 연락수단',
+  연락처: '추가 연락처',
+};
 const CSV_MAX_ROWS = 2000;
 const CSV_MAX_TEXT = 10_000;
 const CSV_MAX_ERRORS = 50;
@@ -1283,10 +1322,10 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
   while (records.length > 0 && records.at(-1)?.every((cell) => !cell.trim())) records.pop();
   if (records.length === 0) return { errors: ['파일이 비어 있습니다.'] };
 
-  // 예전 양식의 `출처` 열은 `첫 연락 수단` 열로 읽는다(LC-3706). 둘 다 있으면 같은 열이 두 번이다.
+  // 이름을 바꾼 열은 예전 이름도 새 이름 열로 읽는다(LC-3706). 둘 다 있으면 같은 열이 두 번이다.
   const header = (records[0] ?? [])
     .map((cell) => cell.trim())
-    .map((cell) => (cell === '출처' ? '첫 연락 수단' : cell));
+    .map((cell) => CSV_COLUMN_ALIASES[cell] ?? cell);
   const unknown = header.filter((cell) => cell && !CSV_COLUMNS.includes(cell as CsvColumn));
   if (unknown.length > 0) {
     return {
@@ -1318,6 +1357,7 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
     new Map(liveOptionsOf(kind).map((option) => [option.name, option.id]));
   const stageIds = optionIds('STAGE');
   const sourceIds = optionIds('SOURCE');
+  const contactChannelIds = optionIds('CONTACT_CHANNEL');
   const today = kstDay(0);
   const errors: string[] = [];
 
@@ -1389,7 +1429,7 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
       companyName: text('회사명', 150) ?? '',
       name: text('이름', 50),
       title: text('직함', 50),
-      contact: text('연락처', 255),
+      contacts: [],
       email: text('이메일', 255),
       phone: text('전화', 20),
       sourceOptionId: optionId('첫 연락 수단', sourceIds),
@@ -1400,6 +1440,17 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
       // 비우면 고정 첫 단계(시작 전)다.
       stageOptionId: optionId('단계', stageIds) ?? fixedFirstStage().id,
     };
+    // 추가 연락처 값이 있을 때만 한 줄이다. 종류가 비면 `기타` 옵션이다.
+    const contactValue = text('추가 연락처', 255);
+    if (contactValue) {
+      const channelOptionId = raw('추가 연락수단')
+        ? optionId('추가 연락수단', contactChannelIds)
+        : contactChannelIds.get('기타');
+      if (channelOptionId === undefined && !raw('추가 연락수단')) {
+        fail('추가 연락수단', "비어 있고 '기타' 옵션이 없습니다.");
+      }
+      if (channelOptionId !== undefined) row.contacts = [{ channelOptionId, value: contactValue }];
+    }
     // 컨택일만 있고 기록이 없으면 남길 것이 없어 날짜는 버린다.
     const contactedDate = date('컨택일');
     const activity = text('컨택 기록', CSV_MAX_TEXT);
@@ -1447,14 +1498,19 @@ function samePerson(
 }
 
 /**
- * 덮어쓰기. 파일에서 값이 있는 칸만 바꾸고 빈 칸은 기존 값을 둔다. 구분·단계도 파일에 값이 있으면 바꾸고, 단계가 바뀌면
+ * 덮어쓰기. 파일에서 값이 있는 칸만 바꾸고 빈 칸은 기존 값을 둔다. 추가 연락수단 줄은 같은 값이 없으면 끝에 붙인다. 구분·단계도 파일에 값이 있으면 바꾸고, 단계가 바뀌면
  * 상태변경 메모 대신 기록 메모 `CSV 가져오기로 바꿈` 하나를 남긴다. 파일의 기록·예정 메모는 날짜·구분·내용이 모두 같은
  * 메모가 있으면 넣지 않는다.
  */
 function overwriteFromCsv(row: Row, item: CsvRow): void {
-  const { kind, stageOptionId, ...fields } = item.row;
+  const { kind, stageOptionId, contacts, ...fields } = item.row;
   for (const [key, value] of Object.entries(fields)) {
     if (value !== undefined && value !== '') Object.assign(row, { [key]: value });
+  }
+  // 추가 연락수단은 같은 값(대소문자 무시)의 줄이 없고 20줄이 안 될 때만 끝에 붙인다.
+  for (const line of contacts) {
+    const same = row.contacts.some((each) => each.value.toLowerCase() === line.value.toLowerCase());
+    if (!same && row.contacts.length < MAX_CONTACTS) row.contacts = [...row.contacts, line];
   }
   if (item.given.kind) row.kind = kind;
   const today = kstDay(0);

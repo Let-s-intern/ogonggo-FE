@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button, Input, Select, Textarea, cn, type SelectOption } from '@ogonggo/ui';
+import { AdditionalContactsEditor, type SalesLeadContactLine } from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 
 /**
@@ -227,6 +228,80 @@ export function InlineTextarea({
           }
         }}
         className="text-sm"
+      />
+      <div className="flex items-center justify-end gap-2">
+        <span className="flex-1">
+          <Status pending={false} error={error} />
+        </span>
+        <Button size="sm" variant="secondary" onClick={onCancel}>
+          취소
+        </Button>
+        <Button size="sm" disabled={pending} onClick={commit}>
+          {pending ? '저장 중' : '저장'}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** 보낼 줄만(종류와 값이 다 있는 줄), 값은 앞뒤 공백을 떼고. 바뀌었는지 견줄 때 쓴다. */
+const filledLines = (lines: SalesLeadContactLine[]) =>
+  JSON.stringify(
+    lines
+      .filter((line) => line.channelOptionId && line.value.trim())
+      .map((line) => [line.channelOptionId, line.value.trim()]),
+  );
+
+/**
+ * 추가 연락수단 줄들. 줄을 더하고 지우는 동안 칸 밖으로 포커스가 오가므로 칸 밖 클릭으로 저장하지 않는다. 저장 버튼과
+ * Ctrl/Cmd+Enter 로 저장하고, Esc 와 취소 버튼으로 닫는다(고정 메모와 같다). 목록은 통째로 바뀐다(PUT).
+ */
+export function InlineContacts({
+  initial,
+  channels,
+  pending,
+  error,
+  onSave,
+  onCancel,
+}: {
+  initial: SalesLeadContactLine[];
+  channels: SelectOption[];
+  pending: boolean;
+  error: unknown;
+  onSave: (lines: SalesLeadContactLine[]) => void;
+  onCancel: () => void;
+}) {
+  // 줄이 없으면 빈 줄 하나로 연다. 더블클릭한 뜻이 하나 더하려는 것이라서다.
+  const [draft, setDraft] = useState<SalesLeadContactLine[]>(
+    initial.length > 0 ? initial : [{ channelOptionId: '', value: '' }],
+  );
+
+  const commit = () => {
+    if (pending) return;
+    if (filledLines(draft) === filledLines(initial)) {
+      onCancel();
+      return;
+    }
+    onSave(draft);
+  };
+
+  return (
+    <div
+      className="flex flex-col gap-2"
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || cancelOnEscape(event, onCancel)) return;
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          commit();
+        }
+      }}
+    >
+      <AdditionalContactsEditor
+        lines={draft}
+        onChange={setDraft}
+        channels={channels}
+        disabled={pending}
+        autoFocusFirst
       />
       <div className="flex items-center justify-end gap-2">
         <span className="flex-1">

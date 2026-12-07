@@ -366,8 +366,9 @@ function salesLeadColumns(
     {
       key: 'contact',
       header: '연락처',
-      render: (row) =>
-        row.email || row.phone || row.contact ? (
+      render: (row) => {
+        const extra = row.additionalContacts ?? [];
+        return row.email || row.phone || extra.length > 0 ? (
           <div className="flex w-56 flex-col gap-0.5">
             {row.email ? (
               <span title={row.email} className="truncate">
@@ -375,14 +376,19 @@ function salesLeadColumns(
               </span>
             ) : null}
             {row.phone ? sub(row.phone) : null}
-            {/* 그 밖의 연락처는 링크드인 주소 같은 긴 글이라 두 줄로 자르고, 띄어쓰기 없는 주소도 줄을 바꾼다. */}
-            {row.contact ? (
-              <ClampText text={row.contact} className="text-xs break-all text-gray-500" />
-            ) : null}
+            {/* 추가 연락수단은 `종류 값` 한 줄씩. 링크드인 주소 같은 긴 글이라 두 줄로 자르고, 띄어쓰기 없는 주소도 줄을 바꾼다. */}
+            {extra.map((line, index) => (
+              <ClampText
+                key={index}
+                text={`${line.channel.name} ${line.value}`}
+                className="text-xs break-all text-gray-500"
+              />
+            ))}
           </div>
         ) : (
           '-'
-        ),
+        );
+      },
     },
     {
       key: 'stage',

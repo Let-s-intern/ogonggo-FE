@@ -76,10 +76,10 @@ interface Loaded {
  * 2. 운영자는 드롭다운으로 고치거나, 아래 입력줄에 문장으로 요청해 AI 가 고치게 한다. AI 가 바꾼 칸은 파랗게 보인다.
  * 3. 바뀐 결과를 앞 5행 미리보기로 보고 가져온다. 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절).
  *
- * AI 에는 헤더와 선택지 칸(단계·첫 연락 수단·카테고리·구분) 열의 고유값만 간다. 이름·연락처·메모 같은 행 데이터는 보내지
+ * AI 에는 헤더와 선택지 칸(단계·첫 연락 수단·추가 연락수단·카테고리·구분) 열의 고유값만 간다. 이름·연락처·메모 같은 행 데이터는 보내지
  * 않는다. AI 를 쓸 수 없으면(설정 없음·실패) 이름 매칭과 수동 수정만으로 진행한다.
  *
- * 단계·첫 연락 수단 선택지는 세일즈 옵션 목록이다. 목록을 받기 전에 매핑하면 모든 값이 `모름` 이 되므로 그때까지 파일을
+ * 단계·첫 연락 수단·추가 연락수단 선택지는 세일즈 옵션 목록이다. 목록을 받기 전에 매핑하면 모든 값이 `모름` 이 되므로 그때까지 파일을
  * 고르지 못하게 한다.
  *
  * 리드와 고객사는 한 표라 가져오기도 하나다. `가져올 구분` 은 구분 열이 없거나 빈 행에 쓰고, 서버로 가는 파일의 구분 칸에
@@ -107,15 +107,17 @@ export function SalesLeadCsvImportModal({
   const thisYear = new Date().getFullYear();
   const stages = useSalesOptions('STAGE');
   const sources = useSalesOptions('SOURCE');
+  const contactChannels = useSalesOptions('CONTACT_CHANNEL');
   const choices = useMemo(
     () =>
       csvChoices({
         STAGE: stages.data,
         SOURCE: sources.data,
+        CONTACT_CHANNEL: contactChannels.data,
       }),
-    [stages.data, sources.data],
+    [stages.data, sources.data, contactChannels.data],
   );
-  // 두 훅이 한 쿼리를 나눠 쓰므로 하나만 봐도 된다.
+  // 훅들이 한 쿼리를 나눠 쓰므로 하나만 봐도 된다.
   const optionsReady = stages.isSuccess;
 
   const applyMapping = (parsed: ParsedCsv, next: CsvMapping) =>

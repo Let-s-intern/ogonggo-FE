@@ -7,15 +7,15 @@ import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
  *
  * 선택지 칸은 두 가지다(LC-3705).
  * - 카테고리·구분은 enum 이다. 서버가 화면 라벨과 enum 이름을 모두 받는다. 구분을 비우면 리드다.
- * - 첫 연락 수단·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행 오류). 선택지는
- *   옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로 선택지를 만든다. 단계를
- *   비우면 시작 전이다.
+ * - 첫 연락 수단·추가 연락수단·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행
+ *   오류). 선택지는 옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로 선택지를
+ *   만든다. 단계를 비우면 시작 전이다.
  *
- * 연락 채널 열은 양식에서 뺐다(LC-3706, 연락 수단 제거). 예전 양식 파일의 `연락 채널` 열은 짝지을 칸이 없어 가져오지 않는
- * 열이 된다. 서버도 그 열을 받아서 버린다.
+ * `추가 연락수단`·`추가 연락처` 두 열이 추가 연락수단 한 줄이다(LC-3706). 한 행에 한 줄만 받는다. 종류가 비고 값만 있으면
+ * 서버가 `기타` 로 넣고, 종류만 있고 값이 없으면 버린다.
  *
- * `첫 연락 수단` 열은 예전 이름이 `출처` 다(LC-3706). 예전 양식 파일의 그 열도 별칭으로 같은 칸에 짝짓는다. 서버도 두 이름을
- * 같은 열로 받는다.
+ * 이름을 바꾼 열은 예전 이름도 별칭으로 같은 칸에 짝짓는다(LC-3706). `출처` → `첫 연락 수단`, `연락 채널` → `추가 연락수단`,
+ * `연락처` → `추가 연락처`. 서버도 예전 이름을 같은 열로 받는다.
  *
  * 순서는 백엔드 `SalesLeadCsvParser.COLUMNS` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다.
  */
@@ -32,7 +32,10 @@ export interface CsvTemplateField {
 }
 
 /** CSV 에 쓰는 세일즈 옵션 종류. 메모 채널은 양식에 없다. */
-export type CsvOptionKind = Extract<AdminSalesOptionResponseKind, 'STAGE' | 'SOURCE'>;
+export type CsvOptionKind = Extract<
+  AdminSalesOptionResponseKind,
+  'STAGE' | 'SOURCE' | 'CONTACT_CHANNEL'
+>;
 
 /** 선택지 칸의 선택지 하나. `value` 가 값 매핑에 남는 값이다(enum 이름이나 옵션 이름). */
 export interface CsvChoice {
@@ -67,7 +70,12 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
     aliases: ['직책', '직급', '직위', '포지션', 'title', 'position', 'jobtitle', 'role'],
   },
   {
-    key: '연락처',
+    key: '추가 연락수단',
+    optionKind: 'CONTACT_CHANNEL',
+    aliases: ['연락 채널', '연락채널', '연락수단', '연락방법', 'contactchannel', 'channel'],
+  },
+  {
+    key: '추가 연락처',
     aliases: ['연락처', '연락처주소', 'contact', 'linkedin', '링크드인'],
   },
   {
