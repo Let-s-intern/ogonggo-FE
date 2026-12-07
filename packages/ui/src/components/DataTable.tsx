@@ -25,8 +25,19 @@ export interface DataTableProps<T> {
   /** 행이 없을 때 보여줄 문구. */
   emptyMessage?: string;
   isLoading?: boolean;
+  /**
+   * 열이 많은 표. 표를 내용 폭으로 두어(상자보다 좁으면 상자 폭) 상자 안에서 가로로 스크롤하고, 첫 열을 왼쪽에 고정해
+   * 스크롤해도 어느 행인지 보이게 한다. 내용 폭이라 긴 글 칸은 쓰는 쪽이 폭을 정한 상자에 담아야 줄이 바뀐다.
+   */
+  wide?: boolean;
   className?: string;
 }
+
+/**
+ * 고정 첫 열. 뒤로 지나가는 칸이 비치지 않게 배경을 채운다. 경계는 테두리 대신 그림자로 긋는다 — 접힌 테두리
+ * (`border-collapse`)는 표가 그려서 고정 칸을 따라 움직이지 않는다.
+ */
+const STICKY_CELL = 'sticky left-0 z-10 shadow-[inset_-1px_0_0_var(--color-gray-200)]';
 
 /**
  * 운영 화면의 목록 표.
@@ -49,14 +60,15 @@ export function DataTable<T>({
   rowClassName,
   emptyMessage = '결과가 없습니다.',
   isLoading = false,
+  wide = false,
   className,
 }: DataTableProps<T>) {
   return (
     <div className={cn('overflow-x-auto rounded-lg border border-gray-200 bg-white', className)}>
-      <table className="w-full text-sm">
+      <table className={cn('text-sm', wide ? 'w-max min-w-full' : 'w-full')}>
         <thead>
           <tr className="border-b border-gray-200 bg-gray-50">
-            {columns.map((column) => (
+            {columns.map((column, index) => (
               <th
                 key={column.key}
                 scope="col"
@@ -64,6 +76,8 @@ export function DataTable<T>({
                   'px-4 py-3 font-medium text-gray-500',
                   column.align === 'right' ? 'text-right' : 'text-left',
                   column.width,
+                  wide && 'whitespace-nowrap',
+                  wide && index === 0 && cn(STICKY_CELL, 'bg-gray-50'),
                 )}
               >
                 {column.header}
@@ -96,10 +110,11 @@ export function DataTable<T>({
                 className={cn(
                   'border-b border-gray-100 last:border-b-0',
                   onRowClick ? 'cursor-pointer hover:bg-gray-50' : undefined,
+                  wide && 'group',
                   rowClassName?.(row),
                 )}
               >
-                {columns.map((column) => (
+                {columns.map((column, index) => (
                   <td
                     key={column.key}
                     className={cn(
@@ -107,6 +122,10 @@ export function DataTable<T>({
                       column.align === 'right'
                         ? 'text-right [font-variant-numeric:tabular-nums]'
                         : 'text-left',
+                      // 고정 칸은 배경을 채워 행 호버 배경이 닿지 않으므로 같은 배경을 따로 준다.
+                      wide &&
+                        index === 0 &&
+                        cn(STICKY_CELL, 'bg-white', onRowClick && 'group-hover:bg-gray-50'),
                       column.cellClassName,
                     )}
                   >
