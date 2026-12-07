@@ -72,11 +72,12 @@ export function SalesBoardPage() {
 
   const all = board?.cards ?? [];
   // 카드의 예정은 오늘 이후 가장 이른 것, 없으면 가장 최근에 지난 것이라(서버 규칙) 날짜가 오늘까지면 할 일이다.
+  // 예정 메모가 없으면 서버는 `null` 을 준다(생성 타입은 `undefined` 만 적는다). 둘 다 없음으로 본다.
   const isDue = (card: (typeof all)[number]) =>
-    card.scheduledNote !== undefined && card.scheduledNote.date <= today;
+    card.scheduledNote != null && card.scheduledNote.date <= today;
   const dueCount = all.filter(isDue).length;
   const overdueCount = all.filter(
-    (card) => card.scheduledNote !== undefined && card.scheduledNote.date < today,
+    (card) => card.scheduledNote != null && card.scheduledNote.date < today,
   ).length;
   const visible = followUpOnly ? all.filter(isDue) : all;
   /** 드롭다운 하나. 고르지 않았을 때는 첫 선택지(빈 값)가 칸 이름이다. */
