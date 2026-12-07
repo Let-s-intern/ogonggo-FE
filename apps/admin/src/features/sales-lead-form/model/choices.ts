@@ -14,11 +14,17 @@ export const withEmpty = (label: string, options: { value: string; label: string
  */
 export function optionChoices(
   options: SalesOption[] | undefined,
-  current: AdminSalesOptionRefResponse | readonly AdminSalesOptionRefResponse[] | undefined,
+  current:
+    | AdminSalesOptionRefResponse
+    | readonly (AdminSalesOptionRefResponse | null)[]
+    | null
+    | undefined,
 ) {
   const choices = salesOptionChoices(options ?? []);
-  const currents = current === undefined ? [] : Array.isArray(current) ? current : [current];
-  for (const ref of currents as readonly AdminSalesOptionRefResponse[]) {
+  // 서버는 값이 없는 옵션을 null 로 준다(생성 타입은 undefined 만 적는다). 둘 다 없음으로 본다.
+  const currents = current == null ? [] : Array.isArray(current) ? current : [current];
+  for (const ref of currents as readonly (AdminSalesOptionRefResponse | null)[]) {
+    if (ref == null) continue;
     if (!choices.some((choice) => choice.value === String(ref.id))) {
       choices.push({ value: String(ref.id), label: ref.name });
     }

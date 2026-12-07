@@ -458,6 +458,16 @@ function seedRows(): Row[] {
       stageOptionId: stage('시작 전'),
       offset: 0,
     },
+    // 필수 칸만 있는 행. 짝수 id 라 없는 칸이 모두 `null` 로 나간다(`toListSummary`·`toDetail`). 서버가 빈 옵션을
+    // `null` 로 줄 때 수정 폼·더블클릭 수정이 깨졌다(2026-12-07). 합성 데이터.
+    {
+      id: 26,
+      kind: 'CUSTOMER',
+      companyName: '합성빈고객사',
+      stageOptionId: stage('완료'),
+      offset: 0,
+    },
+    { id: 28, kind: 'LEAD', companyName: '합성빈리드', stageOptionId: stage('시작 전'), offset: 0 },
   ];
   return rows.map(({ offset, updatedOffset, contacts, ...row }) => ({
     ...row,
@@ -775,7 +785,19 @@ function toListSummary(row: Row): AdminSalesLeadSummaryResponse {
   return withNull as unknown as AdminSalesLeadSummaryResponse;
 }
 
+/** 상세에서 없을 수 있는 칸. 목록 칸에 메모·연결 회원이 더 있다. */
+const OPTIONAL_DETAIL_KEYS = [...OPTIONAL_SUMMARY_KEYS, 'memo', 'linkedMember'] as const;
+
+/** 상세. 목록 행과 같은 규칙으로 짝수 id 행은 빈 칸을 `null` 로 준다(합성 데이터). */
 function toDetail(row: Row): AdminSalesLeadDetailResponse {
+  const detail = toFullDetail(row);
+  if (row.id % 2 !== 0) return detail;
+  const withNull: Record<string, unknown> = { ...detail };
+  for (const key of OPTIONAL_DETAIL_KEYS) withNull[key] ??= null;
+  return withNull as unknown as AdminSalesLeadDetailResponse;
+}
+
+function toFullDetail(row: Row): AdminSalesLeadDetailResponse {
   const linkedUserId = store.links.get(row.id);
   const { person, company } = candidatesOf(row);
   return {
