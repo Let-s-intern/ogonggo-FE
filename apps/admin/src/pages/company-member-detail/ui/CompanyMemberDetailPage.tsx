@@ -51,7 +51,7 @@ export function CompanyMemberDetailPage() {
       <>
         <PageHeader
           title="비즈니스 회원"
-          backTo={{ to: '/members/companies', label: '비즈니스 회원 목록' }}
+          backTo={{ to: '/sales/accounts', label: '회원·리드·고객사' }}
         />
         <Callout tone="error">비즈니스 회원을 찾을 수 없습니다.</Callout>
       </>
@@ -96,7 +96,7 @@ export function CompanyMemberDetailPage() {
     <>
       <PageHeader
         title={data.organizationName ?? '비즈니스 회원'}
-        backTo={{ to: '/members/companies', label: '비즈니스 회원 목록' }}
+        backTo={{ to: '/sales/accounts', label: '회원·리드·고객사' }}
         action={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setIsAddingLead(true)}>
@@ -214,7 +214,7 @@ export function CompanyMemberDetailPage() {
             setNotice({
               tone: 'success',
               message: '리드로 추가했습니다.',
-              to: `/members/leads?lead=${salesLeadId}`,
+              to: `/sales/accounts?tab=leads&lead=${salesLeadId}`,
               toLabel: '리드 보기',
             })
           }
@@ -225,7 +225,7 @@ export function CompanyMemberDetailPage() {
           initialValues={customerPrefillFromMember(data)}
           onClose={() => setIsAddingCustomer(false)}
           onSaved={(customerId) => {
-            const to = `/members/customers?customer=${customerId}`;
+            const to = `/sales/accounts?tab=customers&customer=${customerId}`;
             // 연결이 실패해도 고객사는 이미 만들어졌다. 지우지 않고 실패를 알린다.
             linkMember.mutate(
               { customerId, userId: data.userId },
