@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { Input } from '@ogonggo/ui';
-import { useCustomerCompanyCandidates } from '@/entities/customer/api/useCustomers';
+import { useSalesLeadCompanyCandidates } from '@/entities/sales-lead/api/useSalesLeads';
 
 export interface CompanyNameComboboxProps {
   id: string;
@@ -12,7 +12,7 @@ export interface CompanyNameComboboxProps {
 
 /**
  * 회사명 입력 + 기존 회사 후보. 글자를 치면 이미 있는 회사가 후보로 뜨고, 고르면 그 회사의 표기가 칸에 채워진다.
- * 후보를 고르지 않으면 친 글자가 그대로 새 회사의 이름이다. 같은 회사를 다르게 적은 행은 후보 하나로 묶인다.
+ * 후보를 고르지 않으면 친 글자가 그대로 새 회사의 이름이다. 같은 회사를 다르게 적은 행은 후보 하나로 묶이고, 리드와 고객사를 가리지 않는다.
  *
  * 키보드: 위·아래로 후보를 옮기고, Enter 로 고르고, Esc 로 목록만 닫는다(모달은 닫지 않는다). 후보가 강조되지
  * 않았을 때 Enter 는 폼 저장이다. 목록은 글자를 칠 때만 열린다. 처음 열렸을 때 채워져 있던 값은 후보를 띄우지 않는다.
@@ -27,7 +27,7 @@ export function CompanyNameCombobox({
   const listId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const { data: candidates = [] } = useCustomerCompanyCandidates(value, isOpen);
+  const { data: candidates = [] } = useSalesLeadCompanyCandidates(value, isOpen);
 
   const isVisible = isOpen && candidates.length > 0;
   const activeIndex = active < candidates.length ? active : -1;
