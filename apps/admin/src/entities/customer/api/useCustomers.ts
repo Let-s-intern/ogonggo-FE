@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  changeCustomerStage,
   createCustomer,
   deleteCustomer,
   getCustomer,
@@ -11,6 +12,7 @@ import {
   replaceCustomer,
   unlinkCustomerMember,
   type AdminCustomerRequest,
+  type AdminCustomerStageRequest,
   type GetCustomerFilterCountsParams,
   type ListCustomersParams,
 } from '@ogonggo/api/src/admin';
@@ -28,11 +30,15 @@ import { useDebouncedValue } from '@/shared/lib/useDebouncedValue';
  */
 const ALL_KEY = ['admin', 'customers'] as const;
 
-/** 화면 필터. URL 쿼리 그대로라 모두 문자열이고 빈 문자열은 조건 없음이다. `joined`·`hasActiveDeal` 은 `true` 나 빈 값이다. */
+/**
+ * 화면 필터. URL 쿼리 그대로라 모두 문자열이고 빈 문자열은 조건 없음이다. `joined`·`hasActiveDeal` 은 `true` 나 빈 값이고
+ * `stage` 는 고객사 단계 값이나 빈 값이다.
+ */
 export type CustomerListFilters = {
   page: number;
   keyword: string;
   managerUserId: string;
+  stage: string;
   joined: string;
   hasActiveDeal: string;
 };
@@ -105,6 +111,16 @@ export function useDeleteCustomer() {
   });
 }
 
+/**
+ * 고객사 단계 변경. 서버가 `STAGE_CHANGE` 타임라인 메모를 함께 남기고, `content` 를 주면 그 메모의 내용이 된다(비워도 된다).
+ * 고객사의 다른 칸은 건드리지 않는다.
+ */
+export function useChangeCustomerStage(customerId: number) {
+  return useCustomerMutation((body: AdminCustomerStageRequest) =>
+    unwrapData(changeCustomerStage(customerId, body)),
+  );
+}
+
 /** 오공고 기업 회원 연결·변경. 이미 연결돼 있으면 새 회원으로 바뀐다. */
 export function useLinkCustomerMember(customerId: number) {
   return useCustomerMutation((userId: number) =>
@@ -148,9 +164,15 @@ export function useCustomerManagerOptions() {
 /** 회원 연결 대화상자의 기업 회원 검색. 검색어가 있을 때만 부른다. */
 export function useCustomerMemberSearch(keyword: string) {
   const trimmed = keyword.trim();
+  // 전화번호는 `keyword` 가 찾지 못한다. 숫자·하이픈·공백뿐인 7자리 이상이면 전화번호로 보고 `phone` 으로 찾는다.
+  // `phone` 은 숫자만 담당자 전화번호와 견주는 같은 값 찾기다(LC-3704).
+  const isPhone = /^[\d\-\s]+$/.test(trimmed) && trimmed.replace(/\D/g, '').length >= 7;
   return useQuery({
     queryKey: ['admin', 'customer-member-search', trimmed],
-    queryFn: () => unwrapData(listCompanyMembers({ keyword: trimmed, size: 20 })),
+    queryFn: () =>
+      unwrapData(
+        listCompanyMembers(isPhone ? { phone: trimmed, size: 20 } : { keyword: trimmed, size: 20 }),
+      ),
     enabled: trimmed !== '',
   });
 }

@@ -60,10 +60,10 @@ export function SalesLeadListPage() {
   // 팔로업 수는 페이지가 아니라 리드 전체로 센다. 세일즈 보드와 같은 조회라 캐시를 함께 쓴다.
   const { data: allLeads } = useAllSalesLeads('');
   const dueCount = (allLeads ?? []).filter((lead) =>
-    isFollowUpDue(lead.nextActionDate, today),
+    isFollowUpDue(lead.nextScheduledNote?.date, today),
   ).length;
   const overdueCount = (allLeads ?? []).filter(
-    (lead) => lead.nextActionDate && lead.nextActionDate < today,
+    (lead) => lead.nextScheduledNote?.date && lead.nextScheduledNote.date < today,
   ).length;
 
   const columns: DataTableColumn<AdminSalesLeadSummaryResponse>[] = [
@@ -90,6 +90,12 @@ export function SalesLeadListPage() {
       render: (row) => salesLeadSourceLabel(row.source),
     },
     {
+      key: 'manager',
+      header: '담당자',
+      width: 'w-24',
+      render: (row) => row.manager?.name ?? '-',
+    },
+    {
       key: 'lastContactedDate',
       header: '마지막 컨택',
       width: 'w-32',
@@ -97,17 +103,17 @@ export function SalesLeadListPage() {
     },
     {
       key: 'nextAction',
-      header: '다음 액션',
+      header: '다음 일정',
       render: (row) =>
-        row.nextActionDate || row.nextAction ? (
+        row.nextScheduledNote ? (
           <span
             className={
-              isFollowUpDue(row.nextActionDate, today)
+              isFollowUpDue(row.nextScheduledNote.date, today)
                 ? 'font-semibold text-red-500'
                 : 'text-gray-900'
             }
           >
-            {[row.nextActionDate, row.nextAction].filter(Boolean).join(' ')}
+            {[row.nextScheduledNote.date, row.nextScheduledNote.content].filter(Boolean).join(' ')}
           </span>
         ) : (
           '-'

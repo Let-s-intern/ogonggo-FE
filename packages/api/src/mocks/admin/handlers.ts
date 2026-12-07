@@ -6,7 +6,7 @@ import { advertisementAdminHandlers } from './advertisements';
 import { companyPriorityHandlers } from './company-priority';
 import { concernHandlers } from './concerns';
 import { csvMappingHandlers } from './csvMapping';
-import { customerHandlers } from './customers';
+import { customerExists, customerHandlers } from './customers';
 import { contentHandlers } from './content';
 import { dashboardHandlers } from './dashboard';
 import { ec2InstanceHandlers } from './ec2-instances';
@@ -20,7 +20,8 @@ import { proxyRegistrationHandlers } from './proxy-registration';
 import { recommendWeightsHandlers } from './recommend-weights';
 import { work24JobFieldHandlers } from './work24-job-fields';
 import { rejectionHandlers } from './rejections';
-import { salesLeadHandlers } from './salesLeads';
+import { salesLeadExists, salesLeadHandlers } from './salesLeads';
+import { timelineNoteHandlers } from './salesTimeline';
 import { reviewHandlers } from './review';
 import { salesNoteHandlers } from './salesNote';
 import { serviceFeedbackHandlers } from './serviceFeedbacks';
@@ -52,6 +53,7 @@ export const adminHandlers: HttpHandler[] = [
   ...memberHandlers,
   ...salesLeadHandlers,
   ...customerHandlers,
+  ...timelineNoteHandlers({ salesLeadExists, customerExists }),
   // 어드민 서버리스 함수(`apps/admin/api/csv-mapping.ts`)의 목이다. 백엔드 API 가 아니다.
   ...csvMappingHandlers,
   ...proxyRegistrationHandlers,

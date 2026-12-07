@@ -4,6 +4,7 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { ListCustomersStage } from './listCustomersStage';
 
 export type ListCustomersParams = {
 /**
@@ -23,4 +24,15 @@ keyword?: string;
 managerUserId?: number;
 joined?: boolean;
 hasActiveDeal?: boolean;
+/**
+ * | 값 | code | 설명 |
+ * | --- | --- | --- |
+ * | `CONTACT_STARTED` | 1 | 컨택 시작 |
+ * | `IN_DISCUSSION` | 2 | 논의 진행 중 |
+ * | `AWAITING_CONTRACT` | 3 | 계약·결제 대기 |
+ * | `IN_BUSINESS` | 4 | 사업 진행 중 |
+ * | `AD_COMPLETED` | 5 | 광고 완료 |
+ * | `SETTLED` | 6 | 정산 완료 |
+ */
+stage?: ListCustomersStage;
 };

@@ -71,7 +71,10 @@ export function ListView({
               state === 'today' && 'font-semibold text-orange-700',
             )}
           >
-            {[row.nextActionDate ? shortDate(row.nextActionDate) : null, row.nextAction]
+            {[
+              row.nextScheduledNote ? shortDate(row.nextScheduledNote.date) : null,
+              row.nextScheduledNote?.content,
+            ]
               .filter(Boolean)
               .join(' ')}
             {state === 'overdue' ? ' · 지남' : state === 'today' ? ' · 오늘' : ''}

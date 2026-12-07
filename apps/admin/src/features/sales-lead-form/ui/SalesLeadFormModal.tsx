@@ -5,6 +5,7 @@ import type {
   CreateAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
 import type { SalesLeadFormPrefill } from '@/entities/sales-lead/model/prefill';
+import { useCustomerManagerOptions } from '@/entities/customer/api/useCustomers';
 import {
   useCreateSalesLead,
   useReplaceSalesLead,
@@ -30,8 +31,7 @@ interface FormValues {
   websiteUrl: string;
   businessNumber: string;
   stage: string;
-  nextActionDate: string;
-  nextAction: string;
+  managerUserId: string;
   memo: string;
 }
 
@@ -46,8 +46,7 @@ const EMPTY: FormValues = {
   websiteUrl: '',
   businessNumber: '',
   stage: 'DISCOVERED',
-  nextActionDate: '',
-  nextAction: '',
+  managerUserId: '',
   memo: '',
 };
 
@@ -63,15 +62,14 @@ function valuesFrom(lead: AdminSalesLeadDetailResponse): FormValues {
     websiteUrl: lead.websiteUrl ?? '',
     businessNumber: lead.businessNumber ?? '',
     stage: lead.stage,
-    nextActionDate: lead.nextActionDate ?? '',
-    nextAction: lead.nextAction ?? '',
+    managerUserId: lead.manager ? String(lead.manager.userId) : '',
     memo: lead.memo ?? '',
   };
 }
 
 /**
  * 빈 칸은 보내지 않는다. 수정은 PUT(통째로 교체)이라 보내지 않은 선택 칸은 서버에서 지워진다 — 칸을 비우면 지우는
- * 것이 그래서 된다. 선택지 값은 화면 선택지에서 오므로 스펙의 enum 과 같다.
+ * 것이 그래서 된다. 단계는 추가에서만 받는다. 수정(PUT)에는 단계가 없고 `PATCH .../stage` 로만 바꾼다. 선택지 값은 화면 선택지에서 오므로 스펙의 enum 과 같다.
  */
 function toRequest(values: FormValues): CreateAdminSalesLeadRequest {
   const optional = (value: string) => (value.trim() ? value.trim() : undefined);
@@ -88,8 +86,7 @@ function toRequest(values: FormValues): CreateAdminSalesLeadRequest {
     websiteUrl: optional(values.websiteUrl),
     businessNumber: optional(values.businessNumber),
     stage: values.stage as CreateAdminSalesLeadRequest['stage'],
-    nextActionDate: optional(values.nextActionDate),
-    nextAction: optional(values.nextAction),
+    managerUserId: values.managerUserId ? Number(values.managerUserId) : undefined,
     memo: optional(values.memo),
   };
 }
@@ -110,7 +107,8 @@ export interface SalesLeadFormModalProps {
 }
 
 /**
- * 리드 추가·수정(시안 ⑩). 서버 규칙대로 추가는 회사명·이름·단계가 필수, 수정은 이름을 비울 수 있다.
+ * 리드 추가·수정(시안 ⑩). 서버 규칙대로 추가는 회사명·이름·단계가 필수, 수정은 이름을 비울 수 있고 단계는 받지 않는다.
+ * 다음 일정은 이 폼에서 다루지 않는다 — 상세의 타임라인에 예정 메모로 남긴다.
  * 회사 자동완성·회원 후보 카드는 백엔드에서 뺐다(PR #172 `뺀 것`). 후보는 저장한 뒤 상세에서 본다.
  */
 export function SalesLeadFormModal({
@@ -127,12 +125,22 @@ export function SalesLeadFormModal({
   const create = useCreateSalesLead();
   const replace = useReplaceSalesLead(lead?.id ?? 0);
   const mutation = isEdit ? replace : create;
+  const { data: managerOptions } = useCustomerManagerOptions();
   // 채워서 연 폼만 중복을 알린다. 알리기만 하고 저장은 막지 않는다(서버도 막지 않는다).
   const { data: duplicates } = useSalesLeadDuplicates(
     values.companyName,
     values.name,
     !isEdit && initialValues !== undefined,
   );
+
+  // 담당자가 선택지(관리자 100명까지)에 없어도 현재 값을 잃지 않게 한 칸을 더한다.
+  const managers = [...(managerOptions ?? [])];
+  if (lead?.manager && !managers.some((option) => option.value === values.managerUserId)) {
+    managers.push({
+      value: String(lead.manager.userId),
+      label: lead.manager.name ?? `회원 ${lead.manager.userId}`,
+    });
+  }
 
   const set = (key: keyof FormValues) => (value: string) =>
     setValues((previous) => ({ ...previous, [key]: value }));
@@ -147,7 +155,8 @@ export function SalesLeadFormModal({
     if (!values.companyName.trim() || (!isEdit && !values.name.trim())) return;
     const body = toRequest(values);
     if (isEdit) {
-      replace.mutate({ ...body, name: body.name || undefined }, { onSuccess: () => onClose() });
+      const { stage: _stage, ...fields } = body;
+      replace.mutate({ ...fields, name: fields.name || undefined }, { onSuccess: () => onClose() });
     } else {
       create.mutate(body, {
         onSuccess: (created) => {
@@ -199,12 +208,22 @@ export function SalesLeadFormModal({
               maxLength={50}
             />
           </Field>
-          <Field label="단계" htmlFor="lead-stage" required>
+          {isEdit ? null : (
+            <Field label="단계" htmlFor="lead-stage" required>
+              <Select
+                id="lead-stage"
+                options={SALES_LEAD_STAGE_OPTIONS}
+                value={values.stage}
+                onChange={(event) => set('stage')(event.target.value)}
+              />
+            </Field>
+          )}
+          <Field label="담당자(오공고 관리자)" htmlFor="lead-manager">
             <Select
-              id="lead-stage"
-              options={SALES_LEAD_STAGE_OPTIONS}
-              value={values.stage}
-              onChange={(event) => set('stage')(event.target.value)}
+              id="lead-manager"
+              options={withEmpty('선택 안 함', managers)}
+              value={values.managerUserId}
+              onChange={(event) => set('managerUserId')(event.target.value)}
             />
           </Field>
           <Field label="연락 채널" htmlFor="lead-channel">
@@ -256,23 +275,6 @@ export function SalesLeadFormModal({
               value={values.businessNumber}
               onChange={(event) => set('businessNumber')(event.target.value)}
               maxLength={20}
-            />
-          </Field>
-          <Field label="다음 액션일" htmlFor="lead-next-date">
-            <Input
-              id="lead-next-date"
-              type="date"
-              value={values.nextActionDate}
-              onChange={(event) => set('nextActionDate')(event.target.value)}
-            />
-          </Field>
-          <Field label="다음 액션" htmlFor="lead-next-action">
-            <Input
-              id="lead-next-action"
-              value={values.nextAction}
-              onChange={(event) => set('nextAction')(event.target.value)}
-              placeholder="예: 팔로업 메일"
-              maxLength={100}
             />
           </Field>
         </div>

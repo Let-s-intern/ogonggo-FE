@@ -28,7 +28,11 @@ import type {
   AddAdminAdvertisementContractTargetRequest,
   AdminCustomerMemberRequest,
   AdminCustomerRequest,
+  AdminCustomerStageRequest,
+  AdminSalesBoardStageRequest,
   AdminSalesLeadMemberRequest,
+  AdminSalesLeadStageRequest,
+  AdminSalesTimelineNoteRequest,
   AiBootcampRequest,
   AiJobAnalysisRequest,
   AiJobRegistrationRequest,
@@ -51,7 +55,6 @@ import type {
   CreateAdminAdvertisementExposureRequest,
   CreateAdminAdvertisementProductRequest,
   CreateAdminAnnouncementRequest,
-  CreateAdminSalesLeadActivityRequest,
   CreateAdminSalesLeadRequest,
   CreateNotificationBatchRequest,
   CreateProxyBootcampRequest,
@@ -64,7 +67,10 @@ import type {
   GetAiJobParams,
   GetCustomerFilterCountsParams,
   GetNotificationBatchStatisticsParams,
+  GetSalesBoardCalendarParams,
+  GetSalesBoardParams,
   GetWork24ApiResponseParams,
+  Health200,
   ImportSalesLeadCsvBody,
   ListAdvertisementContractsParams,
   ListAdvertisementExposuresParams,
@@ -90,7 +96,6 @@ import type {
   ReplaceAdminBootcampRequest,
   ReplaceAdminCompanyContentPriorityRequest,
   ReplaceAdminLetsCareerContentRecommendWeightsRequest,
-  ReplaceAdminSalesLeadActivityRequest,
   ReplaceAdminSalesLeadRequest,
   ReplaceAdminTodayJobsRequest,
   ReplaceAdminWork24JobFieldRequest,
@@ -119,11 +124,14 @@ import type {
   SuccessResponseAdminNotificationBatchResultResponse,
   SuccessResponseAdminNotificationBatchStatisticsResponse,
   SuccessResponseAdminNotificationRecentResultsResponse,
-  SuccessResponseAdminSalesLeadActivityResponse,
+  SuccessResponseAdminSalesBoardCalendarResponse,
+  SuccessResponseAdminSalesBoardCardResponse,
+  SuccessResponseAdminSalesBoardResponse,
   SuccessResponseAdminSalesLeadCsvImportResponse,
   SuccessResponseAdminSalesLeadDetailResponse,
   SuccessResponseAdminSalesLeadMemberCandidateCountResponse,
   SuccessResponseAdminSalesLeadStageCountResponse,
+  SuccessResponseAdminSalesTimelineNoteResponse,
   SuccessResponseAdminWelcomeEmailResendResponse,
   SuccessResponseAdminWork24JobFieldResponse,
   SuccessResponseAiBootcampLookupResponse,
@@ -1130,7 +1138,7 @@ export const getGetSalesLeadUrl = (salesLeadId: number,) => {
 }
 
 /**
- * 메모와 컨택 기록(연락한 날이 늦은 순)을 함께 반환합니다.
+ * 세일즈 상세 모달입니다. 메모, 타임라인 메모(날짜가 늦은 순), 광고 계약, 오공고 회원 연결·후보를 함께 반환합니다.
  * @summary 리드 상세 조회
  */
 export const getSalesLead = async (salesLeadId: number, options?: Parameters<typeof httpClient>[1]): Promise<getSalesLeadResponse> => {
@@ -1258,7 +1266,7 @@ export const getReplaceSalesLeadUrl = (salesLeadId: number,) => {
 /**
  *
  *             리드 정보를 통째로 바꾸고 수정된 리드 전체를 반환합니다. 보내지 않거나 비운 선택 값은 지웁니다.
- *             단계 이동도 이 API로 합니다. 컨택 기록은 바뀌지 않습니다.
+ *             단계는 바꾸지 않습니다. 단계는 PATCH /sales-leads/{salesLeadId}/stage로 바꿉니다.
  * @summary 리드 수정
  */
 export const replaceSalesLead = async (salesLeadId: number,
@@ -1423,6 +1431,212 @@ export const useDeleteSalesLead = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getDeleteSalesLeadMutationOptions(options), queryClient);
+    }
+
+export type replaceSalesLeadTimelineNoteResponse200 = {
+  data: SuccessResponseAdminSalesTimelineNoteResponse
+  status: 200
+}
+
+export type replaceSalesLeadTimelineNoteResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type replaceSalesLeadTimelineNoteResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type replaceSalesLeadTimelineNoteResponseSuccess = (replaceSalesLeadTimelineNoteResponse200) & {
+  headers: Headers;
+};
+export type replaceSalesLeadTimelineNoteResponseError = (replaceSalesLeadTimelineNoteResponse400 | replaceSalesLeadTimelineNoteResponse404) & {
+  headers: Headers;
+};
+
+export type replaceSalesLeadTimelineNoteResponse = (replaceSalesLeadTimelineNoteResponseSuccess | replaceSalesLeadTimelineNoteResponseError)
+
+export const getReplaceSalesLeadTimelineNoteUrl = (salesLeadId: number,
+    noteId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/timeline-notes/${noteId}`
+}
+
+/**
+ *
+ *     날짜·채널·내용을 통째로 바꾸고 고친 메모를 반환합니다. type은 원래 구분을 그대로 보내며 바꿀 수 없습니다(400 [type]).
+ *     상태변경 메모는 내용을 비울 수 있고, 이전·이후 단계는 바뀌지 않습니다. 남이 쓴 메모도 고칠 수 있고 작성자는 그대로입니다.
+ * @summary 리드 타임라인 메모 수정
+ */
+export const replaceSalesLeadTimelineNote = async (salesLeadId: number,
+    noteId: number,
+    adminSalesTimelineNoteRequest: AdminSalesTimelineNoteRequest, options?: Parameters<typeof httpClient>[1]): Promise<replaceSalesLeadTimelineNoteResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<replaceSalesLeadTimelineNoteResponse>(getReplaceSalesLeadTimelineNoteUrl(salesLeadId,noteId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesTimelineNoteRequest)
+  }
+);}
+
+
+
+
+
+export const getReplaceSalesLeadTimelineNoteMutationKey = () => ['replaceSalesLeadTimelineNote'] as const;
+
+export const getReplaceSalesLeadTimelineNoteMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadTimelineNote>>, TError,ReplaceSalesLeadTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadTimelineNote>>, TError,ReplaceSalesLeadTimelineNoteMutationVariables, TContext> => {
+
+const mutationKey = getReplaceSalesLeadTimelineNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceSalesLeadTimelineNote>>, ReplaceSalesLeadTimelineNoteMutationVariables> = (props) => {
+          const {salesLeadId,noteId,data} = props ?? {};
+
+          return  replaceSalesLeadTimelineNote(salesLeadId,noteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceSalesLeadTimelineNoteMutationResult = NonNullable<Awaited<ReturnType<typeof replaceSalesLeadTimelineNote>>>
+    export type ReplaceSalesLeadTimelineNoteMutationBody = AdminSalesTimelineNoteRequest
+    export type ReplaceSalesLeadTimelineNoteMutationError = ErrorResponse
+    export type ReplaceSalesLeadTimelineNoteMutationVariables = {salesLeadId: number;noteId: number;data: AdminSalesTimelineNoteRequest}
+
+    /**
+ * @summary 리드 타임라인 메모 수정
+ */
+export const useReplaceSalesLeadTimelineNote = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadTimelineNote>>, TError,ReplaceSalesLeadTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceSalesLeadTimelineNote>>,
+        TError,
+        ReplaceSalesLeadTimelineNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceSalesLeadTimelineNoteMutationOptions(options), queryClient);
+    }
+
+export type deleteSalesLeadTimelineNoteResponse200 = {
+  data: SuccessResponseUnit
+  status: 200
+}
+
+export type deleteSalesLeadTimelineNoteResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteSalesLeadTimelineNoteResponseSuccess = (deleteSalesLeadTimelineNoteResponse200) & {
+  headers: Headers;
+};
+export type deleteSalesLeadTimelineNoteResponseError = (deleteSalesLeadTimelineNoteResponse404) & {
+  headers: Headers;
+};
+
+export type deleteSalesLeadTimelineNoteResponse = (deleteSalesLeadTimelineNoteResponseSuccess | deleteSalesLeadTimelineNoteResponseError)
+
+export const getDeleteSalesLeadTimelineNoteUrl = (salesLeadId: number,
+    noteId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/timeline-notes/${noteId}`
+}
+
+/**
+ * 소프트 삭제합니다. 다시 삭제해도 성공합니다. 상태변경 메모를 지워도 단계는 그대로입니다.
+ * @summary 리드 타임라인 메모 삭제
+ */
+export const deleteSalesLeadTimelineNote = async (salesLeadId: number,
+    noteId: number, options?: Parameters<typeof httpClient>[1]): Promise<deleteSalesLeadTimelineNoteResponse> => {
+
+  return httpClient<deleteSalesLeadTimelineNoteResponse>(getDeleteSalesLeadTimelineNoteUrl(salesLeadId,noteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSalesLeadTimelineNoteMutationKey = () => ['deleteSalesLeadTimelineNote'] as const;
+
+export const getDeleteSalesLeadTimelineNoteMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadTimelineNote>>, TError,DeleteSalesLeadTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadTimelineNote>>, TError,DeleteSalesLeadTimelineNoteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSalesLeadTimelineNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSalesLeadTimelineNote>>, DeleteSalesLeadTimelineNoteMutationVariables> = (props) => {
+          const {salesLeadId,noteId} = props ?? {};
+
+          return  deleteSalesLeadTimelineNote(salesLeadId,noteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSalesLeadTimelineNoteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSalesLeadTimelineNote>>>
+
+    export type DeleteSalesLeadTimelineNoteMutationError = ErrorResponse
+    export type DeleteSalesLeadTimelineNoteMutationVariables = {salesLeadId: number;noteId: number}
+
+    /**
+ * @summary 리드 타임라인 메모 삭제
+ */
+export const useDeleteSalesLeadTimelineNote = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadTimelineNote>>, TError,DeleteSalesLeadTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSalesLeadTimelineNote>>,
+        TError,
+        DeleteSalesLeadTimelineNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSalesLeadTimelineNoteMutationOptions(options), queryClient);
     }
 
 export type linkSalesLeadMemberResponse200 = {
@@ -1620,210 +1834,6 @@ export const useUnlinkSalesLeadMember = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getUnlinkSalesLeadMemberMutationOptions(options), queryClient);
-    }
-
-export type replaceSalesLeadActivityResponse200 = {
-  data: SuccessResponseAdminSalesLeadActivityResponse
-  status: 200
-}
-
-export type replaceSalesLeadActivityResponse400 = {
-  data: ErrorResponse
-  status: 400
-}
-
-export type replaceSalesLeadActivityResponse404 = {
-  data: ErrorResponse
-  status: 404
-}
-
-export type replaceSalesLeadActivityResponseSuccess = (replaceSalesLeadActivityResponse200) & {
-  headers: Headers;
-};
-export type replaceSalesLeadActivityResponseError = (replaceSalesLeadActivityResponse400 | replaceSalesLeadActivityResponse404) & {
-  headers: Headers;
-};
-
-export type replaceSalesLeadActivityResponse = (replaceSalesLeadActivityResponseSuccess | replaceSalesLeadActivityResponseError)
-
-export const getReplaceSalesLeadActivityUrl = (salesLeadId: number,
-    activityId: number,) => {
-
-
-
-
-  return `/api/v1/admin/sales-leads/${salesLeadId}/activities/${activityId}`
-}
-
-/**
- * 연락한 날과 내용을 함께 바꾸고 바꾼 기록을 반환합니다. 목록의 마지막 컨택일도 바뀐 날짜로 다시 셉니다.
- * @summary 컨택 기록 수정
- */
-export const replaceSalesLeadActivity = async (salesLeadId: number,
-    activityId: number,
-    replaceAdminSalesLeadActivityRequest: ReplaceAdminSalesLeadActivityRequest, options?: Parameters<typeof httpClient>[1]): Promise<replaceSalesLeadActivityResponse> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return httpClient<replaceSalesLeadActivityResponse>(getReplaceSalesLeadActivityUrl(salesLeadId,activityId),
-  {
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(replaceAdminSalesLeadActivityRequest)
-  }
-);}
-
-
-
-
-
-export const getReplaceSalesLeadActivityMutationKey = () => ['replaceSalesLeadActivity'] as const;
-
-export const getReplaceSalesLeadActivityMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadActivity>>, TError,ReplaceSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadActivity>>, TError,ReplaceSalesLeadActivityMutationVariables, TContext> => {
-
-const mutationKey = getReplaceSalesLeadActivityMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceSalesLeadActivity>>, ReplaceSalesLeadActivityMutationVariables> = (props) => {
-          const {salesLeadId,activityId,data} = props ?? {};
-
-          return  replaceSalesLeadActivity(salesLeadId,activityId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ReplaceSalesLeadActivityMutationResult = NonNullable<Awaited<ReturnType<typeof replaceSalesLeadActivity>>>
-    export type ReplaceSalesLeadActivityMutationBody = ReplaceAdminSalesLeadActivityRequest
-    export type ReplaceSalesLeadActivityMutationError = ErrorResponse
-    export type ReplaceSalesLeadActivityMutationVariables = {salesLeadId: number;activityId: number;data: ReplaceAdminSalesLeadActivityRequest}
-
-    /**
- * @summary 컨택 기록 수정
- */
-export const useReplaceSalesLeadActivity = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesLeadActivity>>, TError,ReplaceSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof replaceSalesLeadActivity>>,
-        TError,
-        ReplaceSalesLeadActivityMutationVariables,
-        TContext
-      > => {
-      return useMutation(getReplaceSalesLeadActivityMutationOptions(options), queryClient);
-    }
-
-export type deleteSalesLeadActivityResponse200 = {
-  data: SuccessResponseUnit
-  status: 200
-}
-
-export type deleteSalesLeadActivityResponse404 = {
-  data: ErrorResponse
-  status: 404
-}
-
-export type deleteSalesLeadActivityResponseSuccess = (deleteSalesLeadActivityResponse200) & {
-  headers: Headers;
-};
-export type deleteSalesLeadActivityResponseError = (deleteSalesLeadActivityResponse404) & {
-  headers: Headers;
-};
-
-export type deleteSalesLeadActivityResponse = (deleteSalesLeadActivityResponseSuccess | deleteSalesLeadActivityResponseError)
-
-export const getDeleteSalesLeadActivityUrl = (salesLeadId: number,
-    activityId: number,) => {
-
-
-
-
-  return `/api/v1/admin/sales-leads/${salesLeadId}/activities/${activityId}`
-}
-
-/**
- * 소프트 삭제합니다. 이미 삭제한 기록을 다시 삭제해도 성공합니다.
- * @summary 컨택 기록 삭제
- */
-export const deleteSalesLeadActivity = async (salesLeadId: number,
-    activityId: number, options?: Parameters<typeof httpClient>[1]): Promise<deleteSalesLeadActivityResponse> => {
-
-  return httpClient<deleteSalesLeadActivityResponse>(getDeleteSalesLeadActivityUrl(salesLeadId,activityId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-
-
-export const getDeleteSalesLeadActivityMutationKey = () => ['deleteSalesLeadActivity'] as const;
-
-export const getDeleteSalesLeadActivityMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadActivity>>, TError,DeleteSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadActivity>>, TError,DeleteSalesLeadActivityMutationVariables, TContext> => {
-
-const mutationKey = getDeleteSalesLeadActivityMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSalesLeadActivity>>, DeleteSalesLeadActivityMutationVariables> = (props) => {
-          const {salesLeadId,activityId} = props ?? {};
-
-          return  deleteSalesLeadActivity(salesLeadId,activityId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type DeleteSalesLeadActivityMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSalesLeadActivity>>>
-
-    export type DeleteSalesLeadActivityMutationError = ErrorResponse
-    export type DeleteSalesLeadActivityMutationVariables = {salesLeadId: number;activityId: number}
-
-    /**
- * @summary 컨택 기록 삭제
- */
-export const useDeleteSalesLeadActivity = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesLeadActivity>>, TError,DeleteSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteSalesLeadActivity>>,
-        TError,
-        DeleteSalesLeadActivityMutationVariables,
-        TContext
-      > => {
-      return useMutation(getDeleteSalesLeadActivityMutationOptions(options), queryClient);
     }
 
 export type getLetsCareerContentRecommendWeightsResponse200 = {
@@ -2610,7 +2620,7 @@ export const getGetCustomerUrl = (customerId: number,) => {
 }
 
 /**
- * 고정 메모, 진행 중 딜, 오공고 회원 연결·후보, 같은 회사 담당자를 함께 반환합니다.
+ * 세일즈 상세 모달입니다. 고정 메모, 타임라인 메모(날짜가 늦은 순), 광고 계약 전부와 진행 중 딜, 오공고 회원 연결·후보, 같은 회사 담당자를 함께 반환합니다.
  * @summary 고객사 상세 조회
  */
 export const getCustomer = async (customerId: number, options?: Parameters<typeof httpClient>[1]): Promise<getCustomerResponse> => {
@@ -2901,6 +2911,212 @@ export const useDeleteCustomer = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getDeleteCustomerMutationOptions(options), queryClient);
+    }
+
+export type replaceCustomerTimelineNoteResponse200 = {
+  data: SuccessResponseAdminSalesTimelineNoteResponse
+  status: 200
+}
+
+export type replaceCustomerTimelineNoteResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type replaceCustomerTimelineNoteResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type replaceCustomerTimelineNoteResponseSuccess = (replaceCustomerTimelineNoteResponse200) & {
+  headers: Headers;
+};
+export type replaceCustomerTimelineNoteResponseError = (replaceCustomerTimelineNoteResponse400 | replaceCustomerTimelineNoteResponse404) & {
+  headers: Headers;
+};
+
+export type replaceCustomerTimelineNoteResponse = (replaceCustomerTimelineNoteResponseSuccess | replaceCustomerTimelineNoteResponseError)
+
+export const getReplaceCustomerTimelineNoteUrl = (customerId: number,
+    noteId: number,) => {
+
+
+
+
+  return `/api/v1/admin/customers/${customerId}/timeline-notes/${noteId}`
+}
+
+/**
+ *
+ *     날짜·채널·내용을 통째로 바꾸고 고친 메모를 반환합니다. type은 원래 구분을 그대로 보내며 바꿀 수 없습니다(400 [type]).
+ *     상태변경 메모는 내용을 비울 수 있고, 이전·이후 단계는 바뀌지 않습니다. 남이 쓴 메모도 고칠 수 있고 작성자는 그대로입니다.
+ * @summary 고객사 타임라인 메모 수정
+ */
+export const replaceCustomerTimelineNote = async (customerId: number,
+    noteId: number,
+    adminSalesTimelineNoteRequest: AdminSalesTimelineNoteRequest, options?: Parameters<typeof httpClient>[1]): Promise<replaceCustomerTimelineNoteResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<replaceCustomerTimelineNoteResponse>(getReplaceCustomerTimelineNoteUrl(customerId,noteId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesTimelineNoteRequest)
+  }
+);}
+
+
+
+
+
+export const getReplaceCustomerTimelineNoteMutationKey = () => ['replaceCustomerTimelineNote'] as const;
+
+export const getReplaceCustomerTimelineNoteMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceCustomerTimelineNote>>, TError,ReplaceCustomerTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceCustomerTimelineNote>>, TError,ReplaceCustomerTimelineNoteMutationVariables, TContext> => {
+
+const mutationKey = getReplaceCustomerTimelineNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceCustomerTimelineNote>>, ReplaceCustomerTimelineNoteMutationVariables> = (props) => {
+          const {customerId,noteId,data} = props ?? {};
+
+          return  replaceCustomerTimelineNote(customerId,noteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceCustomerTimelineNoteMutationResult = NonNullable<Awaited<ReturnType<typeof replaceCustomerTimelineNote>>>
+    export type ReplaceCustomerTimelineNoteMutationBody = AdminSalesTimelineNoteRequest
+    export type ReplaceCustomerTimelineNoteMutationError = ErrorResponse
+    export type ReplaceCustomerTimelineNoteMutationVariables = {customerId: number;noteId: number;data: AdminSalesTimelineNoteRequest}
+
+    /**
+ * @summary 고객사 타임라인 메모 수정
+ */
+export const useReplaceCustomerTimelineNote = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceCustomerTimelineNote>>, TError,ReplaceCustomerTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceCustomerTimelineNote>>,
+        TError,
+        ReplaceCustomerTimelineNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceCustomerTimelineNoteMutationOptions(options), queryClient);
+    }
+
+export type deleteCustomerTimelineNoteResponse200 = {
+  data: SuccessResponseUnit
+  status: 200
+}
+
+export type deleteCustomerTimelineNoteResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteCustomerTimelineNoteResponseSuccess = (deleteCustomerTimelineNoteResponse200) & {
+  headers: Headers;
+};
+export type deleteCustomerTimelineNoteResponseError = (deleteCustomerTimelineNoteResponse404) & {
+  headers: Headers;
+};
+
+export type deleteCustomerTimelineNoteResponse = (deleteCustomerTimelineNoteResponseSuccess | deleteCustomerTimelineNoteResponseError)
+
+export const getDeleteCustomerTimelineNoteUrl = (customerId: number,
+    noteId: number,) => {
+
+
+
+
+  return `/api/v1/admin/customers/${customerId}/timeline-notes/${noteId}`
+}
+
+/**
+ * 소프트 삭제합니다. 다시 삭제해도 성공합니다. 상태변경 메모를 지워도 단계는 그대로입니다.
+ * @summary 고객사 타임라인 메모 삭제
+ */
+export const deleteCustomerTimelineNote = async (customerId: number,
+    noteId: number, options?: Parameters<typeof httpClient>[1]): Promise<deleteCustomerTimelineNoteResponse> => {
+
+  return httpClient<deleteCustomerTimelineNoteResponse>(getDeleteCustomerTimelineNoteUrl(customerId,noteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCustomerTimelineNoteMutationKey = () => ['deleteCustomerTimelineNote'] as const;
+
+export const getDeleteCustomerTimelineNoteMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCustomerTimelineNote>>, TError,DeleteCustomerTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCustomerTimelineNote>>, TError,DeleteCustomerTimelineNoteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCustomerTimelineNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCustomerTimelineNote>>, DeleteCustomerTimelineNoteMutationVariables> = (props) => {
+          const {customerId,noteId} = props ?? {};
+
+          return  deleteCustomerTimelineNote(customerId,noteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCustomerTimelineNoteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCustomerTimelineNote>>>
+
+    export type DeleteCustomerTimelineNoteMutationError = ErrorResponse
+    export type DeleteCustomerTimelineNoteMutationVariables = {customerId: number;noteId: number}
+
+    /**
+ * @summary 고객사 타임라인 메모 삭제
+ */
+export const useDeleteCustomerTimelineNote = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCustomerTimelineNote>>, TError,DeleteCustomerTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCustomerTimelineNote>>,
+        TError,
+        DeleteCustomerTimelineNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCustomerTimelineNoteMutationOptions(options), queryClient);
     }
 
 export type linkCustomerMemberResponse200 = {
@@ -5307,9 +5523,9 @@ export const getListSalesLeadsUrl = (params?: ListSalesLeadsParams,) => {
 
 /**
  *
- *             삭제되지 않은 리드를 등록 역순으로 반환합니다. 목록에는 메모와 컨택 기록을 싣지 않습니다.
+ *             삭제되지 않고 고객사로 보내지 않은 리드를 등록 역순으로 반환합니다. 목록에는 메모와 타임라인을 싣지 않습니다.
  *             keyword는 회사명·담당자 이름·연락처에서 대소문자를 가리지 않고 부분 일치로 찾습니다.
- *             lastContactedDate는 컨택 기록 중 가장 늦은 날입니다.
+ *             lastContactedDate는 타임라인 메모 중 가장 늦은 날짜이고, nextScheduledNote는 오늘 이후 가장 이른 예정 메모입니다.
  *             memberStatus는 오공고 회원 연결 상태이고, 같은 이름의 필터로 배너를 눌렀을 때 후보가 있는 리드만 볼 수 있습니다.
  * @summary 리드 목록 조회
  */
@@ -5503,6 +5719,114 @@ export const useCreateSalesLead = <TError = ErrorResponse,
       return useMutation(getCreateSalesLeadMutationOptions(options), queryClient);
     }
 
+export type createSalesLeadTimelineNoteResponse201 = {
+  data: SuccessResponseAdminSalesTimelineNoteResponse
+  status: 201
+}
+
+export type createSalesLeadTimelineNoteResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createSalesLeadTimelineNoteResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type createSalesLeadTimelineNoteResponseSuccess = (createSalesLeadTimelineNoteResponse201) & {
+  headers: Headers;
+};
+export type createSalesLeadTimelineNoteResponseError = (createSalesLeadTimelineNoteResponse400 | createSalesLeadTimelineNoteResponse404) & {
+  headers: Headers;
+};
+
+export type createSalesLeadTimelineNoteResponse = (createSalesLeadTimelineNoteResponseSuccess | createSalesLeadTimelineNoteResponseError)
+
+export const getCreateSalesLeadTimelineNoteUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/timeline-notes`
+}
+
+/**
+ *
+ *     기록(RECORD)·예정(SCHEDULED) 메모를 추가하고 만든 메모를 반환합니다. 작성자는 로그인한 관리자입니다.
+ *     기록은 날짜를 비우면 오늘이고, 예정은 날짜가 필수입니다. 상태변경 메모는 단계를 바꾸면 만들어지므로 여기서 만들 수 없습니다(400 [type]).
+ * @summary 리드 타임라인 메모 추가
+ */
+export const createSalesLeadTimelineNote = async (salesLeadId: number,
+    adminSalesTimelineNoteRequest: AdminSalesTimelineNoteRequest, options?: Parameters<typeof httpClient>[1]): Promise<createSalesLeadTimelineNoteResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<createSalesLeadTimelineNoteResponse>(getCreateSalesLeadTimelineNoteUrl(salesLeadId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesTimelineNoteRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateSalesLeadTimelineNoteMutationKey = () => ['createSalesLeadTimelineNote'] as const;
+
+export const getCreateSalesLeadTimelineNoteMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadTimelineNote>>, TError,CreateSalesLeadTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadTimelineNote>>, TError,CreateSalesLeadTimelineNoteMutationVariables, TContext> => {
+
+const mutationKey = getCreateSalesLeadTimelineNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSalesLeadTimelineNote>>, CreateSalesLeadTimelineNoteMutationVariables> = (props) => {
+          const {salesLeadId,data} = props ?? {};
+
+          return  createSalesLeadTimelineNote(salesLeadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSalesLeadTimelineNoteMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesLeadTimelineNote>>>
+    export type CreateSalesLeadTimelineNoteMutationBody = AdminSalesTimelineNoteRequest
+    export type CreateSalesLeadTimelineNoteMutationError = ErrorResponse
+    export type CreateSalesLeadTimelineNoteMutationVariables = {salesLeadId: number;data: AdminSalesTimelineNoteRequest}
+
+    /**
+ * @summary 리드 타임라인 메모 추가
+ */
+export const useCreateSalesLeadTimelineNote = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadTimelineNote>>, TError,CreateSalesLeadTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSalesLeadTimelineNote>>,
+        TError,
+        CreateSalesLeadTimelineNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSalesLeadTimelineNoteMutationOptions(options), queryClient);
+    }
+
 export type dismissSalesLeadMemberCandidateResponse200 = {
   data: SuccessResponseAdminSalesLeadDetailResponse
   status: 200
@@ -5606,57 +5930,50 @@ export const useDismissSalesLeadMemberCandidate = <TError = ErrorResponse,
       return useMutation(getDismissSalesLeadMemberCandidateMutationOptions(options), queryClient);
     }
 
-export type createSalesLeadActivityResponse201 = {
-  data: SuccessResponseAdminSalesLeadActivityResponse
+export type convertSalesLeadToCustomerResponse201 = {
+  data: SuccessResponseAdminCustomerDetailResponse
   status: 201
 }
 
-export type createSalesLeadActivityResponse400 = {
-  data: ErrorResponse
-  status: 400
-}
-
-export type createSalesLeadActivityResponse404 = {
+export type convertSalesLeadToCustomerResponse404 = {
   data: ErrorResponse
   status: 404
 }
 
-export type createSalesLeadActivityResponseSuccess = (createSalesLeadActivityResponse201) & {
+export type convertSalesLeadToCustomerResponseSuccess = (convertSalesLeadToCustomerResponse201) & {
   headers: Headers;
 };
-export type createSalesLeadActivityResponseError = (createSalesLeadActivityResponse400 | createSalesLeadActivityResponse404) & {
+export type convertSalesLeadToCustomerResponseError = (convertSalesLeadToCustomerResponse404) & {
   headers: Headers;
 };
 
-export type createSalesLeadActivityResponse = (createSalesLeadActivityResponseSuccess | createSalesLeadActivityResponseError)
+export type convertSalesLeadToCustomerResponse = (convertSalesLeadToCustomerResponseSuccess | convertSalesLeadToCustomerResponseError)
 
-export const getCreateSalesLeadActivityUrl = (salesLeadId: number,) => {
-
-
+export const getConvertSalesLeadToCustomerUrl = (salesLeadId: number,) => {
 
 
-  return `/api/v1/admin/sales-leads/${salesLeadId}/activities`
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/customer-conversion`
 }
 
 /**
- * 추가한 기록을 반환합니다.
- * @summary 컨택 기록 추가
+ *
+ *             리드로 고객사를 새로 만들고, 만든 고객사 상세를 반환합니다. 고객사 단계는 컨택 시작(CONTACT_STARTED)입니다.
+ *             회사명·이름·직함·출처·카테고리·담당자·메모를 옮기고, 연락 채널이 이메일·전화면 연락처를 이메일·전화 칸으로 옮깁니다.
+ *             그 밖의 연락처와 웹사이트·사업자등록번호는 고객사 메모 끝에 한 줄씩 붙입니다.
+ *             타임라인 메모와 연결한 오공고 회원도 고객사로 옮깁니다. 보낸 리드는 리드 목록·조회에서 빠지고 다시 보낼 수 없습니다(404).
+ *             같은 사람이 이미 고객사에 있어도 합치지 않습니다.
+ * @summary 리드를 고객사로 보내기
  */
-export const createSalesLeadActivity = async (salesLeadId: number,
-    createAdminSalesLeadActivityRequest: CreateAdminSalesLeadActivityRequest, options?: Parameters<typeof httpClient>[1]): Promise<createSalesLeadActivityResponse> => {
+export const convertSalesLeadToCustomer = async (salesLeadId: number, options?: Parameters<typeof httpClient>[1]): Promise<convertSalesLeadToCustomerResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return httpClient<createSalesLeadActivityResponse>(getCreateSalesLeadActivityUrl(salesLeadId),
+  return httpClient<convertSalesLeadToCustomerResponse>(getConvertSalesLeadToCustomerUrl(salesLeadId),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(createAdminSalesLeadActivityRequest)
+    method: 'POST'
+
+
   }
 );}
 
@@ -5664,13 +5981,13 @@ return httpClient<createSalesLeadActivityResponse>(getCreateSalesLeadActivityUrl
 
 
 
-export const getCreateSalesLeadActivityMutationKey = () => ['createSalesLeadActivity'] as const;
+export const getConvertSalesLeadToCustomerMutationKey = () => ['convertSalesLeadToCustomer'] as const;
 
-export const getCreateSalesLeadActivityMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadActivity>>, TError,CreateSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadActivity>>, TError,CreateSalesLeadActivityMutationVariables, TContext> => {
+export const getConvertSalesLeadToCustomerMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertSalesLeadToCustomer>>, TError,ConvertSalesLeadToCustomerMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof convertSalesLeadToCustomer>>, TError,ConvertSalesLeadToCustomerMutationVariables, TContext> => {
 
-const mutationKey = getCreateSalesLeadActivityMutationKey();
+const mutationKey = getConvertSalesLeadToCustomerMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -5680,10 +5997,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSalesLeadActivity>>, CreateSalesLeadActivityMutationVariables> = (props) => {
-          const {salesLeadId,data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof convertSalesLeadToCustomer>>, ConvertSalesLeadToCustomerMutationVariables> = (props) => {
+          const {salesLeadId} = props ?? {};
 
-          return  createSalesLeadActivity(salesLeadId,data,requestOptions)
+          return  convertSalesLeadToCustomer(salesLeadId,requestOptions)
         }
 
 
@@ -5693,23 +6010,23 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type CreateSalesLeadActivityMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesLeadActivity>>>
-    export type CreateSalesLeadActivityMutationBody = CreateAdminSalesLeadActivityRequest
-    export type CreateSalesLeadActivityMutationError = ErrorResponse
-    export type CreateSalesLeadActivityMutationVariables = {salesLeadId: number;data: CreateAdminSalesLeadActivityRequest}
+    export type ConvertSalesLeadToCustomerMutationResult = NonNullable<Awaited<ReturnType<typeof convertSalesLeadToCustomer>>>
+
+    export type ConvertSalesLeadToCustomerMutationError = ErrorResponse
+    export type ConvertSalesLeadToCustomerMutationVariables = {salesLeadId: number}
 
     /**
- * @summary 컨택 기록 추가
+ * @summary 리드를 고객사로 보내기
  */
-export const useCreateSalesLeadActivity = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesLeadActivity>>, TError,CreateSalesLeadActivityMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+export const useConvertSalesLeadToCustomer = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertSalesLeadToCustomer>>, TError,ConvertSalesLeadToCustomerMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createSalesLeadActivity>>,
+        Awaited<ReturnType<typeof convertSalesLeadToCustomer>>,
         TError,
-        CreateSalesLeadActivityMutationVariables,
+        ConvertSalesLeadToCustomerMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateSalesLeadActivityMutationOptions(options), queryClient);
+      return useMutation(getConvertSalesLeadToCustomerMutationOptions(options), queryClient);
     }
 
 export type importSalesLeadCsvResponse200 = {
@@ -5744,7 +6061,8 @@ export const getImportSalesLeadCsvUrl = () => {
  *             정해진 양식의 CSV로 리드를 한꺼번에 넣습니다. 한 행이 리드 한 명입니다.
  *             열(순서 자유, 회사명만 필수): 회사명, 이름, 직함, 연락 채널, 연락처, 출처, 카테고리, 웹사이트, 사업자등록번호, 단계, 다음 액션일, 다음 액션, 메모, 컨택일, 컨택 기록.
  *             선택지 열은 enum의 desc(화면 라벨) 또는 name을 받습니다. 단계를 비우면 발굴입니다.
- *             날짜는 2025-11-14, 2025.11.14, 2025/11/14를 받습니다. 컨택 기록이 있으면 기록 하나를 만들고, 컨택일이 비면 올린 날로 둡니다.
+ *             날짜는 2025-11-14, 2025.11.14, 2025/11/14를 받습니다. 컨택 기록이 있으면 기록 메모를 만들고, 컨택일이 비면 올린 날로 둡니다.
+ *             다음 액션일이 있으면 예정 메모를 만들고(내용이 없으면 '다음 액션'), 날짜 없이 다음 액션만 있으면 메모 끝에 붙입니다. 메모 작성자는 올린 관리자입니다.
  *             UTF-8(BOM 포함)과 엑셀 기본 저장(EUC-KR)을 읽습니다. 행은 2,000개까지입니다.
  *             한 행이라도 잘못되면 아무것도 넣지 않고 400으로 모든 문제(헤더를 1행으로 센 행 번호와 열)를 message에 담습니다.
  *             연락처가 같은 리드(대소문자 무시)가 이미 있거나 파일 앞 행과 같으면 그 행은 건너뜁니다.
@@ -6328,7 +6646,8 @@ export const getListCustomersUrl = (params?: ListCustomersParams,) => {
  *
  *             삭제되지 않은 고객사 담당자를 등록 역순으로 반환합니다. 한 항목이 담당자 한 명입니다.
  *             keyword는 회사명·이름·이메일에서 대소문자를 가리지 않고 부분 일치로 찾고, 숫자·하이픈·공백만인 검색어는 전화번호도 숫자만 견줍니다.
- *             joined·hasActiveDeal은 조회할 때 센 오공고 가입·진행 중 딜로 거릅니다.
+ *             joined·hasActiveDeal은 조회할 때 센 오공고 가입·진행 중 딜로 거릅니다. stage는 고객사 단계로 거릅니다.
+ *             lastContactedDate는 타임라인 메모 중 가장 늦은 날짜이고, nextScheduledNote는 오늘 이후 가장 이른 예정 메모입니다.
  * @summary 고객사 목록 조회
  */
 export const listCustomers = async (params?: ListCustomersParams, options?: Parameters<typeof httpClient>[1]): Promise<listCustomersResponse> => {
@@ -6449,7 +6768,7 @@ export const getCreateCustomerUrl = () => {
 }
 
 /**
- * 등록한 고객사 상세를 반환합니다. 같은 회사 사람 추가도 회사명을 채워 이 API로 합니다. 중복은 막지 않습니다.
+ * 등록한 고객사 상세를 반환합니다. 단계는 컨택 시작(CONTACT_STARTED)입니다. 같은 회사 사람 추가도 회사명을 채워 이 API로 합니다. 중복은 막지 않습니다.
  * @summary 고객사 추가
  */
 export const createCustomer = async (adminCustomerRequest: AdminCustomerRequest, options?: Parameters<typeof httpClient>[1]): Promise<createCustomerResponse> => {
@@ -6519,6 +6838,114 @@ export const useCreateCustomer = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getCreateCustomerMutationOptions(options), queryClient);
+    }
+
+export type createCustomerTimelineNoteResponse201 = {
+  data: SuccessResponseAdminSalesTimelineNoteResponse
+  status: 201
+}
+
+export type createCustomerTimelineNoteResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createCustomerTimelineNoteResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type createCustomerTimelineNoteResponseSuccess = (createCustomerTimelineNoteResponse201) & {
+  headers: Headers;
+};
+export type createCustomerTimelineNoteResponseError = (createCustomerTimelineNoteResponse400 | createCustomerTimelineNoteResponse404) & {
+  headers: Headers;
+};
+
+export type createCustomerTimelineNoteResponse = (createCustomerTimelineNoteResponseSuccess | createCustomerTimelineNoteResponseError)
+
+export const getCreateCustomerTimelineNoteUrl = (customerId: number,) => {
+
+
+
+
+  return `/api/v1/admin/customers/${customerId}/timeline-notes`
+}
+
+/**
+ *
+ *     기록(RECORD)·예정(SCHEDULED) 메모를 추가하고 만든 메모를 반환합니다. 작성자는 로그인한 관리자입니다.
+ *     기록은 날짜를 비우면 오늘이고, 예정은 날짜가 필수입니다. 상태변경 메모는 단계를 바꾸면 만들어지므로 여기서 만들 수 없습니다(400 [type]).
+ * @summary 고객사 타임라인 메모 추가
+ */
+export const createCustomerTimelineNote = async (customerId: number,
+    adminSalesTimelineNoteRequest: AdminSalesTimelineNoteRequest, options?: Parameters<typeof httpClient>[1]): Promise<createCustomerTimelineNoteResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<createCustomerTimelineNoteResponse>(getCreateCustomerTimelineNoteUrl(customerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesTimelineNoteRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateCustomerTimelineNoteMutationKey = () => ['createCustomerTimelineNote'] as const;
+
+export const getCreateCustomerTimelineNoteMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerTimelineNote>>, TError,CreateCustomerTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerTimelineNote>>, TError,CreateCustomerTimelineNoteMutationVariables, TContext> => {
+
+const mutationKey = getCreateCustomerTimelineNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerTimelineNote>>, CreateCustomerTimelineNoteMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  createCustomerTimelineNote(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerTimelineNoteMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerTimelineNote>>>
+    export type CreateCustomerTimelineNoteMutationBody = AdminSalesTimelineNoteRequest
+    export type CreateCustomerTimelineNoteMutationError = ErrorResponse
+    export type CreateCustomerTimelineNoteMutationVariables = {customerId: number;data: AdminSalesTimelineNoteRequest}
+
+    /**
+ * @summary 고객사 타임라인 메모 추가
+ */
+export const useCreateCustomerTimelineNote = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerTimelineNote>>, TError,CreateCustomerTimelineNoteMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerTimelineNote>>,
+        TError,
+        CreateCustomerTimelineNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCustomerTimelineNoteMutationOptions(options), queryClient);
     }
 
 export type createCompanyMemberJobResponse201 = {
@@ -7963,6 +8390,226 @@ export const useIssueAdvertisementContractBusinessAccount = <TError = ErrorRespo
       return useMutation(getIssueAdvertisementContractBusinessAccountMutationOptions(options), queryClient);
     }
 
+export type changeSalesLeadStageResponse200 = {
+  data: SuccessResponseAdminSalesLeadDetailResponse
+  status: 200
+}
+
+export type changeSalesLeadStageResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type changeSalesLeadStageResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type changeSalesLeadStageResponseSuccess = (changeSalesLeadStageResponse200) & {
+  headers: Headers;
+};
+export type changeSalesLeadStageResponseError = (changeSalesLeadStageResponse400 | changeSalesLeadStageResponse404) & {
+  headers: Headers;
+};
+
+export type changeSalesLeadStageResponse = (changeSalesLeadStageResponseSuccess | changeSalesLeadStageResponseError)
+
+export const getChangeSalesLeadStageUrl = (salesLeadId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-leads/${salesLeadId}/stage`
+}
+
+/**
+ *
+ *             단계를 바꾸고 오늘 날짜의 상태변경 메모(STAGE_CHANGE, 이전·이후 단계)를 타임라인에 남깁니다. 작성자는 로그인한 관리자입니다.
+ *             content는 그 메모에 남길 한 줄이며 비워도 됩니다. 단계 사이에 정해진 순서는 없습니다.
+ *             이미 그 단계면 아무것도 바꾸지 않고 메모도 남기지 않습니다. 리드 상세를 반환합니다.
+ * @summary 리드 단계 변경
+ */
+export const changeSalesLeadStage = async (salesLeadId: number,
+    adminSalesLeadStageRequest: AdminSalesLeadStageRequest, options?: Parameters<typeof httpClient>[1]): Promise<changeSalesLeadStageResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<changeSalesLeadStageResponse>(getChangeSalesLeadStageUrl(salesLeadId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesLeadStageRequest)
+  }
+);}
+
+
+
+
+
+export const getChangeSalesLeadStageMutationKey = () => ['changeSalesLeadStage'] as const;
+
+export const getChangeSalesLeadStageMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSalesLeadStage>>, TError,ChangeSalesLeadStageMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeSalesLeadStage>>, TError,ChangeSalesLeadStageMutationVariables, TContext> => {
+
+const mutationKey = getChangeSalesLeadStageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeSalesLeadStage>>, ChangeSalesLeadStageMutationVariables> = (props) => {
+          const {salesLeadId,data} = props ?? {};
+
+          return  changeSalesLeadStage(salesLeadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeSalesLeadStageMutationResult = NonNullable<Awaited<ReturnType<typeof changeSalesLeadStage>>>
+    export type ChangeSalesLeadStageMutationBody = AdminSalesLeadStageRequest
+    export type ChangeSalesLeadStageMutationError = ErrorResponse
+    export type ChangeSalesLeadStageMutationVariables = {salesLeadId: number;data: AdminSalesLeadStageRequest}
+
+    /**
+ * @summary 리드 단계 변경
+ */
+export const useChangeSalesLeadStage = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSalesLeadStage>>, TError,ChangeSalesLeadStageMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeSalesLeadStage>>,
+        TError,
+        ChangeSalesLeadStageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeSalesLeadStageMutationOptions(options), queryClient);
+    }
+
+export type moveSalesBoardCardResponse200 = {
+  data: SuccessResponseAdminSalesBoardCardResponse
+  status: 200
+}
+
+export type moveSalesBoardCardResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type moveSalesBoardCardResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type moveSalesBoardCardResponseSuccess = (moveSalesBoardCardResponse200) & {
+  headers: Headers;
+};
+export type moveSalesBoardCardResponseError = (moveSalesBoardCardResponse400 | moveSalesBoardCardResponse404) & {
+  headers: Headers;
+};
+
+export type moveSalesBoardCardResponse = (moveSalesBoardCardResponseSuccess | moveSalesBoardCardResponseError)
+
+export const getMoveSalesBoardCardUrl = (targetType: 'SALES_LEAD' | 'CUSTOMER',
+    targetId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-board/cards/${targetType}/${targetId}/stage`
+}
+
+/**
+ *
+ *             카드를 다른 칸으로 옮깁니다. 고객사는 단계를 바꾸고 오늘 날짜의 상태변경 메모를 남깁니다. 이미 그 칸이면 아무것도 바꾸지 않습니다.
+ *             리드를 컨택 시작이 아닌 칸으로 옮기면 리드를 고객사로 보낸 뒤(타임라인 메모·회원 연결 이동) 그 단계로 바꿉니다. 이때 응답은 새 고객사 카드입니다.
+ *             리드를 컨택 시작 칸으로 옮기면 아무것도 바꾸지 않습니다. content는 상태변경 메모에 남길 한 줄이며 비워도 됩니다.
+ * @summary 세일즈 보드 카드 옮기기
+ */
+export const moveSalesBoardCard = async (targetType: 'SALES_LEAD' | 'CUSTOMER',
+    targetId: number,
+    adminSalesBoardStageRequest: AdminSalesBoardStageRequest, options?: Parameters<typeof httpClient>[1]): Promise<moveSalesBoardCardResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<moveSalesBoardCardResponse>(getMoveSalesBoardCardUrl(targetType,targetId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesBoardStageRequest)
+  }
+);}
+
+
+
+
+
+export const getMoveSalesBoardCardMutationKey = () => ['moveSalesBoardCard'] as const;
+
+export const getMoveSalesBoardCardMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveSalesBoardCard>>, TError,MoveSalesBoardCardMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveSalesBoardCard>>, TError,MoveSalesBoardCardMutationVariables, TContext> => {
+
+const mutationKey = getMoveSalesBoardCardMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveSalesBoardCard>>, MoveSalesBoardCardMutationVariables> = (props) => {
+          const {targetType,targetId,data} = props ?? {};
+
+          return  moveSalesBoardCard(targetType,targetId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveSalesBoardCardMutationResult = NonNullable<Awaited<ReturnType<typeof moveSalesBoardCard>>>
+    export type MoveSalesBoardCardMutationBody = AdminSalesBoardStageRequest
+    export type MoveSalesBoardCardMutationError = ErrorResponse
+    export type MoveSalesBoardCardMutationVariables = {targetType: 'SALES_LEAD' | 'CUSTOMER';targetId: number;data: AdminSalesBoardStageRequest}
+
+    /**
+ * @summary 세일즈 보드 카드 옮기기
+ */
+export const useMoveSalesBoardCard = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveSalesBoardCard>>, TError,MoveSalesBoardCardMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveSalesBoardCard>>,
+        TError,
+        MoveSalesBoardCardMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMoveSalesBoardCardMutationOptions(options), queryClient);
+    }
+
 export type updateRecruitmentPostVisibilitiesResponse200 = {
   data: SuccessResponseUnit
   status: 200
@@ -8769,6 +9416,115 @@ export const useUpdateFeatureFlag = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getUpdateFeatureFlagMutationOptions(options), queryClient);
+    }
+
+export type changeCustomerStageResponse200 = {
+  data: SuccessResponseAdminCustomerDetailResponse
+  status: 200
+}
+
+export type changeCustomerStageResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type changeCustomerStageResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type changeCustomerStageResponseSuccess = (changeCustomerStageResponse200) & {
+  headers: Headers;
+};
+export type changeCustomerStageResponseError = (changeCustomerStageResponse400 | changeCustomerStageResponse404) & {
+  headers: Headers;
+};
+
+export type changeCustomerStageResponse = (changeCustomerStageResponseSuccess | changeCustomerStageResponseError)
+
+export const getChangeCustomerStageUrl = (customerId: number,) => {
+
+
+
+
+  return `/api/v1/admin/customers/${customerId}/stage`
+}
+
+/**
+ *
+ *             단계를 바꾸고 오늘 날짜의 상태변경 메모(STAGE_CHANGE, 이전·이후 단계)를 타임라인에 남깁니다. 작성자는 로그인한 관리자입니다.
+ *             content는 그 메모에 남길 한 줄이며 비워도 됩니다. 단계 사이에 정해진 순서는 없습니다.
+ *             이미 그 단계면 아무것도 바꾸지 않고 메모도 남기지 않습니다. 고객사 상세를 반환합니다.
+ * @summary 고객사 단계 변경
+ */
+export const changeCustomerStage = async (customerId: number,
+    adminCustomerStageRequest: AdminCustomerStageRequest, options?: Parameters<typeof httpClient>[1]): Promise<changeCustomerStageResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<changeCustomerStageResponse>(getChangeCustomerStageUrl(customerId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminCustomerStageRequest)
+  }
+);}
+
+
+
+
+
+export const getChangeCustomerStageMutationKey = () => ['changeCustomerStage'] as const;
+
+export const getChangeCustomerStageMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeCustomerStage>>, TError,ChangeCustomerStageMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeCustomerStage>>, TError,ChangeCustomerStageMutationVariables, TContext> => {
+
+const mutationKey = getChangeCustomerStageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeCustomerStage>>, ChangeCustomerStageMutationVariables> = (props) => {
+          const {customerId,data} = props ?? {};
+
+          return  changeCustomerStage(customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeCustomerStageMutationResult = NonNullable<Awaited<ReturnType<typeof changeCustomerStage>>>
+    export type ChangeCustomerStageMutationBody = AdminCustomerStageRequest
+    export type ChangeCustomerStageMutationError = ErrorResponse
+    export type ChangeCustomerStageMutationVariables = {customerId: number;data: AdminCustomerStageRequest}
+
+    /**
+ * @summary 고객사 단계 변경
+ */
+export const useChangeCustomerStage = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeCustomerStage>>, TError,ChangeCustomerStageMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeCustomerStage>>,
+        TError,
+        ChangeCustomerStageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeCustomerStageMutationOptions(options), queryClient);
     }
 
 export type decideContentReviewResponse200 = {
@@ -10449,6 +11205,113 @@ export const useUpdateAdvertisementContractPaymentAmount = <TError = ErrorRespon
       return useMutation(getUpdateAdvertisementContractPaymentAmountMutationOptions(options), queryClient);
     }
 
+export type healthResponse200 = {
+  data: Health200
+  status: 200
+}
+
+export type healthResponseSuccess = (healthResponse200) & {
+  headers: Headers;
+};
+;
+
+export type healthResponse = (healthResponseSuccess)
+
+export const getHealthUrl = () => {
+
+
+
+
+  return `/health`
+}
+
+export const health = async ( options?: Parameters<typeof httpClient>[1]): Promise<healthResponse> => {
+
+  return httpClient<healthResponse>(getHealthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getHealthQueryKey = () => {
+    return [
+    `/health`
+    ] as const;
+    }
+
+
+export const getHealthQueryOptions = <TData = Awaited<ReturnType<typeof health>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getHealthQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof health>>> = ({ signal }) => health({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type HealthQueryResult = NonNullable<Awaited<ReturnType<typeof health>>>
+export type HealthQueryError = unknown
+
+
+export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof health>>,
+          TError,
+          Awaited<ReturnType<typeof health>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof health>>,
+          TError,
+          Awaited<ReturnType<typeof health>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getHealthQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type listAiLetsCareerContentsResponse200 = {
   data: SuccessResponseListAiLetsCareerContentResponse
   status: 200
@@ -11613,6 +12476,274 @@ export function useGetSalesLeadMemberCandidateCounts<TData = Awaited<ReturnType<
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetSalesLeadMemberCandidateCountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getSalesBoardResponse200 = {
+  data: SuccessResponseAdminSalesBoardResponse
+  status: 200
+}
+
+export type getSalesBoardResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type getSalesBoardResponseSuccess = (getSalesBoardResponse200) & {
+  headers: Headers;
+};
+export type getSalesBoardResponseError = (getSalesBoardResponse400) & {
+  headers: Headers;
+};
+
+export type getSalesBoardResponse = (getSalesBoardResponseSuccess | getSalesBoardResponseError)
+
+export const getGetSalesBoardUrl = (params?: GetSalesBoardParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/sales-board/cards?${stringifiedParams}` : `/api/v1/admin/sales-board/cards`
+}
+
+/**
+ *
+ *             카드 하나가 리드나 고객사 담당자 한 명입니다. 지우지 않고 고객사로 보내지 않은 리드와 지우지 않은 고객사를 모두 줍니다.
+ *             칸은 고객사 단계 6개이고 리드는 늘 컨택 시작 칸입니다. 쪽을 나누지 않고 필터에 맞는 카드를 모두 주며, 칸별 건수와 금액 합을 함께 줍니다.
+ *
+ *     필터: stage(칸), targetType(SALES_LEAD 리드·CUSTOMER 고객사), source(화면의 컨택 채널, 리드·고객사 출처),
+ *     managerUserId(담당 관리자), quarter(`2026-Q4` 모양. 그 분기에 등록됐거나 그 분기 날짜의 메모가 있는 카드),
+ *     keyword(회사명·이름 부분 일치, 대소문자 무시. @ 사람 검색에도 씁니다).
+ * @summary 세일즈 보드 카드 조회(칸반·목록)
+ */
+export const getSalesBoard = async (params?: GetSalesBoardParams, options?: Parameters<typeof httpClient>[1]): Promise<getSalesBoardResponse> => {
+
+  return httpClient<getSalesBoardResponse>(getGetSalesBoardUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesBoardQueryKey = (params?: GetSalesBoardParams,) => {
+    return [
+    `/api/v1/admin/sales-board/cards`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSalesBoardQueryOptions = <TData = Awaited<ReturnType<typeof getSalesBoard>>, TError = ErrorResponse>(params?: GetSalesBoardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoard>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesBoardQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesBoard>>> = ({ signal }) => getSalesBoard(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesBoard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesBoardQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesBoard>>>
+export type GetSalesBoardQueryError = ErrorResponse
+
+
+export function useGetSalesBoard<TData = Awaited<ReturnType<typeof getSalesBoard>>, TError = ErrorResponse>(
+ params: undefined |  GetSalesBoardParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesBoard>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesBoard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesBoard<TData = Awaited<ReturnType<typeof getSalesBoard>>, TError = ErrorResponse>(
+ params?: GetSalesBoardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesBoard>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesBoard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesBoard<TData = Awaited<ReturnType<typeof getSalesBoard>>, TError = ErrorResponse>(
+ params?: GetSalesBoardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoard>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 세일즈 보드 카드 조회(칸반·목록)
+ */
+
+export function useGetSalesBoard<TData = Awaited<ReturnType<typeof getSalesBoard>>, TError = ErrorResponse>(
+ params?: GetSalesBoardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoard>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesBoardQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getSalesBoardCalendarResponse200 = {
+  data: SuccessResponseAdminSalesBoardCalendarResponse
+  status: 200
+}
+
+export type getSalesBoardCalendarResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type getSalesBoardCalendarResponseSuccess = (getSalesBoardCalendarResponse200) & {
+  headers: Headers;
+};
+export type getSalesBoardCalendarResponseError = (getSalesBoardCalendarResponse400) & {
+  headers: Headers;
+};
+
+export type getSalesBoardCalendarResponse = (getSalesBoardCalendarResponseSuccess | getSalesBoardCalendarResponseError)
+
+export const getGetSalesBoardCalendarUrl = (params: GetSalesBoardCalendarParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/sales-board/calendar?${stringifiedParams}` : `/api/v1/admin/sales-board/calendar`
+}
+
+/**
+ *
+ *             from부터 to까지(당일 포함, 62일까지)의 예정·상태변경 메모와, 그 기간과 겹치는 광고 기간(카드 사람의 광고 계약 상품)을 줍니다.
+ *             예정 메모는 날짜가 오늘보다 앞이면 overdue=true입니다. 칸반과 같은 필터를 받습니다.
+ *
+ *     필터: stage(칸), targetType(SALES_LEAD 리드·CUSTOMER 고객사), source(화면의 컨택 채널, 리드·고객사 출처),
+ *     managerUserId(담당 관리자), quarter(`2026-Q4` 모양. 그 분기에 등록됐거나 그 분기 날짜의 메모가 있는 카드),
+ *     keyword(회사명·이름 부분 일치, 대소문자 무시. @ 사람 검색에도 씁니다).
+ * @summary 세일즈 보드 캘린더 조회
+ */
+export const getSalesBoardCalendar = async (params: GetSalesBoardCalendarParams, options?: Parameters<typeof httpClient>[1]): Promise<getSalesBoardCalendarResponse> => {
+
+  return httpClient<getSalesBoardCalendarResponse>(getGetSalesBoardCalendarUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesBoardCalendarQueryKey = (params?: GetSalesBoardCalendarParams,) => {
+    return [
+    `/api/v1/admin/sales-board/calendar`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSalesBoardCalendarQueryOptions = <TData = Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError = ErrorResponse>(params: GetSalesBoardCalendarParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesBoardCalendarQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesBoardCalendar>>> = ({ signal }) => getSalesBoardCalendar(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesBoardCalendarQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesBoardCalendar>>>
+export type GetSalesBoardCalendarQueryError = ErrorResponse
+
+
+export function useGetSalesBoardCalendar<TData = Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError = ErrorResponse>(
+ params: GetSalesBoardCalendarParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesBoardCalendar>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesBoardCalendar>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesBoardCalendar<TData = Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError = ErrorResponse>(
+ params: GetSalesBoardCalendarParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesBoardCalendar>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesBoardCalendar>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesBoardCalendar<TData = Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError = ErrorResponse>(
+ params: GetSalesBoardCalendarParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 세일즈 보드 캘린더 조회
+ */
+
+export function useGetSalesBoardCalendar<TData = Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError = ErrorResponse>(
+ params: GetSalesBoardCalendarParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesBoardCalendar>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesBoardCalendarQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -13777,6 +14908,8 @@ export const getListCompanyMembersUrl = (params?: ListCompanyMembersParams,) => 
  *
  *             keyword는 회사명, 담당자 이름, 계정 이메일에서 대소문자를 가리지 않고 부분 일치로 찾습니다.
  *             joinedFrom·joinedTo는 가입일(YYYY-MM-DD) 범위이며 두 날짜를 모두 포함합니다.
+ *             managerName·phone·email은 리드·고객사 세일즈 상세에서 연결할 회원을 찾는 값으로, 부분 일치가 아니라 같은 값을 찾습니다.
+ *             managerName은 공백·대소문자를 빼고, phone은 숫자만 담당자 전화번호와 견주며, email은 로그인 이메일이나 수신 이메일과 대소문자 없이 견줍니다.
  *             필터는 모두 AND로 묶이고 값을 보내지 않거나 빈 값을 보내면 그 조건을 적용하지 않습니다.
  * @summary 비즈니스 회원 목록 조회
  */
@@ -15293,19 +16426,19 @@ export const getDeleteAiBootcampResponseMock = (overrideResponse: Partial<Extrac
 
 export const getReplaceWork24JobFieldResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminWork24JobFieldResponse, object>> = {}): SuccessResponseAdminWork24JobFieldResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{jobField: faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), enabled: faker.datatype.boolean()}, undefined]), ...overrideResponse})
 
-export const getGetSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getGetSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
-export const getReplaceSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getReplaceSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getDeleteSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
-export const getLinkSalesLeadMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getReplaceSalesLeadTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesTimelineNoteResponse, object>> = {}): SuccessResponseAdminSalesTimelineNoteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getDeleteSalesLeadTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
+
+export const getLinkSalesLeadMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getUnlinkSalesLeadMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
-
-export const getReplaceSalesLeadActivityResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadActivityResponse, object>> = {}): SuccessResponseAdminSalesLeadActivityResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
-
-export const getDeleteSalesLeadActivityResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
 export const getGetLetsCareerContentRecommendWeightsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminLetsCareerContentRecommendWeightsResponse, object>> = {}): SuccessResponseAdminLetsCareerContentRecommendWeightsResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{roleScore: faker.number.int(), fieldScore: faker.number.int(), topicScore: faker.number.int(), maxTopicMatches: faker.number.int(), programBonus: faker.number.int(), materialBonus: faker.number.int(), blogBonus: faker.number.int(), maxPerGroup: faker.number.int()}, undefined]), ...overrideResponse})
 
@@ -15321,13 +16454,17 @@ export const getListTodayJobsResponseMock = (overrideResponse: Partial<Extract<S
 
 export const getReplaceTodayJobsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseListAdminTodayJobSummaryResponse, object>> = {}): SuccessResponseListAdminTodayJobSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), companyName: faker.string.alpha({length: {min: 10, max: 20}}), employmentType: faker.helpers.arrayElement(['FULL_TIME','CONTRACT','INTERN','PART_TIME','WORK_STUDY','WORK_EXPERIENCE','ETC'] as const), experienceType: faker.helpers.arrayElement(['NEWCOMER','EXPERIENCED','BOTH','IRRELEVANT'] as const), jobField: faker.helpers.arrayElement([faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), undefined]), jobRole: faker.helpers.arrayElement([faker.helpers.arrayElement(['IT_BACKEND','IT_FRONTEND_FULLSTACK','IT_WEB','IT_ANDROID','IT_IOS','IT_INFRA_DEVOPS','IT_SECURITY','IT_EMBEDDED_IOT_ROBOTICS','IT_ERP_SAP','IT_DEV_PM','IT_ETC','AI_DATA_ANALYST_SCIENTIST','AI_DATA_ENGINEER','AI_ML_MLOPS','AI_LLM_GENERATIVE_AI','AI_ETC','GAME_PLANNING_PM','GAME_OPERATION','GAME_QA','GAME_CLIENT','GAME_SERVER','GAME_MOBILE','GAME_TECHNICAL_ARTIST','GAME_ART','GAME_MODELING_3D','GAME_ANIMATION','GAME_EFFECT_FX','GAME_UI','GAME_DIRECTING_VIDEO','GAME_SOUND','GAME_ETC','DESIGN_UX_UI_PRODUCT','DESIGN_RESEARCH','PLANNING_PM_PO','PLANNING_SERVICE_PRODUCT_PLANNING','PLANNING_BUSINESS_STRATEGY','PLANNING_CONSULTING','PLANNING_BUSINESS_DEVELOPMENT','PLANNING_PROJECT_MANAGER','PLANNING_OPERATIONS_MANAGEMENT','PLANNING_MANAGEMENT_SUPPORT','PLANNING_ETC','MARKETING_STRATEGY','MARKETING_PERFORMANCE','MARKETING_CONTENT','MARKETING_SNS','MARKETING_BRAND','MARKETING_CRM','MARKETING_GLOBAL','MARKETING_AD_PLANNING_AE','MARKETING_PR','MARKETING_EXHIBITION_EVENT','MARKETING_ETC','MD_PRODUCT_PLANNING','MD_ONLINE','MD_FOOD','MD_FASHION','MD_BEAUTY','MD_SALES','MD_RETAIL','MD_ETC','SALES_B2C','SALES_B2B','SALES_GENERAL','SALES_MANAGEMENT_SUPPORT','SALES_TECH_IT','SALES_OVERSEAS','SALES_PHARMA_MEDICAL','SALES_ETC','TRADE_OVERSEAS_TRADING_SALES','TRADE_IMPORT_EXPORT','TRADE_CUSTOMS_BROKER','TRADE_TRADE_FINANCE','TRADE_FORWARDING','TRADE_PURCHASING','TRADE_LOGISTICS_SCM','TRADE_WAREHOUSE_PACKING','TRADE_INVENTORY','TRADE_TRANSPORTATION','TRADE_DISTRIBUTION','TRADE_FACILITY_MANAGEMENT','TRADE_ETC','TRANSPORT_DELIVERY','TRANSPORT_PASSENGER','TRANSPORT_FREIGHT','TRANSPORT_PROFESSIONAL_DRIVING','TRANSPORT_DISPATCH','TRANSPORT_ETC','LEGAL_LAWYER','LEGAL_PATENT_ATTORNEY','LEGAL_LEGAL_AFFAIRS','LEGAL_COMPLIANCE','LEGAL_INTERNAL_AUDIT','LEGAL_ESG_ETHICS','LEGAL_PATENT_IP','LEGAL_ETC','HR_PLANNING','HR_COMPENSATION','HR_HRD_CULTURE','HR_LABOR_RELATIONS','HR_GENERAL_AFFAIRS_SECRETARY','HR_ETC','ACCOUNTING_FINANCE','ACCOUNTING_ACCOUNTING','ACCOUNTING_TAX','ACCOUNTING_ETC','SECURITIES_TRADING','SECURITIES_RISK_COMPLIANCE_REVIEW','SECURITIES_VC_PE','SECURITIES_INVESTMENT_BANKING','SECURITIES_REAL_ESTATE_INFRA_FINANCE','SECURITIES_PB_WM','SECURITIES_MANAGEMENT_SUPPORT','SECURITIES_PRODUCT_DEVELOPMENT_SALES','SECURITIES_ETC','BANKING_BANK','BANKING_CARD','BANKING_CAPITAL','BANKING_INSURANCE_PLANNER','BANKING_ACTUARY','BANKING_CLAIMS_ADJUSTER','BANKING_UNDERWRITING','BANKING_CLAIMS','BANKING_INSURANCE_PRODUCT','BANKING_ETC','ENGINEERING_SEMICONDUCTOR_DISPLAY','ENGINEERING_ELECTRICAL_ELECTRONIC_CONTROL','ENGINEERING_TELECOM_NETWORK','ENGINEERING_MECHANICAL','ENGINEERING_MECHANICAL_DESIGN_CAD','ENGINEERING_AUTOMOTIVE','ENGINEERING_SHIPBUILDING_AEROSPACE','ENGINEERING_METAL_STEEL','ENGINEERING_CHEMICAL','ENGINEERING_COSMETICS','ENGINEERING_BIO_PHARMA','ENGINEERING_FOOD','ENGINEERING_ENERGY','ENGINEERING_ENVIRONMENT','ENGINEERING_ETC','CONSTRUCTION_ARCHITECTURAL_DESIGN','CONSTRUCTION_CIVIL_SURVEY_LANDSCAPE','CONSTRUCTION_MEP_FIRE','CONSTRUCTION_DESIGN_SUPERVISION','CONSTRUCTION_SAFETY_QUALITY_MATERIAL','CONSTRUCTION_OFFICE_ADMIN','CONSTRUCTION_SPECIAL_DAILY_LABOR','CONSTRUCTION_ETC','PRODUCTION_PRODUCTION','PRODUCTION_PLANT_ADMIN','PRODUCTION_EQUIPMENT','PRODUCTION_ENVIRONMENT_SAFETY','PRODUCTION_LOGISTICS','PRODUCTION_QUALITY','PRODUCTION_CONSTRUCTION_PROJECT','PRODUCTION_DESIGN_CAD_CAM','PRODUCTION_FACILITY_MANAGEMENT','PRODUCTION_ETC','MEDICAL_DOCTOR','MEDICAL_KOREAN_MEDICINE_DOCTOR','MEDICAL_VETERINARIAN','MEDICAL_PHARMACIST','MEDICAL_NURSE','MEDICAL_NURSE_AIDE','MEDICAL_DENTAL_HYGIENIST','MEDICAL_EMT','MEDICAL_PHYSICAL_OCCUPATIONAL_THERAPY','MEDICAL_RADIOLOGY_CLINICAL_LAB','MEDICAL_DIETITIAN','MEDICAL_MEDICAL_AESTHETICS','MEDICAL_HOSPITAL_ADMIN','MEDICAL_CARE_WORKER','MEDICAL_POSTPARTUM_CARE','MEDICAL_OPTICIAN','MEDICAL_ETC','PUBLIC_ADMINISTRATION','PUBLIC_TECH_IT_FACILITY','PUBLIC_SOCIAL_SERVICE','PUBLIC_EDUCATION_RESEARCH','PUBLIC_PUBLIC_SAFETY','PUBLIC_COUNSELING','PUBLIC_RELIGION','PUBLIC_CHILD_YOUTH_WELFARE','PUBLIC_ELDERLY_WOMEN_WELFARE','PUBLIC_VOLUNTEER','PUBLIC_ETC','EDUCATION_KINDERGARTEN_CHILDCARE','EDUCATION_CONTRACT_PRIVATE_TEACHER','EDUCATION_AFTER_SCHOOL_PART_TIME','EDUCATION_PROFESSOR_LECTURER','EDUCATION_STAFF_ASSISTANT','EDUCATION_ACADEMY_EXAM_INSTRUCTOR','EDUCATION_LANGUAGE_INSTRUCTOR','EDUCATION_TECHNICAL_INSTRUCTOR','EDUCATION_HOME_VISIT_TEACHER','EDUCATION_ACADEMY_COUNSELING_OPERATION','EDUCATION_INSTRUCTIONAL_DESIGN','EDUCATION_ETC','MEDIA_PD_DIRECTOR','MEDIA_CONTENT_PLANNING_EDITOR','MEDIA_VIDEO_EDITOR','MEDIA_CREATOR_INFLUENCER','CS_CS','CS_CX_MANAGER','SERVICE_INSTALLATION_REPAIR','SERVICE_PARKING_FUEL','SERVICE_HOUSEKEEPER','SERVICE_PET_GROOMING_TRAINING','SERVICE_SECURITY_GUARD','SERVICE_HOTEL','SERVICE_TOURISM','SERVICE_AIRLINE','SERVICE_STORE_MANAGEMENT','SERVICE_RECEPTION','SERVICE_HAIR_DESIGNER','SERVICE_MAKEUP_NAIL','SERVICE_SKIN_CARE','SERVICE_MASSAGE_BODY_CARE','SERVICE_WEDDING_PLANNER','SERVICE_SANITATION','SERVICE_ETC','FOOD_FOOD_PROCESSING_DEVELOPMENT','FOOD_KITCHEN_COOKING','FOOD_BAKERY','FOOD_BEVERAGE_LIQUOR','FOOD_STORE_OPERATION','FOOD_HALL_STAFF','FOOD_CONSULTING_SUPPORT','FOOD_ETC'] as const), undefined]), educationLevel: faker.helpers.arrayElement(['ANY','HIGH_SCHOOL','ASSOCIATE','BACHELOR','MASTER','DOCTORATE'] as const), recruitmentType: faker.helpers.arrayElement(['PERIOD','ALWAYS_OPEN'] as const), recruitmentStartAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), recruitmentEndAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), region: faker.helpers.arrayElement([faker.helpers.arrayElement(['NATIONWIDE','SEOUL','GYEONGGI','INCHEON','BUSAN','DAEGU','JEONNAM_GWANGJU','DAEJEON','ULSAN','SEJONG','GANGWON','GYEONGNAM','GYEONGBUK','CHUNGNAM','CHUNGBUK','JEONBUK','JEJU','OVERSEAS'] as const), undefined]), subRegion: faker.helpers.arrayElement([faker.helpers.arrayElement(['SEOUL_JONGNO_GU','SEOUL_JUNG_GU','SEOUL_YONGSAN_GU','SEOUL_SEONGDONG_GU','SEOUL_GWANGJIN_GU','SEOUL_DONGDAEMUN_GU','SEOUL_JUNGNANG_GU','SEOUL_SEONGBUK_GU','SEOUL_GANGBUK_GU','SEOUL_DOBONG_GU','SEOUL_NOWON_GU','SEOUL_EUNPYEONG_GU','SEOUL_SEODAEMUN_GU','SEOUL_MAPO_GU','SEOUL_YANGCHEON_GU','SEOUL_GANGSEO_GU','SEOUL_GURO_GU','SEOUL_GEUMCHEON_GU','SEOUL_YEONGDEUNGPO_GU','SEOUL_DONGJAK_GU','SEOUL_GWANAK_GU','SEOUL_SEOCHO_GU','SEOUL_GANGNAM_GU','SEOUL_SONGPA_GU','SEOUL_GANGDONG_GU','GYEONGGI_SUWON_SI','GYEONGGI_SEONGNAM_SI','GYEONGGI_UIJEONGBU_SI','GYEONGGI_ANYANG_SI','GYEONGGI_BUCHEON_SI','GYEONGGI_GWANGMYEONG_SI','GYEONGGI_PYEONGTAEK_SI','GYEONGGI_DONGDUCHEON_SI','GYEONGGI_ANSAN_SI','GYEONGGI_GOYANG_SI','GYEONGGI_GWACHEON_SI','GYEONGGI_GURI_SI','GYEONGGI_NAMYANGJU_SI','GYEONGGI_OSAN_SI','GYEONGGI_SIHEUNG_SI','GYEONGGI_GUNPO_SI','GYEONGGI_UIWANG_SI','GYEONGGI_HANAM_SI','GYEONGGI_YONGIN_SI','GYEONGGI_PAJU_SI','GYEONGGI_ICHEON_SI','GYEONGGI_ANSEONG_SI','GYEONGGI_GIMPO_SI','GYEONGGI_HWASEONG_SI','GYEONGGI_GWANGJU_SI','GYEONGGI_YANGJU_SI','GYEONGGI_POCHEON_SI','GYEONGGI_YEOJU_SI','GYEONGGI_YEONCHEON_GUN','GYEONGGI_GAPYEONG_GUN','GYEONGGI_YANGPYEONG_GUN','INCHEON_JEMULPO_GU','INCHEON_YEONGJONG_GU','INCHEON_MICHUHOL_GU','INCHEON_YEONSU_GU','INCHEON_NAMDONG_GU','INCHEON_BUPYEONG_GU','INCHEON_GYEYANG_GU','INCHEON_SEOHAE_GU','INCHEON_GEOMDAN_GU','INCHEON_GANGHWA_GUN','INCHEON_ONGJIN_GUN','BUSAN_JUNG_GU','BUSAN_SEO_GU','BUSAN_DONG_GU','BUSAN_YEONGDO_GU','BUSAN_BUSANJIN_GU','BUSAN_DONGNAE_GU','BUSAN_NAM_GU','BUSAN_BUK_GU','BUSAN_HAEUNDAE_GU','BUSAN_SAHA_GU','BUSAN_GEUMJEONG_GU','BUSAN_GANGSEO_GU','BUSAN_YEONJE_GU','BUSAN_SUYEONG_GU','BUSAN_SASANG_GU','BUSAN_GIJANG_GUN','DAEGU_JUNG_GU','DAEGU_DONG_GU','DAEGU_SEO_GU','DAEGU_NAM_GU','DAEGU_BUK_GU','DAEGU_SUSEONG_GU','DAEGU_DALSEO_GU','DAEGU_DALSEONG_GUN','DAEGU_GUNWI_GUN','JEONNAM_GWANGJU_MOKPO_SI','JEONNAM_GWANGJU_YEOSU_SI','JEONNAM_GWANGJU_SUNCHEON_SI','JEONNAM_GWANGJU_NAJU_SI','JEONNAM_GWANGJU_GWANGYANG_SI','JEONNAM_GWANGJU_DONG_GU','JEONNAM_GWANGJU_SEO_GU','JEONNAM_GWANGJU_NAM_GU','JEONNAM_GWANGJU_BUK_GU','JEONNAM_GWANGJU_GWANGSAN_GU','JEONNAM_GWANGJU_DAMYANG_GUN','JEONNAM_GWANGJU_GOKSEONG_GUN','JEONNAM_GWANGJU_GURYE_GUN','JEONNAM_GWANGJU_GOHEUNG_GUN','JEONNAM_GWANGJU_BOSEONG_GUN','JEONNAM_GWANGJU_HWASUN_GUN','JEONNAM_GWANGJU_JANGHEUNG_GUN','JEONNAM_GWANGJU_GANGJIN_GUN','JEONNAM_GWANGJU_HAENAM_GUN','JEONNAM_GWANGJU_YEONGAM_GUN','JEONNAM_GWANGJU_MUAN_GUN','JEONNAM_GWANGJU_HAMPYEONG_GUN','JEONNAM_GWANGJU_YEONGGWANG_GUN','JEONNAM_GWANGJU_JANGSEONG_GUN','JEONNAM_GWANGJU_WANDO_GUN','JEONNAM_GWANGJU_JINDO_GUN','JEONNAM_GWANGJU_SINAN_GUN','DAEJEON_DONG_GU','DAEJEON_JUNG_GU','DAEJEON_SEO_GU','DAEJEON_YUSEONG_GU','DAEJEON_DAEDEOK_GU','ULSAN_JUNG_GU','ULSAN_NAM_GU','ULSAN_DONG_GU','ULSAN_BUK_GU','ULSAN_ULJU_GUN','GANGWON_CHUNCHEON_SI','GANGWON_WONJU_SI','GANGWON_GANGNEUNG_SI','GANGWON_DONGHAE_SI','GANGWON_TAEBAEK_SI','GANGWON_SOKCHO_SI','GANGWON_SAMCHEOK_SI','GANGWON_HONGCHEON_GUN','GANGWON_HOENGSEONG_GUN','GANGWON_YEONGWOL_GUN','GANGWON_PYEONGCHANG_GUN','GANGWON_JEONGSEON_GUN','GANGWON_CHEORWON_GUN','GANGWON_HWACHEON_GUN','GANGWON_YANGGU_GUN','GANGWON_INJE_GUN','GANGWON_GOSEONG_GUN','GANGWON_YANGYANG_GUN','GYEONGNAM_CHANGWON_SI','GYEONGNAM_JINJU_SI','GYEONGNAM_TONGYEONG_SI','GYEONGNAM_SACHEON_SI','GYEONGNAM_GIMHAE_SI','GYEONGNAM_MIRYANG_SI','GYEONGNAM_GEOJE_SI','GYEONGNAM_YANGSAN_SI','GYEONGNAM_UIRYEONG_GUN','GYEONGNAM_HAMAN_GUN','GYEONGNAM_CHANGNYEONG_GUN','GYEONGNAM_GOSEONG_GUN','GYEONGNAM_NAMHAE_GUN','GYEONGNAM_HADONG_GUN','GYEONGNAM_SANCHEONG_GUN','GYEONGNAM_HAMYANG_GUN','GYEONGNAM_GEOCHANG_GUN','GYEONGNAM_HAPCHEON_GUN','GYEONGBUK_POHANG_SI','GYEONGBUK_GYEONGJU_SI','GYEONGBUK_GIMCHEON_SI','GYEONGBUK_ANDONG_SI','GYEONGBUK_GUMI_SI','GYEONGBUK_YEONGJU_SI','GYEONGBUK_YEONGCHEON_SI','GYEONGBUK_SANGJU_SI','GYEONGBUK_MUNGYEONG_SI','GYEONGBUK_GYEONGSAN_SI','GYEONGBUK_UISEONG_GUN','GYEONGBUK_CHEONGSONG_GUN','GYEONGBUK_YEONGYANG_GUN','GYEONGBUK_YEONGDEOK_GUN','GYEONGBUK_CHEONGDO_GUN','GYEONGBUK_GORYEONG_GUN','GYEONGBUK_SEONGJU_GUN','GYEONGBUK_CHILGOK_GUN','GYEONGBUK_YECHEON_GUN','GYEONGBUK_BONGHWA_GUN','GYEONGBUK_ULJIN_GUN','GYEONGBUK_ULLEUNG_GUN','CHUNGNAM_CHEONAN_SI','CHUNGNAM_GONGJU_SI','CHUNGNAM_BORYEONG_SI','CHUNGNAM_ASAN_SI','CHUNGNAM_SEOSAN_SI','CHUNGNAM_NONSAN_SI','CHUNGNAM_GYERYONG_SI','CHUNGNAM_DANGJIN_SI','CHUNGNAM_GEUMSAN_GUN','CHUNGNAM_BUYEO_GUN','CHUNGNAM_SEOCHEON_GUN','CHUNGNAM_CHEONGYANG_GUN','CHUNGNAM_HONGSEONG_GUN','CHUNGNAM_YESAN_GUN','CHUNGNAM_TAEAN_GUN','CHUNGBUK_CHEONGJU_SI','CHUNGBUK_CHUNGJU_SI','CHUNGBUK_JECHEON_SI','CHUNGBUK_BOEUN_GUN','CHUNGBUK_OKCHEON_GUN','CHUNGBUK_YEONGDONG_GUN','CHUNGBUK_JEUNGPYEONG_GUN','CHUNGBUK_JINCHEON_GUN','CHUNGBUK_GOESAN_GUN','CHUNGBUK_EUMSEONG_GUN','CHUNGBUK_DANYANG_GUN','JEONBUK_JEONJU_SI','JEONBUK_GUNSAN_SI','JEONBUK_IKSAN_SI','JEONBUK_JEONGEUP_SI','JEONBUK_NAMWON_SI','JEONBUK_GIMJE_SI','JEONBUK_WANJU_GUN','JEONBUK_JINAN_GUN','JEONBUK_MUJU_GUN','JEONBUK_JANGSU_GUN','JEONBUK_IMSIL_GUN','JEONBUK_SUNCHANG_GUN','JEONBUK_GOCHANG_GUN','JEONBUK_BUAN_GUN','JEJU_JEJU_SI','JEJU_SEOGWIPO_SI'] as const), undefined]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), viewCount: faker.number.int(), bookmarkCount: faker.number.int(), commentCount: faker.number.int(), visibility: faker.helpers.arrayElement(['VISIBLE','HIDDEN'] as const), source: faker.helpers.arrayElement(['CRAWLER','COMPANY','WORK24'] as const), reviewStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['PENDING','APPROVED','REJECTED'] as const), undefined]), recruitmentStatus: faker.helpers.arrayElement(['RECRUITING','CLOSED'] as const), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', inspectedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), sourceUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), priorityExposed: faker.datatype.boolean(), adminRegistered: faker.datatype.boolean(), recommendationTitle: faker.string.alpha({length: {min: 10, max: 20}}), recommendationDescription: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), ...overrideResponse})
 
-export const getGetCustomerResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getGetCustomerResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
-export const getReplaceCustomerResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getReplaceCustomerResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getDeleteCustomerResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
-export const getLinkCustomerMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getReplaceCustomerTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesTimelineNoteResponse, object>> = {}): SuccessResponseAdminSalesTimelineNoteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getDeleteCustomerTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
+
+export const getLinkCustomerMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getUnlinkCustomerMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
@@ -15369,13 +16506,15 @@ export const getGetAiBootcampResponseMock = (overrideResponse: Partial<Extract<S
 
 export const getCreateAiBootcampResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAiBootcampRegistrationResponse, object>> = {}): SuccessResponseAiBootcampRegistrationResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{bootcampId: faker.number.int()}, undefined]), ...overrideResponse})
 
-export const getListSalesLeadsResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminSalesLeadSummaryResponse, object>> = {}): SuccessResponsePageResponseAdminSalesLeadSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
+export const getListSalesLeadsResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminSalesLeadSummaryResponse, object>> = {}): SuccessResponsePageResponseAdminSalesLeadSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
 
-export const getCreateSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getCreateSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
-export const getDismissSalesLeadMemberCandidateResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), nextActionDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextAction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activities: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getCreateSalesLeadTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesTimelineNoteResponse, object>> = {}): SuccessResponseAdminSalesTimelineNoteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
-export const getCreateSalesLeadActivityResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadActivityResponse, object>> = {}): SuccessResponseAdminSalesLeadActivityResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), contactedDate: faker.date.past().toISOString().slice(0, 10), content: faker.string.alpha({length: {min: 10, max: 20}}), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getDismissSalesLeadMemberCandidateResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getConvertSalesLeadToCustomerResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getImportSalesLeadCsvResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadCsvImportResponse, object>> = {}): SuccessResponseAdminSalesLeadCsvImportResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{createdCount: faker.number.int(), skippedCount: faker.number.int()}, undefined]), ...overrideResponse})
 
@@ -15387,9 +16526,11 @@ export const getStopEc2InstanceResponseMock = (overrideResponse: Partial<Extract
 
 export const getStartEc2InstanceResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminEc2InstanceResponse, object>> = {}): SuccessResponseAdminEc2InstanceResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{instance: faker.helpers.arrayElement(['REDASH','CRAWLER'] as const), state: faker.helpers.arrayElement(['PENDING','RUNNING','STOPPING','STOPPED','SHUTTING_DOWN','TERMINATED','UNKNOWN'] as const)}, undefined]), ...overrideResponse})
 
-export const getListCustomersResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminCustomerSummaryResponse, object>> = {}): SuccessResponsePageResponseAdminCustomerSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
+export const getListCustomersResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminCustomerSummaryResponse, object>> = {}): SuccessResponsePageResponseAdminCustomerSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
 
-export const getCreateCustomerResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getCreateCustomerResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getCreateCustomerTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesTimelineNoteResponse, object>> = {}): SuccessResponseAdminSalesTimelineNoteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getCreateCompanyMemberJobResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminJobDetailResponse, object>> = {}): SuccessResponseAdminJobDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), companyName: faker.string.alpha({length: {min: 10, max: 20}}), parentCompanyName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), industry: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverImageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), logoUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), employmentType: faker.helpers.arrayElement(['FULL_TIME','CONTRACT','INTERN','PART_TIME','WORK_STUDY','WORK_EXPERIENCE','ETC'] as const), experienceType: faker.helpers.arrayElement(['NEWCOMER','EXPERIENCED','BOTH','IRRELEVANT'] as const), experienceMinYears: faker.helpers.arrayElement([faker.number.int(), undefined]), jobField: faker.helpers.arrayElement([faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), undefined]), jobRole: faker.helpers.arrayElement([faker.helpers.arrayElement(['IT_BACKEND','IT_FRONTEND_FULLSTACK','IT_WEB','IT_ANDROID','IT_IOS','IT_INFRA_DEVOPS','IT_SECURITY','IT_EMBEDDED_IOT_ROBOTICS','IT_ERP_SAP','IT_DEV_PM','IT_ETC','AI_DATA_ANALYST_SCIENTIST','AI_DATA_ENGINEER','AI_ML_MLOPS','AI_LLM_GENERATIVE_AI','AI_ETC','GAME_PLANNING_PM','GAME_OPERATION','GAME_QA','GAME_CLIENT','GAME_SERVER','GAME_MOBILE','GAME_TECHNICAL_ARTIST','GAME_ART','GAME_MODELING_3D','GAME_ANIMATION','GAME_EFFECT_FX','GAME_UI','GAME_DIRECTING_VIDEO','GAME_SOUND','GAME_ETC','DESIGN_UX_UI_PRODUCT','DESIGN_RESEARCH','PLANNING_PM_PO','PLANNING_SERVICE_PRODUCT_PLANNING','PLANNING_BUSINESS_STRATEGY','PLANNING_CONSULTING','PLANNING_BUSINESS_DEVELOPMENT','PLANNING_PROJECT_MANAGER','PLANNING_OPERATIONS_MANAGEMENT','PLANNING_MANAGEMENT_SUPPORT','PLANNING_ETC','MARKETING_STRATEGY','MARKETING_PERFORMANCE','MARKETING_CONTENT','MARKETING_SNS','MARKETING_BRAND','MARKETING_CRM','MARKETING_GLOBAL','MARKETING_AD_PLANNING_AE','MARKETING_PR','MARKETING_EXHIBITION_EVENT','MARKETING_ETC','MD_PRODUCT_PLANNING','MD_ONLINE','MD_FOOD','MD_FASHION','MD_BEAUTY','MD_SALES','MD_RETAIL','MD_ETC','SALES_B2C','SALES_B2B','SALES_GENERAL','SALES_MANAGEMENT_SUPPORT','SALES_TECH_IT','SALES_OVERSEAS','SALES_PHARMA_MEDICAL','SALES_ETC','TRADE_OVERSEAS_TRADING_SALES','TRADE_IMPORT_EXPORT','TRADE_CUSTOMS_BROKER','TRADE_TRADE_FINANCE','TRADE_FORWARDING','TRADE_PURCHASING','TRADE_LOGISTICS_SCM','TRADE_WAREHOUSE_PACKING','TRADE_INVENTORY','TRADE_TRANSPORTATION','TRADE_DISTRIBUTION','TRADE_FACILITY_MANAGEMENT','TRADE_ETC','TRANSPORT_DELIVERY','TRANSPORT_PASSENGER','TRANSPORT_FREIGHT','TRANSPORT_PROFESSIONAL_DRIVING','TRANSPORT_DISPATCH','TRANSPORT_ETC','LEGAL_LAWYER','LEGAL_PATENT_ATTORNEY','LEGAL_LEGAL_AFFAIRS','LEGAL_COMPLIANCE','LEGAL_INTERNAL_AUDIT','LEGAL_ESG_ETHICS','LEGAL_PATENT_IP','LEGAL_ETC','HR_PLANNING','HR_COMPENSATION','HR_HRD_CULTURE','HR_LABOR_RELATIONS','HR_GENERAL_AFFAIRS_SECRETARY','HR_ETC','ACCOUNTING_FINANCE','ACCOUNTING_ACCOUNTING','ACCOUNTING_TAX','ACCOUNTING_ETC','SECURITIES_TRADING','SECURITIES_RISK_COMPLIANCE_REVIEW','SECURITIES_VC_PE','SECURITIES_INVESTMENT_BANKING','SECURITIES_REAL_ESTATE_INFRA_FINANCE','SECURITIES_PB_WM','SECURITIES_MANAGEMENT_SUPPORT','SECURITIES_PRODUCT_DEVELOPMENT_SALES','SECURITIES_ETC','BANKING_BANK','BANKING_CARD','BANKING_CAPITAL','BANKING_INSURANCE_PLANNER','BANKING_ACTUARY','BANKING_CLAIMS_ADJUSTER','BANKING_UNDERWRITING','BANKING_CLAIMS','BANKING_INSURANCE_PRODUCT','BANKING_ETC','ENGINEERING_SEMICONDUCTOR_DISPLAY','ENGINEERING_ELECTRICAL_ELECTRONIC_CONTROL','ENGINEERING_TELECOM_NETWORK','ENGINEERING_MECHANICAL','ENGINEERING_MECHANICAL_DESIGN_CAD','ENGINEERING_AUTOMOTIVE','ENGINEERING_SHIPBUILDING_AEROSPACE','ENGINEERING_METAL_STEEL','ENGINEERING_CHEMICAL','ENGINEERING_COSMETICS','ENGINEERING_BIO_PHARMA','ENGINEERING_FOOD','ENGINEERING_ENERGY','ENGINEERING_ENVIRONMENT','ENGINEERING_ETC','CONSTRUCTION_ARCHITECTURAL_DESIGN','CONSTRUCTION_CIVIL_SURVEY_LANDSCAPE','CONSTRUCTION_MEP_FIRE','CONSTRUCTION_DESIGN_SUPERVISION','CONSTRUCTION_SAFETY_QUALITY_MATERIAL','CONSTRUCTION_OFFICE_ADMIN','CONSTRUCTION_SPECIAL_DAILY_LABOR','CONSTRUCTION_ETC','PRODUCTION_PRODUCTION','PRODUCTION_PLANT_ADMIN','PRODUCTION_EQUIPMENT','PRODUCTION_ENVIRONMENT_SAFETY','PRODUCTION_LOGISTICS','PRODUCTION_QUALITY','PRODUCTION_CONSTRUCTION_PROJECT','PRODUCTION_DESIGN_CAD_CAM','PRODUCTION_FACILITY_MANAGEMENT','PRODUCTION_ETC','MEDICAL_DOCTOR','MEDICAL_KOREAN_MEDICINE_DOCTOR','MEDICAL_VETERINARIAN','MEDICAL_PHARMACIST','MEDICAL_NURSE','MEDICAL_NURSE_AIDE','MEDICAL_DENTAL_HYGIENIST','MEDICAL_EMT','MEDICAL_PHYSICAL_OCCUPATIONAL_THERAPY','MEDICAL_RADIOLOGY_CLINICAL_LAB','MEDICAL_DIETITIAN','MEDICAL_MEDICAL_AESTHETICS','MEDICAL_HOSPITAL_ADMIN','MEDICAL_CARE_WORKER','MEDICAL_POSTPARTUM_CARE','MEDICAL_OPTICIAN','MEDICAL_ETC','PUBLIC_ADMINISTRATION','PUBLIC_TECH_IT_FACILITY','PUBLIC_SOCIAL_SERVICE','PUBLIC_EDUCATION_RESEARCH','PUBLIC_PUBLIC_SAFETY','PUBLIC_COUNSELING','PUBLIC_RELIGION','PUBLIC_CHILD_YOUTH_WELFARE','PUBLIC_ELDERLY_WOMEN_WELFARE','PUBLIC_VOLUNTEER','PUBLIC_ETC','EDUCATION_KINDERGARTEN_CHILDCARE','EDUCATION_CONTRACT_PRIVATE_TEACHER','EDUCATION_AFTER_SCHOOL_PART_TIME','EDUCATION_PROFESSOR_LECTURER','EDUCATION_STAFF_ASSISTANT','EDUCATION_ACADEMY_EXAM_INSTRUCTOR','EDUCATION_LANGUAGE_INSTRUCTOR','EDUCATION_TECHNICAL_INSTRUCTOR','EDUCATION_HOME_VISIT_TEACHER','EDUCATION_ACADEMY_COUNSELING_OPERATION','EDUCATION_INSTRUCTIONAL_DESIGN','EDUCATION_ETC','MEDIA_PD_DIRECTOR','MEDIA_CONTENT_PLANNING_EDITOR','MEDIA_VIDEO_EDITOR','MEDIA_CREATOR_INFLUENCER','CS_CS','CS_CX_MANAGER','SERVICE_INSTALLATION_REPAIR','SERVICE_PARKING_FUEL','SERVICE_HOUSEKEEPER','SERVICE_PET_GROOMING_TRAINING','SERVICE_SECURITY_GUARD','SERVICE_HOTEL','SERVICE_TOURISM','SERVICE_AIRLINE','SERVICE_STORE_MANAGEMENT','SERVICE_RECEPTION','SERVICE_HAIR_DESIGNER','SERVICE_MAKEUP_NAIL','SERVICE_SKIN_CARE','SERVICE_MASSAGE_BODY_CARE','SERVICE_WEDDING_PLANNER','SERVICE_SANITATION','SERVICE_ETC','FOOD_FOOD_PROCESSING_DEVELOPMENT','FOOD_KITCHEN_COOKING','FOOD_BAKERY','FOOD_BEVERAGE_LIQUOR','FOOD_STORE_OPERATION','FOOD_HALL_STAFF','FOOD_CONSULTING_SUPPORT','FOOD_ETC'] as const), undefined]), educationLevel: faker.helpers.arrayElement(['ANY','HIGH_SCHOOL','ASSOCIATE','BACHELOR','MASTER','DOCTORATE'] as const), recruitmentType: faker.helpers.arrayElement(['PERIOD','ALWAYS_OPEN'] as const), recruitmentStartAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), recruitmentEndAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), recruitmentHeadcount: faker.helpers.arrayElement([faker.number.int(), undefined]), closesWhenFilled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), autoCloseEnabled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), region: faker.helpers.arrayElement([faker.helpers.arrayElement(['NATIONWIDE','SEOUL','GYEONGGI','INCHEON','BUSAN','DAEGU','JEONNAM_GWANGJU','DAEJEON','ULSAN','SEJONG','GANGWON','GYEONGNAM','GYEONGBUK','CHUNGNAM','CHUNGBUK','JEONBUK','JEJU','OVERSEAS'] as const), undefined]), subRegion: faker.helpers.arrayElement([faker.helpers.arrayElement(['SEOUL_JONGNO_GU','SEOUL_JUNG_GU','SEOUL_YONGSAN_GU','SEOUL_SEONGDONG_GU','SEOUL_GWANGJIN_GU','SEOUL_DONGDAEMUN_GU','SEOUL_JUNGNANG_GU','SEOUL_SEONGBUK_GU','SEOUL_GANGBUK_GU','SEOUL_DOBONG_GU','SEOUL_NOWON_GU','SEOUL_EUNPYEONG_GU','SEOUL_SEODAEMUN_GU','SEOUL_MAPO_GU','SEOUL_YANGCHEON_GU','SEOUL_GANGSEO_GU','SEOUL_GURO_GU','SEOUL_GEUMCHEON_GU','SEOUL_YEONGDEUNGPO_GU','SEOUL_DONGJAK_GU','SEOUL_GWANAK_GU','SEOUL_SEOCHO_GU','SEOUL_GANGNAM_GU','SEOUL_SONGPA_GU','SEOUL_GANGDONG_GU','GYEONGGI_SUWON_SI','GYEONGGI_SEONGNAM_SI','GYEONGGI_UIJEONGBU_SI','GYEONGGI_ANYANG_SI','GYEONGGI_BUCHEON_SI','GYEONGGI_GWANGMYEONG_SI','GYEONGGI_PYEONGTAEK_SI','GYEONGGI_DONGDUCHEON_SI','GYEONGGI_ANSAN_SI','GYEONGGI_GOYANG_SI','GYEONGGI_GWACHEON_SI','GYEONGGI_GURI_SI','GYEONGGI_NAMYANGJU_SI','GYEONGGI_OSAN_SI','GYEONGGI_SIHEUNG_SI','GYEONGGI_GUNPO_SI','GYEONGGI_UIWANG_SI','GYEONGGI_HANAM_SI','GYEONGGI_YONGIN_SI','GYEONGGI_PAJU_SI','GYEONGGI_ICHEON_SI','GYEONGGI_ANSEONG_SI','GYEONGGI_GIMPO_SI','GYEONGGI_HWASEONG_SI','GYEONGGI_GWANGJU_SI','GYEONGGI_YANGJU_SI','GYEONGGI_POCHEON_SI','GYEONGGI_YEOJU_SI','GYEONGGI_YEONCHEON_GUN','GYEONGGI_GAPYEONG_GUN','GYEONGGI_YANGPYEONG_GUN','INCHEON_JEMULPO_GU','INCHEON_YEONGJONG_GU','INCHEON_MICHUHOL_GU','INCHEON_YEONSU_GU','INCHEON_NAMDONG_GU','INCHEON_BUPYEONG_GU','INCHEON_GYEYANG_GU','INCHEON_SEOHAE_GU','INCHEON_GEOMDAN_GU','INCHEON_GANGHWA_GUN','INCHEON_ONGJIN_GUN','BUSAN_JUNG_GU','BUSAN_SEO_GU','BUSAN_DONG_GU','BUSAN_YEONGDO_GU','BUSAN_BUSANJIN_GU','BUSAN_DONGNAE_GU','BUSAN_NAM_GU','BUSAN_BUK_GU','BUSAN_HAEUNDAE_GU','BUSAN_SAHA_GU','BUSAN_GEUMJEONG_GU','BUSAN_GANGSEO_GU','BUSAN_YEONJE_GU','BUSAN_SUYEONG_GU','BUSAN_SASANG_GU','BUSAN_GIJANG_GUN','DAEGU_JUNG_GU','DAEGU_DONG_GU','DAEGU_SEO_GU','DAEGU_NAM_GU','DAEGU_BUK_GU','DAEGU_SUSEONG_GU','DAEGU_DALSEO_GU','DAEGU_DALSEONG_GUN','DAEGU_GUNWI_GUN','JEONNAM_GWANGJU_MOKPO_SI','JEONNAM_GWANGJU_YEOSU_SI','JEONNAM_GWANGJU_SUNCHEON_SI','JEONNAM_GWANGJU_NAJU_SI','JEONNAM_GWANGJU_GWANGYANG_SI','JEONNAM_GWANGJU_DONG_GU','JEONNAM_GWANGJU_SEO_GU','JEONNAM_GWANGJU_NAM_GU','JEONNAM_GWANGJU_BUK_GU','JEONNAM_GWANGJU_GWANGSAN_GU','JEONNAM_GWANGJU_DAMYANG_GUN','JEONNAM_GWANGJU_GOKSEONG_GUN','JEONNAM_GWANGJU_GURYE_GUN','JEONNAM_GWANGJU_GOHEUNG_GUN','JEONNAM_GWANGJU_BOSEONG_GUN','JEONNAM_GWANGJU_HWASUN_GUN','JEONNAM_GWANGJU_JANGHEUNG_GUN','JEONNAM_GWANGJU_GANGJIN_GUN','JEONNAM_GWANGJU_HAENAM_GUN','JEONNAM_GWANGJU_YEONGAM_GUN','JEONNAM_GWANGJU_MUAN_GUN','JEONNAM_GWANGJU_HAMPYEONG_GUN','JEONNAM_GWANGJU_YEONGGWANG_GUN','JEONNAM_GWANGJU_JANGSEONG_GUN','JEONNAM_GWANGJU_WANDO_GUN','JEONNAM_GWANGJU_JINDO_GUN','JEONNAM_GWANGJU_SINAN_GUN','DAEJEON_DONG_GU','DAEJEON_JUNG_GU','DAEJEON_SEO_GU','DAEJEON_YUSEONG_GU','DAEJEON_DAEDEOK_GU','ULSAN_JUNG_GU','ULSAN_NAM_GU','ULSAN_DONG_GU','ULSAN_BUK_GU','ULSAN_ULJU_GUN','GANGWON_CHUNCHEON_SI','GANGWON_WONJU_SI','GANGWON_GANGNEUNG_SI','GANGWON_DONGHAE_SI','GANGWON_TAEBAEK_SI','GANGWON_SOKCHO_SI','GANGWON_SAMCHEOK_SI','GANGWON_HONGCHEON_GUN','GANGWON_HOENGSEONG_GUN','GANGWON_YEONGWOL_GUN','GANGWON_PYEONGCHANG_GUN','GANGWON_JEONGSEON_GUN','GANGWON_CHEORWON_GUN','GANGWON_HWACHEON_GUN','GANGWON_YANGGU_GUN','GANGWON_INJE_GUN','GANGWON_GOSEONG_GUN','GANGWON_YANGYANG_GUN','GYEONGNAM_CHANGWON_SI','GYEONGNAM_JINJU_SI','GYEONGNAM_TONGYEONG_SI','GYEONGNAM_SACHEON_SI','GYEONGNAM_GIMHAE_SI','GYEONGNAM_MIRYANG_SI','GYEONGNAM_GEOJE_SI','GYEONGNAM_YANGSAN_SI','GYEONGNAM_UIRYEONG_GUN','GYEONGNAM_HAMAN_GUN','GYEONGNAM_CHANGNYEONG_GUN','GYEONGNAM_GOSEONG_GUN','GYEONGNAM_NAMHAE_GUN','GYEONGNAM_HADONG_GUN','GYEONGNAM_SANCHEONG_GUN','GYEONGNAM_HAMYANG_GUN','GYEONGNAM_GEOCHANG_GUN','GYEONGNAM_HAPCHEON_GUN','GYEONGBUK_POHANG_SI','GYEONGBUK_GYEONGJU_SI','GYEONGBUK_GIMCHEON_SI','GYEONGBUK_ANDONG_SI','GYEONGBUK_GUMI_SI','GYEONGBUK_YEONGJU_SI','GYEONGBUK_YEONGCHEON_SI','GYEONGBUK_SANGJU_SI','GYEONGBUK_MUNGYEONG_SI','GYEONGBUK_GYEONGSAN_SI','GYEONGBUK_UISEONG_GUN','GYEONGBUK_CHEONGSONG_GUN','GYEONGBUK_YEONGYANG_GUN','GYEONGBUK_YEONGDEOK_GUN','GYEONGBUK_CHEONGDO_GUN','GYEONGBUK_GORYEONG_GUN','GYEONGBUK_SEONGJU_GUN','GYEONGBUK_CHILGOK_GUN','GYEONGBUK_YECHEON_GUN','GYEONGBUK_BONGHWA_GUN','GYEONGBUK_ULJIN_GUN','GYEONGBUK_ULLEUNG_GUN','CHUNGNAM_CHEONAN_SI','CHUNGNAM_GONGJU_SI','CHUNGNAM_BORYEONG_SI','CHUNGNAM_ASAN_SI','CHUNGNAM_SEOSAN_SI','CHUNGNAM_NONSAN_SI','CHUNGNAM_GYERYONG_SI','CHUNGNAM_DANGJIN_SI','CHUNGNAM_GEUMSAN_GUN','CHUNGNAM_BUYEO_GUN','CHUNGNAM_SEOCHEON_GUN','CHUNGNAM_CHEONGYANG_GUN','CHUNGNAM_HONGSEONG_GUN','CHUNGNAM_YESAN_GUN','CHUNGNAM_TAEAN_GUN','CHUNGBUK_CHEONGJU_SI','CHUNGBUK_CHUNGJU_SI','CHUNGBUK_JECHEON_SI','CHUNGBUK_BOEUN_GUN','CHUNGBUK_OKCHEON_GUN','CHUNGBUK_YEONGDONG_GUN','CHUNGBUK_JEUNGPYEONG_GUN','CHUNGBUK_JINCHEON_GUN','CHUNGBUK_GOESAN_GUN','CHUNGBUK_EUMSEONG_GUN','CHUNGBUK_DANYANG_GUN','JEONBUK_JEONJU_SI','JEONBUK_GUNSAN_SI','JEONBUK_IKSAN_SI','JEONBUK_JEONGEUP_SI','JEONBUK_NAMWON_SI','JEONBUK_GIMJE_SI','JEONBUK_WANJU_GUN','JEONBUK_JINAN_GUN','JEONBUK_MUJU_GUN','JEONBUK_JANGSU_GUN','JEONBUK_IMSIL_GUN','JEONBUK_SUNCHANG_GUN','JEONBUK_GOCHANG_GUN','JEONBUK_BUAN_GUN','JEJU_JEJU_SI','JEJU_SEOGWIPO_SI'] as const), undefined]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), viewCount: faker.number.int(), bookmarkCount: faker.number.int(), commentCount: faker.number.int(), visibility: faker.helpers.arrayElement(['VISIBLE','HIDDEN'] as const), source: faker.helpers.arrayElement(['CRAWLER','COMPANY','WORK24'] as const), reviewStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['PENDING','APPROVED','REJECTED'] as const), undefined]), recruitmentStatus: faker.helpers.arrayElement(['RECRUITING','CLOSED'] as const), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', inspectedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), priorityExposed: faker.datatype.boolean(), adminRegistered: faker.datatype.boolean(), companyAndTeamIntroduction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), responsibilities: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), qualifications: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), preferredQualifications: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), compensation: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), benefits: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), hiringProcess: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), recruitmentNotice: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), applicationMethod: faker.helpers.arrayElement([faker.helpers.arrayElement(['EXTERNAL_PAGE','EMAIL'] as const), undefined]), applyEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), inquiryEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceHtml: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), analysis: faker.helpers.arrayElement([{tasks: Array.from({ length: faker.number.int({min: 0, max: 3}) }, (_, i) => i + 1).map(() => ({tag: faker.string.alpha({length: {min: 0, max: 1000}}), text: faker.string.alpha({length: {min: 0, max: 1000}})})), required: Array.from({ length: faker.number.int({min: 0, max: 8}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), preferred: Array.from({ length: faker.number.int({min: 0, max: 8}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), employment: {type: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, conversion: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, salary: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, affiliation: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}}, submission: {documents: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, essay: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, process: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, deadline: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}}, competencies: Array.from({ length: faker.number.int({min: 0, max: 3}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 0, max: 1000}}), quote: faker.string.alpha({length: {min: 0, max: 1000}}), description: faker.string.alpha({length: {min: 0, max: 1000}}), experiences: Array.from({ length: faker.number.int({min: 0, max: 3}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}))}, undefined]), analysisCurrent: faker.datatype.boolean(), analysisEditedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), contentEditedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])}, undefined]), ...overrideResponse})
 
@@ -15415,6 +16556,10 @@ export const getCreateAdvertisementContractProductResponseMock = (overrideRespon
 
 export const getIssueAdvertisementContractBusinessAccountResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminBusinessAccountIssueResponse, object>> = {}): SuccessResponseAdminBusinessAccountIssueResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{userId: faker.number.int(), created: faker.datatype.boolean(), loginEmail: faker.string.alpha({length: {min: 10, max: 20}}), temporaryPassword: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), linkedContractCount: faker.number.int()}, undefined]), ...overrideResponse})
 
+export const getChangeSalesLeadStageResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), contactChannel: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMAIL','PHONE','LINKEDIN','ETC'] as const), undefined]), contact: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getMoveSalesBoardCardResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardCardResponse, object>> = {}): SuccessResponseAdminSalesBoardCardResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), leadStage: faker.helpers.arrayElement([faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberLinked: faker.datatype.boolean(), latestNote: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), recordCount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), scheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean()}, undefined]), stageEnteredDate: faker.date.past().toISOString().slice(0, 10), contract: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), amount: faker.helpers.arrayElement([faker.number.int(), undefined]), amountConfirmed: faker.datatype.boolean(), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), endedProductCount: faker.number.int()}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
 export const getUpdateRecruitmentPostVisibilitiesResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
 export const getGetJobResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminJobDetailResponse, object>> = {}): SuccessResponseAdminJobDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), companyName: faker.string.alpha({length: {min: 10, max: 20}}), parentCompanyName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), industry: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverImageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), logoUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), employmentType: faker.helpers.arrayElement(['FULL_TIME','CONTRACT','INTERN','PART_TIME','WORK_STUDY','WORK_EXPERIENCE','ETC'] as const), experienceType: faker.helpers.arrayElement(['NEWCOMER','EXPERIENCED','BOTH','IRRELEVANT'] as const), experienceMinYears: faker.helpers.arrayElement([faker.number.int(), undefined]), jobField: faker.helpers.arrayElement([faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), undefined]), jobRole: faker.helpers.arrayElement([faker.helpers.arrayElement(['IT_BACKEND','IT_FRONTEND_FULLSTACK','IT_WEB','IT_ANDROID','IT_IOS','IT_INFRA_DEVOPS','IT_SECURITY','IT_EMBEDDED_IOT_ROBOTICS','IT_ERP_SAP','IT_DEV_PM','IT_ETC','AI_DATA_ANALYST_SCIENTIST','AI_DATA_ENGINEER','AI_ML_MLOPS','AI_LLM_GENERATIVE_AI','AI_ETC','GAME_PLANNING_PM','GAME_OPERATION','GAME_QA','GAME_CLIENT','GAME_SERVER','GAME_MOBILE','GAME_TECHNICAL_ARTIST','GAME_ART','GAME_MODELING_3D','GAME_ANIMATION','GAME_EFFECT_FX','GAME_UI','GAME_DIRECTING_VIDEO','GAME_SOUND','GAME_ETC','DESIGN_UX_UI_PRODUCT','DESIGN_RESEARCH','PLANNING_PM_PO','PLANNING_SERVICE_PRODUCT_PLANNING','PLANNING_BUSINESS_STRATEGY','PLANNING_CONSULTING','PLANNING_BUSINESS_DEVELOPMENT','PLANNING_PROJECT_MANAGER','PLANNING_OPERATIONS_MANAGEMENT','PLANNING_MANAGEMENT_SUPPORT','PLANNING_ETC','MARKETING_STRATEGY','MARKETING_PERFORMANCE','MARKETING_CONTENT','MARKETING_SNS','MARKETING_BRAND','MARKETING_CRM','MARKETING_GLOBAL','MARKETING_AD_PLANNING_AE','MARKETING_PR','MARKETING_EXHIBITION_EVENT','MARKETING_ETC','MD_PRODUCT_PLANNING','MD_ONLINE','MD_FOOD','MD_FASHION','MD_BEAUTY','MD_SALES','MD_RETAIL','MD_ETC','SALES_B2C','SALES_B2B','SALES_GENERAL','SALES_MANAGEMENT_SUPPORT','SALES_TECH_IT','SALES_OVERSEAS','SALES_PHARMA_MEDICAL','SALES_ETC','TRADE_OVERSEAS_TRADING_SALES','TRADE_IMPORT_EXPORT','TRADE_CUSTOMS_BROKER','TRADE_TRADE_FINANCE','TRADE_FORWARDING','TRADE_PURCHASING','TRADE_LOGISTICS_SCM','TRADE_WAREHOUSE_PACKING','TRADE_INVENTORY','TRADE_TRANSPORTATION','TRADE_DISTRIBUTION','TRADE_FACILITY_MANAGEMENT','TRADE_ETC','TRANSPORT_DELIVERY','TRANSPORT_PASSENGER','TRANSPORT_FREIGHT','TRANSPORT_PROFESSIONAL_DRIVING','TRANSPORT_DISPATCH','TRANSPORT_ETC','LEGAL_LAWYER','LEGAL_PATENT_ATTORNEY','LEGAL_LEGAL_AFFAIRS','LEGAL_COMPLIANCE','LEGAL_INTERNAL_AUDIT','LEGAL_ESG_ETHICS','LEGAL_PATENT_IP','LEGAL_ETC','HR_PLANNING','HR_COMPENSATION','HR_HRD_CULTURE','HR_LABOR_RELATIONS','HR_GENERAL_AFFAIRS_SECRETARY','HR_ETC','ACCOUNTING_FINANCE','ACCOUNTING_ACCOUNTING','ACCOUNTING_TAX','ACCOUNTING_ETC','SECURITIES_TRADING','SECURITIES_RISK_COMPLIANCE_REVIEW','SECURITIES_VC_PE','SECURITIES_INVESTMENT_BANKING','SECURITIES_REAL_ESTATE_INFRA_FINANCE','SECURITIES_PB_WM','SECURITIES_MANAGEMENT_SUPPORT','SECURITIES_PRODUCT_DEVELOPMENT_SALES','SECURITIES_ETC','BANKING_BANK','BANKING_CARD','BANKING_CAPITAL','BANKING_INSURANCE_PLANNER','BANKING_ACTUARY','BANKING_CLAIMS_ADJUSTER','BANKING_UNDERWRITING','BANKING_CLAIMS','BANKING_INSURANCE_PRODUCT','BANKING_ETC','ENGINEERING_SEMICONDUCTOR_DISPLAY','ENGINEERING_ELECTRICAL_ELECTRONIC_CONTROL','ENGINEERING_TELECOM_NETWORK','ENGINEERING_MECHANICAL','ENGINEERING_MECHANICAL_DESIGN_CAD','ENGINEERING_AUTOMOTIVE','ENGINEERING_SHIPBUILDING_AEROSPACE','ENGINEERING_METAL_STEEL','ENGINEERING_CHEMICAL','ENGINEERING_COSMETICS','ENGINEERING_BIO_PHARMA','ENGINEERING_FOOD','ENGINEERING_ENERGY','ENGINEERING_ENVIRONMENT','ENGINEERING_ETC','CONSTRUCTION_ARCHITECTURAL_DESIGN','CONSTRUCTION_CIVIL_SURVEY_LANDSCAPE','CONSTRUCTION_MEP_FIRE','CONSTRUCTION_DESIGN_SUPERVISION','CONSTRUCTION_SAFETY_QUALITY_MATERIAL','CONSTRUCTION_OFFICE_ADMIN','CONSTRUCTION_SPECIAL_DAILY_LABOR','CONSTRUCTION_ETC','PRODUCTION_PRODUCTION','PRODUCTION_PLANT_ADMIN','PRODUCTION_EQUIPMENT','PRODUCTION_ENVIRONMENT_SAFETY','PRODUCTION_LOGISTICS','PRODUCTION_QUALITY','PRODUCTION_CONSTRUCTION_PROJECT','PRODUCTION_DESIGN_CAD_CAM','PRODUCTION_FACILITY_MANAGEMENT','PRODUCTION_ETC','MEDICAL_DOCTOR','MEDICAL_KOREAN_MEDICINE_DOCTOR','MEDICAL_VETERINARIAN','MEDICAL_PHARMACIST','MEDICAL_NURSE','MEDICAL_NURSE_AIDE','MEDICAL_DENTAL_HYGIENIST','MEDICAL_EMT','MEDICAL_PHYSICAL_OCCUPATIONAL_THERAPY','MEDICAL_RADIOLOGY_CLINICAL_LAB','MEDICAL_DIETITIAN','MEDICAL_MEDICAL_AESTHETICS','MEDICAL_HOSPITAL_ADMIN','MEDICAL_CARE_WORKER','MEDICAL_POSTPARTUM_CARE','MEDICAL_OPTICIAN','MEDICAL_ETC','PUBLIC_ADMINISTRATION','PUBLIC_TECH_IT_FACILITY','PUBLIC_SOCIAL_SERVICE','PUBLIC_EDUCATION_RESEARCH','PUBLIC_PUBLIC_SAFETY','PUBLIC_COUNSELING','PUBLIC_RELIGION','PUBLIC_CHILD_YOUTH_WELFARE','PUBLIC_ELDERLY_WOMEN_WELFARE','PUBLIC_VOLUNTEER','PUBLIC_ETC','EDUCATION_KINDERGARTEN_CHILDCARE','EDUCATION_CONTRACT_PRIVATE_TEACHER','EDUCATION_AFTER_SCHOOL_PART_TIME','EDUCATION_PROFESSOR_LECTURER','EDUCATION_STAFF_ASSISTANT','EDUCATION_ACADEMY_EXAM_INSTRUCTOR','EDUCATION_LANGUAGE_INSTRUCTOR','EDUCATION_TECHNICAL_INSTRUCTOR','EDUCATION_HOME_VISIT_TEACHER','EDUCATION_ACADEMY_COUNSELING_OPERATION','EDUCATION_INSTRUCTIONAL_DESIGN','EDUCATION_ETC','MEDIA_PD_DIRECTOR','MEDIA_CONTENT_PLANNING_EDITOR','MEDIA_VIDEO_EDITOR','MEDIA_CREATOR_INFLUENCER','CS_CS','CS_CX_MANAGER','SERVICE_INSTALLATION_REPAIR','SERVICE_PARKING_FUEL','SERVICE_HOUSEKEEPER','SERVICE_PET_GROOMING_TRAINING','SERVICE_SECURITY_GUARD','SERVICE_HOTEL','SERVICE_TOURISM','SERVICE_AIRLINE','SERVICE_STORE_MANAGEMENT','SERVICE_RECEPTION','SERVICE_HAIR_DESIGNER','SERVICE_MAKEUP_NAIL','SERVICE_SKIN_CARE','SERVICE_MASSAGE_BODY_CARE','SERVICE_WEDDING_PLANNER','SERVICE_SANITATION','SERVICE_ETC','FOOD_FOOD_PROCESSING_DEVELOPMENT','FOOD_KITCHEN_COOKING','FOOD_BAKERY','FOOD_BEVERAGE_LIQUOR','FOOD_STORE_OPERATION','FOOD_HALL_STAFF','FOOD_CONSULTING_SUPPORT','FOOD_ETC'] as const), undefined]), educationLevel: faker.helpers.arrayElement(['ANY','HIGH_SCHOOL','ASSOCIATE','BACHELOR','MASTER','DOCTORATE'] as const), recruitmentType: faker.helpers.arrayElement(['PERIOD','ALWAYS_OPEN'] as const), recruitmentStartAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), recruitmentEndAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), recruitmentHeadcount: faker.helpers.arrayElement([faker.number.int(), undefined]), closesWhenFilled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), autoCloseEnabled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), region: faker.helpers.arrayElement([faker.helpers.arrayElement(['NATIONWIDE','SEOUL','GYEONGGI','INCHEON','BUSAN','DAEGU','JEONNAM_GWANGJU','DAEJEON','ULSAN','SEJONG','GANGWON','GYEONGNAM','GYEONGBUK','CHUNGNAM','CHUNGBUK','JEONBUK','JEJU','OVERSEAS'] as const), undefined]), subRegion: faker.helpers.arrayElement([faker.helpers.arrayElement(['SEOUL_JONGNO_GU','SEOUL_JUNG_GU','SEOUL_YONGSAN_GU','SEOUL_SEONGDONG_GU','SEOUL_GWANGJIN_GU','SEOUL_DONGDAEMUN_GU','SEOUL_JUNGNANG_GU','SEOUL_SEONGBUK_GU','SEOUL_GANGBUK_GU','SEOUL_DOBONG_GU','SEOUL_NOWON_GU','SEOUL_EUNPYEONG_GU','SEOUL_SEODAEMUN_GU','SEOUL_MAPO_GU','SEOUL_YANGCHEON_GU','SEOUL_GANGSEO_GU','SEOUL_GURO_GU','SEOUL_GEUMCHEON_GU','SEOUL_YEONGDEUNGPO_GU','SEOUL_DONGJAK_GU','SEOUL_GWANAK_GU','SEOUL_SEOCHO_GU','SEOUL_GANGNAM_GU','SEOUL_SONGPA_GU','SEOUL_GANGDONG_GU','GYEONGGI_SUWON_SI','GYEONGGI_SEONGNAM_SI','GYEONGGI_UIJEONGBU_SI','GYEONGGI_ANYANG_SI','GYEONGGI_BUCHEON_SI','GYEONGGI_GWANGMYEONG_SI','GYEONGGI_PYEONGTAEK_SI','GYEONGGI_DONGDUCHEON_SI','GYEONGGI_ANSAN_SI','GYEONGGI_GOYANG_SI','GYEONGGI_GWACHEON_SI','GYEONGGI_GURI_SI','GYEONGGI_NAMYANGJU_SI','GYEONGGI_OSAN_SI','GYEONGGI_SIHEUNG_SI','GYEONGGI_GUNPO_SI','GYEONGGI_UIWANG_SI','GYEONGGI_HANAM_SI','GYEONGGI_YONGIN_SI','GYEONGGI_PAJU_SI','GYEONGGI_ICHEON_SI','GYEONGGI_ANSEONG_SI','GYEONGGI_GIMPO_SI','GYEONGGI_HWASEONG_SI','GYEONGGI_GWANGJU_SI','GYEONGGI_YANGJU_SI','GYEONGGI_POCHEON_SI','GYEONGGI_YEOJU_SI','GYEONGGI_YEONCHEON_GUN','GYEONGGI_GAPYEONG_GUN','GYEONGGI_YANGPYEONG_GUN','INCHEON_JEMULPO_GU','INCHEON_YEONGJONG_GU','INCHEON_MICHUHOL_GU','INCHEON_YEONSU_GU','INCHEON_NAMDONG_GU','INCHEON_BUPYEONG_GU','INCHEON_GYEYANG_GU','INCHEON_SEOHAE_GU','INCHEON_GEOMDAN_GU','INCHEON_GANGHWA_GUN','INCHEON_ONGJIN_GUN','BUSAN_JUNG_GU','BUSAN_SEO_GU','BUSAN_DONG_GU','BUSAN_YEONGDO_GU','BUSAN_BUSANJIN_GU','BUSAN_DONGNAE_GU','BUSAN_NAM_GU','BUSAN_BUK_GU','BUSAN_HAEUNDAE_GU','BUSAN_SAHA_GU','BUSAN_GEUMJEONG_GU','BUSAN_GANGSEO_GU','BUSAN_YEONJE_GU','BUSAN_SUYEONG_GU','BUSAN_SASANG_GU','BUSAN_GIJANG_GUN','DAEGU_JUNG_GU','DAEGU_DONG_GU','DAEGU_SEO_GU','DAEGU_NAM_GU','DAEGU_BUK_GU','DAEGU_SUSEONG_GU','DAEGU_DALSEO_GU','DAEGU_DALSEONG_GUN','DAEGU_GUNWI_GUN','JEONNAM_GWANGJU_MOKPO_SI','JEONNAM_GWANGJU_YEOSU_SI','JEONNAM_GWANGJU_SUNCHEON_SI','JEONNAM_GWANGJU_NAJU_SI','JEONNAM_GWANGJU_GWANGYANG_SI','JEONNAM_GWANGJU_DONG_GU','JEONNAM_GWANGJU_SEO_GU','JEONNAM_GWANGJU_NAM_GU','JEONNAM_GWANGJU_BUK_GU','JEONNAM_GWANGJU_GWANGSAN_GU','JEONNAM_GWANGJU_DAMYANG_GUN','JEONNAM_GWANGJU_GOKSEONG_GUN','JEONNAM_GWANGJU_GURYE_GUN','JEONNAM_GWANGJU_GOHEUNG_GUN','JEONNAM_GWANGJU_BOSEONG_GUN','JEONNAM_GWANGJU_HWASUN_GUN','JEONNAM_GWANGJU_JANGHEUNG_GUN','JEONNAM_GWANGJU_GANGJIN_GUN','JEONNAM_GWANGJU_HAENAM_GUN','JEONNAM_GWANGJU_YEONGAM_GUN','JEONNAM_GWANGJU_MUAN_GUN','JEONNAM_GWANGJU_HAMPYEONG_GUN','JEONNAM_GWANGJU_YEONGGWANG_GUN','JEONNAM_GWANGJU_JANGSEONG_GUN','JEONNAM_GWANGJU_WANDO_GUN','JEONNAM_GWANGJU_JINDO_GUN','JEONNAM_GWANGJU_SINAN_GUN','DAEJEON_DONG_GU','DAEJEON_JUNG_GU','DAEJEON_SEO_GU','DAEJEON_YUSEONG_GU','DAEJEON_DAEDEOK_GU','ULSAN_JUNG_GU','ULSAN_NAM_GU','ULSAN_DONG_GU','ULSAN_BUK_GU','ULSAN_ULJU_GUN','GANGWON_CHUNCHEON_SI','GANGWON_WONJU_SI','GANGWON_GANGNEUNG_SI','GANGWON_DONGHAE_SI','GANGWON_TAEBAEK_SI','GANGWON_SOKCHO_SI','GANGWON_SAMCHEOK_SI','GANGWON_HONGCHEON_GUN','GANGWON_HOENGSEONG_GUN','GANGWON_YEONGWOL_GUN','GANGWON_PYEONGCHANG_GUN','GANGWON_JEONGSEON_GUN','GANGWON_CHEORWON_GUN','GANGWON_HWACHEON_GUN','GANGWON_YANGGU_GUN','GANGWON_INJE_GUN','GANGWON_GOSEONG_GUN','GANGWON_YANGYANG_GUN','GYEONGNAM_CHANGWON_SI','GYEONGNAM_JINJU_SI','GYEONGNAM_TONGYEONG_SI','GYEONGNAM_SACHEON_SI','GYEONGNAM_GIMHAE_SI','GYEONGNAM_MIRYANG_SI','GYEONGNAM_GEOJE_SI','GYEONGNAM_YANGSAN_SI','GYEONGNAM_UIRYEONG_GUN','GYEONGNAM_HAMAN_GUN','GYEONGNAM_CHANGNYEONG_GUN','GYEONGNAM_GOSEONG_GUN','GYEONGNAM_NAMHAE_GUN','GYEONGNAM_HADONG_GUN','GYEONGNAM_SANCHEONG_GUN','GYEONGNAM_HAMYANG_GUN','GYEONGNAM_GEOCHANG_GUN','GYEONGNAM_HAPCHEON_GUN','GYEONGBUK_POHANG_SI','GYEONGBUK_GYEONGJU_SI','GYEONGBUK_GIMCHEON_SI','GYEONGBUK_ANDONG_SI','GYEONGBUK_GUMI_SI','GYEONGBUK_YEONGJU_SI','GYEONGBUK_YEONGCHEON_SI','GYEONGBUK_SANGJU_SI','GYEONGBUK_MUNGYEONG_SI','GYEONGBUK_GYEONGSAN_SI','GYEONGBUK_UISEONG_GUN','GYEONGBUK_CHEONGSONG_GUN','GYEONGBUK_YEONGYANG_GUN','GYEONGBUK_YEONGDEOK_GUN','GYEONGBUK_CHEONGDO_GUN','GYEONGBUK_GORYEONG_GUN','GYEONGBUK_SEONGJU_GUN','GYEONGBUK_CHILGOK_GUN','GYEONGBUK_YECHEON_GUN','GYEONGBUK_BONGHWA_GUN','GYEONGBUK_ULJIN_GUN','GYEONGBUK_ULLEUNG_GUN','CHUNGNAM_CHEONAN_SI','CHUNGNAM_GONGJU_SI','CHUNGNAM_BORYEONG_SI','CHUNGNAM_ASAN_SI','CHUNGNAM_SEOSAN_SI','CHUNGNAM_NONSAN_SI','CHUNGNAM_GYERYONG_SI','CHUNGNAM_DANGJIN_SI','CHUNGNAM_GEUMSAN_GUN','CHUNGNAM_BUYEO_GUN','CHUNGNAM_SEOCHEON_GUN','CHUNGNAM_CHEONGYANG_GUN','CHUNGNAM_HONGSEONG_GUN','CHUNGNAM_YESAN_GUN','CHUNGNAM_TAEAN_GUN','CHUNGBUK_CHEONGJU_SI','CHUNGBUK_CHUNGJU_SI','CHUNGBUK_JECHEON_SI','CHUNGBUK_BOEUN_GUN','CHUNGBUK_OKCHEON_GUN','CHUNGBUK_YEONGDONG_GUN','CHUNGBUK_JEUNGPYEONG_GUN','CHUNGBUK_JINCHEON_GUN','CHUNGBUK_GOESAN_GUN','CHUNGBUK_EUMSEONG_GUN','CHUNGBUK_DANYANG_GUN','JEONBUK_JEONJU_SI','JEONBUK_GUNSAN_SI','JEONBUK_IKSAN_SI','JEONBUK_JEONGEUP_SI','JEONBUK_NAMWON_SI','JEONBUK_GIMJE_SI','JEONBUK_WANJU_GUN','JEONBUK_JINAN_GUN','JEONBUK_MUJU_GUN','JEONBUK_JANGSU_GUN','JEONBUK_IMSIL_GUN','JEONBUK_SUNCHANG_GUN','JEONBUK_GOCHANG_GUN','JEONBUK_BUAN_GUN','JEJU_JEJU_SI','JEJU_SEOGWIPO_SI'] as const), undefined]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), viewCount: faker.number.int(), bookmarkCount: faker.number.int(), commentCount: faker.number.int(), visibility: faker.helpers.arrayElement(['VISIBLE','HIDDEN'] as const), source: faker.helpers.arrayElement(['CRAWLER','COMPANY','WORK24'] as const), reviewStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['PENDING','APPROVED','REJECTED'] as const), undefined]), recruitmentStatus: faker.helpers.arrayElement(['RECRUITING','CLOSED'] as const), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', inspectedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), priorityExposed: faker.datatype.boolean(), adminRegistered: faker.datatype.boolean(), companyAndTeamIntroduction: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), responsibilities: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), qualifications: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), preferredQualifications: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), compensation: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), benefits: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), hiringProcess: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), recruitmentNotice: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), applicationMethod: faker.helpers.arrayElement([faker.helpers.arrayElement(['EXTERNAL_PAGE','EMAIL'] as const), undefined]), applyEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), inquiryEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceHtml: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), analysis: faker.helpers.arrayElement([{tasks: Array.from({ length: faker.number.int({min: 0, max: 3}) }, (_, i) => i + 1).map(() => ({tag: faker.string.alpha({length: {min: 0, max: 1000}}), text: faker.string.alpha({length: {min: 0, max: 1000}})})), required: Array.from({ length: faker.number.int({min: 0, max: 8}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), preferred: Array.from({ length: faker.number.int({min: 0, max: 8}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), employment: {type: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, conversion: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, salary: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, affiliation: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}}, submission: {documents: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, essay: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, process: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}, deadline: {value: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined]), note: faker.helpers.arrayElement([faker.string.alpha({length: {min: 0, max: 1000}}), undefined])}}, competencies: Array.from({ length: faker.number.int({min: 0, max: 3}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 0, max: 1000}}), quote: faker.string.alpha({length: {min: 0, max: 1000}}), description: faker.string.alpha({length: {min: 0, max: 1000}}), experiences: Array.from({ length: faker.number.int({min: 0, max: 3}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}))}, undefined]), analysisCurrent: faker.datatype.boolean(), analysisEditedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), contentEditedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])}, undefined]), ...overrideResponse})
@@ -15428,6 +16573,8 @@ export const getUpdateJobVisibilitiesResponseMock = (overrideResponse: Partial<E
 export const getChangeGeneralMemberRoleResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
 export const getUpdateFeatureFlagResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
+
+export const getChangeCustomerStageResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminCustomerDetailResponse, object>> = {}): SuccessResponseAdminCustomerDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), joined: faker.datatype.boolean(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: faker.helpers.arrayElements(['PHONE','EMAIL','ONLINE_MEETING','OFFLINE_MEETING','MESSAGE','ETC'] as const), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN'] as const)})), sameCompanyCustomers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getDecideContentReviewResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminContentReviewDecisionResponse, object>> = {}): SuccessResponseAdminContentReviewDecisionResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{type: faker.helpers.arrayElement(['JOB','BOOTCAMP'] as const), id: faker.number.int(), reviewStatus: faker.helpers.arrayElement(['PENDING','APPROVED','REJECTED'] as const), remaining: faker.number.int()}, undefined]), ...overrideResponse})
 
@@ -15459,6 +16606,10 @@ export const getUpdateAdvertisementContractProductResponseMock = (overrideRespon
 
 export const getUpdateAdvertisementContractPaymentAmountResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
+export const getHealthResponseMock = (): Health200 => ({
+        [faker.string.alphanumeric(5)]: {}
+      })
+
 export const getListAiLetsCareerContentsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseListAiLetsCareerContentResponse, object>> = {}): SuccessResponseListAiLetsCareerContentResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contentId: faker.number.int(), kind: faker.helpers.arrayElement(['CHALLENGE','LIVE','VOD','GUIDEBOOK','REPORT','MATERIAL','BLOG'] as const), letsCareerContentId: faker.number.int(), category: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), path: faker.string.alpha({length: {min: 10, max: 20}}), labels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), recruitmentStartAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), recruitmentEndAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), tagged: faker.datatype.boolean(), jobFields: faker.helpers.arrayElements(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), topics: faker.helpers.arrayElements(['CAREER_START','RESUME','PERSONAL_STATEMENT','PORTFOLIO','INTERVIEW','WRITTEN_TEST','EXPERIENCE_SUMMARY','INDUSTRY_COMPANY_ANALYSIS','LARGE_COMPANY','INTERNSHIP'] as const), taggedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])})), undefined]), ...overrideResponse})
 
 export const getListAiLetsCareerContentTagTargetsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseListAiLetsCareerContentTagTargetResponse, object>> = {}): SuccessResponseListAiLetsCareerContentTagTargetResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contentId: faker.number.int(), kind: faker.helpers.arrayElement(['CHALLENGE','LIVE','VOD','GUIDEBOOK','REPORT','MATERIAL','BLOG'] as const), category: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), labels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), contentHash: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), ...overrideResponse})
@@ -15478,6 +16629,10 @@ export const getGetSalesLeadStageCountsResponseMock = (overrideResponse: Partial
       }}, undefined]), ...overrideResponse})
 
 export const getGetSalesLeadMemberCandidateCountsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadMemberCandidateCountResponse, object>> = {}): SuccessResponseAdminSalesLeadMemberCandidateCountResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{candidate: faker.number.int(), companyCandidate: faker.number.int()}, undefined]), ...overrideResponse})
+
+export const getGetSalesBoardResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardResponse, object>> = {}): SuccessResponseAdminSalesBoardResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{total: faker.number.int(), columns: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), count: faker.number.int(), amount: faker.number.int()})), cards: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const), leadStage: faker.helpers.arrayElement([faker.helpers.arrayElement(['DISCOVERED','CONTACTED','RESPONDED','MEETING','ON_HOLD'] as const), undefined]), source: faker.helpers.arrayElement([faker.helpers.arrayElement(['COLD_EMAIL','COLD_CALL','LINKEDIN_DM','RESEARCH','ETC'] as const), undefined]), category: faker.helpers.arrayElement([faker.helpers.arrayElement(['EDUCATION_PLATFORM','ETC'] as const), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberLinked: faker.datatype.boolean(), latestNote: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), recordCount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), scheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean()}, undefined]), stageEnteredDate: faker.date.past().toISOString().slice(0, 10), contract: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), amount: faker.helpers.arrayElement([faker.number.int(), undefined]), amountConfirmed: faker.datatype.boolean(), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), endedProductCount: faker.number.int()}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}))}, undefined]), ...overrideResponse})
+
+export const getGetSalesBoardCalendarResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardCalendarResponse, object>> = {}): SuccessResponseAdminSalesBoardCalendarResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{notes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean(), card: {targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const)}})), advertisementPeriods: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), contractProductId: faker.number.int(), productName: faker.string.alpha({length: {min: 10, max: 20}}), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), contractStatus: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), startDate: faker.date.past().toISOString().slice(0, 10), endDate: faker.date.past().toISOString().slice(0, 10), card: {targetType: faker.helpers.arrayElement(['SALES_LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: faker.helpers.arrayElement(['CONTACT_STARTED','IN_DISCUSSION','AWAITING_CONTRACT','IN_BUSINESS','AD_COMPLETED','SETTLED'] as const)}}))}, undefined]), ...overrideResponse})
 
 export const getListRecruitmentPostsResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse, object>> = {}): SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), recruitmentType: faker.helpers.arrayElement(['SIDE_PROJECT','STUDY'] as const), progressMethod: faker.helpers.arrayElement(['ONLINE','OFFLINE','HYBRID'] as const), capacity: faker.number.int(), activityDurationMonths: faker.number.int(), positions: faker.helpers.arrayElements(['BACKEND','FRONTEND','DESIGN','PM','MARKETING','ETC'] as const), technologyStacks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), recruitmentStartDate: faker.date.past().toISOString().slice(0, 10), recruitmentEndDate: faker.date.past().toISOString().slice(0, 10), recruitmentStatus: faker.helpers.arrayElement(['RECRUITING','CLOSED'] as const), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), viewCount: faker.number.int(), bookmarkCount: faker.number.int(), commentCount: faker.number.int(), visibility: faker.helpers.arrayElement(['VISIBLE','HIDDEN'] as const), authorUserId: faker.number.int(), authorNickname: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
 
@@ -15668,6 +16823,30 @@ export const getDeleteSalesLeadMockHandler = (overrideResponse?: SuccessResponse
   }, options)
 }
 
+export const getReplaceSalesLeadTimelineNoteMockHandler = (overrideResponse?: SuccessResponseAdminSalesTimelineNoteResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesTimelineNoteResponse> | SuccessResponseAdminSalesTimelineNoteResponse), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v1/admin/sales-leads/:salesLeadId/timeline-notes/:noteId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceSalesLeadTimelineNoteResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteSalesLeadTimelineNoteMockHandler = (overrideResponse?: SuccessResponseUnit | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<SuccessResponseUnit> | SuccessResponseUnit), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/admin/sales-leads/:salesLeadId/timeline-notes/:noteId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteSalesLeadTimelineNoteResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getLinkSalesLeadMemberMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadDetailResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadDetailResponse> | SuccessResponseAdminSalesLeadDetailResponse), options?: RequestHandlerOptions) => {
   return http.put('*/api/v1/admin/sales-leads/:salesLeadId/member-link', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
 
@@ -15687,30 +16866,6 @@ export const getUnlinkSalesLeadMemberMockHandler = (overrideResponse?: SuccessRe
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUnlinkSalesLeadMemberResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getReplaceSalesLeadActivityMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadActivityResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadActivityResponse> | SuccessResponseAdminSalesLeadActivityResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/v1/admin/sales-leads/:salesLeadId/activities/:activityId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getReplaceSalesLeadActivityResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getDeleteSalesLeadActivityMockHandler = (overrideResponse?: SuccessResponseUnit | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<SuccessResponseUnit> | SuccessResponseUnit), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/admin/sales-leads/:salesLeadId/activities/:activityId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getDeleteSalesLeadActivityResponseMock(),
       { status: 200
       })
   }, options)
@@ -15831,6 +16986,30 @@ export const getDeleteCustomerMockHandler = (overrideResponse?: SuccessResponseU
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getDeleteCustomerResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReplaceCustomerTimelineNoteMockHandler = (overrideResponse?: SuccessResponseAdminSalesTimelineNoteResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesTimelineNoteResponse> | SuccessResponseAdminSalesTimelineNoteResponse), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v1/admin/customers/:customerId/timeline-notes/:noteId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceCustomerTimelineNoteResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteCustomerTimelineNoteMockHandler = (overrideResponse?: SuccessResponseUnit | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<SuccessResponseUnit> | SuccessResponseUnit), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/admin/customers/:customerId/timeline-notes/:noteId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteCustomerTimelineNoteResponseMock(),
       { status: 200
       })
   }, options)
@@ -16112,6 +17291,18 @@ export const getCreateSalesLeadMockHandler = (overrideResponse?: SuccessResponse
   }, options)
 }
 
+export const getCreateSalesLeadTimelineNoteMockHandler = (overrideResponse?: SuccessResponseAdminSalesTimelineNoteResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesTimelineNoteResponse> | SuccessResponseAdminSalesTimelineNoteResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-leads/:salesLeadId/timeline-notes', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateSalesLeadTimelineNoteResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
 export const getDismissSalesLeadMemberCandidateMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadDetailResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadDetailResponse> | SuccessResponseAdminSalesLeadDetailResponse), options?: RequestHandlerOptions) => {
   return http.post('*/api/v1/admin/sales-leads/:salesLeadId/member-candidate-dismissals', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
 
@@ -16124,13 +17315,13 @@ export const getDismissSalesLeadMemberCandidateMockHandler = (overrideResponse?:
   }, options)
 }
 
-export const getCreateSalesLeadActivityMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadActivityResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadActivityResponse> | SuccessResponseAdminSalesLeadActivityResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/admin/sales-leads/:salesLeadId/activities', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getConvertSalesLeadToCustomerMockHandler = (overrideResponse?: SuccessResponseAdminCustomerDetailResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminCustomerDetailResponse> | SuccessResponseAdminCustomerDetailResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-leads/:salesLeadId/customer-conversion', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCreateSalesLeadActivityResponseMock(),
+    : getConvertSalesLeadToCustomerResponseMock(),
       { status: 201
       })
   }, options)
@@ -16215,6 +17406,18 @@ export const getCreateCustomerMockHandler = (overrideResponse?: SuccessResponseA
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getCreateCustomerResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getCreateCustomerTimelineNoteMockHandler = (overrideResponse?: SuccessResponseAdminSalesTimelineNoteResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesTimelineNoteResponse> | SuccessResponseAdminSalesTimelineNoteResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/customers/:customerId/timeline-notes', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateCustomerTimelineNoteResponseMock(),
       { status: 201
       })
   }, options)
@@ -16364,6 +17567,30 @@ export const getIssueAdvertisementContractBusinessAccountMockHandler = (override
   }, options)
 }
 
+export const getChangeSalesLeadStageMockHandler = (overrideResponse?: SuccessResponseAdminSalesLeadDetailResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<SuccessResponseAdminSalesLeadDetailResponse> | SuccessResponseAdminSalesLeadDetailResponse), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v1/admin/sales-leads/:salesLeadId/stage', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChangeSalesLeadStageResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getMoveSalesBoardCardMockHandler = (overrideResponse?: SuccessResponseAdminSalesBoardCardResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<SuccessResponseAdminSalesBoardCardResponse> | SuccessResponseAdminSalesBoardCardResponse), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v1/admin/sales-board/cards/:targetType/:targetId/stage', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getMoveSalesBoardCardResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getUpdateRecruitmentPostVisibilitiesMockHandler = (overrideResponse?: SuccessResponseUnit | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<SuccessResponseUnit> | SuccessResponseUnit), options?: RequestHandlerOptions) => {
   return http.patch('*/api/v1/admin/recruitment-posts/visibility', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
 
@@ -16443,6 +17670,18 @@ export const getUpdateFeatureFlagMockHandler = (overrideResponse?: SuccessRespon
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUpdateFeatureFlagResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChangeCustomerStageMockHandler = (overrideResponse?: SuccessResponseAdminCustomerDetailResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<SuccessResponseAdminCustomerDetailResponse> | SuccessResponseAdminCustomerDetailResponse), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v1/admin/customers/:customerId/stage', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChangeCustomerStageResponseMock(),
       { status: 200
       })
   }, options)
@@ -16628,6 +17867,18 @@ export const getUpdateAdvertisementContractPaymentAmountMockHandler = (overrideR
   }, options)
 }
 
+export const getHealthMockHandler = (overrideResponse?: Health200 | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Health200> | Health200), options?: RequestHandlerOptions) => {
+  return http.get('*/health', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getHealthResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getListAiLetsCareerContentsMockHandler = (overrideResponse?: SuccessResponseListAiLetsCareerContentResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseListAiLetsCareerContentResponse> | SuccessResponseListAiLetsCareerContentResponse), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/internal/lets-career-contents', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -16731,6 +17982,30 @@ export const getGetSalesLeadMemberCandidateCountsMockHandler = (overrideResponse
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetSalesLeadMemberCandidateCountsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetSalesBoardMockHandler = (overrideResponse?: SuccessResponseAdminSalesBoardResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminSalesBoardResponse> | SuccessResponseAdminSalesBoardResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-board/cards', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSalesBoardResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetSalesBoardCalendarMockHandler = (overrideResponse?: SuccessResponseAdminSalesBoardCalendarResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminSalesBoardCalendarResponse> | SuccessResponseAdminSalesBoardCalendarResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-board/calendar', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSalesBoardCalendarResponseMock(),
       { status: 200
       })
   }, options)
@@ -17072,10 +18347,10 @@ export const getOgonggoAdminAPIMock = () => [
   getGetSalesLeadMockHandler(),
   getReplaceSalesLeadMockHandler(),
   getDeleteSalesLeadMockHandler(),
+  getReplaceSalesLeadTimelineNoteMockHandler(),
+  getDeleteSalesLeadTimelineNoteMockHandler(),
   getLinkSalesLeadMemberMockHandler(),
   getUnlinkSalesLeadMemberMockHandler(),
-  getReplaceSalesLeadActivityMockHandler(),
-  getDeleteSalesLeadActivityMockHandler(),
   getGetLetsCareerContentRecommendWeightsMockHandler(),
   getReplaceLetsCareerContentRecommendWeightsMockHandler(),
   getReplaceJobInspectionMockHandler(),
@@ -17086,6 +18361,8 @@ export const getOgonggoAdminAPIMock = () => [
   getGetCustomerMockHandler(),
   getReplaceCustomerMockHandler(),
   getDeleteCustomerMockHandler(),
+  getReplaceCustomerTimelineNoteMockHandler(),
+  getDeleteCustomerTimelineNoteMockHandler(),
   getLinkCustomerMemberMockHandler(),
   getUnlinkCustomerMemberMockHandler(),
   getGetCompanyContentPriorityMockHandler(),
@@ -17109,8 +18386,9 @@ export const getOgonggoAdminAPIMock = () => [
   getCreateAiBootcampMockHandler(),
   getListSalesLeadsMockHandler(),
   getCreateSalesLeadMockHandler(),
+  getCreateSalesLeadTimelineNoteMockHandler(),
   getDismissSalesLeadMemberCandidateMockHandler(),
-  getCreateSalesLeadActivityMockHandler(),
+  getConvertSalesLeadToCustomerMockHandler(),
   getImportSalesLeadCsvMockHandler(),
   getCreateNotificationBatchMockHandler(),
   getCreateWelcomeEmailResendMockHandler(),
@@ -17118,6 +18396,7 @@ export const getOgonggoAdminAPIMock = () => [
   getStartEc2InstanceMockHandler(),
   getListCustomersMockHandler(),
   getCreateCustomerMockHandler(),
+  getCreateCustomerTimelineNoteMockHandler(),
   getCreateCompanyMemberJobMockHandler(),
   getCreateCompanyMemberBootcampMockHandler(),
   getListAnnouncementsMockHandler(),
@@ -17130,6 +18409,8 @@ export const getOgonggoAdminAPIMock = () => [
   getCreateAdvertisementContractTargetMockHandler(),
   getCreateAdvertisementContractProductMockHandler(),
   getIssueAdvertisementContractBusinessAccountMockHandler(),
+  getChangeSalesLeadStageMockHandler(),
+  getMoveSalesBoardCardMockHandler(),
   getUpdateRecruitmentPostVisibilitiesMockHandler(),
   getGetJobMockHandler(),
   getDeleteJobMockHandler(),
@@ -17137,6 +18418,7 @@ export const getOgonggoAdminAPIMock = () => [
   getUpdateJobVisibilitiesMockHandler(),
   getChangeGeneralMemberRoleMockHandler(),
   getUpdateFeatureFlagMockHandler(),
+  getChangeCustomerStageMockHandler(),
   getDecideContentReviewMockHandler(),
   getUndoContentReviewMockHandler(),
   getUpdateContentRejectionMockHandler(),
@@ -17152,6 +18434,7 @@ export const getOgonggoAdminAPIMock = () => [
   getDeleteAdvertisementContractProductMockHandler(),
   getUpdateAdvertisementContractProductMockHandler(),
   getUpdateAdvertisementContractPaymentAmountMockHandler(),
+  getHealthMockHandler(),
   getListAiLetsCareerContentsMockHandler(),
   getListAiLetsCareerContentTagTargetsMockHandler(),
   getListAiJobSourceCheckTargetsMockHandler(),
@@ -17161,6 +18444,8 @@ export const getOgonggoAdminAPIMock = () => [
   getListServiceFeedbacksMockHandler(),
   getGetSalesLeadStageCountsMockHandler(),
   getGetSalesLeadMemberCandidateCountsMockHandler(),
+  getGetSalesBoardMockHandler(),
+  getGetSalesBoardCalendarMockHandler(),
   getListRecruitmentPostsMockHandler(),
   getGetRecentNotificationResultsMockHandler(),
   getGetNotificationBatchMockHandler(),

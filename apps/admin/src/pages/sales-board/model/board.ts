@@ -5,11 +5,11 @@ export type BoardLead = AdminSalesLeadSummaryResponse;
 /** 다음 액션일이 가까운 순. 날짜가 없으면 맨 아래, 그 안에서는 최근 등록 순이다. */
 export function sortByNextAction(rows: BoardLead[]): BoardLead[] {
   return [...rows].sort((a, b) => {
-    if (a.nextActionDate && b.nextActionDate) {
-      return a.nextActionDate.localeCompare(b.nextActionDate);
+    if (a.nextScheduledNote?.date && b.nextScheduledNote?.date) {
+      return a.nextScheduledNote?.date.localeCompare(b.nextScheduledNote?.date);
     }
-    if (a.nextActionDate) return -1;
-    if (b.nextActionDate) return 1;
+    if (a.nextScheduledNote?.date) return -1;
+    if (b.nextScheduledNote?.date) return 1;
     return b.id - a.id;
   });
 }
@@ -27,8 +27,8 @@ export function nextActionState(
   lead: BoardLead,
   today: string,
 ): 'overdue' | 'today' | 'later' | 'none' {
-  if (!lead.nextActionDate) return lead.nextAction ? 'later' : 'none';
-  if (lead.nextActionDate < today) return 'overdue';
-  if (lead.nextActionDate === today) return 'today';
+  if (!lead.nextScheduledNote?.date) return lead.nextScheduledNote?.content ? 'later' : 'none';
+  if (lead.nextScheduledNote?.date < today) return 'overdue';
+  if (lead.nextScheduledNote?.date === today) return 'today';
   return 'later';
 }

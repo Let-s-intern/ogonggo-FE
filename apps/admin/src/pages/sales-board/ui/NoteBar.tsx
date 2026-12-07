@@ -116,8 +116,8 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
       note,
       contactedDate: today,
       stage: lead.stage,
-      nextDate: lead.nextActionDate ?? '',
-      nextText: lead.nextAction ?? '',
+      nextDate: lead.nextScheduledNote?.date ?? '',
+      nextText: lead.nextScheduledNote?.content ?? '',
     };
     try {
       const reply = await requestSalesNote({
@@ -129,8 +129,8 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
         })),
         current: {
           stage: lead.stage,
-          nextActionDate: lead.nextActionDate,
-          nextAction: lead.nextAction,
+          nextActionDate: lead.nextScheduledNote?.date,
+          nextAction: lead.nextScheduledNote?.content,
         },
       });
       setDraft({
@@ -380,6 +380,8 @@ function DraftPanel({
     onChange({ ...draft, [key]: value });
   const stageChanged = draft.stage !== draft.lead.stage;
   const nothing = !draft.activityOn && !stageChanged && !draft.nextOn;
+  // 예정 메모는 날짜가 필수라(서버 규칙) 내용만 있고 날짜가 없으면 저장할 수 없다.
+  const needsDate = draft.nextOn && draft.nextText.trim() !== '' && !draft.nextDate;
 
   return (
     <div
@@ -456,7 +458,7 @@ function DraftPanel({
           checked={draft.nextOn}
           onChange={(event) => set('nextOn', event.target.checked)}
         />
-        <span className="w-24 text-xs font-semibold text-gray-600">다음 액션 변경</span>
+        <span className="w-24 text-xs font-semibold text-gray-600">다음 일정 추가</span>
         <Input
           type="date"
           aria-label="다음 액션일"
@@ -476,6 +478,9 @@ function DraftPanel({
         />
       </label>
 
+      {needsDate ? (
+        <Callout tone="warning">다음 일정은 날짜를 정해야 저장할 수 있어요.</Callout>
+      ) : null}
       {error ? <Callout tone="error">{error.message || '저장하지 못했습니다.'}</Callout> : null}
 
       <div className="flex items-center justify-end gap-2">
@@ -483,7 +488,7 @@ function DraftPanel({
         <Button size="sm" variant="secondary" onClick={onCancel}>
           취소 <span className="ml-1 text-gray-400">Esc</span>
         </Button>
-        <Button size="sm" onClick={onConfirm} disabled={saving || nothing}>
+        <Button size="sm" onClick={onConfirm} disabled={saving || nothing || needsDate}>
           {saving ? '저장 중' : '확정'} <span className="ml-1 opacity-70">↵</span>
         </Button>
       </div>

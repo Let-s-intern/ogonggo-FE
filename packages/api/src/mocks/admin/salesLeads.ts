@@ -1,22 +1,39 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type {
-  AdminSalesLeadActivityResponse,
+  AdminSalesLeadContractResponse,
   AdminSalesLeadDetailResponse,
+  AdminSalesLeadManagerResponse,
   AdminSalesLeadMemberCandidateResponse,
   AdminSalesLeadMemberResponse,
+  AdminSalesLeadStageRequest,
   AdminSalesLeadSummaryResponse,
   CreateAdminSalesLeadRequest,
   ReplaceAdminSalesLeadRequest,
 } from '../../generated/admin/models';
-import { COMPANY_MEMBER_FIXTURES } from '../fixtures/admin-member';
+import { COMPANY_MEMBER_FIXTURES, USER_MEMBER_FIXTURES } from '../fixtures/admin-member';
+import { convertLeadToCustomer, customerDetailOf } from './customers';
+import { generalMemberName } from './members';
 import { matches, notFound, ok, paginate, readPaging } from './paging';
+import {
+  appendNote,
+  clearNotesOf,
+  appendStageChange,
+  dropNotes,
+  kstDay,
+  lastContactedDateOf,
+  moveNotes,
+  nextScheduledNoteOf,
+  notesOf,
+} from './salesTimeline';
 
 /**
  * 영업 리드(`/api/v1/admin/sales-leads`, 백엔드 LC-3686 PR #172).
  *
- * 경로·요청·응답은 배포된 `ogonggo-api-admin` 의 `/v3/api-docs` 그대로다. 서버 규칙 중 화면이 보는 것만 흉내 낸다.
- * - 목록은 등록 역순. `stage`·`keyword`(회사명·이름·연락처)·`memberStatus` 로 거른다.
- * - 마지막 컨택일은 지우지 않은 컨택 기록 중 가장 늦은 날짜다.
+ * 경로·요청·응답은 `ogonggo-api-admin` 의 `/v3/api-docs`(LC-3704 PR #181 이후) 그대로다. 서버 규칙 중 화면이 보는 것만 흉내 낸다.
+ * - 목록은 등록 역순. `stage`·`keyword`(회사명·이름·연락처)·`memberStatus` 로 거른다. 고객사로 보낸 리드는 목록에서 빠진다.
+ * - 단계는 `PATCH .../stage` 로만 바꾼다. 바꾸면 오늘 날짜의 상태변경 메모가 타임라인에 남는다. 수정(PUT)은 단계를 받지 않는다.
+ * - 타임라인 메모는 `salesTimeline.ts` 가 리드·고객사 공용으로 가진다. 마지막 컨택일과 다음 일정은 거기서 센다.
+ * - `customer-conversion` 은 새 고객사를 만들고(201) 리드를 지우며 메모를 고객사로 옮긴다.
  * - 회원 후보는 기업 회원 픽스처와 이메일·이름+회사·이메일 도메인으로 견준다. 사업자번호는 회사 후보다.
  *   서버처럼 탈퇴 회원은 빼고, `후보 아님` 으로 고른 회원도 뺀다.
  * - CSV 는 파싱하지 않는다. 행 수만 세어 만든 척한다. 파일 이름에 `error` 가 들어 있으면 400 을 돌려 오류 표시를 본다.
@@ -26,29 +43,31 @@ import { matches, notFound, ok, paginate, readPaging } from './paging';
 
 type Lead = Omit<
   AdminSalesLeadDetailResponse,
-  | 'activities'
+  | 'targetType'
+  | 'email'
+  | 'phone'
+  | 'manager'
   | 'lastContactedDate'
+  | 'nextScheduledNote'
+  | 'timelineNotes'
+  | 'advertisementContracts'
   | 'memberStatus'
   | 'linkedMember'
   | 'memberCandidates'
   | 'companyCandidates'
->;
+> & { managerUserId?: number };
 
 interface Store {
   leads: Lead[];
-  activities: Map<number, AdminSalesLeadActivityResponse[]>;
+  /** 리드별 광고 계약. 등록 역순으로 둔다. */
+  contracts: Map<number, AdminSalesLeadContractResponse[]>;
   /** 리드별 연결 회원 하나. */
   links: Map<number, number>;
   /** 리드별 `후보 아님` 으로 고른 회원. */
   dismissed: Map<number, Set<number>>;
   nextLeadId: number;
-  nextActivityId: number;
 }
 
-const kstDay = (offset: number): string => {
-  const date = new Date(Date.now() + 9 * 3600_000 + offset * 86_400_000);
-  return date.toISOString().slice(0, 10);
-};
 const at = (offset: number) => `${kstDay(offset)}T10:00:00`;
 
 /** 기업 회원 픽스처 중 하나와 이메일이 같은 리드를 둬서 `후보` 상태를 목에서도 본다. */
@@ -67,8 +86,7 @@ function seed(): Store {
       category: 'EDUCATION_PLATFORM',
       websiteUrl: 'https://class101.net',
       stage: 'RESPONDED',
-      nextActionDate: kstDay(6),
-      nextAction: '미팅',
+      managerUserId: 1,
       memo: '결정권자는 팀장 박서준. 연말 예산 마감 12월 중순이라 이번 달 안에 제안서 확정 필요.',
       registeredAt: at(-20),
       updatedAt: at(0),
@@ -83,8 +101,6 @@ function seed(): Store {
       source: 'COLD_EMAIL',
       category: 'ETC',
       stage: 'CONTACTED',
-      nextActionDate: kstDay(-2),
-      nextAction: '팔로업 메일',
       registeredAt: at(-18),
       updatedAt: at(-6),
     },
@@ -97,8 +113,6 @@ function seed(): Store {
       contact: '010-1234-0000',
       source: 'COLD_CALL',
       stage: 'CONTACTED',
-      nextActionDate: kstDay(0),
-      nextAction: '재통화',
       registeredAt: at(-17),
       updatedAt: at(-6),
     },
@@ -111,8 +125,7 @@ function seed(): Store {
       contact: MEMBER_FOR_CANDIDATE?.managerEmail ?? 'jiwoo@sellymax.com',
       source: 'COLD_EMAIL',
       stage: 'MEETING',
-      nextActionDate: kstDay(4),
-      nextAction: '제안서 회신',
+      managerUserId: 1,
       registeredAt: at(-15),
       updatedAt: at(-4),
     },
@@ -121,7 +134,6 @@ function seed(): Store {
       companyName: '하이퍼앰',
       source: 'RESEARCH',
       stage: 'DISCOVERED',
-      nextAction: '담당자 찾기',
       registeredAt: at(-10),
       updatedAt: at(-10),
     },
@@ -134,47 +146,89 @@ function seed(): Store {
       contact: 'https://www.linkedin.com/in/jian-song',
       source: 'LINKEDIN_DM',
       stage: 'ON_HOLD',
-      nextAction: '2027 상반기 재컨택',
       memo: '올해 예산 소진. 내년 상반기 다시 연락.',
       registeredAt: at(-30),
       updatedAt: at(-10),
     },
   ];
-  const activity = (
-    id: number,
+  const contract = (
+    contractId: number,
+    recruitmentTitle: string,
+    status: AdminSalesLeadContractResponse['status'],
     offset: number,
-    content: string,
-  ): AdminSalesLeadActivityResponse => ({
-    id,
-    contactedDate: kstDay(offset),
-    content,
+    budgetAmount?: number,
+    paymentAmount?: number,
+  ): AdminSalesLeadContractResponse => ({
+    contractId,
+    recruitmentTitle,
+    status,
+    budgetAmount,
+    paymentAmount,
     registeredAt: at(offset),
   });
-  const activities = new Map<number, AdminSalesLeadActivityResponse[]>([
+  const contracts = new Map<number, AdminSalesLeadContractResponse[]>([
     [
       1,
       [
-        activity(1, 0, '통화로 소개서 요청 받아 메일 발송. 다음주 수요일 미팅 합의.'),
-        activity(2, -3, '소개서 받아보고 싶다고 회신'),
-        activity(3, -6, '콜드 DM 발송 (부트캠프 홍보상품)'),
+        contract(41, '2027 상반기 신입 마케터 채용', 'NEGOTIATING', -3, 1_500_000),
+        contract(37, '콘텐츠 에디터 인턴', 'REJECTED', -14, 600_000),
       ],
     ],
-    [2, [activity(4, -6, '채용공고 홍보 제안 메일 발송')]],
-    [3, [activity(5, -6, '콜드콜. 부재중, 재통화 예정')]],
-    [4, [activity(6, -4, '제안서 발송'), activity(7, -8, '미팅 진행')]],
-    [6, [activity(8, -10, '예산 소진으로 보류 회신')]],
+    [4, [contract(39, '그로스 해커 경력직', 'APPROVED', -8, 2_000_000, 1_800_000)]],
   ]);
+  // 타임라인 메모는 공용 저장소에 둔다. 리드 id 는 시드 순서와 같다.
+  const seedNote = (
+    leadId: number,
+    type: 'RECORD' | 'SCHEDULED' | 'STAGE_CHANGE',
+    offset: number,
+    content: string | undefined,
+    extra: {
+      channels?: ('PHONE' | 'EMAIL' | 'ONLINE_MEETING' | 'MESSAGE')[];
+      from?: string;
+      to?: string;
+    } = {},
+  ) =>
+    appendNote('SALES_LEAD', leadId, {
+      type,
+      date: kstDay(offset),
+      channels: extra.channels,
+      content,
+      fromStage: extra.from,
+      toStage: extra.to,
+    });
+  seedNote(1, 'RECORD', -6, '콜드 DM 발송 (부트캠프 홍보상품)', { channels: ['MESSAGE'] });
+  seedNote(1, 'RECORD', -3, '소개서 받아보고 싶다고 회신', { channels: ['EMAIL'] });
+  seedNote(1, 'STAGE_CHANGE', -3, undefined, { from: 'CONTACTED', to: 'RESPONDED' });
+  seedNote(1, 'RECORD', 0, '통화로 소개서 요청 받아 메일 발송. 다음주 수요일 미팅 합의.', {
+    channels: ['PHONE', 'EMAIL'],
+  });
+  seedNote(1, 'SCHEDULED', 6, '미팅', { channels: ['ONLINE_MEETING'] });
+  seedNote(2, 'RECORD', -6, '채용공고 홍보 제안 메일 발송', { channels: ['EMAIL'] });
+  seedNote(2, 'SCHEDULED', 2, '팔로업 메일', { channels: ['EMAIL'] });
+  seedNote(3, 'RECORD', -6, '콜드콜. 부재중, 재통화 예정', { channels: ['PHONE'] });
+  seedNote(3, 'SCHEDULED', 0, '재통화', { channels: ['PHONE'] });
+  seedNote(4, 'RECORD', -8, '미팅 진행', { channels: ['OFFLINE_MEETING' as never] });
+  seedNote(4, 'RECORD', -4, '제안서 발송', { channels: ['EMAIL'] });
+  seedNote(4, 'SCHEDULED', 4, '제안서 회신', { channels: ['EMAIL'] });
+  seedNote(5, 'SCHEDULED', 3, '담당자 찾기');
+  seedNote(6, 'RECORD', -10, '예산 소진으로 보류 회신', { channels: ['EMAIL'] });
+  seedNote(6, 'SCHEDULED', 120, '2027 상반기 재컨택');
   return {
     leads,
-    activities,
+    contracts,
     links: new Map(),
     dismissed: new Map(),
     nextLeadId: 7,
-    nextActivityId: 9,
   };
 }
 
-let store = seed();
+let store: Store = seedAll();
+
+/** 타임라인 저장소는 고객사 목과 함께 쓰므로 리드 메모만 비우고 다시 채운다. */
+function seedAll(): Store {
+  clearNotesOf('SALES_LEAD');
+  return seed();
+}
 
 const memberOf = (userId: number): AdminSalesLeadMemberResponse | undefined => {
   const member = COMPANY_MEMBER_FIXTURES.find((fixture) => fixture.id === userId);
@@ -248,11 +302,6 @@ function candidatesOf(lead: Lead) {
   return { person, company };
 }
 
-function lastContactedDate(leadId: number): string | undefined {
-  const dates = (store.activities.get(leadId) ?? []).map((activity) => activity.contactedDate);
-  return dates.length > 0 ? dates.sort().at(-1) : undefined;
-}
-
 function memberStatusOf(lead: Lead): AdminSalesLeadSummaryResponse['memberStatus'] {
   if (store.links.has(lead.id)) return 'LINKED';
   const { person, company } = candidatesOf(lead);
@@ -261,21 +310,33 @@ function memberStatusOf(lead: Lead): AdminSalesLeadSummaryResponse['memberStatus
   return 'NONE';
 }
 
-const toSummary = (lead: Lead): AdminSalesLeadSummaryResponse => ({
-  ...lead,
-  lastContactedDate: lastContactedDate(lead.id),
-  memberStatus: memberStatusOf(lead),
-});
+const managerOf = (userId: number | undefined): AdminSalesLeadManagerResponse | undefined => {
+  const user = USER_MEMBER_FIXTURES.find((fixture) => fixture.id === userId);
+  return user ? { userId: user.id, name: generalMemberName(user.id) ?? user.nickname } : undefined;
+};
+
+const toSummary = (lead: Lead): AdminSalesLeadSummaryResponse => {
+  const { managerUserId, memo: _memo, ...rest } = lead;
+  return {
+    ...rest,
+    manager: managerOf(managerUserId),
+    lastContactedDate: lastContactedDateOf('SALES_LEAD', lead.id),
+    nextScheduledNote: nextScheduledNoteOf('SALES_LEAD', lead.id),
+    memberStatus: memberStatusOf(lead),
+  };
+};
 
 function toDetail(lead: Lead): AdminSalesLeadDetailResponse {
   const linkedUserId = store.links.get(lead.id);
   const { person, company } = candidatesOf(lead);
-  const activities = [...(store.activities.get(lead.id) ?? [])].sort(
-    (a, b) => b.contactedDate.localeCompare(a.contactedDate) || b.id - a.id,
-  );
   return {
     ...toSummary(lead),
-    activities,
+    targetType: 'SALES_LEAD',
+    email: lead.contactChannel === 'EMAIL' ? lead.contact : undefined,
+    phone: lead.contactChannel === 'PHONE' ? lead.contact : undefined,
+    memo: lead.memo,
+    timelineNotes: notesOf('SALES_LEAD', lead.id),
+    advertisementContracts: store.contracts.get(lead.id) ?? [],
     linkedMember: linkedUserId === undefined ? undefined : memberOf(linkedUserId),
     // 연결되면 후보를 보이지 않는다. 서버도 연결된 리드에는 후보를 비워 준다.
     memberCandidates: linkedUserId === undefined ? person : [],
@@ -302,9 +363,7 @@ function fromRequest(body: CreateAdminSalesLeadRequest | ReplaceAdminSalesLeadRe
     category: body.category,
     websiteUrl: blankToUndefined(body.websiteUrl),
     businessNumber: blankToUndefined(body.businessNumber),
-    stage: body.stage,
-    nextActionDate: blankToUndefined(body.nextActionDate),
-    nextAction: blankToUndefined(body.nextAction),
+    managerUserId: body.managerUserId,
     memo: blankToUndefined(body.memo),
   };
 }
@@ -382,6 +441,7 @@ export const salesLeadHandlers: HttpHandler[] = [
     const lead: Lead = {
       id: store.nextLeadId++,
       ...fromRequest(body),
+      stage: body.stage,
       registeredAt: now,
       updatedAt: now,
     };
@@ -398,8 +458,8 @@ export const salesLeadHandlers: HttpHandler[] = [
     const lead = findLead(params.salesLeadId);
     if (!lead) return leadNotFound();
     const body = (await request.json()) as ReplaceAdminSalesLeadRequest;
-    if (!body.companyName?.trim() || !body.stage) {
-      return badRequest('회사명과 단계는 비울 수 없습니다.');
+    if (!body.companyName?.trim()) {
+      return badRequest('회사명은 비울 수 없습니다.');
     }
     Object.assign(lead, fromRequest(body), { updatedAt: new Date().toISOString() });
     return HttpResponse.json(ok(toDetail(lead)));
@@ -407,50 +467,38 @@ export const salesLeadHandlers: HttpHandler[] = [
 
   http.delete('*/api/v1/admin/sales-leads/:salesLeadId', ({ params }) => {
     store.leads = store.leads.filter((lead) => lead.id !== Number(params.salesLeadId));
+    dropNotes('SALES_LEAD', Number(params.salesLeadId));
     return HttpResponse.json(ok({}));
   }),
 
-  http.post('*/api/v1/admin/sales-leads/:salesLeadId/activities', async ({ params, request }) => {
+  http.patch('*/api/v1/admin/sales-leads/:salesLeadId/stage', async ({ params, request }) => {
     const lead = findLead(params.salesLeadId);
     if (!lead) return leadNotFound();
-    const body = (await request.json()) as { contactedDate: string; content: string };
-    if (!body.contactedDate || !body.content?.trim()) {
-      return badRequest('컨택일과 내용은 비울 수 없습니다.');
+    const body = (await request.json()) as AdminSalesLeadStageRequest;
+    if (!body.stage) return badRequest('[stage] 단계는 비울 수 없습니다.');
+    if (body.stage !== lead.stage) {
+      appendStageChange('SALES_LEAD', lead.id, lead.stage, body.stage, body.content);
+      Object.assign(lead, { stage: body.stage, updatedAt: new Date().toISOString() });
     }
-    const activity: AdminSalesLeadActivityResponse = {
-      id: store.nextActivityId++,
-      contactedDate: body.contactedDate,
-      content: body.content.trim(),
-      registeredAt: new Date().toISOString(),
-    };
-    store.activities.set(lead.id, [...(store.activities.get(lead.id) ?? []), activity]);
-    return HttpResponse.json(ok(activity), { status: 201 });
+    return HttpResponse.json(ok(toDetail(lead)));
   }),
 
-  http.put(
-    '*/api/v1/admin/sales-leads/:salesLeadId/activities/:activityId',
-    async ({ params, request }) => {
-      const list = store.activities.get(Number(params.salesLeadId)) ?? [];
-      const activity = list.find((item) => item.id === Number(params.activityId));
-      if (!activity)
-        return HttpResponse.json(notFound('컨택 기록을 찾을 수 없습니다.'), { status: 404 });
-      const body = (await request.json()) as { contactedDate: string; content: string };
-      if (!body.contactedDate || !body.content?.trim()) {
-        return badRequest('컨택일과 내용은 비울 수 없습니다.');
-      }
-      activity.contactedDate = body.contactedDate;
-      activity.content = body.content.trim();
-      return HttpResponse.json(ok(activity));
-    },
-  ),
-
-  http.delete('*/api/v1/admin/sales-leads/:salesLeadId/activities/:activityId', ({ params }) => {
-    const leadId = Number(params.salesLeadId);
-    store.activities.set(
-      leadId,
-      (store.activities.get(leadId) ?? []).filter((item) => item.id !== Number(params.activityId)),
+  http.post('*/api/v1/admin/sales-leads/:salesLeadId/customer-conversion', ({ params }) => {
+    const lead = findLead(params.salesLeadId);
+    if (!lead) return leadNotFound();
+    const detail = convertLeadToCustomer({
+      lead,
+      linkedUserId: store.links.get(lead.id),
+      contracts: store.contracts.get(lead.id) ?? [],
+    });
+    moveNotes(
+      { targetType: 'SALES_LEAD', targetId: lead.id },
+      { targetType: 'CUSTOMER', targetId: detail.id },
     );
-    return HttpResponse.json(ok({}));
+    store.leads = store.leads.filter((item) => item.id !== lead.id);
+    store.links.delete(lead.id);
+    // 메모를 옮긴 뒤의 고객사 상세를 돌려준다.
+    return HttpResponse.json(ok(customerDetailOf(detail.id) ?? detail), { status: 201 });
   }),
 
   http.put('*/api/v1/admin/sales-leads/:salesLeadId/member-link', async ({ params, request }) => {
@@ -483,7 +531,11 @@ export const salesLeadHandlers: HttpHandler[] = [
   ),
 ];
 
+/** 타임라인 메모 핸들러가 리드가 있는지 볼 때 쓴다. */
+export const salesLeadExists = (salesLeadId: number): boolean =>
+  store.leads.some((lead) => lead.id === salesLeadId);
+
 /** 테스트에서 처음 상태로 돌린다. */
 export function resetSalesLeadStore(): void {
-  store = seed();
+  store = seedAll();
 }

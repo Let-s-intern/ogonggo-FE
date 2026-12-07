@@ -17,11 +17,14 @@ import {
   useCustomerManagerOptions,
 } from '@/entities/customer/api/useCustomers';
 import {
+  CUSTOMER_STAGE_OPTIONS,
   CustomerJoinedBadge,
+  CustomerStageBadge,
   customerCategoryLabel,
   customerDealStatusLabel,
   customerSourceLabel,
 } from '@/entities/customer/model/labels';
+import { isFollowUpDue, todayInSeoul } from '@/entities/sales-lead/model/labels';
 import { CustomerFormModal } from '@/features/customer-form';
 import { CustomerDetailDialog } from '@/widgets/customer-detail';
 import { PageHeader } from '@/widgets/page-header';
@@ -86,6 +89,7 @@ export function CustomerListPage() {
     page,
     keyword: get('keyword'),
     managerUserId: get('managerUserId'),
+    stage: get('stage'),
     ...(viewFilter ?? ALL_VIEW),
   };
 
@@ -98,6 +102,7 @@ export function CustomerListPage() {
   });
   const { data: managerOptions } = useCustomerManagerOptions();
   const rows = sortByCompany(data?.items ?? []);
+  const today = todayInSeoul();
   const repeatedIds = new Set(
     rows
       .filter((row, index) => index > 0 && companyKey(row) === companyKey(rows[index - 1]!))
@@ -157,6 +162,12 @@ export function CustomerListPage() {
       render: (row) => row.manager?.name ?? '-',
     },
     {
+      key: 'stage',
+      header: '단계',
+      width: 'w-36',
+      render: (row) => <CustomerStageBadge value={row.stage} />,
+    },
+    {
       key: 'joined',
       header: '오공고 가입',
       width: 'w-28',
@@ -190,6 +201,24 @@ export function CustomerListPage() {
       header: '마지막 연락일',
       width: 'w-32',
       render: (row) => row.lastContactedDate ?? '-',
+    },
+    {
+      key: 'nextScheduledNote',
+      header: '다음 일정',
+      render: (row) =>
+        row.nextScheduledNote ? (
+          <span
+            className={
+              isFollowUpDue(row.nextScheduledNote.date, today)
+                ? 'font-semibold text-red-500'
+                : 'text-gray-900'
+            }
+          >
+            {[row.nextScheduledNote.date, row.nextScheduledNote.content].filter(Boolean).join(' ')}
+          </span>
+        ) : (
+          '-'
+        ),
     },
   ];
 
@@ -225,6 +254,13 @@ export function CustomerListPage() {
           onChange={(event) => setFilter('managerUserId', event.target.value)}
           aria-label="담당자"
           className={`h-9 w-36 text-sm ${filters.managerUserId ? SELECT_SET : SELECT_UNSET}`}
+        />
+        <Select
+          options={[{ value: '', label: '단계' }, ...CUSTOMER_STAGE_OPTIONS]}
+          value={filters.stage}
+          onChange={(event) => setFilter('stage', event.target.value)}
+          aria-label="단계"
+          className={`h-9 w-36 text-sm ${filters.stage ? SELECT_SET : SELECT_UNSET}`}
         />
       </ListToolbar>
 
