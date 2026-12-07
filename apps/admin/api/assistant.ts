@@ -615,6 +615,67 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'create_sales_option',
+      description:
+        '세일즈 옵션을 더한다. 그 종류의 맨 뒤에 붙는다. 이름은 1~30자이고 같은 종류에 같은 이름이 있으면 오류다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: SALES_OPTION_KINDS },
+          name: { type: 'string' },
+        },
+        required: ['kind', 'name'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'rename_sales_option',
+      description:
+        '세일즈 옵션의 이름을 바꾼다. 고정 첫 단계(시작 전)도 이름은 바꿀 수 있다. 그 옵션을 고른 행은 새 이름으로 보이고, 옛 상태변경 메모의 단계 이름 글자는 그대로다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesOptionId: { type: 'integer' },
+          name: { type: 'string' },
+        },
+        required: ['salesOptionId', 'name'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'reorder_sales_options',
+      description:
+        '한 종류의 옵션 순서를 바꾼다. 그 종류의 지우지 않은 옵션 id 를 모두 한 번씩 새 순서로 보낸다(하나라도 빠지면 오류). 단계는 고정 첫 단계(시작 전)가 맨 앞이어야 한다. 실패하면 지금 순서가 함께 온다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: SALES_OPTION_KINDS },
+          salesOptionIds: { type: 'array', items: { type: 'integer' } },
+        },
+        required: ['kind', 'salesOptionIds'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_sales_option',
+      description:
+        '세일즈 옵션을 지운다. 그 옵션을 고른 행이나 메모가 있으면(usageCount > 0) 지워지지 않고 그 수가 온다 — 먼저 행을 다른 옵션으로 옮긴다(단계는 change_sales_leads_stage, 그 밖은 update_sales_lead). 고정 첫 단계(시작 전)는 지울 수 없다.',
+      parameters: {
+        type: 'object',
+        properties: { salesOptionId: { type: 'integer' } },
+        required: ['salesOptionId'],
+      },
+    },
+  },
 ] as const;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.function.name));

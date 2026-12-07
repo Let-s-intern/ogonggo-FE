@@ -1,5 +1,7 @@
 import { HttpError } from '@ogonggo/api';
 import {
+  createSalesOption,
+  deleteSalesOption,
   getSalesBoard,
   getSalesBoardCalendar,
   getSalesLead,
@@ -9,6 +11,8 @@ import {
   listSalesLeads,
   listSalesOptions,
   listUnlinkedCompanyMembers,
+  replaceSalesOptionOrder,
+  updateSalesOption,
   type AdminSalesLeadContractResponse,
   type AdminSalesLeadMemberCandidateResponse,
   type AdminSalesOptionRefResponse,
@@ -16,7 +20,15 @@ import {
   type GetSalesBoardParams,
   type ListSalesLeadsParams,
 } from '@ogonggo/api/src/admin';
-import { salesOptionsOfKind, type SalesOptionKind } from '@/entities/sales-option/model/options';
+import {
+  SALES_LEADS_QUERY_KEY,
+  SALES_OPTIONS_QUERY_KEY,
+} from '@/entities/sales-option/api/useSalesOptionMutations';
+import {
+  salesOptionsOfKind,
+  type SalesOption,
+  type SalesOptionKind,
+} from '@/entities/sales-option/model/options';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { unwrapData } from '@/shared/api/unwrapData';
 import type { ToolContext } from './tools';
@@ -57,7 +69,20 @@ export const SALES_TOOL_NAMES: ReadonlySet<string> = new Set([
   'count_sales_leads',
   'get_sales_calendar',
   'list_unlinked_sales_members',
+  'create_sales_option',
+  'rename_sales_option',
+  'reorder_sales_options',
+  'delete_sales_option',
 ]);
+
+/** 옵션 종류의 화면 이름. 결과 글에 쓴다. */
+const OPTION_KIND_LABELS: Record<SalesOptionKind, string> = {
+  STAGE: '단계',
+  SOURCE: '첫 연락 수단',
+  CATEGORY: '카테고리',
+  NOTE_CHANNEL: '메모 채널',
+  CONTACT_CHANNEL: '추가 연락수단',
+};
 
 /** 사용자에게 보일 진행 문구. 세일즈 도구가 아니면 `null`. */
 export function describeSalesToolCall(name: string, args: Record<string, unknown>): string | null {
@@ -76,6 +101,14 @@ export function describeSalesToolCall(name: string, args: Record<string, unknown
       return `세일즈 캘린더 읽기: ${String(args.from)} ~ ${String(args.to)}`;
     case 'list_unlinked_sales_members':
       return '리드에 없는 비즈니스 회원 읽기';
+    case 'create_sales_option':
+      return `세일즈 옵션 추가: ${String(args.name)}`;
+    case 'rename_sales_option':
+      return `세일즈 옵션 ${String(args.salesOptionId)} 이름 바꾸기: ${String(args.name)}`;
+    case 'reorder_sales_options':
+      return '세일즈 옵션 순서 바꾸기';
+    case 'delete_sales_option':
+      return `세일즈 옵션 ${String(args.salesOptionId)} 삭제`;
     default:
       return null;
   }
@@ -479,10 +512,118 @@ async function unlinkedMembers(args: Record<string, unknown>): Promise<string> {
   }));
 }
 
+/**
+ * 옵션을 바꾼 뒤 화면 캐시를 다시 읽는다. 설정 모달의 변경(`useSalesOptionMutation`)과 같다 — 옵션 목록은 성공·실패와
+ * 상관없이 다시 읽고 기다린다(다른 사람이 그사이 바꿨을 수 있다). 리드·보드는 성공했을 때만, 기다리지 않는다. 보드 칸이
+ * 단계 옵션이고 행·카드가 옵션 이름을 함께 받아서, 열려 있는 보드·목록·상세가 바로 새 이름과 순서로 바뀐다.
+ */
+async function writeOptions(context: ToolContext, write: () => Promise<string>): Promise<string> {
+  let succeeded = false;
+  try {
+    const result = await write();
+    succeeded = true;
+    return result;
+  } finally {
+    if (succeeded) {
+      void context.queryClient.invalidateQueries({ queryKey: SALES_LEADS_QUERY_KEY });
+    }
+    await context.queryClient.invalidateQueries({ queryKey: SALES_OPTIONS_QUERY_KEY });
+  }
+}
+
+/** 지금 옵션 목록(지우지 않은 것, 모든 종류). */
+async function currentOptions(): Promise<SalesOption[]> {
+  return (await unwrapData(listSalesOptions()))?.items ?? [];
+}
+
+/** 한 종류의 지금 순서를 `id 이름` 줄로. 실패한 순서 바꾸기 뒤에 모델이 다시 맞추게 붙인다. */
+const orderText = (options: readonly SalesOption[], kind: SalesOptionKind) =>
+  salesOptionsOfKind(options, kind)
+    .map((option) => `${option.id} ${option.name}${option.fixedFirst ? '(고정 첫 단계)' : ''}`)
+    .join(', ');
+
+/** 고칠 옵션. 없거나 지운 옵션이면 그렇다고 적은 글. */
+async function findOption(salesOptionId: number | undefined): Promise<SalesOption | string> {
+  if (!salesOptionId) {
+    return 'salesOptionId 가 올바르지 않습니다.';
+  }
+  const option = (await currentOptions()).find((item) => item.id === salesOptionId);
+  return option ?? `세일즈 옵션 ${salesOptionId} 를 찾지 못했습니다. 이미 지웠을 수 있습니다.`;
+}
+
+async function createOption(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const kind = oneOf(args.kind, SALES_OPTION_KINDS);
+  const name = text(args.name);
+  if (!kind || !name) {
+    return `kind(${SALES_OPTION_KINDS.join('|')})와 name 을 주세요.`;
+  }
+  return writeOptions(context, async () => {
+    const option = await unwrapData(createSalesOption({ kind, name }));
+    return `${OPTION_KIND_LABELS[kind]} 옵션 「${option?.name ?? name}」(id ${option?.id ?? '?'})을 더했습니다. 맨 뒤에 붙었습니다.`;
+  });
+}
+
+async function renameOption(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const name = text(args.name);
+  const option = await findOption(int(args.salesOptionId));
+  if (typeof option === 'string') {
+    return option;
+  }
+  if (!name) {
+    return 'name 을 주세요.';
+  }
+  return writeOptions(context, async () => {
+    const renamed = await unwrapData(updateSalesOption(option.id, { name }));
+    return `${OPTION_KIND_LABELS[option.kind]} 옵션 ${option.id} 의 이름을 「${option.name}」에서 「${renamed?.name ?? name}」(으)로 바꿨습니다. 이 옵션을 고른 행·메모 ${option.usageCount}건은 새 이름으로 보입니다. 옛 상태변경 메모의 단계 이름 글자는 그대로입니다.`;
+  });
+}
+
+async function reorderOptions(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const kind = oneOf(args.kind, SALES_OPTION_KINDS);
+  const ids = Array.isArray(args.salesOptionIds) ? args.salesOptionIds.map(int) : [];
+  if (!kind || ids.length === 0 || ids.some((id) => id === undefined)) {
+    return 'kind 와 salesOptionIds(그 종류의 지우지 않은 옵션 id 전부를 새 순서로)를 주세요.';
+  }
+  try {
+    return await writeOptions(context, async () => {
+      const result = await unwrapData(
+        replaceSalesOptionOrder({ kind, salesOptionIds: ids as number[] }),
+      );
+      return `${OPTION_KIND_LABELS[kind]} 순서를 바꿨습니다: ${orderText(result?.items ?? [], kind)}`;
+    });
+  } catch (error) {
+    return `${failureText(error)}\n지금 ${OPTION_KIND_LABELS[kind]} 순서: ${orderText(await currentOptions(), kind)}`;
+  }
+}
+
+async function deleteOption(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const option = await findOption(int(args.salesOptionId));
+  if (typeof option === 'string') {
+    return option;
+  }
+  const label = `${OPTION_KIND_LABELS[option.kind]} 옵션 「${option.name}」(id ${option.id})`;
+  try {
+    return await writeOptions(context, async () => {
+      await deleteSalesOption(option.id);
+      return `${label}을 지웠습니다.`;
+    });
+  } catch (error) {
+    // 서버는 쓰는 수를 먼저 본다. 고정 첫 단계는 행을 옮겨도 지울 수 없어 옮기라고 하지 않는다.
+    if (error instanceof HttpError && error.status === 409 && option.fixedFirst) {
+      return `${failureText(error)}\n${label}은 고정 첫 단계라 행을 옮겨도 지울 수 없습니다. 이름은 바꿀 수 있습니다.`;
+    }
+    if (error instanceof HttpError && error.status === 409) {
+      const usage = (await currentOptions()).find((item) => item.id === option.id)?.usageCount;
+      return `${failureText(error)}\n${label}을 고른 행·메모가 ${usage ?? option.usageCount}건 있습니다. 먼저 그 행을 다른 옵션으로 옮긴 뒤 지웁니다.`;
+    }
+    throw error;
+  }
+}
+
 export async function runSalesTool(
   name: string,
   args: Record<string, unknown>,
-  _context: ToolContext,
+  context: ToolContext,
 ): Promise<string> {
   try {
     switch (name) {
@@ -500,6 +641,14 @@ export async function runSalesTool(
         return await readCalendar(args);
       case 'list_unlinked_sales_members':
         return await unlinkedMembers(args);
+      case 'create_sales_option':
+        return await createOption(args, context);
+      case 'rename_sales_option':
+        return await renameOption(args, context);
+      case 'reorder_sales_options':
+        return await reorderOptions(args, context);
+      case 'delete_sales_option':
+        return await deleteOption(args, context);
       default:
         return `${name} 는 없는 도구입니다.`;
     }
