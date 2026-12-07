@@ -9,7 +9,6 @@ import {
   getSalesLead,
   getSalesLeadFilterCounts,
   getSalesLeadStageCounts,
-  importSalesLeadCsv,
   linkSalesLeadMember,
   listCompanyMembers,
   listGeneralMembers,
@@ -23,8 +22,13 @@ import {
   type GetSalesLeadFilterCountsParams,
   type GetSalesLeadStageCountsParams,
   type ListSalesLeadsParams,
+  type AdminSalesLeadSummaryResponse,
   type ReplaceAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
+import {
+  importSalesLeadCsvWithPolicy,
+  type SalesLeadCsvDuplicatePolicy,
+} from '@/entities/sales-lead/api/pendingApi';
 import { companyCandidates } from '@/entities/sales-lead/model/companyCandidates';
 import { omitEmpty } from '@/shared/api/omitEmpty';
 import { unwrapData } from '@/shared/api/unwrapData';
@@ -221,10 +225,37 @@ export function useDismissSalesLeadMemberCandidate(salesLeadId: number) {
 
 /**
  * CSV 가져오기. 한 행이라도 잘못되면 아무것도 넣지 않고 400 의 message 에 행별 문제를 담는다(서버 규칙).
- * 같은 연락처의 행이 이미 있으면 건너뛰고 그 수를 `skippedCount` 로 준다.
+ * 이미 있는 사람과 같은 행은 `duplicatePolicy` 대로 건너뛰거나 덮어쓰거나 새로 만든다(LC-3707, 손 작성 호출).
  */
 export function useImportSalesLeadCsv() {
-  return useSalesLeadMutation((file: File) => unwrapData(importSalesLeadCsv({ file })));
+  return useSalesLeadMutation(
+    ({ file, duplicatePolicy }: { file: File; duplicatePolicy: SalesLeadCsvDuplicatePolicy }) =>
+      importSalesLeadCsvWithPolicy(file, duplicatePolicy),
+  );
+}
+
+/** 끝까지 읽는 페이지 수 한도. 100건씩 50쪽, 5,000행이다. 넘으면 앞의 것만 본다. */
+const MAX_ALL_PAGES = 50;
+
+/**
+ * 지우지 않은 리드·고객사 전부(구분 무관). CSV 가져오기 미리보기가 파일 행과 이미 있는 사람을 맞춰 보는 데만 쓴다 —
+ * 서버가 같은 규칙으로 판단하므로 미리보기는 안내일 뿐이다. 100건씩 끝까지 읽는다.
+ */
+export function useAllSalesLeads(enabled: boolean) {
+  return useQuery({
+    queryKey: [...ALL_KEY, 'all'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const rows: AdminSalesLeadSummaryResponse[] = [];
+      for (let page = 1; page <= MAX_ALL_PAGES; page += 1) {
+        const data = await unwrapData(listSalesLeads({ page, size: MAX_PAGE_SIZE }));
+        rows.push(...(data?.items ?? []));
+        if (!data || page >= data.pageInfo.totalPages) break;
+      }
+      return rows;
+    },
+  });
 }
 
 /** 서버가 한 페이지에 주는 최대 건수(`size` 최대 100). */

@@ -267,8 +267,9 @@ export function mappedFields(mapping: CsvMapping): string[] {
 }
 
 /**
- * 매핑대로 바꾼 행(양식 열 순서). 미리보기와 업로드가 같은 결과를 쓴다. 구분 칸이 비면 `defaultKind` 의 라벨을 넣고,
- * 원본에 적힌 구분 값은 그대로 둔다(고객사로 가져와도 `리드` 라고 적힌 행은 리드다).
+ * 매핑대로 바꾼 행(양식 열 순서). 미리보기와 업로드가 같은 결과를 쓴다. 고객사로 가져오면 빈 구분 칸에 `고객사` 를 넣고,
+ * 원본에 적힌 구분 값은 그대로 둔다(고객사로 가져와도 `리드` 라고 적힌 행은 리드다). 리드로 가져오면 빈 칸을 비워 둔다 —
+ * 새 행은 서버가 리드로 넣고, `파일 값으로 덮어쓰기` 에서는 비운 칸이라 이미 있는 고객사를 리드로 되돌리지 않는다.
  */
 export function convertRows(
   parsed: ParsedCsv,
@@ -295,7 +296,8 @@ export function convertRows(
     fields.map((fieldKey) => {
       const raw = cleanCell(row[sourceIndex.get(fieldKey) ?? -1] ?? '');
       const field = csvFieldByKey(fieldKey);
-      if (!raw) return fieldKey === KIND_FIELD ? defaultKindLabel : '';
+      if (!raw)
+        return fieldKey === KIND_FIELD && defaultKind === 'CUSTOMER' ? defaultKindLabel : '';
       if (field?.date) return normalizeDate(raw, thisYear);
       if (fieldKey === '이메일') return raw.toLowerCase();
       if (fieldKey === '전화') return normalizePhone(raw);

@@ -58,6 +58,7 @@ import {
  * - 오공고 가입은 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원(탈퇴 제외)이 있는 경우다.
  * - 회원 후보는 기업 회원 픽스처와 이메일·이름+회사·이메일 도메인으로 견준다. 사업자번호만 같으면 회사 후보다.
  *   서버처럼 탈퇴 회원은 빼고, `후보 아님` 으로 고른 회원도 뺀다.
+ * - CSV 가져오기의 중복 처리(`duplicatePolicy`, 같은 사람 규칙)는 LC-3707 이 아직 없어 PRD 목표 9 대로 가정했다.
  * - CSV 는 서버 양식대로 읽는다. 단계·첫 연락 수단 열은 옵션 이름으로 찾고, 한 행이라도 틀리면 아무것도 넣지 않고 400 이다.
  *   예전 양식의 `연락 채널` 열은 받아서 버리고, `출처` 열은 `첫 연락 수단` 열로 받는다(LC-3706).
  *   목은 UTF-8 만 읽는다.
@@ -927,18 +928,38 @@ export const salesLeadHandlers: HttpHandler[] = [
     if (!(file instanceof File) || file.size === 0) {
       return badRequest('[file] 파일을 올려 주세요.');
     }
+    const policy = form.get('duplicatePolicy') ?? 'SKIP';
+    if (policy !== 'SKIP' && policy !== 'OVERWRITE' && policy !== 'CREATE') {
+      return badRequest('[duplicatePolicy] 고를 수 없는 값입니다.');
+    }
     const parsed = parseCsv(await file.text());
     if ('errors' in parsed) return badRequest(`[file] ${summarize(parsed.errors)}`);
-    // 연락처나 이메일이 같은 행(구분 무관, 대소문자 무시)이 이미 있거나 파일 앞 행과 같으면 건너뛴다.
-    const seenContacts = new Set(liveRows().flatMap((row) => row.contact?.toLowerCase() ?? []));
-    const seenEmails = new Set(liveRows().flatMap((row) => row.email?.toLowerCase() ?? []));
     let createdCount = 0;
+    let overwrittenCount = 0;
+    const skippedRowNumbers: number[] = [];
+    const seen: Pick<Row, 'companyName' | 'name' | 'email'>[] = [];
     for (const item of parsed.rows) {
-      const contact = item.row.contact?.toLowerCase();
-      const email = item.row.email?.toLowerCase();
-      if ((contact && seenContacts.has(contact)) || (email && seenEmails.has(email))) continue;
-      if (contact) seenContacts.add(contact);
-      if (email) seenEmails.add(email);
+      // 파일 앞 행과 같은 사람이면 정책과 상관없이 건너뛴다.
+      if (seen.some((other) => samePerson(other, item.row))) {
+        skippedRowNumbers.push(item.rowNumber);
+        continue;
+      }
+      seen.push(item.row);
+      const existing =
+        policy === 'CREATE'
+          ? undefined
+          : liveRows()
+              .filter((row) => samePerson(row, item.row))
+              .sort((a, b) => a.id - b.id)[0];
+      if (existing && policy === 'SKIP') {
+        skippedRowNumbers.push(item.rowNumber);
+        continue;
+      }
+      if (existing) {
+        overwriteFromCsv(existing, item);
+        overwrittenCount += 1;
+        continue;
+      }
       const now = kstNow();
       const id = store.nextId++;
       store.rows.push({ ...item.row, id, registeredAt: now, updatedAt: now, deleted: false });
@@ -946,7 +967,14 @@ export const salesLeadHandlers: HttpHandler[] = [
       if (item.scheduled) appendNote(id, { type: 'SCHEDULED', ...item.scheduled });
       createdCount += 1;
     }
-    return HttpResponse.json(ok({ createdCount, skippedCount: parsed.rows.length - createdCount }));
+    return HttpResponse.json(
+      ok({
+        createdCount,
+        overwrittenCount,
+        skippedCount: skippedRowNumbers.length,
+        skippedRowNumbers,
+      }),
+    );
   }),
 
   http.get('*/api/v1/admin/sales-leads', ({ request }) => {
@@ -1096,7 +1124,11 @@ const KIND_LABELS: Record<Kind, string> = { LEAD: '리드', CUSTOMER: '고객사
 const DATE_PATTERN = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/;
 
 interface CsvRow {
+  /** 헤더를 1행으로 센 행 번호. */
+  rowNumber: number;
   row: Omit<Row, 'id' | 'registeredAt' | 'updatedAt' | 'deleted'>;
+  /** 구분·단계 칸에 값이 있었는지. 덮어쓰기는 값이 있을 때만 바꾼다. */
+  given: { kind: boolean; stage: boolean };
   record?: { date: string; content: string };
   scheduled?: { date: string; content: string };
 }
@@ -1284,7 +1316,9 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
     if (failed) return [];
     return [
       {
+        rowNumber,
         row: { ...row, memo: memo || undefined },
+        given: { kind: Boolean(raw('구분')), stage: Boolean(raw('단계')) },
         record: activity ? { date: contactedDate ?? today, content: activity } : undefined,
         scheduled: nextActionDate
           ? { date: nextActionDate, content: nextAction ?? '다음 액션' }
@@ -1293,6 +1327,54 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
     ];
   });
   return errors.length > 0 ? { errors } : { rows };
+}
+
+/**
+ * 같은 사람(LC-3707 가정, PRD 목표 9). 이메일이 둘 다 있고 같거나(대소문자 무시), 회사명(법인 표기·공백 무시)과 이름(앞뒤
+ * 공백·대소문자 무시)이 둘 다 같다. 이름이 비면 회사명만으로는 같다고 보지 않는다.
+ */
+function samePerson(
+  a: Pick<Row, 'companyName' | 'name' | 'email'>,
+  b: Pick<Row, 'companyName' | 'name' | 'email'>,
+): boolean {
+  const emailA = a.email?.trim().toLowerCase();
+  if (emailA && emailA === b.email?.trim().toLowerCase()) return true;
+  const nameA = a.name?.trim().toLowerCase();
+  return Boolean(
+    nameA &&
+    nameA === b.name?.trim().toLowerCase() &&
+    normalizeCompany(a.companyName).toLowerCase() === normalizeCompany(b.companyName).toLowerCase(),
+  );
+}
+
+/**
+ * 덮어쓰기. 파일에서 값이 있는 칸만 바꾸고 빈 칸은 기존 값을 둔다. 구분·단계도 파일에 값이 있으면 바꾸고, 단계가 바뀌면
+ * 상태변경 메모 대신 기록 메모 `CSV 가져오기로 바꿈` 하나를 남긴다. 파일의 기록·예정 메모는 날짜·구분·내용이 모두 같은
+ * 메모가 있으면 넣지 않는다.
+ */
+function overwriteFromCsv(row: Row, item: CsvRow): void {
+  const { kind, stageOptionId, ...fields } = item.row;
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined && value !== '') Object.assign(row, { [key]: value });
+  }
+  if (item.given.kind) row.kind = kind;
+  const today = kstDay(0);
+  if (item.given.stage && stageOptionId !== row.stageOptionId) {
+    row.stageOptionId = stageOptionId;
+    appendNote(row.id, { type: 'RECORD', date: today, content: 'CSV 가져오기로 바꿈' });
+  }
+  const notes = notesOf(row.id);
+  const hasNote = (type: 'RECORD' | 'SCHEDULED', note: { date: string; content: string }) =>
+    notes.some(
+      (each) => each.type === type && each.date === note.date && each.content === note.content,
+    );
+  if (item.record && !hasNote('RECORD', item.record)) {
+    appendNote(row.id, { type: 'RECORD', ...item.record });
+  }
+  if (item.scheduled && !hasNote('SCHEDULED', item.scheduled)) {
+    appendNote(row.id, { type: 'SCHEDULED', ...item.scheduled });
+  }
+  row.updatedAt = kstNow();
 }
 
 /** 타임라인 메모 핸들러가 행이 있는지(지우지 않았는지) 볼 때 쓴다. */

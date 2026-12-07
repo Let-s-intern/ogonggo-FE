@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Badge, Button, Callout, Input, Modal, Select, cn } from '@ogonggo/ui';
-import { useImportSalesLeadCsv } from '@/entities/sales-lead/api/useSalesLeads';
+import type { SalesLeadCsvDuplicatePolicy } from '@/entities/sales-lead/api/pendingApi';
+import { useAllSalesLeads, useImportSalesLeadCsv } from '@/entities/sales-lead/api/useSalesLeads';
 import { CSV_TEMPLATE_FIELDS } from '@/entities/sales-lead/model/csvTemplate';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
@@ -28,6 +29,7 @@ import {
   type ImportKind,
   type ParsedCsv,
 } from '../model/csvMapping';
+import { duplicateMarks, type DuplicateMark } from '../model/csvDuplicates';
 
 /** 원본 파일 한도. 변환하면 쓰지 않는 열이 빠져 작아지므로 백엔드 한도(1MB)보다 넉넉히 받고, 변환 결과로 다시 잰다. */
 const MAX_SOURCE_BYTES = 5 * MAX_BYTES;
@@ -37,6 +39,19 @@ const IMPORT_KIND_OPTIONS: readonly { value: ImportKind; label: string }[] = [
   { value: 'LEAD', label: '리드' },
   { value: 'CUSTOMER', label: '고객사' },
 ];
+
+const DUPLICATE_POLICY_OPTIONS: readonly { value: SalesLeadCsvDuplicatePolicy; label: string }[] = [
+  { value: 'SKIP', label: '기존 유지' },
+  { value: 'OVERWRITE', label: '파일 값으로 덮어쓰기' },
+  { value: 'CREATE', label: '그래도 새로 추가' },
+];
+
+const DUPLICATE_POLICY_HINTS: Record<SalesLeadCsvDuplicatePolicy, string> = {
+  SKIP: '이미 있는 사람과 같은 행은 넣지 않고 건너뛰어요.',
+  OVERWRITE:
+    '이미 있는 사람의 칸 중 파일에 값이 있는 칸만 파일 값으로 바꿔요. 파일의 빈 칸은 기존 값을 둬요.',
+  CREATE: '이미 있는 사람과 같아도 새 행으로 넣어요.',
+};
 
 /** AI 에 알려 주는 양식 칸. 선택지 칸은 고를 수 있는 값(옵션 이름이나 enum 이름)과 라벨을 함께 보낸다. */
 const aiTargets = (choices: CsvChoices) =>
@@ -75,6 +90,7 @@ export function SalesLeadCsvImportModal({
   onClose: () => void;
 }) {
   const [importKind, setImportKind] = useState<ImportKind>(defaultKind);
+  const [duplicatePolicy, setDuplicatePolicy] = useState<SalesLeadCsvDuplicatePolicy>('SKIP');
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<CsvMapping>({ columns: {}, values: {} });
@@ -222,6 +238,8 @@ export function SalesLeadCsvImportModal({
           mapping={mapping}
           choices={choices}
           importKind={importKind}
+          duplicatePolicy={duplicatePolicy}
+          onDuplicatePolicyChange={setDuplicatePolicy}
           thisYear={thisYear}
           aiChanged={aiChanged}
           aiNote={aiNote}
@@ -305,6 +323,8 @@ function MappingStep({
   mapping,
   choices,
   importKind,
+  duplicatePolicy,
+  onDuplicatePolicyChange,
   thisYear,
   aiChanged,
   aiNote,
@@ -323,6 +343,8 @@ function MappingStep({
   mapping: CsvMapping;
   choices: CsvChoices;
   importKind: ImportKind;
+  duplicatePolicy: SalesLeadCsvDuplicatePolicy;
+  onDuplicatePolicyChange: (policy: SalesLeadCsvDuplicatePolicy) => void;
   thisYear: number;
   aiChanged: Set<string>;
   aiNote: string | null;
@@ -359,6 +381,22 @@ function MappingStep({
     const kept = { ...parsed, rows: parsed.rows.filter((_, index) => !errorIndexes.has(index)) };
     return toTemplateFile(kept, mapping, thisYear, choices, importKind);
   }, [parsed, mapping, thisYear, choices, importKind, errorIndexes]);
+  /*
+   * 이미 있는 사람·파일 앞 행과 같은 행. 서버가 같은 규칙으로 다시 판단하므로 안내다. 이미 있는 행 목록을 읽는 동안에는
+   * 파일 안 중복만 보인다.
+   */
+  const existing = useAllSalesLeads(true);
+  const marks = useMemo(
+    () => duplicateMarks(fields, converted, existing.data ?? [], errorIndexes),
+    [fields, converted, existing.data, errorIndexes],
+  );
+  const existingCount = marks.filter((mark) => mark === 'EXISTING').length;
+  const inFileCount = marks.filter((mark) => mark === 'IN_FILE').length;
+  // 서버가 준 행 번호는 오류 행을 뺀 파일의 번호다. 원본 파일의 번호로 되돌린다.
+  const keptRowNumbers = parsed.rows
+    .map((_, index) => index)
+    .filter((index) => !errorIndexes.has(index))
+    .map((index) => index + 2);
   const tooBig = file.size > MAX_BYTES;
   const canImport =
     companyIndex >= 0 && keptCount > 0 && !tooBig && !upload.isPending && !upload.isSuccess;
@@ -379,11 +417,23 @@ function MappingStep({
     return (
       <div className="flex flex-col gap-4">
         <Callout tone="success">
-          {upload.data.createdCount}명을 추가했어요.
-          {upload.data.skippedCount > 0
-            ? ` 연락처가 같은 ${upload.data.skippedCount}명은 건너뛰었어요.`
-            : ''}
-          {errorIndexes.size > 0 ? ` 오류 행 ${errorIndexes.size}개는 빼고 보냈어요.` : ''}
+          <p>
+            새로 {upload.data.createdCount}명 · 덮어쓴 {upload.data.overwrittenCount ?? 0}명 ·
+            건너뛴 {upload.data.skippedCount}명
+            {errorIndexes.size > 0 ? ` · 오류로 뺀 ${errorIndexes.size}행` : ''}
+          </p>
+          {upload.data.skippedRowNumbers?.length ? (
+            <p className="text-xs">
+              건너뛴 행:{' '}
+              {upload.data.skippedRowNumbers
+                .slice(0, 30)
+                .map((row) => keptRowNumbers[row - 2] ?? row)
+                .join(', ')}
+              {upload.data.skippedRowNumbers.length > 30
+                ? ` 외 ${upload.data.skippedRowNumbers.length - 30}행`
+                : ''}
+            </p>
+          ) : null}
         </Callout>
         <div className="flex justify-end">
           <Button onClick={onClose}>닫기</Button>
@@ -504,11 +554,30 @@ function MappingStep({
       </section>
 
       <section className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="text-sm font-bold text-gray-900">중복 행</h3>
+          <SegmentedToggle
+            label="중복 행"
+            options={DUPLICATE_POLICY_OPTIONS}
+            value={duplicatePolicy}
+            onChange={onDuplicatePolicyChange}
+          />
+        </div>
+        <p className="text-xs text-gray-500">
+          {DUPLICATE_POLICY_HINTS[duplicatePolicy]} 같은 사람은 이메일이 같거나, 회사명과 이름이
+          같은 사람이에요. 파일 안에서 같은 사람이 또 나오면 앞 행만 써요.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
         <h3 className="text-sm font-bold text-gray-900">
           미리보기{' '}
           <span className="font-normal text-gray-500">
             앞 {Math.min(PREVIEW_ROWS, converted.length)}행 · 리드 {leadCount}행 · 고객사{' '}
             {customerCount}행{errorIndexes.size > 0 ? ` · 오류 ${errorIndexes.size}행` : ''}
+            {existingCount > 0 ? ` · 기존 있음 ${existingCount}행` : ''}
+            {inFileCount > 0 ? ` · 파일 안 중복 ${inFileCount}행` : ''}
+            {existing.isPending ? ' · 기존 행 확인 중' : ''}
           </span>
         </h3>
         {fields.length === 0 ? (
@@ -541,7 +610,10 @@ function MappingStep({
                       {errorIndexes.has(rowIndex) ? (
                         <span className="text-orange-700">오류 (빼고 보냄)</span>
                       ) : (
-                        <KindMarker kind={kinds[rowIndex] ?? null} />
+                        <span className="inline-flex items-center gap-1.5">
+                          <KindMarker kind={kinds[rowIndex] ?? null} />
+                          <DuplicateMarker mark={marks[rowIndex] ?? null} />
+                        </span>
                       )}
                     </td>
                     {row.map((cell, cellIndex) => (
@@ -603,7 +675,11 @@ function MappingStep({
           <Button type="button" variant="secondary" onClick={onClose}>
             취소
           </Button>
-          <Button type="button" disabled={!canImport} onClick={() => upload.mutate(file)}>
+          <Button
+            type="button"
+            disabled={!canImport}
+            onClick={() => upload.mutate({ file, duplicatePolicy })}
+          >
             {upload.isPending
               ? '가져오는 중'
               : errorIndexes.size > 0
@@ -621,4 +697,11 @@ function KindMarker({ kind }: { kind: 'LEAD' | 'CUSTOMER' | null }) {
   if (kind === 'CUSTOMER') return <Badge tone="main">고객사</Badge>;
   if (kind === 'LEAD') return <span className="text-gray-500">리드</span>;
   return <span className="text-orange-700">구분 오류</span>;
+}
+
+/** 미리보기 행의 중복 표시. 서버가 정책대로 처리한다. */
+function DuplicateMarker({ mark }: { mark: DuplicateMark }) {
+  if (mark === 'EXISTING') return <Badge tone="neutral">기존 있음</Badge>;
+  if (mark === 'IN_FILE') return <span className="text-gray-500">파일 안 중복</span>;
+  return null;
 }
