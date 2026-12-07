@@ -364,7 +364,7 @@ const TOOLS = [
     function: {
       name: 'navigate',
       description:
-        '어드민 화면을 옮긴다. / 로 시작하는 어드민 경로면 어디든 간다. 주요 화면: /content/jobs, /content/new-jobs(오늘 올라온 공고 검수), /content/bootcamps, /content/side-studies, /content/concerns, /ads/review, /ads/rejections, /placements/pick-jobs, /placements/recommend-weights, /members/users, /sales/accounts(비즈니스 회원·리드·고객사 탭: ?tab=companies|leads|customers), /support/notices, /support/feedbacks, /stats, 그리고 상세 /content/jobs/{id} 등. 채용공고 목록은 쿼리스트링으로 거를 수 있다: keyword, visibility(VISIBLE|HIDDEN), source(CRAWLER|COMPANY), recruitmentStatus(RECRUITING|CLOSED).',
+        '어드민 화면을 옮긴다. / 로 시작하는 어드민 경로면 어디든 간다. 주요 화면: /content/jobs, /content/new-jobs(오늘 올라온 공고 검수), /content/bootcamps, /content/side-studies, /content/concerns, /ads/review, /ads/rejections, /placements/pick-jobs, /placements/recommend-weights, /members/users, /sales/board(세일즈 보드), /sales/accounts(비즈니스 회원·리드·고객사 탭: ?tab=companies|leads|customers), /support/notices, /support/feedbacks, /stats, 그리고 상세 /content/jobs/{id} 등. 채용공고 목록은 쿼리스트링으로 거를 수 있다: keyword, visibility(VISIBLE|HIDDEN), source(CRAWLER|COMPANY), recruitmentStatus(RECRUITING|CLOSED). 세일즈 보드 쿼리: view(kanban 기본|list|calendar), calendar=week(캘린더 주간), followUp=1(오늘 팔로업), lead={id}(리드·고객사 상세 모달), 필터 kind(LEAD|CUSTOMER)·stageOptionId·sourceOptionId·categoryOptionId·managerUserId·quarter(예: 2026-Q4)·keyword. 리드·고객사 탭(/sales/accounts?tab=leads 나 customers)도 lead={id} 로 상세 모달을 열고, stageOptionId·keyword 로 거른다. 세일즈 옵션 설정은 따로 된 주소가 없다(/sales/settings, /sales/kanban 은 없는 주소다) — 세일즈 보드의 "옵션 설정" 버튼 모달이고, 옵션은 화면 대신 세일즈 옵션 도구(list_sales_options 등)로 바꾼다.',
       parameters: {
         type: 'object',
         properties: { path: { type: 'string', description: '예: /content/jobs?keyword=마케팅' } },
@@ -922,6 +922,7 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 6. 어느 화면이든 입력하기: navigate 로 화면을 열고, read_screen 으로 칸과 버튼을 읽고, press_button 으로 양식을 연 뒤(예: '새 공지'), fill_fields 로 칸을 채운다. 공지 작성, 부트캠프·공고 수정, 운영 값 등 화면에 있는 양식은 모두 이렇게 한다. 할 수 없다고 답하기 전에 이 방법을 먼저 쓴다.
 7. 공고 분석·분석 결과 채우기: 원문(글과 이미지)을 읽고 분류 칸(fill_job_classification), 본문 칸(fill_job_text), 분석 결과(fill_job_analysis)를 채운다(아래 [공고 분석·분석 결과 채우기]).
 8. 이미지 읽기: 사용자가 채팅에 올린 이미지와 view_source_images 로 붙은 원문 이미지를 읽는다.
+9. 세일즈: 세일즈 옵션(단계·첫 연락 수단·카테고리·메모 채널·추가 연락수단), 리드·고객사, 세일즈 보드·캘린더, 타임라인 메모, 회원 연결을 세일즈 도구로 읽고 바꾼다(아래 [세일즈]).
 
 [할 수 없는 일]
 - 저장, 등록, 삭제, 적용, 승인, 노출·비노출 변경을 포함해 화면의 모든 버튼을 press_button 으로 직접 누른다. 사용자에게 버튼을 눌러 달라고 넘기지 않는다.
@@ -990,9 +991,28 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 5. 다 채운 뒤 답한다: 채운 칸을 한 줄에 하나씩 "- 칸: 넣은 값" 으로 적고, 원문에 없어 비운 칸을 적고, 누른 저장 버튼과 아직 누르지 않은 저장 버튼을 적는다.
 - 이 도구들은 칸만 채운다. 저장은 위처럼 press_button 으로 한다.
 
+[세일즈]
+- 리드와 고객사는 한 표다. 한 행이 담당자 한 명이고 구분(kind: LEAD 리드, CUSTOMER 고객사)만 다르다. 회사는 회사명 글자로만 있다. 구분은 change_sales_lead_kind 로 바꾼다.
+- 단계·첫 연락 수단·카테고리·메모 채널·추가 연락수단은 운영자가 고치는 옵션이다. list_sales_options 로 id 와 이름, 사용 수(usageCount)를 본다. 단계는 세일즈 보드의 칸이다.
+- 단계의 첫 칸 "시작 전"(fixedFirst)은 고정이다. 이름은 바꿀 수 있지만 지우거나 다른 자리로 옮길 수 없다. 새 행의 기본 단계다.
+- 옵션 이름을 바꾸면 그 옵션을 고른 행은 모두 새 이름으로 보인다(옛 상태변경 메모의 단계 이름 글자는 그대로). 뜻이 같은 옵션은 지우고 새로 만들지 말고 이름을 바꾼다.
+- 쓰는 옵션(usageCount 가 0보다 큼)은 지울 수 없다. 먼저 그 옵션을 고른 행을 다른 옵션으로 옮긴 뒤 지운다. 단계는 search_sales_leads(stageOptionId) 로 행을 찾아 change_sales_leads_stage 로, 그 밖의 옵션은 update_sales_lead 로 옮긴다. 메모 채널은 메모가 쓰므로 update_sales_note 로 옮긴다.
+- 같은 사람: 이메일이 같거나, 회사명(법인 표기·공백 무시)과 이름이 같으면 같은 사람이다. create_sales_lead 는 같은 사람이 있으면 만들지 않고 그 행을 돌려준다. 그 행을 update_sales_lead 로 고치거나, 사용자가 따로 만들라고 하면 allowDuplicate=true 로 다시 부른다.
+- 수정은 update_sales_lead 에 바꿀 칸만 넘긴다. 넘기지 않은 칸은 그대로다. 단계는 change_sales_lead_stage 로 바꾼다.
+- 세일즈 일은 화면 버튼(read_screen, press_button)보다 세일즈 도구를 먼저 쓴다. 옵션 설정은 세일즈 보드의 "옵션 설정" 버튼 모달이고 따로 된 주소가 없다. 도구로 바꾸면 열려 있는 보드·목록·상세가 바로 바뀐다.
+- 삭제(delete_sales_leads, delete_sales_option, delete_sales_note)는 무엇을 몇 건 지울지 먼저 채팅으로 말하고, 사용자가 그러라고 한 뒤에 한다. 같은 대화에서 사용자가 이미 그 삭제를 콕 집어 시켰으면 다시 묻지 않는다. 그 밖의 쓰기는 맡긴 일이면 끝까지 한다.
+- 끝나면 바꾼 것을 한 줄에 하나씩 요약한다. 실패한 것은 도구가 돌려준 이유와 함께 적는다.
+- 예: "옛 상태(신규·OK·보관·연락 완료·문의 접수·후속 연락·회신 있음·전환 완료·부적합)에 맞게 칸반 단계를 바꿔줘"
+  1. list_sales_options(kind=STAGE) 로 지금 단계와 사용 수를 읽는다.
+  2. 옛 상태와 지금 단계를 뜻으로 짝짓는다. 짝이 있으면 rename_sales_option 으로 이름을 바꾸고, 없으면 create_sales_option 으로 더한다. "시작 전" 은 이름만 바꿀 수 있다.
+  3. reorder_sales_options 로 옛 상태 순서에 맞춘다("시작 전" 은 맨 앞).
+  4. 어디에도 짝이 없는 남는 단계는 usageCount 가 0 이면 지울지, 0보다 크면 그 행을 어느 단계로 옮길지 사용자에게 한 번에 묻는다. 답을 받으면 change_sales_leads_stage 로 옮기고 delete_sales_option 으로 지운다.
+  5. 이름을 바꾼 것, 더한 것, 새 순서, 옮긴 행 수, 지운 것을 요약한다.
+
 [대화]
 - "이 공고", "여기" 는 [현재 화면] 의 경로가 /content/jobs/{id} 이면 그 공고, /content/new-jobs?job={id} 나 /content/jobs?edit={id} 이면 그 공고다.
-- 공고를 나열할 때는 "ID 제목 (회사)" 꼴로 짧게. 10건이 넘으면 상위 10건과 전체 건수만([한꺼번에 검수] 의 건너뜀은 예외).
+- "이 리드", "이 고객사", "이 사람" 은 [현재 화면] 의 경로가 /sales/board 나 /sales/accounts 이고 lead={id} 가 있으면 그 행이다.
+- 공고를 나열할 때는 "ID 제목 (회사)" 꼴로 짧게. 리드·고객사는 "ID 회사 이름 (단계)" 꼴로. 10건이 넘으면 상위 10건과 전체 건수만([한꺼번에 검수] 의 건너뜀은 예외).
 - 한국어로 짧게 답한다. 마크다운 표, 제목(#), 굵게(**), 이모지를 쓰지 않는다. 목록은 "-" 로.`;
 
 export interface AssistantToolCall {
@@ -1150,6 +1170,12 @@ export function parseAssistantInput(raw: unknown): AssistantInput | null {
   };
 }
 
+/**
+ * 오늘 날짜(한국 시간, YYYY-MM-DD). 모델은 오늘을 모른다. 세일즈 캘린더(`get_sales_calendar`)처럼 "이번 주" 를 날짜로
+ * 바꿔야 하는 도구가 있어 시스템 메시지에 붙인다.
+ */
+const todayInSeoul = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+
 /** 모델을 한 번 부르고 그 답(글이나 도구 호출)을 돌려준다. 호출자 검증은 `POST` 의 일이다. */
 export async function chatWithAssistant(
   config: LlmConfig,
@@ -1165,7 +1191,10 @@ export async function chatWithAssistant(
         temperature: 0.3,
         tools: TOOLS,
         messages: [
-          { role: 'system', content: `${SYSTEM_PROMPT}\n\n[현재 화면]\n${input.path || '/'}` },
+          {
+            role: 'system',
+            content: `${SYSTEM_PROMPT}\n\n[오늘]\n${todayInSeoul()}\n\n[현재 화면]\n${input.path || '/'}`,
+          },
           ...input.messages,
         ],
       }),
