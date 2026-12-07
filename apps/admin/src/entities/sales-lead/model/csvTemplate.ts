@@ -4,6 +4,9 @@ import { enumOptions, type EnumName } from '@ogonggo/api';
  * 백엔드 리드 CSV 가져오기(LC-3686)가 받는 양식의 열. 열 이름이 그대로 CSV 헤더다. 회사명만 필수이고, 양식에 없는 열이 있으면
  * 서버가 거절한다. 선택지 칸은 화면 라벨과 enum 이름을 모두 받는다. 날짜는 `YYYY-MM-DD`·`YYYY.MM.DD`·`YYYY/MM/DD`.
  *
+ * 연락 채널·출처·단계는 enum 이 아니라 운영자가 바꾸는 세일즈 옵션이 되어 `enumName` 을 뺐다. 그 칸의 값은 값 매핑 없이
+ * 적힌 글자 그대로 서버로 간다.
+ *
  * 순서는 백엔드 PR 의 `CSV 양식` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다.
  */
 export interface CsvTemplateField {
@@ -44,7 +47,6 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
   },
   {
     key: '연락 채널',
-    enumName: 'SalesLeadContactChannel',
     aliases: ['연락채널', '연락수단', '채널', 'channel', 'contactchannel'],
   },
   {
@@ -69,7 +71,6 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
   },
   {
     key: '출처',
-    enumName: 'SalesLeadSource',
     aliases: ['유입', '유입경로', '경로', 'source', 'leadsource'],
   },
   {
@@ -81,7 +82,6 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
   { key: '사업자등록번호', aliases: ['사업자번호', '사업자', 'businessnumber', 'brn', 'taxid'] },
   {
     key: '단계',
-    enumName: 'SalesLeadStage',
     aliases: ['상태', '진행상태', '진행단계', 'stage', 'status'],
   },
   {
