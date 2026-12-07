@@ -3,7 +3,6 @@ import { Button, Callout, Field, Input, Modal, Select, Textarea } from '@ogonggo
 import type {
   AdminSalesLeadDetailResponse,
   AdminSalesOptionRefResponse,
-  CreateAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
 import type { SalesLeadFormPrefill } from '@/entities/sales-lead/model/prefill';
 import {
@@ -24,29 +23,13 @@ import {
   type SalesOption,
 } from '@/entities/sales-option/model/options';
 import { CompanyNameCombobox } from './CompanyNameCombobox';
+import {
+  toReplaceRequest,
+  toRequest,
+  valuesFrom,
+  type SalesLeadFormValues as FormValues,
+} from '../model/request';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
-
-/**
- * 폼 칸. 입력 그대로라 모두 문자열이고 빈 문자열은 값 없음이다. 연락 수단·출처·단계는 옵션 id 를 글자로 담는다(선택 칸
- * 값이 글자라서). 단계의 빈 문자열은 "아직 고르지 않음"이고, 그때는 옵션 목록의 고정 첫 단계를 보여 주고 보낸다.
- */
-interface FormValues {
-  kind: string;
-  companyName: string;
-  name: string;
-  title: string;
-  email: string;
-  phone: string;
-  contactChannelOptionId: string;
-  contact: string;
-  sourceOptionId: string;
-  category: string;
-  websiteUrl: string;
-  businessNumber: string;
-  stageOptionId: string;
-  managerUserId: string;
-  memo: string;
-}
 
 const EMPTY: FormValues = {
   kind: 'LEAD',
@@ -65,54 +48,6 @@ const EMPTY: FormValues = {
   managerUserId: '',
   memo: '',
 };
-
-const optionIdText = (ref: AdminSalesOptionRefResponse | undefined) => (ref ? String(ref.id) : '');
-
-function valuesFrom(lead: AdminSalesLeadDetailResponse): FormValues {
-  return {
-    kind: lead.kind,
-    companyName: lead.companyName,
-    name: lead.name ?? '',
-    title: lead.title ?? '',
-    email: lead.email ?? '',
-    phone: lead.phone ?? '',
-    contactChannelOptionId: optionIdText(lead.contactChannel),
-    contact: lead.contact ?? '',
-    sourceOptionId: optionIdText(lead.source),
-    category: lead.category ?? '',
-    websiteUrl: lead.websiteUrl ?? '',
-    businessNumber: lead.businessNumber ?? '',
-    stageOptionId: optionIdText(lead.stage),
-    managerUserId: lead.manager ? String(lead.manager.userId) : '',
-    memo: lead.memo ?? '',
-  };
-}
-
-/**
- * 빈 칸은 보내지 않는다. 수정은 PUT(통째로 교체)이라 보내지 않은 선택 칸은 서버에서 지워진다 — 칸을 비우면 지우는
- * 것이 그래서 된다. 옵션은 id 글자를 숫자로 바꿔 보낸다. 구분·단계는 추가에서만 쓰고, 수정에서는 부르는 쪽이 뺀다.
- */
-function toRequest(values: FormValues): CreateAdminSalesLeadRequest {
-  const optional = (value: string) => (value.trim() ? value.trim() : undefined);
-  const optionId = (value: string) => (value ? Number(value) : undefined);
-  return {
-    kind: values.kind as CreateAdminSalesLeadRequest['kind'],
-    companyName: values.companyName.trim(),
-    name: values.name.trim(),
-    title: optional(values.title),
-    email: optional(values.email),
-    phone: optional(values.phone),
-    contactChannelOptionId: optionId(values.contactChannelOptionId),
-    contact: optional(values.contact),
-    sourceOptionId: optionId(values.sourceOptionId),
-    category: optional(values.category) as CreateAdminSalesLeadRequest['category'],
-    websiteUrl: optional(values.websiteUrl),
-    businessNumber: optional(values.businessNumber),
-    stageOptionId: optionId(values.stageOptionId),
-    managerUserId: optionId(values.managerUserId),
-    memo: optional(values.memo),
-  };
-}
 
 const withEmpty = (label: string, options: { value: string; label: string }[]) => [
   { value: '', label },
@@ -216,12 +151,10 @@ export function SalesLeadFormModal({
     event.preventDefault();
     setTouched(true);
     if (!values.companyName.trim() || (!isEdit && !values.name.trim())) return;
-    const body = toRequest({ ...values, stageOptionId });
     if (isEdit) {
-      const { kind: _kind, stageOptionId: _stage, ...fields } = body;
-      replace.mutate({ ...fields, name: fields.name || undefined }, { onSuccess: () => onClose() });
+      replace.mutate(toReplaceRequest(values), { onSuccess: () => onClose() });
     } else {
-      create.mutate(body, {
+      create.mutate(toRequest({ ...values, stageOptionId }), {
         onSuccess: (created) => {
           if (created) onSaved?.(created.id);
           onClose();
