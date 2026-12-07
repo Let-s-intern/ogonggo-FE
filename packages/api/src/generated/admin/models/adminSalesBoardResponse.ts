@@ -10,7 +10,7 @@ import type { AdminSalesBoardColumnResponse } from './adminSalesBoardColumnRespo
 export interface AdminSalesBoardResponse {
   /** 필터에 맞는 카드 수 */
   total: number;
-  /** 칸 6개. 고객사 단계 정의 순서로 모두 줍니다. */
+  /** 칸. 지우지 않은 단계 옵션 전부를 옵션 순서(고정 첫 단계가 맨 앞)로 줍니다. */
   columns: AdminSalesBoardColumnResponse[];
   /** 카드. 마지막 컨택일이 늦은 순(없으면 뒤), 같으면 등록 역순입니다. */
   cards: AdminSalesBoardCardResponse[];

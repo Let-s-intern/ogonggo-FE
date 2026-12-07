@@ -16,6 +16,11 @@ import { isAdmin } from './redash-query.js';
 
 const LLM_TIMEOUT_MS = 60_000;
 const MAX_NOTE = 1000;
+/**
+ * 단계 선택지 상한. 단계는 운영자가 옵션 설정에서 늘리고 서버는 개수를 막지 않는다. 상한을 넘으면 입력줄이 AI 없이 직접
+ * 정리로 떨어지므로, 실제 단계 수로는 닿지 않을 만큼 넉넉히 두고 요청 크기만 막는다(이름 30자 × 50개).
+ */
+const MAX_STAGES = 50;
 
 export interface SalesNoteInput {
   note: string;
@@ -57,7 +62,8 @@ export function parseSalesNoteInput(raw: unknown): SalesNoteInput | null {
   const body = raw as Record<string, unknown>;
   const note = short(body.note, MAX_NOTE);
   const today = typeof body.today === 'string' && DATE.test(body.today) ? body.today : null;
-  if (!note || !today || !Array.isArray(body.stages) || body.stages.length > 20) return null;
+  if (!note || !today || !Array.isArray(body.stages) || body.stages.length > MAX_STAGES)
+    return null;
   const stages: SalesNoteInput['stages'] = [];
   for (const item of body.stages) {
     const value = short((item as Record<string, unknown>)?.value, 40);
@@ -90,7 +96,7 @@ const SYSTEM_PROMPT = `너는 B2B 영업 메모 정리 도우미다. 영업 담�
 
 규칙:
 - activity: 이미 한 일(통화함, 메일 보냄, 답장 옴, 미팅함)을 한두 문장으로 정리한다. 메모의 말투를 짧은 기록체로 바꾸고 사실을 더하지 않는다. 날짜를 말하지 않으면 오늘이다. 한 일이 없으면 null.
-- stage: 메모로 보아 단계가 분명히 바뀌었을 때만 선택지 value 로 답한다. 지금 단계와 같거나 애매하면 null. 답장·회신을 받았으면 응답, 미팅을 잡거나 제안서를 보냈으면 미팅·제안, 연락을 시작했으면 컨택, 미루거나 거절당했으면 보류다.
+- stage: 메모로 보아 단계가 분명히 바뀌었을 때만 선택지 value 로 답한다. 지금 단계와 같거나 애매하면 null. 단계 이름은 운영자가 정하므로 선택지의 이름을 읽고 메모가 말하는 상황에 가장 맞는 것을 고른다. 맞는 이름이 없으면 null.
 - nextAction: 앞으로 할 일(다음주 수요일 미팅, 금요일에 다시 연락)이 있으면 날짜와 짧은 할 일로 답한다. "다음주 수요일" 같은 상대 날짜는 오늘을 기준으로 실제 날짜로 바꾼다. 날짜를 모르면 date 는 null. 할 일을 말하지 않았으면 null.
 - reason: 무엇을 근거로 그렇게 나눴는지 메모의 말을 짧게 인용해 적는다.`;
 

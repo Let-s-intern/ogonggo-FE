@@ -10,10 +10,8 @@ import {
   type DataTableColumn,
 } from '@ogonggo/ui';
 import { useCompanyMemberDetail, type CompanyMemberJob } from '@/entities/member/api/useMembers';
-import { useLinkCreatedCustomerMember } from '@/entities/customer/api/useCustomers';
-import { customerPrefillFromMember } from '@/entities/customer/model/prefill';
+import { useLinkCreatedSalesLeadMember } from '@/entities/sales-lead/api/useSalesLeads';
 import { salesLeadPrefillFromMember } from '@/entities/sales-lead/model/prefill';
-import { CustomerFormModal } from '@/features/customer-form';
 import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { PageHeader } from '@/widgets/page-header';
 import { JobReviewStatusBadge, VisibilityBadge, MemberStatusBadge } from '@/shared/config/labels';
@@ -40,7 +38,7 @@ export function CompanyMemberDetailPage() {
     to: string;
     toLabel: string;
   } | null>(null);
-  const linkMember = useLinkCreatedCustomerMember();
+  const linkMember = useLinkCreatedSalesLeadMember();
 
   if (isPending) {
     return <p className="text-sm text-gray-500">불러오는 중입니다.</p>;
@@ -208,7 +206,7 @@ export function CompanyMemberDetailPage() {
 
       {isAddingLead ? (
         <SalesLeadFormModal
-          initialValues={salesLeadPrefillFromMember(data)}
+          initialValues={salesLeadPrefillFromMember(data, 'LEAD')}
           onClose={() => setIsAddingLead(false)}
           onSaved={(salesLeadId) =>
             setNotice({
@@ -221,14 +219,14 @@ export function CompanyMemberDetailPage() {
         />
       ) : null}
       {isAddingCustomer ? (
-        <CustomerFormModal
-          initialValues={customerPrefillFromMember(data)}
+        <SalesLeadFormModal
+          initialValues={salesLeadPrefillFromMember(data, 'CUSTOMER')}
           onClose={() => setIsAddingCustomer(false)}
-          onSaved={(customerId) => {
-            const to = `/sales/accounts?tab=customers&customer=${customerId}`;
+          onSaved={(salesLeadId) => {
+            const to = `/sales/accounts?tab=customers&lead=${salesLeadId}`;
             // 연결이 실패해도 고객사는 이미 만들어졌다. 지우지 않고 실패를 알린다.
             linkMember.mutate(
-              { customerId, userId: data.userId },
+              { salesLeadId, userId: data.userId },
               {
                 onSuccess: () =>
                   setNotice({

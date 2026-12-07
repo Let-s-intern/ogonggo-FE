@@ -1,15 +1,16 @@
-import type { AdminSalesLeadSummaryResponse } from '@ogonggo/api/src/admin';
+import type { AdminSalesBoardCardResponse } from '@ogonggo/api/src/admin';
 
-export type BoardLead = AdminSalesLeadSummaryResponse;
+/** 보드 카드 하나. 리드·고객사 행 하나다(`kind`). */
+export type BoardLead = AdminSalesBoardCardResponse;
 
 /** 다음 액션일이 가까운 순. 날짜가 없으면 맨 아래, 그 안에서는 최근 등록 순이다. */
 export function sortByNextAction(rows: BoardLead[]): BoardLead[] {
   return [...rows].sort((a, b) => {
-    if (a.nextScheduledNote?.date && b.nextScheduledNote?.date) {
-      return a.nextScheduledNote?.date.localeCompare(b.nextScheduledNote?.date);
+    if (a.scheduledNote && b.scheduledNote) {
+      return a.scheduledNote.date.localeCompare(b.scheduledNote.date);
     }
-    if (a.nextScheduledNote?.date) return -1;
-    if (b.nextScheduledNote?.date) return 1;
+    if (a.scheduledNote) return -1;
+    if (b.scheduledNote) return 1;
     return b.id - a.id;
   });
 }
@@ -27,8 +28,23 @@ export function nextActionState(
   lead: BoardLead,
   today: string,
 ): 'overdue' | 'today' | 'later' | 'none' {
-  if (!lead.nextScheduledNote?.date) return lead.nextScheduledNote?.content ? 'later' : 'none';
-  if (lead.nextScheduledNote?.date < today) return 'overdue';
-  if (lead.nextScheduledNote?.date === today) return 'today';
+  if (!lead.scheduledNote) return 'none';
+  if (lead.scheduledNote.date < today) return 'overdue';
+  if (lead.scheduledNote.date === today) return 'today';
   return 'later';
+}
+
+/**
+ * 분기 필터 선택지. 이번 분기부터 `count` 개를 거꾸로 준다. 값은 서버가 받는 `2026-Q4` 모양이고 라벨은 `2026년 4분기` 다.
+ * 보드는 진행 중인 영업을 보는 화면이라 먼 과거 분기는 두지 않는다.
+ */
+export function recentQuarters(today: string, count = 5): { value: string; label: string }[] {
+  const year = Number(today.slice(0, 4));
+  const quarter = Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1;
+  return Array.from({ length: count }, (_, index) => {
+    const total = year * 4 + (quarter - 1) - index;
+    const y = Math.floor(total / 4);
+    const q = (total % 4) + 1;
+    return { value: `${y}-Q${q}`, label: `${y}년 ${q}분기` };
+  });
 }

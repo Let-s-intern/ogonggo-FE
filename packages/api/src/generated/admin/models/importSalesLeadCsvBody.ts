@@ -6,6 +6,6 @@
  */
 
 export type ImportSalesLeadCsvBody = {
-  /** 리드 CSV 파일 */
+  /** 리드·고객사 CSV 파일 */
   file: Blob;
 };

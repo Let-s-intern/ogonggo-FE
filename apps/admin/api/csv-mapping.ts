@@ -27,14 +27,14 @@ export interface CsvMappingTarget {
   /** 양식 열 이름. 매핑 값으로 그대로 쓴다. */
   key: string;
   required?: boolean;
-  /** 선택지 칸이면 고를 수 있는 값(백엔드 enum 이름)과 라벨. */
+  /** 선택지 칸이면 고를 수 있는 값(세일즈 옵션 이름이나 enum 이름)과 라벨. 화면이 보낸 그대로 쓴다. */
   options?: { value: string; label: string }[];
 }
 
 export interface CsvMapping {
   /** 원본 헤더 → 양식 열 이름. 가져오지 않으면 null. */
   columns: Record<string, string | null>;
-  /** 양식 선택지 칸 → (원본 값 → enum 이름). 모르면 null. */
+  /** 양식 선택지 칸 → (원본 값 → 선택지 value). 모르면 null. */
   values: Record<string, Record<string, string | null>>;
 }
 
@@ -182,8 +182,8 @@ const SYSTEM_PROMPT = `너는 CSV 열 매핑 도우미다. 운영자가 올린 C
 - 모양: {"columns": {"원본 헤더": "양식 칸" 또는 null}, "values": {"양식 칸": {"원본 값": "선택지 value" 또는 null}}, "note": "한국어 한두 문장"}
 - columns 에는 받은 원본 헤더를 모두 키로 넣는다. 맞는 칸이 없으면 null 이다.
 - 양식 칸 하나에는 원본 열 하나만 짝짓는다. 가장 잘 맞는 열을 고른다.
-- values 는 선택지가 있는 칸만, 받은 원본 값을 모두 키로 넣는다. 선택지 value(영문 대문자)로 답하고 모르면 null 이다.
-- 이메일·전화·링크드인 주소 열은 "연락처" 칸이다. 그중 하나만 고를 수 있으면 이메일을 먼저 고른다.
+- values 는 선택지가 있는 칸만, 받은 원본 값을 모두 키로 넣는다. 선택지 value 를 글자 그대로 답하고 모르면 null 이다.
+- 이메일 주소 열은 "이메일" 칸, 전화번호 열은 "전화" 칸이다. 링크드인 주소처럼 그 밖의 연락 수단 열은 "연락처" 칸이다.
 - 운영자 요청이 있으면 지금 매핑에서 그 부분만 바꾸고 나머지는 그대로 둔다. note 에 무엇을 바꿨는지 적는다.
 - 요청이 매핑과 상관없으면 매핑을 그대로 두고 note 에 그렇게 적는다.`;
 

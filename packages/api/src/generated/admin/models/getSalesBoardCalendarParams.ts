@@ -4,41 +4,20 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { GetSalesBoardCalendarSource } from './getSalesBoardCalendarSource';
-import type { GetSalesBoardCalendarStage } from './getSalesBoardCalendarStage';
-import type { GetSalesBoardCalendarTargetType } from './getSalesBoardCalendarTargetType';
+import type { GetSalesBoardCalendarKind } from './getSalesBoardCalendarKind';
 
 export type GetSalesBoardCalendarParams = {
 from: string;
 to: string;
+stageOptionId?: number;
 /**
  * | 값 | code | 설명 |
  * | --- | --- | --- |
- * | `CONTACT_STARTED` | 1 | 컨택 시작 |
- * | `IN_DISCUSSION` | 2 | 논의 진행 중 |
- * | `AWAITING_CONTRACT` | 3 | 계약·결제 대기 |
- * | `IN_BUSINESS` | 4 | 사업 진행 중 |
- * | `AD_COMPLETED` | 5 | 광고 완료 |
- * | `SETTLED` | 6 | 정산 완료 |
- */
-stage?: GetSalesBoardCalendarStage;
-/**
- * | 값 | code | 설명 |
- * | --- | --- | --- |
- * | `SALES_LEAD` | 1 | 리드 |
+ * | `LEAD` | 1 | 리드 |
  * | `CUSTOMER` | 2 | 고객사 |
  */
-targetType?: GetSalesBoardCalendarTargetType;
-/**
- * | 값 | code | 설명 |
- * | --- | --- | --- |
- * | `COLD_EMAIL` | 1 | 콜드 메일 |
- * | `COLD_CALL` | 2 | 콜드콜 |
- * | `LINKEDIN_DM` | 3 | 링크드인 DM |
- * | `RESEARCH` | 4 | 리서치 |
- * | `ETC` | 5 | 기타 |
- */
-source?: GetSalesBoardCalendarSource;
+kind?: GetSalesBoardCalendarKind;
+sourceOptionId?: number;
 managerUserId?: number;
 /**
  * 분기. 예: 2026-Q4

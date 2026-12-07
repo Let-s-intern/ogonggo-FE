@@ -4,8 +4,8 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { AdminSalesOptionRefResponse } from './adminSalesOptionRefResponse';
 import type { AdminSalesTimelineNoteAuthorResponse } from './adminSalesTimelineNoteAuthorResponse';
-import type { AdminSalesTimelineNoteResponseChannelsItem } from './adminSalesTimelineNoteResponseChannelsItem';
 import type { AdminSalesTimelineNoteResponseType } from './adminSalesTimelineNoteResponseType';
 
 /**
@@ -25,11 +25,11 @@ export interface AdminSalesTimelineNoteResponse {
   type: AdminSalesTimelineNoteResponseType;
   /** 메모 날짜. 기록은 한 날, 예정은 할 날, 상태변경은 바꾼 날입니다. */
   date: string;
-  /** 연락 채널. 정의 순서입니다. */
-  channels: AdminSalesTimelineNoteResponseChannelsItem[];
+  /** 메모 채널 옵션. 옵션 순서입니다. */
+  channels: AdminSalesOptionRefResponse[];
   /** 내용. 상태변경 메모는 null일 수 있습니다. */
   content?: string;
-  /** 상태변경 메모의 이전 단계 이름. 리드면 SalesLeadStage, 고객사면 CustomerStage 값입니다. 리드에서 보낸 고객사에는 리드 단계 이름이 남아 있을 수 있습니다. */
+  /** 상태변경 메모의 이전 단계 이름. 바꿀 때 단계 옵션의 이름 글자이며, 옵션 이름을 바꿔도 옛 메모는 그대로입니다. 옛 메모에는 예전 단계 enum 이름이 남아 있을 수 있습니다. */
   fromStage?: string;
   /** 상태변경 메모의 바뀐 단계 이름 */
   toStage?: string;

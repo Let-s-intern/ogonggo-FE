@@ -4,19 +4,10 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { AdminSalesLeadStageRequestStage } from './adminSalesLeadStageRequestStage';
 
 export interface AdminSalesLeadStageRequest {
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `DISCOVERED` | 1 | 발굴 |
-     * | `CONTACTED` | 2 | 컨택 |
-     * | `RESPONDED` | 3 | 응답 |
-     * | `MEETING` | 4 | 미팅·제안 |
-     * | `ON_HOLD` | 5 | 보류 |
-     */
-  stage: AdminSalesLeadStageRequestStage;
+  /** 단계 옵션 식별자(sales_option.id, 종류 STAGE) */
+  stageOptionId: number;
   /**
      * 상태변경 메모에 남길 내용. 비워도 됩니다.
      * @minLength 0

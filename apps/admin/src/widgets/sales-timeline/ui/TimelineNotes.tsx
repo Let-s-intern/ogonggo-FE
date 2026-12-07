@@ -6,16 +6,14 @@ import {
   useDeleteTimelineNote,
   useReplaceTimelineNote,
   type TimelineNoteInput,
-  type TimelineTarget,
 } from '@/entities/sales-timeline/api/useTimelineNotes';
 import {
   SALES_TIMELINE_NOTE_ADDABLE_TYPES,
-  SALES_TIMELINE_NOTE_CHANNEL_OPTIONS,
   salesStageNameLabel,
-  salesTimelineNoteChannelLabel,
   salesTimelineNoteTypeLabel,
 } from '@/entities/sales-timeline/model/labels';
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
+import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 
 /** 구분별 배지 색. 기록은 회색, 예정은 파랑, 상태변경은 보라로 눈에 띄는 순서를 둔다. */
@@ -31,16 +29,18 @@ const TYPE_TONES: Record<string, BadgeProps['tone']> = {
  *
  * - 추가는 기록·예정만 받는다. 예정은 날짜가 필수이고 기록은 날짜를 비우면 오늘이다. 상태변경 메모는 단계를 바꾸면 서버가 만든다.
  * - 수정은 날짜·채널·내용을 통째로 바꾸고 구분은 원래 값 그대로 보낸다. 상태변경 메모는 내용만 고칠 수 있다(서버 규칙).
- * - 리드에서 보낸 고객사의 타임라인에는 리드 때의 메모도 이어서 보인다.
+ * - 채널은 메모 채널 옵션에서 고르고 옵션 id 를 보낸다. 메모에는 채널 이름이 함께 와서 그대로 보인다.
+ * - 상태변경 메모의 앞뒤 단계는 바꿀 때 이름이 글자로 저장돼 있어 단계 이름을 나중에 바꿔도 그때 이름으로 보인다.
+ * - 리드와 고객사는 한 행이라 구분을 바꿔도 메모는 그대로 이어진다.
  */
 export function TimelineNotes({
-  target,
+  salesLeadId,
   notes,
 }: {
-  target: TimelineTarget;
+  salesLeadId: number;
   notes: AdminSalesTimelineNoteResponse[];
 }) {
-  const create = useCreateTimelineNote(target);
+  const create = useCreateTimelineNote(salesLeadId);
   const [editingId, setEditingId] = useState<number | null>(null);
 
   return (
@@ -49,7 +49,7 @@ export function TimelineNotes({
       <NoteForm
         // 추가가 끝나면 새 메모가 늘어나 폼이 처음 상태로 돌아간다.
         key={`new-${notes.length}`}
-        initial={{ type: 'RECORD', date: todayInSeoul(), channels: [], content: '' }}
+        initial={{ type: 'RECORD', date: todayInSeoul(), channelOptionIds: [], content: '' }}
         submitLabel="메모 추가"
         pending={create.isPending}
         error={create.error}
@@ -62,12 +62,12 @@ export function TimelineNotes({
           {notes.map((note) =>
             editingId === note.id ? (
               <li key={note.id} className="border-l-2 border-blue-200 py-2 pl-4">
-                <EditNote target={target} note={note} onDone={() => setEditingId(null)} />
+                <EditNote salesLeadId={salesLeadId} note={note} onDone={() => setEditingId(null)} />
               </li>
             ) : (
               <NoteItem
                 key={note.id}
-                target={target}
+                salesLeadId={salesLeadId}
                 note={note}
                 onEdit={() => setEditingId(note.id)}
               />
@@ -80,15 +80,15 @@ export function TimelineNotes({
 }
 
 function NoteItem({
-  target,
+  salesLeadId,
   note,
   onEdit,
 }: {
-  target: TimelineTarget;
+  salesLeadId: number;
   note: AdminSalesTimelineNoteResponse;
   onEdit: () => void;
 }) {
-  const remove = useDeleteTimelineNote(target);
+  const remove = useDeleteTimelineNote(salesLeadId);
   const isStageChange = note.type === 'STAGE_CHANGE';
   return (
     <li className="group border-l-2 border-gray-200 py-2 pl-4">
@@ -99,8 +99,8 @@ function NoteItem({
           </Badge>
           <span className="text-xs font-semibold text-gray-500">{note.date}</span>
           {note.channels.map((channel) => (
-            <span key={channel} className="text-xs text-gray-500">
-              {salesTimelineNoteChannelLabel(channel)}
+            <span key={channel.id} className="text-xs text-gray-500">
+              {channel.name}
             </span>
           ))}
         </span>
@@ -139,21 +139,21 @@ function NoteItem({
 }
 
 function EditNote({
-  target,
+  salesLeadId,
   note,
   onDone,
 }: {
-  target: TimelineTarget;
+  salesLeadId: number;
   note: AdminSalesTimelineNoteResponse;
   onDone: () => void;
 }) {
-  const replace = useReplaceTimelineNote(target);
+  const replace = useReplaceTimelineNote(salesLeadId);
   return (
     <NoteForm
       initial={{
         type: note.type,
         date: note.date,
-        channels: note.channels,
+        channelOptionIds: note.channels.map((channel) => channel.id),
         content: note.content ?? '',
       }}
       lockType
@@ -169,13 +169,16 @@ function EditNote({
 interface NoteFormValues {
   type: TimelineNoteInput['type'];
   date: string;
-  channels: TimelineNoteInput['channels'];
+  channelOptionIds: number[];
   content: string;
 }
 
 /**
  * 추가와 수정이 같은 칸을 쓴다. 기록·예정은 내용이 필수이고 예정은 날짜도 필수다. 상태변경 메모는 내용을 비울 수 있다.
  * 수정에서는 구분을 바꾸지 못한다(`lockType`).
+ *
+ * 채널 칩은 지금 있는 메모 채널 옵션만 보인다. 지운 채널이 달린 메모를 고치면 그 채널은 저장할 때 빠진다 — 서버가 지운
+ * 옵션 id 를 400 으로 거절해서, 그대로 보내면 다른 칸도 고칠 수 없다. 옵션을 아직 못 읽었으면 거르지 않고 보낸다.
  */
 function NoteForm({
   initial,
@@ -196,7 +199,8 @@ function NoteForm({
 }) {
   const [type, setType] = useState(initial.type);
   const [date, setDate] = useState(initial.date);
-  const [channels, setChannels] = useState(initial.channels);
+  const { data: channelOptions } = useSalesOptions('NOTE_CHANNEL');
+  const [channelOptionIds, setChannelOptionIds] = useState(initial.channelOptionIds);
   const [content, setContent] = useState(initial.content);
   const contentOptional = type === 'STAGE_CHANGE';
   const canSubmit =
@@ -204,11 +208,11 @@ function NoteForm({
     (contentOptional || Boolean(content.trim())) &&
     (type !== 'SCHEDULED' || Boolean(date));
 
-  const toggleChannel = (channel: TimelineNoteInput['channels'][number]) =>
-    setChannels((previous) =>
-      previous.includes(channel)
-        ? previous.filter((item) => item !== channel)
-        : [...previous, channel],
+  const toggleChannel = (channelOptionId: number) =>
+    setChannelOptionIds((previous) =>
+      previous.includes(channelOptionId)
+        ? previous.filter((item) => item !== channelOptionId)
+        : [...previous, channelOptionId],
     );
 
   const submit = (event: FormEvent) => {
@@ -217,7 +221,9 @@ function NoteForm({
     onSubmit({
       type,
       date: date || undefined,
-      channels,
+      channelOptionIds: channelOptions
+        ? channelOptionIds.filter((id) => channelOptions.some((option) => option.id === id))
+        : channelOptionIds,
       content: content.trim() || undefined,
     });
   };
@@ -258,15 +264,15 @@ function NoteForm({
           {pending ? '저장 중' : submitLabel}
         </Button>
       </div>
-      <div className="flex flex-wrap gap-1" role="group" aria-label="연락 채널">
-        {SALES_TIMELINE_NOTE_CHANNEL_OPTIONS.map((option) => (
+      <div className="flex flex-wrap gap-1" role="group" aria-label="메모 채널">
+        {(channelOptions ?? []).map((option) => (
           <Chip
-            key={option.value}
-            tone={channels.includes(option.value) ? 'blue' : 'gray'}
-            aria-pressed={channels.includes(option.value)}
-            onClick={() => toggleChannel(option.value)}
+            key={option.id}
+            tone={channelOptionIds.includes(option.id) ? 'blue' : 'gray'}
+            aria-pressed={channelOptionIds.includes(option.id)}
+            onClick={() => toggleChannel(option.id)}
           >
-            {option.label}
+            {option.name}
           </Chip>
         ))}
       </div>

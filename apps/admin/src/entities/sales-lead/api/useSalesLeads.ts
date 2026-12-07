@@ -1,68 +1,99 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  changeSalesLeadKind,
   changeSalesLeadStage,
-  convertSalesLeadToCustomer,
   createSalesLead,
   createSalesLeadTimelineNote,
   deleteSalesLead,
   dismissSalesLeadMemberCandidate,
   getSalesLead,
-  getSalesLeadMemberCandidateCounts,
+  getSalesLeadFilterCounts,
   getSalesLeadStageCounts,
   importSalesLeadCsv,
   linkSalesLeadMember,
+  listCompanyMembers,
+  listGeneralMembers,
   listSalesLeads,
   replaceSalesLead,
   unlinkSalesLeadMember,
+  type AdminSalesLeadKindRequest,
   type AdminSalesLeadStageRequest,
-  type AdminSalesLeadSummaryResponse,
   type CreateAdminSalesLeadRequest,
+  type GetSalesLeadFilterCountsParams,
+  type GetSalesLeadStageCountsParams,
   type ListSalesLeadsParams,
   type ReplaceAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
+import { companyCandidates } from '@/entities/sales-lead/model/companyCandidates';
 import { omitEmpty } from '@/shared/api/omitEmpty';
 import { unwrapData } from '@/shared/api/unwrapData';
 import { companySearchKeyword, normalizeCompanyName } from '@/shared/lib/companyName';
 import { useDebouncedValue } from '@/shared/lib/useDebouncedValue';
 
 /**
- * 영업 리드(`비즈니스 > 회원 > 리드`, 백엔드 LC-3686). 리드 한 행 = 영업 대상 담당자 한 명이고, 회사는 글자로만 있다.
+ * 리드·고객사(`sales_lead`, 구분 `kind` 가 `LEAD`·`CUSTOMER`). 한 행 = 영업 대상 담당자 한 명이고, 회사는 글자로만 있다.
+ * 리드와 고객사는 한 표라 목록·상세·변경 경로가 같고 구분 조건만 다르다.
  *
- * 변경은 낙관적으로 하지 않는다. 성공하면 `ALL_KEY` 아래를 모두 다시 읽는다 — 목록 칸(마지막 컨택일·회원 상태)과
- * 단계 탭 숫자·후보 배너 숫자가 상세에서 바꾼 값에 따라 함께 달라지기 때문이다.
+ * 변경은 낙관적으로 하지 않는다(보드의 칸 옮기기만 예외이고 `entities/sales-board` 에 있다). 성공하면 `ALL_KEY` 아래를
+ * 모두 다시 읽는다 — 목록 칸(마지막 컨택일·회원 상태·가입)과 단계 탭·필터 칩 숫자가 상세에서 바꾼 값에 따라 함께 달라지고,
+ * 구분을 바꾸면 행이 리드 목록에서 고객사 목록으로 옮겨 가기 때문이다. 보드 쿼리도 이 키 아래라 함께 다시 읽힌다.
  */
 const ALL_KEY = ['admin', 'sales-leads'] as const;
 
-/** 화면 필터. URL 쿼리 그대로라 모두 문자열이고 빈 문자열은 조건 없음이다. */
+/**
+ * 화면 필터. URL 쿼리 그대로라 모두 문자열이고 빈 문자열은 조건 없음이다. `kind` 는 `LEAD`·`CUSTOMER`,
+ * `stageOptionId`·`managerUserId` 는 id 글자, `joined`·`hasActiveDeal` 은 `true`·`false` 글자다.
+ */
 export type SalesLeadListFilters = {
   page: number;
-  stage: string;
+  kind: string;
+  stageOptionId: string;
   keyword: string;
   memberStatus: string;
+  managerUserId: string;
+  joined: string;
+  hasActiveDeal: string;
 };
+
+/**
+ * 값은 화면 선택지에서 오므로 스펙과 같다. 숫자·불리언도 URL 에는 글자로 실리므로 글자 그대로 넘긴다. 생성 함수의 URL
+ * 빌더는 값을 `String()` 으로 싣는다.
+ */
+const toParams = <P>(filters: Record<string, string | number>) =>
+  omitEmpty(filters) as unknown as P;
 
 export function useSalesLeadList(filters: SalesLeadListFilters) {
   return useQuery({
     placeholderData: keepPreviousData,
     queryKey: [...ALL_KEY, 'list', filters],
-    // 값은 화면 선택지에서 오므로 스펙의 enum 과 같다.
-    queryFn: () => unwrapData(listSalesLeads(omitEmpty(filters) as ListSalesLeadsParams)),
+    queryFn: () => unwrapData(listSalesLeads(toParams<ListSalesLeadsParams>(filters))),
   });
 }
 
-/** 단계 탭 숫자. 검색어·회원 필터와 상관없이 지우지 않은 리드 전체를 센다(서버 규칙). */
-export function useSalesLeadStageCounts() {
+/** 단계 탭 숫자. 목록 조건에서 단계만 뺀 조건으로 센다. 서버가 지우지 않은 단계 전부를 옵션 순서대로 준다. */
+export function useSalesLeadStageCounts(
+  filters: Omit<SalesLeadListFilters, 'page' | 'stageOptionId'>,
+) {
   return useQuery({
-    queryKey: [...ALL_KEY, 'stage-counts'],
-    queryFn: () => unwrapData(getSalesLeadStageCounts()),
+    placeholderData: keepPreviousData,
+    queryKey: [...ALL_KEY, 'stage-counts', filters],
+    queryFn: () =>
+      unwrapData(getSalesLeadStageCounts(toParams<GetSalesLeadStageCountsParams>(filters))),
   });
 }
 
-/** 오공고 회원 후보 배너 숫자. 사람 후보와 회사 후보(사업자등록번호만 같음)를 따로 센다. */
-export function useSalesLeadMemberCandidateCounts() {
+/**
+ * 필터 칩 숫자(전체, 가입, 미가입, 진행 중 딜, 회원 후보, 회사 후보). 구분·단계·검색어·담당자 조건에 맞는 행만 센다(서버
+ * 규칙). 칩으로 고르는 가입·딜·회원 조건은 받지 않는다 — 칩 숫자가 고른 칩에 따라 바뀌지 않게 하기 위해서다.
+ */
+export function useSalesLeadFilterCounts(
+  filters: Pick<SalesLeadListFilters, 'kind' | 'stageOptionId' | 'keyword' | 'managerUserId'>,
+) {
   return useQuery({
-    queryKey: [...ALL_KEY, 'member-candidate-counts'],
-    queryFn: () => unwrapData(getSalesLeadMemberCandidateCounts()),
+    placeholderData: keepPreviousData,
+    queryKey: [...ALL_KEY, 'filter-counts', filters],
+    queryFn: () =>
+      unwrapData(getSalesLeadFilterCounts(toParams<GetSalesLeadFilterCountsParams>(filters))),
   });
 }
 
@@ -70,10 +101,11 @@ export function useSalesLeadDetail(salesLeadId: number) {
   return useQuery({
     queryKey: [...ALL_KEY, 'detail', salesLeadId],
     queryFn: () => unwrapData(getSalesLead(salesLeadId)),
+    enabled: Number.isInteger(salesLeadId),
   });
 }
 
-/** 성공하면 리드 화면 전체를 다시 읽는 변경. */
+/** 성공하면 리드·고객사 화면 전체를 다시 읽는 변경. */
 function useSalesLeadMutation<V, R>(mutationFn: (variables: V) => Promise<R>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -82,26 +114,45 @@ function useSalesLeadMutation<V, R>(mutationFn: (variables: V) => Promise<R>) {
   });
 }
 
+/** 추가. 같은 회사 사람 추가도 회사명을 채워 이걸로 한다. 중복은 서버가 막지 않는다. */
 export function useCreateSalesLead() {
   return useSalesLeadMutation((body: CreateAdminSalesLeadRequest) =>
     unwrapData(createSalesLead(body)),
   );
 }
 
-/** 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). 단계는 여기서 바꾸지 않는다 — `useChangeSalesLeadStage`. */
+/**
+ * 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). 단계는 `useChangeSalesLeadStage`, 구분은
+ * `useChangeSalesLeadKind` 로 바꾼다.
+ */
 export function useReplaceSalesLead(salesLeadId: number) {
   return useSalesLeadMutation((body: ReplaceAdminSalesLeadRequest) =>
     unwrapData(replaceSalesLead(salesLeadId, body)),
   );
 }
 
+/**
+ * 소프트 삭제. 오공고 회원 연결도 함께 끊긴다.
+ *
+ * 지운 행의 상세는 다시 읽지 않는다. 상세 모달이 열린 채 다시 읽으면 404 를 세 번 되풀이한 뒤에야 끝나서 삭제 성공 뒤
+ * 모달이 닫히기까지 수 초가 걸린다. 목록과 숫자만 다시 읽는다.
+ */
 export function useDeleteSalesLead() {
-  return useSalesLeadMutation((salesLeadId: number) => deleteSalesLead(salesLeadId));
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (salesLeadId: number) => deleteSalesLead(salesLeadId),
+    onSuccess: (_data, salesLeadId) =>
+      queryClient.invalidateQueries({
+        queryKey: ALL_KEY,
+        predicate: (query) =>
+          !(query.queryKey[2] === 'detail' && query.queryKey[3] === salesLeadId),
+      }),
+  });
 }
 
 /**
- * 단계 변경. 서버가 `STAGE_CHANGE` 타임라인 메모를 함께 남기고, `content` 를 주면 그 메모의 내용이 된다(비워도 된다).
- * 리드의 다른 칸은 건드리지 않는다.
+ * 단계 변경. 단계 옵션 id 를 보낸다. 서버가 `STAGE_CHANGE` 타임라인 메모를 함께 남기고, `content` 를 주면 그 메모의 내용이
+ * 된다(비워도 된다). 행의 다른 칸은 건드리지 않는다.
  */
 export function useChangeSalesLeadStage(salesLeadId: number) {
   return useSalesLeadMutation((body: AdminSalesLeadStageRequest) =>
@@ -110,19 +161,12 @@ export function useChangeSalesLeadStage(salesLeadId: number) {
 }
 
 /**
- * 리드를 고객사로 보낸다. 새 고객사가 생기고(201) 리드는 목록에서 빠진다 — 그래서 리드 화면 전체와 고객사 화면 전체를
- * 다시 읽는다. 응답은 새 고객사 상세다.
+ * 구분 바꾸기(리드 ↔ 고객사). 같은 행의 구분만 바뀌고 단계·메모·회원 연결은 그대로다. 응답은 바뀐 상세다.
  */
-export function useConvertSalesLeadToCustomer(salesLeadId: number) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => unwrapData(convertSalesLeadToCustomer(salesLeadId)),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ALL_KEY }),
-        queryClient.invalidateQueries({ queryKey: ['admin', 'customers'] }),
-      ]),
-  });
+export function useChangeSalesLeadKind(salesLeadId: number) {
+  return useSalesLeadMutation((body: AdminSalesLeadKindRequest) =>
+    unwrapData(changeSalesLeadKind(salesLeadId, body)),
+  );
 }
 
 /** 오공고 기업 회원 연결·변경. 이미 연결돼 있으면 새 회원으로 바뀐다. */
@@ -132,11 +176,21 @@ export function useLinkSalesLeadMember(salesLeadId: number) {
   );
 }
 
+/**
+ * 방금 만든 행을 기업 회원에 잇는다. `useLinkSalesLeadMember` 는 행 id 를 훅을 만들 때 받는데, 만든 행의 id 는 저장한
+ * 뒤에야 나와서 호출할 때 받는다. 생성과 연결은 서버에서 따로 도는 두 호출이다.
+ */
+export function useLinkCreatedSalesLeadMember() {
+  return useSalesLeadMutation(({ salesLeadId, userId }: { salesLeadId: number; userId: number }) =>
+    unwrapData(linkSalesLeadMember(salesLeadId, { userId })),
+  );
+}
+
 export function useUnlinkSalesLeadMember(salesLeadId: number) {
   return useSalesLeadMutation(() => unlinkSalesLeadMember(salesLeadId));
 }
 
-/** 후보 아님. 그 회원은 이 리드의 후보와 배너 숫자에서 빠진다. */
+/** 후보 아님. 그 회원은 이 행의 후보와 필터 칩 숫자에서 빠진다. */
 export function useDismissSalesLeadMemberCandidate(salesLeadId: number) {
   return useSalesLeadMutation((userId: number) =>
     unwrapData(dismissSalesLeadMemberCandidate(salesLeadId, { userId })),
@@ -145,71 +199,58 @@ export function useDismissSalesLeadMemberCandidate(salesLeadId: number) {
 
 /**
  * CSV 가져오기. 한 행이라도 잘못되면 아무것도 넣지 않고 400 의 message 에 행별 문제를 담는다(서버 규칙).
- * 같은 연락처의 리드가 이미 있으면 건너뛰고 그 수를 `skippedCount` 로 준다.
+ * 같은 연락처의 행이 이미 있으면 건너뛰고 그 수를 `skippedCount` 로 준다.
  */
 export function useImportSalesLeadCsv() {
   return useSalesLeadMutation((file: File) => unwrapData(importSalesLeadCsv({ file })));
 }
 
 /** 서버가 한 페이지에 주는 최대 건수(`size` 최대 100). */
-const BOARD_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 100;
 
 /**
- * 세일즈 보드(칸반)가 보는 리드 전부. 칸반은 페이지가 없어 100건씩 끝 페이지까지 읽는다. 읽는 동안 새 리드가 들어오면
- * 등록 역순이라 한 건이 두 페이지에 걸칠 수 있어 id 로 한 번 거른다.
+ * 담당자 선택 목록. 담당자는 관리자 회원이어야 해서(서버 규칙) 일반 회원 목록을 `role=ADMIN` 으로 거른다.
+ * 이름이 없으면 닉네임, 그것도 없으면 이메일을 라벨로 쓴다.
  */
-export function useAllSalesLeads(keyword: string) {
+export function useSalesManagerOptions() {
   return useQuery({
-    placeholderData: keepPreviousData,
-    queryKey: [...ALL_KEY, 'board', keyword],
-    queryFn: async () => {
-      const rows = new Map<number, AdminSalesLeadSummaryResponse>();
-      for (let page = 1; ; page += 1) {
-        const data = await unwrapData(
-          listSalesLeads({ page, size: BOARD_PAGE_SIZE, ...(keyword ? { keyword } : {}) }),
-        );
-        for (const item of data?.items ?? []) rows.set(item.id, item);
-        if (!data || page >= data.pageInfo.totalPages) break;
-      }
-      return [...rows.values()];
-    },
+    queryKey: ['admin', 'sales-managers'],
+    queryFn: () => unwrapData(listGeneralMembers({ role: 'ADMIN', size: MAX_PAGE_SIZE })),
+    select: (data) =>
+      (data?.items ?? []).map((member) => ({
+        value: String(member.userId),
+        label: member.name ?? member.nickname ?? member.email ?? `회원 ${member.userId}`,
+      })),
   });
 }
 
-/**
- * 칸반에서 카드를 다른 칸에 놓았을 때의 단계 이동. 단계만 바꾸는 `PATCH` 라 상세를 다시 읽을 필요가 없다. 서버가
- * `STAGE_CHANGE` 메모를 남긴다.
- *
- * 카드는 놓자마자 새 칸으로 옮겨 보이고(낙관적), 실패하면 다시 읽어 원래 칸으로 돌린다.
- */
-export function useMoveSalesLeadStage() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ salesLeadId, stage }: { salesLeadId: number; stage: SalesLeadStage }) =>
-      unwrapData(changeSalesLeadStage(salesLeadId, { stage })),
-    onMutate: async ({ salesLeadId, stage }) => {
-      const boardKey = [...ALL_KEY, 'board'];
-      await queryClient.cancelQueries({ queryKey: boardKey });
-      queryClient.setQueriesData<AdminSalesLeadSummaryResponse[]>({ queryKey: boardKey }, (rows) =>
-        rows?.map((row) => (row.id === salesLeadId ? { ...row, stage } : row)),
-      );
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ALL_KEY }),
+/** 회원 연결 대화상자의 기업 회원 검색. 검색어가 있을 때만 부른다. */
+export function useSalesLeadMemberSearch(keyword: string) {
+  const trimmed = keyword.trim();
+  // 전화번호는 `keyword` 가 찾지 못한다. 숫자·하이픈·공백뿐인 7자리 이상이면 전화번호로 보고 `phone` 으로 찾는다.
+  // `phone` 은 숫자만 담당자 전화번호와 견주는 같은 값 찾기다(LC-3704).
+  const isPhone = /^[\d\-\s]+$/.test(trimmed) && trimmed.replace(/\D/g, '').length >= 7;
+  return useQuery({
+    queryKey: ['admin', 'sales-lead-member-search', trimmed],
+    queryFn: () =>
+      unwrapData(
+        listCompanyMembers(isPhone ? { phone: trimmed, size: 20 } : { keyword: trimmed, size: 20 }),
+      ),
+    enabled: trimmed !== '',
   });
 }
 
-export type SalesLeadStage = AdminSalesLeadStageRequest['stage'];
-
-/** 세일즈 보드 입력줄에서 확정한 메모 한 건. 비어 있는 부분은 바꾸지 않는다. */
+/** 세일즈 보드 입력줄에서 확정한 메모 한 건. 비어 있는 부분은 바꾸지 않는다. 단계는 단계 옵션 id 다. */
 export interface SalesNoteSave {
   salesLeadId: number;
   activity: { contactedDate: string; content: string } | null;
-  stage: SalesLeadStage | null;
+  stageOptionId: number | null;
   nextAction: { date: string | null; text: string } | null;
 }
 
 /**
- * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 단계 이동, 다음 일정 추가를 차례로 보낸다.
+ * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 단계 이동, 다음 일정 추가를 차례로 보낸다. 리드와 고객사는 한 행이라
+ * 고객사 카드도 같은 리드 경로(`/sales-leads/{id}/...`)로 저장한다.
  *
  * 서버에 셋을 한 번에 받는 경로가 없어 따로 부른다 — 기록(`RECORD`) 메모 `POST`, 단계 `PATCH`, 예정(`SCHEDULED`) 메모
  * `POST`. 앞의 것이 저장된 뒤 뒤의 것이 실패하면 앞의 것만 남는다. 그때는 오류에 그렇게 적어 운영자가 상세에서 직접
@@ -218,7 +259,7 @@ export interface SalesNoteSave {
 export function useSaveSalesNote() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ salesLeadId, activity, stage, nextAction }: SalesNoteSave) => {
+    mutationFn: async ({ salesLeadId, activity, stageOptionId, nextAction }: SalesNoteSave) => {
       if (nextAction && !nextAction.date) {
         throw new Error('다음 액션은 날짜를 정해야 저장할 수 있습니다.');
       }
@@ -229,14 +270,14 @@ export function useSaveSalesNote() {
             createSalesLeadTimelineNote(salesLeadId, {
               type: 'RECORD',
               date: activity.contactedDate,
-              channels: [],
+              channelOptionIds: [],
               content: activity.content,
             }),
           );
           saved += 1;
         }
-        if (stage) {
-          await unwrapData(changeSalesLeadStage(salesLeadId, { stage }));
+        if (stageOptionId !== null) {
+          await unwrapData(changeSalesLeadStage(salesLeadId, { stageOptionId }));
           saved += 1;
         }
         if (nextAction?.date) {
@@ -244,7 +285,7 @@ export function useSaveSalesNote() {
             createSalesLeadTimelineNote(salesLeadId, {
               type: 'SCHEDULED',
               date: nextAction.date,
-              channels: [],
+              channelOptionIds: [],
               content: nextAction.text,
             }),
           );
@@ -265,9 +306,10 @@ export function useSaveSalesNote() {
 const sameName = (a: string | undefined, b: string) => (a ?? '').trim().toLowerCase() === b;
 
 /**
- * 같은 회사명·이름의 리드. 서버는 중복을 막지 않아 저장 전에 알리는 데만 쓴다. 회사는 법인 표기·공백을 뺀 값으로
- * (`normalizeCompanyName`) 이름은 정확히 같은 행을 고른다. 회사명과 이름이 모두 있을 때만 부르고, 입력이 멈춘 뒤에
- * 부른다.
+ * 같은 회사명·이름의 행. 리드와 고객사를 함께 본다 — 같은 사람이 구분만 달리 두 번 들어가는 것도 중복이다. 서버는 중복을
+ * 막지 않아 저장 전에 알리는 데만 쓴다. 회사는 법인 표기·공백을 뺀 값으로(`normalizeCompanyName`) 이름은 정확히 같은
+ * 행을 고른다. 회사명과 이름이 모두 있을 때만 부르고, 입력이 멈춘 뒤에 부른다. 행마다 `kind` 가 있어 화면이 구분별로 셀 수
+ * 있다.
  */
 export function useSalesLeadDuplicates(companyName: string, name: string, enabled: boolean) {
   const company = useDebouncedValue(companyName);
@@ -276,11 +318,31 @@ export function useSalesLeadDuplicates(companyName: string, name: string, enable
   const keyword = companySearchKeyword(company);
   return useQuery({
     queryKey: [...ALL_KEY, 'duplicates', keyword, key, person],
-    queryFn: () => unwrapData(listSalesLeads({ keyword, size: 100 })),
+    queryFn: () => unwrapData(listSalesLeads({ keyword, size: MAX_PAGE_SIZE })),
     select: (data) =>
       (data?.items ?? []).filter(
         (lead) => normalizeCompanyName(lead.companyName) === key && sameName(lead.name, person),
       ),
     enabled: enabled && key !== '' && keyword !== '' && person !== '',
+  });
+}
+
+/**
+ * 회사명 자동완성 후보. 리드·고객사 목록을 `keyword` 로 한 번에 100건까지 가져와 같은 회사끼리 묶는다
+ * (`companyCandidates`). 구분은 가리지 않는다 — 회사는 리드든 고객사든 같은 회사다. 100건을 넘는 회사가 없으면 모두
+ * 뜬다. 입력이 멈춘 뒤에 부르고, 글자가 없으면 부르지 않는다.
+ */
+export function useSalesLeadCompanyCandidates(companyName: string, enabled: boolean) {
+  const typed = useDebouncedValue(companyName, 300);
+  const keyword = companySearchKeyword(typed);
+  return useQuery({
+    queryKey: [...ALL_KEY, 'company-candidates', keyword],
+    queryFn: () => unwrapData(listSalesLeads({ keyword, size: MAX_PAGE_SIZE })),
+    select: (data) =>
+      companyCandidates(
+        (data?.items ?? []).map((lead) => lead.companyName),
+        typed,
+      ),
+    enabled: enabled && keyword !== '',
   });
 }

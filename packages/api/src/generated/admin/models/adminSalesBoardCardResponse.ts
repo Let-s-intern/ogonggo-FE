@@ -5,67 +5,30 @@
  * OpenAPI spec version: v1
  */
 import type { AdminSalesBoardCardResponseCategory } from './adminSalesBoardCardResponseCategory';
-import type { AdminSalesBoardCardResponseLeadStage } from './adminSalesBoardCardResponseLeadStage';
-import type { AdminSalesBoardCardResponseSource } from './adminSalesBoardCardResponseSource';
-import type { AdminSalesBoardCardResponseStage } from './adminSalesBoardCardResponseStage';
-import type { AdminSalesBoardCardResponseTargetType } from './adminSalesBoardCardResponseTargetType';
+import type { AdminSalesBoardCardResponseKind } from './adminSalesBoardCardResponseKind';
 import type { AdminSalesBoardContractResponse } from './adminSalesBoardContractResponse';
 import type { AdminSalesBoardManagerResponse } from './adminSalesBoardManagerResponse';
 import type { AdminSalesBoardNoteResponse } from './adminSalesBoardNoteResponse';
 import type { AdminSalesBoardScheduledNoteResponse } from './adminSalesBoardScheduledNoteResponse';
+import type { AdminSalesOptionRefResponse } from './adminSalesOptionRefResponse';
 
 export interface AdminSalesBoardCardResponse {
   /**
-     * SALES_LEAD 리드, CUSTOMER 고객사. 상세·수정·메모는 이 값에 맞는 리드·고객사 API를 씁니다.
+     * 구분. LEAD 리드, CUSTOMER 고객사. 칸을 옮겨도 바뀌지 않습니다.
      *
      * | 값 | code | 설명 |
      * | --- | --- | --- |
-     * | `SALES_LEAD` | 1 | 리드 |
+     * | `LEAD` | 1 | 리드 |
      * | `CUSTOMER` | 2 | 고객사 |
      */
-  targetType: AdminSalesBoardCardResponseTargetType;
-  /** 리드 또는 고객사 식별자 */
+  kind: AdminSalesBoardCardResponseKind;
+  /** 리드·고객사 식별자(sales_lead.id). 상세·수정·메모는 리드 API(/sales-leads/{salesLeadId})를 씁니다. */
   id: number;
   companyName: string;
   name?: string;
   title?: string;
-  /**
-     * 칸(고객사 단계). 리드는 늘 CONTACT_STARTED입니다.
-     *
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `CONTACT_STARTED` | 1 | 컨택 시작 |
-     * | `IN_DISCUSSION` | 2 | 논의 진행 중 |
-     * | `AWAITING_CONTRACT` | 3 | 계약·결제 대기 |
-     * | `IN_BUSINESS` | 4 | 사업 진행 중 |
-     * | `AD_COMPLETED` | 5 | 광고 완료 |
-     * | `SETTLED` | 6 | 정산 완료 |
-     */
-  stage: AdminSalesBoardCardResponseStage;
-  /**
-     * 리드 단계(배지). 고객사면 null입니다.
-     *
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `DISCOVERED` | 1 | 발굴 |
-     * | `CONTACTED` | 2 | 컨택 |
-     * | `RESPONDED` | 3 | 응답 |
-     * | `MEETING` | 4 | 미팅·제안 |
-     * | `ON_HOLD` | 5 | 보류 |
-     */
-  leadStage?: AdminSalesBoardCardResponseLeadStage;
-  /**
-     * 출처(화면의 컨택 채널). 리드 출처도 같은 값으로 줍니다.
-     *
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `COLD_EMAIL` | 1 | 콜드 메일 |
-     * | `COLD_CALL` | 2 | 콜드콜 |
-     * | `LINKEDIN_DM` | 3 | 링크드인 DM |
-     * | `RESEARCH` | 4 | 리서치 |
-     * | `ETC` | 5 | 기타 |
-     */
-  source?: AdminSalesBoardCardResponseSource;
+  stage: AdminSalesOptionRefResponse;
+  source?: AdminSalesOptionRefResponse;
   /**
      * | 값 | code | 설명 |
      * | --- | --- | --- |
@@ -82,7 +45,7 @@ export interface AdminSalesBoardCardResponse {
   /** 마지막 컨택일. 구분 없이 가장 늦은 메모 날짜입니다. 없으면 null입니다. */
   lastContactedDate?: string;
   scheduledNote?: AdminSalesBoardScheduledNoteResponse;
-  /** 지금 칸에 들어온 날. 그 단계로 바꾼 상태변경 메모 날짜, 없으면 등록일입니다. */
+  /** 지금 칸에 들어온 날. 바뀐 단계 이름이 지금 단계 이름과 같은 마지막 상태변경 메모 날짜, 없으면 등록일입니다. */
   stageEnteredDate: string;
   contract?: AdminSalesBoardContractResponse;
   registeredAt: string;

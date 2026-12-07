@@ -6,8 +6,8 @@
  */
 
 export interface AdminSalesLeadCsvImportResponse {
-  /** 새로 만든 리드 수 */
+  /** 새로 만든 행 수 */
   createdCount: number;
-  /** 같은 연락처의 리드가 이미 있거나 파일 앞 행과 연락처가 같아 건너뛴 행 수 */
+  /** 연락처나 이메일이 같은 행이 이미 있거나 파일 앞 행과 같아 건너뛴 행 수 */
   skippedCount: number;
 }

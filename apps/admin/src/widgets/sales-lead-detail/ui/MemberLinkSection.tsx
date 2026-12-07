@@ -6,13 +6,16 @@ import type {
   AdminSalesLeadMemberCandidateResponse,
   AdminSalesLeadMemberResponse,
 } from '@ogonggo/api/src/admin';
-import { useCustomerMemberSearch } from '@/entities/customer/api/useCustomers';
 import {
   useDismissSalesLeadMemberCandidate,
   useLinkSalesLeadMember,
+  useSalesLeadMemberSearch,
   useUnlinkSalesLeadMember,
 } from '@/entities/sales-lead/api/useSalesLeads';
-import { salesLeadMatchReasonLabel } from '@/entities/sales-lead/model/labels';
+import {
+  salesLeadLinkedMemberStatusLabel,
+  salesLeadMatchReasonLabel,
+} from '@/entities/sales-lead/model/labels';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 
 /**
@@ -22,7 +25,10 @@ import { serverErrorMessage } from '@/shared/api/authErrorMessages';
  * - 사람 후보: 이메일·이름+회사·같은 회사 도메인이 맞은 회원. 근거를 칩으로 보인다.
  * - 회사 후보: 사업자등록번호만 같은 회원. 같은 회사의 다른 담당자일 수 있어 따로 묶는다.
  * - 직접 검색: 비즈니스 회원 검색(`GET /company-members`)을 쓴다. 회사명·담당자·로그인 이메일은 `keyword` 로, 전화번호(숫자 7자리
- *   이상)는 `phone` 으로 찾는다. 고객사 상세와 같은 검색(`useCustomerMemberSearch`)이다.
+ *   이상)는 `phone` 으로 찾는다(`useSalesLeadMemberSearch`).
+ *
+ * 리드와 고객사가 같은 구역을 쓴다. `오공고 가입` 은 연결이 없어도 회사명이 같은 기업 회원이 있으면 켜지는 회사 기준
+ * 표시라 이 구역의 `연결됨`(사람 기준)과는 다른 말이다.
  */
 export function MemberLinkSection({ lead }: { lead: AdminSalesLeadDetailResponse }) {
   const link = useLinkSalesLeadMember(lead.id);
@@ -52,7 +58,7 @@ export function MemberLinkSection({ lead }: { lead: AdminSalesLeadDetailResponse
             variant="secondary"
             disabled={pending}
             onClick={() => {
-              if (window.confirm('회원 연결을 끊을까요? 리드와 기록은 그대로 남습니다.'))
+              if (window.confirm('회원 연결을 끊을까요? 이 사람과 기록은 그대로 남습니다.'))
                 unlink.mutate();
             }}
           >
@@ -132,7 +138,7 @@ function MemberCard({
           <span className="text-xs text-gray-500">
             {member.email ?? '-'}
             {member.status !== 'ACTIVE'
-              ? ` · ${member.status === 'SUSPENDED' ? '정지' : '탈퇴'}`
+              ? ` · ${salesLeadLinkedMemberStatusLabel(member.status)}`
               : ''}
           </span>
         </div>
@@ -189,7 +195,7 @@ function MemberSearch({
 }) {
   const [draft, setDraft] = useState('');
   const [keyword, setKeyword] = useState('');
-  const { data, isFetching } = useCustomerMemberSearch(keyword);
+  const { data, isFetching } = useSalesLeadMemberSearch(keyword);
   const members = keyword ? (data?.items ?? []) : [];
 
   return (
