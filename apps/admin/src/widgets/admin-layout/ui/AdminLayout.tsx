@@ -6,7 +6,13 @@ import {
   isAdminTokenUnverified,
 } from '@/shared/api/adminTokenUnverified';
 import { WEB_HOME, webHandoffHref } from '@/shared/api/webHandoff';
-import { NAV_AREAS, NAV_SECTIONS, firstPathOf, stickyNavAreaOf } from '@/shared/config/navigation';
+import {
+  NAV_AREAS,
+  NAV_SECTIONS,
+  firstPathOf,
+  isRelatedPathOf,
+  stickyNavAreaOf,
+} from '@/shared/config/navigation';
 import { Logo } from '@/shared/ui/Logo';
 import { isMockEnabled } from '@/app/enableMocking';
 import { useReviewQueue } from '@/entities/review/api/useReviewQueue';
@@ -92,7 +98,8 @@ export function AdminLayout() {
   ].filter((item) => item.count > 0);
   const businessTotal = headerCounts.reduce((sum, item) => sum + item.count, 0);
   // 헤더의 구역은 메뉴 화면이면 그 메뉴의 구역, 상세·수정이면 직전 구역이다(`stickyNavAreaOf`).
-  const area = stickyNavAreaOf(useLocation().pathname);
+  const { pathname } = useLocation();
+  const area = stickyNavAreaOf(pathname);
   const navBadgeFor = (path: string) => {
     const badge = navBadges[path];
     return badge?.count ? (
@@ -208,10 +215,11 @@ export function AdminLayout() {
                           to={item.path}
                           // `/` 는 end 가 없으면 모든 경로에 활성으로 걸린다.
                           end={item.path === '/'}
+                          // 메뉴 주소 밖의 화면도 그 항목에 속하면 켠다(`relatedPaths`, 예: 회원 상세).
                           className={({ isActive }) =>
                             cn(
                               'flex items-center justify-between rounded-sm px-3 py-2 text-sm',
-                              isActive
+                              isActive || isRelatedPathOf(item, pathname)
                                 ? 'bg-blue-50 font-medium text-blue-600'
                                 : 'text-gray-700 hover:bg-gray-100',
                             )

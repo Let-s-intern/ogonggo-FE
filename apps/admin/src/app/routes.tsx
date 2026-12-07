@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter } from 'react-router';
+import { Navigate, createBrowserRouter, useLocation } from 'react-router';
 import { AdminLayout } from '@/widgets/admin-layout';
 import { AdContractDetailPage } from '@/pages/ad-contract-detail';
 import { AdContractListPage } from '@/pages/ad-contract-list';
@@ -44,6 +44,18 @@ import { UserMemberDetailPage } from '@/pages/user-member-detail';
 import { UserMemberListPage } from '@/pages/user-member-list';
 import { Work24JobFieldsPage } from '@/pages/work24-job-fields';
 import { RequireAuth } from './RequireAuth';
+
+/**
+ * 옛 목록 주소(`/members/companies`, `/members/leads`, `/members/customers`)를 회원·리드·고객사 페이지의 그 탭으로
+ * 보낸다. 쿼리를 그대로 넘겨 `/members/leads?lead=3` 이 리드 탭의 그 상세로 열린다. 탭은 옛 주소가 정한다.
+ * 기록을 바꿔 써서 뒤로가기가 옛 주소로 돌아와 다시 넘어가는 일이 없다.
+ */
+function SalesAccountsRedirect({ tab }: { tab: 'companies' | 'leads' | 'customers' }) {
+  const params = new URLSearchParams(useLocation().search);
+  params.delete('tab');
+  const rest = params.toString();
+  return <Navigate to={`/sales/accounts?tab=${tab}${rest ? `&${rest}` : ''}`} replace />;
+}
 
 /**
  * 메뉴 트리가 그대로 경로가 된다(PRD `.claude/tasks/memos/prd-admin-console.md` "라우팅").
@@ -135,11 +147,10 @@ export const router = createBrowserRouter([
 
       { path: 'members/users', element: <UserMemberListPage /> },
       { path: 'members/users/:memberId', element: <UserMemberDetailPage /> },
-      { path: 'members/companies', element: <CompanyMemberListPage /> },
-      // 영업 리드(LC-3686). 비즈니스 회원과 같은 `회원` 묶음이다. 상세는 목록 위 모달(`?lead=<id>`)이다.
-      { path: 'members/leads', element: <SalesLeadListPage /> },
-      // 고객사(LC-3685). 한 행이 고객사 담당자 한 명이다. 상세는 목록 위 모달(`?customer=<id>`)이다.
-      { path: 'members/customers', element: <CustomerListPage /> },
+      // 옛 목록 주소. 세 목록은 `sales/accounts` 의 탭으로 옮겼다. 북마크와 주고받은 링크를 위해 남긴다.
+      { path: 'members/companies', element: <SalesAccountsRedirect tab="companies" /> },
+      { path: 'members/leads', element: <SalesAccountsRedirect tab="leads" /> },
+      { path: 'members/customers', element: <SalesAccountsRedirect tab="customers" /> },
       // 세일즈 보드(칸반). 리드를 단계별 칸에 놓는다. 상세는 리드 목록과 같은 모달(`?lead=<id>`)이다.
       { path: 'sales/board', element: <SalesBoardPage /> },
       // 비즈니스 회원, 리드, 고객사를 한 페이지의 탭(`?tab=`)으로 본다. 페이지가 다른 페이지를 가져오지 않도록 세 화면은
