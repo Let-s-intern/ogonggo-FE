@@ -19,6 +19,8 @@ export interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  /** 제목 줄 오른쪽 끝의 닫기 버튼. 기본은 켜짐이고, 내용에 닫는 버튼을 따로 둔 모달만 끈다. */
+  showCloseButton?: boolean;
 }
 
 /**
@@ -31,6 +33,9 @@ export interface ModalProps {
  * `close` 이벤트로 닫힘을 알린다. Esc 는 브라우저가 직접 처리하므로 키 핸들러를 따로 걸면
  * 두 번 닫히거나 상태가 어긋난다.
  *
+ * 제목 줄 오른쪽 끝의 닫기 버튼도 `dialog.close()` 로 닫아 같은 `close` 이벤트를 탄다. 바깥 클릭으로는
+ * 닫지 않는다 — 긴 입력 폼에서 바깥을 잘못 눌러 입력이 사라지는 일을 막는다.
+ *
  * 열려 있는 동안 뒤 화면의 스크롤을 막는다. 막지 않으면 모달 안에서 스크롤이 끝났을 때 뒤
  * 페이지가 대신 움직인다.
  *
@@ -39,7 +44,15 @@ export interface ModalProps {
  * (2026-11-05 사용자). 그때는 열린 `<dialog>`(`show`)를 패널 폭만큼 비켜 세우고 막도 그 폭만큼만 덮는다
  * (어드민 `JobReviewDialog` 와 같은 방식). 초점 가둠은 없어지고, Esc 는 직접 받는다.
  */
-export function Modal({ open, title, description, onClose, children, className }: ModalProps) {
+export function Modal({
+  open,
+  title,
+  description,
+  onClose,
+  children,
+  className,
+  showCloseButton = true,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   // 비서 패널을 비켜 서는지. 열 때 조상의 `--assistant-width` 로 정한다.
   const [besideAssistant, setBesideAssistant] = useState(false);
@@ -114,9 +127,25 @@ export function Modal({ open, title, description, onClose, children, className }
           className,
         )}
       >
-        <h2 className="text-lg font-bold text-gray-900">{title}</h2>
+        <h2 className={cn('text-lg font-bold text-gray-900', showCloseButton && 'pr-8')}>
+          {title}
+        </h2>
         {description ? <p className="pt-1 text-sm text-gray-500">{description}</p> : null}
         <div className="pt-4">{children}</div>
+        {/*
+          제목 줄 오른쪽 끝에 그리지만 마크업은 내용 뒤에 둔다. 열릴 때 브라우저가 첫 초점 대상을 고르므로, 앞에 두면
+          폼 모달이 첫 입력칸 대신 닫기 버튼에 초점을 둔 채 열린다. 제목이 비어도 같은 자리에 있다.
+        */}
+        {showCloseButton ? (
+          <button
+            type="button"
+            aria-label="닫기"
+            onClick={() => dialogRef.current?.close()}
+            className="absolute top-7 right-6 rounded-md text-gray-500 transition-colors hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-blue-100 focus-visible:outline-none"
+          >
+            <span aria-hidden="true" className="icon-[lucide--x] block size-5" />
+          </button>
+        ) : null}
       </dialog>
     </>
   );

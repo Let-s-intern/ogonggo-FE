@@ -86,7 +86,8 @@ export function SalesLeadDetailDialog({
                 ) {
                   convert.mutate(undefined, {
                     onSuccess: (customer) => {
-                      if (customer) navigate(`/members/customers?customer=${customer.id}`);
+                      if (customer)
+                        navigate(`/sales/accounts?tab=customers&customer=${customer.id}`);
                     },
                   });
                 }

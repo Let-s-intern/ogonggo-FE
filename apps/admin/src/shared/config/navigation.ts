@@ -17,6 +17,14 @@ export interface NavItem {
    * 눌러서 빈 화면이 나오는 것보다 눌리지 않는 편이 낫다.
    */
   disabled?: boolean;
+  /**
+   * `path` 밖에 있지만 이 항목에 속한 화면의 주소 앞부분. 이 주소와 그 아래 화면에서도 이 항목이 켜지고, 헤더 구역도
+   * 이 항목의 구역이 된다(`navAreaOf`).
+   *
+   * 목록이 탭 페이지로 옮겨 가도 상세는 옛 주소에 남는 경우를 위해 둔다. 회원 상세(`/members/companies/:memberId`)가
+   * 그렇다. 없으면 새로 연 상세가 서비스 구역으로 뜨고 메뉴 어디도 켜지지 않는다.
+   */
+  relatedPaths?: string[];
 }
 
 /**
@@ -149,22 +157,16 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [{ path: '/members/users', label: '일반 회원' }],
   },
   {
-    // 비즈니스 회원은 비즈니스 구역에서 본다. 제목은 서비스 구역의 `회원` 과 같은 말을 쓴다.
-    area: 'business',
-    title: '회원',
-    items: [
-      { path: '/members/companies', label: '비즈니스 회원' },
-      // 영업 리드(LC-3686, 시안 v13 ⑨). 영업 대상 담당자 목록이다.
-      { path: '/members/leads', label: '리드' },
-      // 고객사(LC-3685). 한 행이 고객사 담당자 한 명이다. 리드와는 이어져 있지 않다.
-      { path: '/members/customers', label: '고객사' },
-    ],
-  },
-  {
-    // 영업 진행을 보는 곳(시안 v13 ①). 지금은 리드 단계별 칸반 하나다. 목록·캘린더 보기는 백엔드 확장 뒤에 더한다.
+    // 영업 진행을 보는 곳(시안 v13 ①). 리드 단계별 칸반과 영업 대상 목록이다. 칸반의 목록·캘린더 보기는 백엔드 확장 뒤에
+    // 더한다.
     area: 'business',
     title: '세일즈',
-    items: [{ path: '/sales/board', label: '세일즈 보드' }],
+    items: [
+      { path: '/sales/board', label: '세일즈 보드' },
+      // 비즈니스 회원, 리드, 고객사 목록을 한 페이지의 탭으로 모았다(PRD prd-sales-editable-options.md). 비즈니스 구역의
+      // `회원` 묶음에 따로 있던 세 항목이다. 회원 상세는 옛 주소 그대로라 이 항목에 묶는다.
+      { path: '/sales/accounts', label: '회원·리드·고객사', relatedPaths: ['/members/companies'] },
+    ],
   },
   {
     area: 'service',
@@ -259,12 +261,23 @@ export function stickyNavAreaOf(pathname: string): NavArea {
   return resolved;
 }
 
-/** 경로가 속한 구역. 메뉴에 없는 경로(상세 등)는 같은 앞부분을 가진 메뉴 항목의 구역이고, 없으면 서비스다. */
+/** 메뉴 항목의 `relatedPaths` 화면이거나 그 아래 화면인지. */
+export function isRelatedPathOf(item: NavItem, pathname: string): boolean {
+  return (
+    item.relatedPaths?.some((path) => pathname === path || pathname.startsWith(`${path}/`)) ?? false
+  );
+}
+
+/**
+ * 경로가 속한 구역. 메뉴에 없는 경로(상세 등)는 같은 앞부분을 가진 메뉴 항목(`relatedPaths` 포함)의 구역이고, 없으면
+ * 서비스다.
+ */
 export function navAreaOf(pathname: string): NavArea {
   const section = NAV_SECTIONS.find((candidate) =>
     candidate.items.some(
       (item) =>
-        item.path !== '/' && (pathname === item.path || pathname.startsWith(`${item.path}/`)),
+        (item.path !== '/' && (pathname === item.path || pathname.startsWith(`${item.path}/`))) ||
+        isRelatedPathOf(item, pathname),
     ),
   );
   return section?.area ?? 'service';

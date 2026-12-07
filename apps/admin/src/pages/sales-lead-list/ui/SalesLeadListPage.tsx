@@ -31,8 +31,11 @@ import { SalesLeadCsvImportModal } from './SalesLeadCsvImportModal';
  *
  * 열린 리드는 `?lead=<id>` 에 둬서 뒤로가기로 닫히고 새로고침해도 남는다. 목록은 서버가 등록 역순으로 준다.
  * `오늘 팔로업` 칩은 세일즈 보드의 팔로업 보기로 간다. 보드는 리드 전체를 읽어 세므로 숫자가 이 페이지에 갇히지 않는다.
+ *
+ * `embedded` 는 회원·리드·고객사 탭(`SalesAccountsPage`) 안에 그릴 때 준다. 탭이 제목을 대신하므로 제목만 빼고
+ * 추가·가져오기 버튼은 남긴다.
  */
-export function SalesLeadListPage() {
+export function SalesLeadListPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { get, page, setFilter, setPage } = useListQuery();
   const [, setSearchParams] = useSearchParams();
   /** 상세를 여닫는다. `setFilter` 와 달리 페이지를 1로 돌리지 않는다. */
@@ -133,7 +136,7 @@ export function SalesLeadListPage() {
   return (
     <>
       <PageHeader
-        title="리드"
+        title={embedded ? undefined : '리드'}
         action={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setIsImporting(true)}>

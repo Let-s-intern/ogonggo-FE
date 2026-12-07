@@ -69,8 +69,11 @@ const sortByCompany = (items: AdminCustomerSummaryResponse[]) =>
  *
  * 서버가 회사 순서를 정하지 않아 정렬은 현재 페이지 안에서만 한다. 페이지를 넘나드는 같은 회사는 붙지 않는다.
  * 앞 행과 같은 회사인 행은 회사명을 흐리게 해 한 회사의 담당자들이 묶여 보이게 한다.
+ *
+ * `embedded` 는 회원·리드·고객사 탭(`SalesAccountsPage`) 안에 그릴 때 준다. 탭이 제목을 대신하므로 제목만 빼고
+ * 추가 버튼은 남긴다.
  */
-export function CustomerListPage() {
+export function CustomerListPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { get, page, setFilter, setPage } = useListQuery();
   const [, setSearchParams] = useSearchParams();
   /** 상세를 여닫는다. `setFilter` 와 달리 페이지를 1로 돌리지 않는다. */
@@ -225,7 +228,7 @@ export function CustomerListPage() {
   return (
     <>
       <PageHeader
-        title="고객사"
+        title={embedded ? undefined : '고객사'}
         action={<Button onClick={() => setIsAdding(true)}>+ 고객사 추가</Button>}
       />
 

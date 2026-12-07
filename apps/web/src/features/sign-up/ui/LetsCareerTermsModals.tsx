@@ -43,6 +43,7 @@ export function LetsCareerPrivacyModal({ open, onClose }: TermsModalProps) {
       open={open}
       onClose={onClose}
       title="개인정보 수집 및 이용 동의서"
+      showCloseButton={false}
       className="w-[min(48rem,calc(100vw-2rem))]"
     >
       <div className="flex flex-col gap-4 text-sm text-gray-700">
@@ -99,6 +100,7 @@ export function LetsCareerMarketingModal({ open, onClose }: TermsModalProps) {
       open={open}
       onClose={onClose}
       title="마케팅 수신 동의"
+      showCloseButton={false}
       className="w-[min(48rem,calc(100vw-2rem))]"
     >
       <div className="flex flex-col gap-4 text-sm text-gray-700">

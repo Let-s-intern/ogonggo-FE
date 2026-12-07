@@ -33,8 +33,11 @@ import { useListQuery } from '@/shared/lib/useListQuery';
  *
  * 알림 이메일과 담당자 연락처까지 목록에 두어 행을 열지 않고도 연락처를 찾게 한다. 가입 때 받은 기업·담당자
  * 정보(LC-3526)는 칸이 많아 모달에서만 보인다. 그 전에 가입한 회원은 값이 없어 `-` 다.
+ *
+ * `embedded` 는 회원·리드·고객사 탭(`SalesAccountsPage`) 안에 그릴 때 준다. 탭이 제목을 대신하고 제목 줄에 버튼이
+ * 없어 제목 줄을 통째로 뺀다.
  */
-export function CompanyMemberListPage() {
+export function CompanyMemberListPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [selected, setSelected] = useState<AdminCompanyMemberResponse | null>(null);
   const { get, page, setFilter, setPage } = useListQuery();
 
@@ -81,7 +84,7 @@ export function CompanyMemberListPage() {
 
   return (
     <>
-      <PageHeader title="비즈니스 회원" />
+      {embedded ? null : <PageHeader title="비즈니스 회원" />}
 
       <ListToolbar>
         <SearchBox

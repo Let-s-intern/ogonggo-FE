@@ -69,11 +69,12 @@ export function KakaoChannelBanner() {
         onClose={() => setOpen(false)}
         title="오공고 채팅방 입장하기"
         description="관심 있는 직무의 방을 고르세요. 카카오톡이 열립니다."
+        showCloseButton={false}
       >
         {/*
-          닫기 버튼은 `Modal` 이 아니라 부르는 쪽이 넣는다 — `CareerSelectModals` 와 같은 자리,
-          같은 모양이다. Esc 와 바깥 클릭으로도 닫히지만 그 둘은 눈에 보이지 않아서, 보이는
-          닫는 길이 하나는 있어야 한다.
+          닫기 버튼은 `Modal` 의 것(`showCloseButton`)을 끄고 부르는 쪽이 넣는다 — `CareerSelectModals`
+          와 같은 자리, 같은 모양이다. Esc 로도 닫히지만 눈에 보이지 않아서, 보이는 닫는 길이 하나는
+          있어야 한다.
         */}
         <button
           type="button"

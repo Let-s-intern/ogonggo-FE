@@ -52,6 +52,7 @@ export function CareerSelectModals({ controls, grade, onGradeComplete }: CareerS
       open={modalStep !== null}
       title={modalStep ? TITLES[modalStep] : ''}
       onClose={closeModal}
+      showCloseButton={false}
       className="w-[min(22rem,calc(100vw-2rem))]"
     >
       <button
