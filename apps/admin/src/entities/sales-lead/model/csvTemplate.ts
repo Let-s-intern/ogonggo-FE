@@ -6,10 +6,18 @@ import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
  * 서버가 거절한다. 날짜는 `YYYY-MM-DD`·`YYYY.MM.DD`·`YYYY/MM/DD`.
  *
  * 선택지 칸은 두 가지다(LC-3705).
- * - 카테고리·구분은 enum 이다. 서버가 화면 라벨과 enum 이름을 모두 받는다. 구분을 비우면 리드다.
- * - 연락 채널·출처·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행 오류). 선택지는
- *   옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로 선택지를 만든다. 단계를
- *   비우면 시작 전이다.
+ * - 구분은 enum 이다. 서버가 화면 라벨과 enum 이름을 모두 받는다. 비우면 리드다.
+ * - 첫 연락 수단·추가 연락수단·카테고리·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum
+ *   이름은 행 오류). 선택지는 옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로
+ *   선택지를 만든다. 단계를 비우면 시작 전이다.
+ * - 카테고리는 enum 이던 때(LC-3706 전)의 이름(`EDUCATION_PLATFORM`·`ETC`)도 서버가 받는다. 화면도 `legacyValues` 로 같은
+ *   이름의 옵션에 짝짓는다.
+ *
+ * `추가 연락수단`·`추가 연락처` 두 열이 추가 연락수단 한 줄이다(LC-3706). 한 행에 한 줄만 받는다. 종류가 비고 값만 있으면
+ * 서버가 `기타` 로 넣고, 종류만 있고 값이 없으면 버린다.
+ *
+ * 이름을 바꾼 열은 예전 이름도 별칭으로 같은 칸에 짝짓는다(LC-3706). `출처` → `첫 연락 수단`, `연락 채널` → `추가 연락수단`,
+ * `연락처` → `추가 연락처`. 서버도 예전 이름을 같은 열로 받는다.
  *
  * 순서는 백엔드 `SalesLeadCsvParser.COLUMNS` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다.
  */
@@ -23,12 +31,14 @@ export interface CsvTemplateField {
   date?: boolean;
   /** 헤더 자동 매칭에 쓰는 다른 이름. 소문자·공백 없이 견준다. */
   aliases: string[];
+  /** 예전 값 → 지금 선택지 이름. 옵션 칸에서 예전 enum 이름을 그 이름의 옵션으로 짝짓는다(대소문자 무시). */
+  legacyValues?: Record<string, string>;
 }
 
 /** CSV 에 쓰는 세일즈 옵션 종류. 메모 채널은 양식에 없다. */
 export type CsvOptionKind = Extract<
   AdminSalesOptionResponseKind,
-  'STAGE' | 'SOURCE' | 'CONTACT_CHANNEL'
+  'STAGE' | 'SOURCE' | 'CONTACT_CHANNEL' | 'CATEGORY'
 >;
 
 /** 선택지 칸의 선택지 하나. `value` 가 값 매핑에 남는 값이다(enum 이름이나 옵션 이름). */
@@ -64,12 +74,12 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
     aliases: ['직책', '직급', '직위', '포지션', 'title', 'position', 'jobtitle', 'role'],
   },
   {
-    key: '연락 채널',
+    key: '추가 연락수단',
     optionKind: 'CONTACT_CHANNEL',
-    aliases: ['연락채널', '연락수단', '채널', 'channel', 'contactchannel'],
+    aliases: ['연락 채널', '연락채널', '연락수단', '연락방법', 'contactchannel', 'channel'],
   },
   {
-    key: '연락처',
+    key: '추가 연락처',
     aliases: ['연락처', '연락처주소', 'contact', 'linkedin', '링크드인'],
   },
   {
@@ -81,13 +91,15 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
     aliases: ['전화번호', '휴대폰', '휴대폰번호', '핸드폰', '연락처번호', 'phone', 'tel', 'mobile'],
   },
   {
-    key: '출처',
+    key: '첫 연락 수단',
     optionKind: 'SOURCE',
-    aliases: ['유입', '유입경로', '경로', 'source', 'leadsource'],
+    aliases: ['출처', '유입', '유입경로', '경로', 'source', 'leadsource'],
   },
   {
     key: '카테고리',
-    enumName: 'SalesLeadCategory',
+    optionKind: 'CATEGORY',
+    // 서버 `SalesLeadCsvParser.LEGACY_CATEGORY_NAMES` 와 같다.
+    legacyValues: { EDUCATION_PLATFORM: '교육 플랫폼', ETC: '기타' },
     aliases: ['분류', '업종', '산업', 'category', 'industry'],
   },
   { key: '웹사이트', aliases: ['홈페이지', '사이트', 'url', 'website', 'homepage', 'site', 'web'] },

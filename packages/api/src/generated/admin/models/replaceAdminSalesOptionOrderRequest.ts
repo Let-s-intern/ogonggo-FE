@@ -11,9 +11,10 @@ export interface ReplaceAdminSalesOptionOrderRequest {
      * | 값 | code | 설명 |
      * | --- | --- | --- |
      * | `STAGE` | 1 | 단계 |
-     * | `SOURCE` | 2 | 출처 |
+     * | `SOURCE` | 2 | 첫 연락 수단 |
      * | `NOTE_CHANNEL` | 3 | 메모 채널 |
-     * | `CONTACT_CHANNEL` | 4 | 연락 수단 |
+     * | `CONTACT_CHANNEL` | 4 | 추가 연락수단 |
+     * | `CATEGORY` | 5 | 카테고리 |
      */
   kind: ReplaceAdminSalesOptionOrderRequestKind;
   /**

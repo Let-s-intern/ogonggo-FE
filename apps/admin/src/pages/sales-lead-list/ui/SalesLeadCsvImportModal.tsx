@@ -1,13 +1,17 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import type { ImportSalesLeadCsvDuplicatePolicy } from '@ogonggo/api/src/admin';
 import { Badge, Button, Callout, Input, Modal, Select, cn } from '@ogonggo/ui';
-import { useImportSalesLeadCsv } from '@/entities/sales-lead/api/useSalesLeads';
+import { useAllSalesLeads, useImportSalesLeadCsv } from '@/entities/sales-lead/api/useSalesLeads';
 import { CSV_TEMPLATE_FIELDS } from '@/entities/sales-lead/model/csvTemplate';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { requestCsvMapping, type CsvMappingReply } from '@/shared/api/csvMapping';
+import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import {
   MAX_BYTES,
   MAX_ROWS,
+  MEMO_APPEND,
+  MEMO_APPEND_LABEL,
   convertRows,
   csvChoices,
   decodeCsv,
@@ -15,18 +19,42 @@ import {
   guessColumns,
   mappedFields,
   parseCsv,
+  rowErrors,
   rowKinds,
   syncValues,
   toTemplateFile,
   unresolvedValueCount,
   type CsvChoices,
   type CsvMapping,
+  type ImportKind,
   type ParsedCsv,
 } from '../model/csvMapping';
+import { duplicateMarks, type DuplicateMark } from '../model/csvDuplicates';
 
 /** 원본 파일 한도. 변환하면 쓰지 않는 열이 빠져 작아지므로 백엔드 한도(1MB)보다 넉넉히 받고, 변환 결과로 다시 잰다. */
 const MAX_SOURCE_BYTES = 5 * MAX_BYTES;
 const PREVIEW_ROWS = 5;
+
+const IMPORT_KIND_OPTIONS: readonly { value: ImportKind; label: string }[] = [
+  { value: 'LEAD', label: '리드' },
+  { value: 'CUSTOMER', label: '고객사' },
+];
+
+const DUPLICATE_POLICY_OPTIONS: readonly {
+  value: ImportSalesLeadCsvDuplicatePolicy;
+  label: string;
+}[] = [
+  { value: 'SKIP', label: '기존 유지' },
+  { value: 'OVERWRITE', label: '파일 값으로 덮어쓰기' },
+  { value: 'CREATE', label: '그래도 새로 추가' },
+];
+
+const DUPLICATE_POLICY_HINTS: Record<ImportSalesLeadCsvDuplicatePolicy, string> = {
+  SKIP: '이미 있는 사람과 같은 행은 넣지 않고 건너뛰어요.',
+  OVERWRITE:
+    '이미 있는 사람의 칸 중 파일에 값이 있는 칸만 파일 값으로 바꿔요. 파일의 빈 칸은 기존 값을 둬요.',
+  CREATE: '이미 있는 사람과 같아도 새 행으로 넣어요.',
+};
 
 /** AI 에 알려 주는 양식 칸. 선택지 칸은 고를 수 있는 값(옵션 이름이나 enum 이름)과 라벨을 함께 보낸다. */
 const aiTargets = (choices: CsvChoices) =>
@@ -48,13 +76,24 @@ interface Loaded {
  * 2. 운영자는 드롭다운으로 고치거나, 아래 입력줄에 문장으로 요청해 AI 가 고치게 한다. AI 가 바꾼 칸은 파랗게 보인다.
  * 3. 바뀐 결과를 앞 5행 미리보기로 보고 가져온다. 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절).
  *
- * AI 에는 헤더와 선택지 칸(단계·출처·연락 채널·카테고리·구분) 열의 고유값만 간다. 이름·연락처·메모 같은 행 데이터는 보내지
+ * AI 에는 헤더와 선택지 칸(단계·첫 연락 수단·추가 연락수단·카테고리·구분) 열의 고유값만 간다. 이름·연락처·메모 같은 행 데이터는 보내지
  * 않는다. AI 를 쓸 수 없으면(설정 없음·실패) 이름 매칭과 수동 수정만으로 진행한다.
  *
- * 단계·출처·연락 채널 선택지는 세일즈 옵션 목록이다. 목록을 받기 전에 매핑하면 모든 값이 `모름` 이 되므로 그때까지 파일을
+ * 단계·첫 연락 수단·추가 연락수단·카테고리 선택지는 세일즈 옵션 목록이다. 목록을 받기 전에 매핑하면 모든 값이 `모름` 이 되므로 그때까지 파일을
  * 고르지 못하게 한다.
+ *
+ * 리드와 고객사는 한 표라 가져오기도 하나다. `가져올 구분` 은 구분 열이 없거나 빈 행에 쓰고, 서버로 가는 파일의 구분 칸에
+ * 실린다. 구분 열에 적힌 값은 그대로 따른다. 고객사 탭에서 열면 고객사가 기본(`defaultKind`)이다.
  */
-export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
+export function SalesLeadCsvImportModal({
+  defaultKind = 'LEAD',
+  onClose,
+}: {
+  defaultKind?: ImportKind;
+  onClose: () => void;
+}) {
+  const [importKind, setImportKind] = useState<ImportKind>(defaultKind);
+  const [duplicatePolicy, setDuplicatePolicy] = useState<ImportSalesLeadCsvDuplicatePolicy>('SKIP');
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<CsvMapping>({ columns: {}, values: {} });
@@ -69,16 +108,18 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
   const stages = useSalesOptions('STAGE');
   const sources = useSalesOptions('SOURCE');
   const contactChannels = useSalesOptions('CONTACT_CHANNEL');
+  const categories = useSalesOptions('CATEGORY');
   const choices = useMemo(
     () =>
       csvChoices({
         STAGE: stages.data,
         SOURCE: sources.data,
         CONTACT_CHANNEL: contactChannels.data,
+        CATEGORY: categories.data,
       }),
-    [stages.data, sources.data, contactChannels.data],
+    [stages.data, sources.data, contactChannels.data, categories.data],
   );
-  // 세 훅이 한 쿼리를 나눠 쓰므로 하나만 봐도 된다.
+  // 훅들이 한 쿼리를 나눠 쓰므로 하나만 봐도 된다.
   const optionsReady = stages.isSuccess;
 
   const applyMapping = (parsed: ParsedCsv, next: CsvMapping) =>
@@ -186,11 +227,26 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       className="w-[min(64rem,calc(100vw-var(--assistant-width,0px)-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto"
     >
+      <div className="flex flex-wrap items-center gap-3 pb-4">
+        <span className="text-sm font-bold text-gray-900">가져올 구분</span>
+        <SegmentedToggle
+          label="가져올 구분"
+          options={IMPORT_KIND_OPTIONS}
+          value={importKind}
+          onChange={setImportKind}
+        />
+        <span className="text-xs text-gray-500">
+          구분 열이 없거나 빈 행에 씁니다. 구분 열에 적힌 값은 그대로 따릅니다.
+        </span>
+      </div>
       {loaded ? (
         <MappingStep
           parsed={loaded.parsed}
           mapping={mapping}
           choices={choices}
+          importKind={importKind}
+          duplicatePolicy={duplicatePolicy}
+          onDuplicatePolicyChange={setDuplicatePolicy}
           thisYear={thisYear}
           aiChanged={aiChanged}
           aiNote={aiNote}
@@ -203,8 +259,8 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
           }}
           onColumnChange={(header, fieldKey) => {
             const columns = { ...mapping.columns };
-            // 한 양식 칸에는 원본 열 하나만. 다른 열이 이미 그 칸이면 그 열을 비운다.
-            if (fieldKey) {
+            // 한 양식 칸에는 원본 열 하나만. 다른 열이 이미 그 칸이면 그 열을 비운다. 메모 끝 덧붙이기는 여러 열이 같이 쓴다.
+            if (fieldKey && fieldKey !== MEMO_APPEND) {
               for (const [other, value] of Object.entries(columns)) {
                 if (value === fieldKey) columns[other] = null;
               }
@@ -230,9 +286,9 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-4">
           <p className="text-sm text-gray-600">
             가진 CSV 를 그대로 올리세요. 열 이름을 보고 리드 양식 칸에 짝지어 드려요. 엑셀에서 CSV
-            로 저장한 파일도 됩니다. AI 에는 첫 줄(열 이름)과 단계·출처 같은 분류 값만 보내고,
-            이름·연락처는 보내지 않아요. 구분 칸에 고객사라고 적은 행은 고객사로, 나머지는 리드로
-            들어가요.
+            로 저장한 파일도 됩니다. AI 에는 첫 줄(열 이름)과 단계·첫 연락 수단 같은 분류 값만
+            보내고, 이름·연락처는 보내지 않아요. 구분 열에 적힌 행은 그 구분으로, 구분이 없는 행은
+            위에서 고른 구분으로 들어가요.
           </p>
           <a
             href="/sales-lead-template.csv"
@@ -251,7 +307,7 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
           />
           {stages.isError ? (
             <Callout tone="error">
-              단계·출처·연락 채널 목록을 불러오지 못해 파일을 고를 수 없어요. 잠시 뒤 다시 열어
+              단계·첫 연락 수단 목록을 불러오지 못해 파일을 고를 수 없어요. 잠시 뒤 다시 열어
               주세요.
             </Callout>
           ) : null}
@@ -273,6 +329,9 @@ function MappingStep({
   parsed,
   mapping,
   choices,
+  importKind,
+  duplicatePolicy,
+  onDuplicatePolicyChange,
   thisYear,
   aiChanged,
   aiNote,
@@ -290,6 +349,9 @@ function MappingStep({
   parsed: ParsedCsv;
   mapping: CsvMapping;
   choices: CsvChoices;
+  importKind: ImportKind;
+  duplicatePolicy: ImportSalesLeadCsvDuplicatePolicy;
+  onDuplicatePolicyChange: (policy: ImportSalesLeadCsvDuplicatePolicy) => void;
   thisYear: number;
   aiChanged: Set<string>;
   aiNote: string | null;
@@ -304,24 +366,54 @@ function MappingStep({
   onBack: () => void;
   onClose: () => void;
 }) {
-  const fields = mappedFields(mapping);
+  const fields = useMemo(() => mappedFields(mapping), [mapping]);
   const converted = useMemo(
-    () => convertRows(parsed, mapping, thisYear, choices),
-    [parsed, mapping, thisYear, choices],
+    () => convertRows(parsed, mapping, thisYear, choices, importKind),
+    [parsed, mapping, thisYear, choices, importKind],
   );
   const kinds = rowKinds(fields, converted, choices);
-  const customerCount = kinds.filter((kind) => kind === 'CUSTOMER').length;
-  const leadCount = kinds.filter((kind) => kind === 'LEAD').length;
   const companyIndex = fields.indexOf('회사명');
-  const missingCompanyRows =
-    companyIndex < 0 ? parsed.rows.length : converted.filter((row) => !row[companyIndex]).length;
+  /*
+   * 서버가 거절할 행은 미리 찾아 오류로 보이고, 가져오기는 그 행을 빼고 보낸다(`오류 행 빼고 가져오기`). 서버는 한 행이라도
+   * 틀리면 파일 전체를 거절해서, 빼지 않으면 나머지도 들어가지 않는다.
+   */
+  const errors = useMemo(() => rowErrors(fields, converted, choices), [fields, converted, choices]);
+  const errorIndexes = useMemo(() => new Set(errors.map((error) => error.index)), [errors]);
+  const keptKinds = kinds.filter((_, index) => !errorIndexes.has(index));
+  const customerCount = keptKinds.filter((kind) => kind === 'CUSTOMER').length;
+  const leadCount = keptKinds.filter((kind) => kind === 'LEAD').length;
+  const keptCount = parsed.rows.length - errorIndexes.size;
   const unresolved = unresolvedValueCount(mapping);
-  const file = useMemo(
-    () => toTemplateFile(parsed, mapping, thisYear, choices),
-    [parsed, mapping, thisYear, choices],
+  const file = useMemo(() => {
+    const kept = { ...parsed, rows: parsed.rows.filter((_, index) => !errorIndexes.has(index)) };
+    return toTemplateFile(kept, mapping, thisYear, choices, importKind);
+  }, [parsed, mapping, thisYear, choices, importKind, errorIndexes]);
+  /*
+   * 이미 있는 사람·파일 앞 행과 같은 행. 서버가 같은 규칙으로 다시 판단하므로 안내다. 이미 있는 행 목록을 읽는 동안에는
+   * 파일 안 중복만 보인다.
+   */
+  const existing = useAllSalesLeads(true);
+  const marks = useMemo(
+    () => duplicateMarks(fields, converted, existing.data ?? [], errorIndexes),
+    [fields, converted, existing.data, errorIndexes],
   );
+  const existingCount = marks.filter((mark) => mark === 'EXISTING').length;
+  const inFileCount = marks.filter((mark) => mark === 'IN_FILE').length;
+  // 서버가 준 행 번호는 오류 행을 뺀 파일의 번호다. 원본 파일의 번호로 되돌린다.
+  const keptRowNumbers = parsed.rows
+    .map((_, index) => index)
+    .filter((index) => !errorIndexes.has(index))
+    .map((index) => index + 2);
   const tooBig = file.size > MAX_BYTES;
-  const canImport = companyIndex >= 0 && !tooBig && !upload.isPending && !upload.isSuccess;
+  const canImport =
+    companyIndex >= 0 && keptCount > 0 && !tooBig && !upload.isPending && !upload.isSuccess;
+  // 이유별 행 번호. 헤더를 1행으로 센 번호이고 빈 줄은 세지 않는다.
+  const errorSummary = [...new Set(errors.flatMap((error) => error.reasons))].map((reason) => {
+    const rows = errors
+      .filter((error) => error.reasons.includes(reason))
+      .map((error) => error.index + 2);
+    return { reason, rows };
+  });
 
   const submitChat = (event: FormEvent) => {
     event.preventDefault();
@@ -332,10 +424,23 @@ function MappingStep({
     return (
       <div className="flex flex-col gap-4">
         <Callout tone="success">
-          {upload.data.createdCount}명을 추가했어요.
-          {upload.data.skippedCount > 0
-            ? ` 연락처가 같은 ${upload.data.skippedCount}명은 건너뛰었어요.`
-            : ''}
+          <p>
+            새로 {upload.data.createdCount}명 · 덮어쓴 {upload.data.overwrittenCount ?? 0}명 ·
+            건너뛴 {upload.data.skippedCount}명
+            {errorIndexes.size > 0 ? ` · 오류로 뺀 ${errorIndexes.size}행` : ''}
+          </p>
+          {upload.data.skippedRowNumbers?.length ? (
+            <p className="text-xs">
+              건너뛴 행:{' '}
+              {upload.data.skippedRowNumbers
+                .slice(0, 30)
+                .map((row) => keptRowNumbers[row - 2] ?? row)
+                .join(', ')}
+              {upload.data.skippedRowNumbers.length > 30
+                ? ` 외 ${upload.data.skippedRowNumbers.length - 30}행`
+                : ''}
+            </p>
+          ) : null}
         </Callout>
         <div className="flex justify-end">
           <Button onClick={onClose}>닫기</Button>
@@ -384,6 +489,7 @@ function MappingStep({
                             value: field.key,
                             label: field.required ? `${field.key} (필수)` : field.key,
                           })),
+                          { value: MEMO_APPEND, label: MEMO_APPEND_LABEL },
                         ]}
                       />
                     </td>
@@ -455,11 +561,30 @@ function MappingStep({
       </section>
 
       <section className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="text-sm font-bold text-gray-900">중복 행</h3>
+          <SegmentedToggle
+            label="중복 행"
+            options={DUPLICATE_POLICY_OPTIONS}
+            value={duplicatePolicy}
+            onChange={onDuplicatePolicyChange}
+          />
+        </div>
+        <p className="text-xs text-gray-500">
+          {DUPLICATE_POLICY_HINTS[duplicatePolicy]} 같은 사람은 이메일이 같거나, 회사명과 이름이
+          같은 사람이에요. 파일 안에서 같은 사람이 또 나오면 앞 행만 써요.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
         <h3 className="text-sm font-bold text-gray-900">
           미리보기{' '}
           <span className="font-normal text-gray-500">
             앞 {Math.min(PREVIEW_ROWS, converted.length)}행 · 리드 {leadCount}행 · 고객사{' '}
-            {customerCount}행
+            {customerCount}행{errorIndexes.size > 0 ? ` · 오류 ${errorIndexes.size}행` : ''}
+            {existingCount > 0 ? ` · 기존 있음 ${existingCount}행` : ''}
+            {inFileCount > 0 ? ` · 파일 안 중복 ${inFileCount}행` : ''}
+            {existing.isPending ? ' · 기존 행 확인 중' : ''}
           </span>
         </h3>
         {fields.length === 0 ? (
@@ -483,11 +608,20 @@ function MappingStep({
                     key={rowIndex}
                     className={cn(
                       'border-t border-gray-100',
-                      kinds[rowIndex] === 'CUSTOMER' && 'bg-blue-50/60',
+                      errorIndexes.has(rowIndex)
+                        ? 'bg-orange-50'
+                        : kinds[rowIndex] === 'CUSTOMER' && 'bg-blue-50/60',
                     )}
                   >
                     <td className="px-2.5 py-1.5 whitespace-nowrap">
-                      <KindMarker kind={kinds[rowIndex] ?? null} />
+                      {errorIndexes.has(rowIndex) ? (
+                        <span className="text-orange-700">오류 (빼고 보냄)</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <KindMarker kind={kinds[rowIndex] ?? null} />
+                          <DuplicateMarker mark={marks[rowIndex] ?? null} />
+                        </span>
+                      )}
                     </td>
                     {row.map((cell, cellIndex) => (
                       <td
@@ -510,15 +644,25 @@ function MappingStep({
         <Callout tone="error">
           회사명은 필수예요. 회사명이 든 열을 `회사명` 칸에 짝지어 주세요.
         </Callout>
-      ) : missingCompanyRows > 0 ? (
+      ) : errors.length > 0 ? (
         <Callout tone="warning">
-          회사명이 빈 행이 {missingCompanyRows}개 있어요. 그대로 가져오면 서버가 전부 거절해요.
+          <p>
+            서버가 받지 않을 오류 행이 {errorIndexes.size}개 있어요. 가져오기는 이 행을 빼고 나머지{' '}
+            {keptCount}행만 보내요. 고치려면 원본 파일을 고쳐 다시 올리거나 위에서 짝을 고쳐 주세요.
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            {errorSummary.map(({ reason, rows }) => (
+              <li key={reason}>
+                {reason} {rows.length}행 ({rows.slice(0, 20).join(', ')}
+                {rows.length > 20 ? ` 외 ${rows.length - 20}행` : ''}행)
+              </li>
+            ))}
+          </ul>
         </Callout>
       ) : null}
       {unresolved > 0 ? (
         <Callout tone="warning">
-          선택지를 정하지 못한 값이 {unresolved}개 있어요. 그대로 보내면 서버가 그 행을 오류로 알려
-          줘요.
+          선택지를 정하지 못한 값이 {unresolved}개 있어요. 그 값이 든 행은 오류 행으로 빠져요.
         </Callout>
       ) : null}
       {tooBig ? (
@@ -538,8 +682,16 @@ function MappingStep({
           <Button type="button" variant="secondary" onClick={onClose}>
             취소
           </Button>
-          <Button type="button" disabled={!canImport} onClick={() => upload.mutate(file)}>
-            {upload.isPending ? '가져오는 중' : `${parsed.rows.length}행 가져오기`}
+          <Button
+            type="button"
+            disabled={!canImport}
+            onClick={() => upload.mutate({ file, duplicatePolicy })}
+          >
+            {upload.isPending
+              ? '가져오는 중'
+              : errorIndexes.size > 0
+                ? `오류 행 빼고 ${keptCount}행 가져오기`
+                : `${parsed.rows.length}행 가져오기`}
           </Button>
         </div>
       </div>
@@ -552,4 +704,11 @@ function KindMarker({ kind }: { kind: 'LEAD' | 'CUSTOMER' | null }) {
   if (kind === 'CUSTOMER') return <Badge tone="main">고객사</Badge>;
   if (kind === 'LEAD') return <span className="text-gray-500">리드</span>;
   return <span className="text-orange-700">구분 오류</span>;
+}
+
+/** 미리보기 행의 중복 표시. 서버가 정책대로 처리한다. */
+function DuplicateMarker({ mark }: { mark: DuplicateMark }) {
+  if (mark === 'EXISTING') return <Badge tone="neutral">기존 있음</Badge>;
+  if (mark === 'IN_FILE') return <span className="text-gray-500">파일 안 중복</span>;
+  return null;
 }

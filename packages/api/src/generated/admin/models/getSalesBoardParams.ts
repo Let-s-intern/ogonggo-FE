@@ -16,6 +16,7 @@ stageOptionId?: number;
  */
 kind?: GetSalesBoardKind;
 sourceOptionId?: number;
+categoryOptionId?: number;
 managerUserId?: number;
 /**
  * 분기. 예: 2026-Q4

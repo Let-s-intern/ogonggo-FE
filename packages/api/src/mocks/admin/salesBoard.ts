@@ -23,7 +23,7 @@ import { kstDay, notesOf } from './salesTimeline';
  *
  * - 카드 목록은 쪽을 나누지 않는다. `columns` 는 지우지 않은 단계 옵션 전부를 옵션 순서로 담고(카드가 없으면 0), `amount` 는
  *   그 칸 카드의 `contract.amount` 합이다. `cards` 는 마지막 컨택일이 늦은 순(없으면 뒤), 같으면 등록 역순이다.
- * - 필터는 `stageOptionId`·`kind`·`sourceOptionId`·`managerUserId`·`quarter`·`keyword` 다. `keyword` 는 회사명·이름 부분
+ * - 필터는 `stageOptionId`·`kind`·`sourceOptionId`·`categoryOptionId`·`managerUserId`·`quarter`·`keyword` 다. `keyword` 는 회사명·이름 부분
  *   일치(대소문자 무시)이고, `quarter`(`2026-Q4`) 는 그 분기에 등록됐거나 그 분기 날짜의 메모(종류 무관)가 있는 카드다.
  *   모양이 틀린 분기는 400 이다.
  * - `scheduledNote` 는 오늘 이후(당일 포함) 가장 이른 예정, 없으면 가장 최근에 지난 예정(`overdue: true`)이다.
@@ -113,10 +113,10 @@ function contractOf(
     recruitmentTitle: contract.recruitmentTitle,
     status: contract.status,
     source: sourceOf(contract.contractId),
-    amount: contract.paymentAmount ?? contract.budgetAmount,
+    amount: contract.paymentAmount ?? contract.budgetAmount ?? absentFor(row.id),
     amountConfirmed: contract.paymentAmount != null,
-    startDate: starts[0],
-    endDate: ends.at(-1),
+    startDate: starts[0] ?? absentFor(row.id),
+    endDate: ends.at(-1) ?? absentFor(row.id),
     productCount: products.length,
     endedProductCount: products.filter((product) => product.endDate && product.endDate < today)
       .length,
@@ -135,8 +135,15 @@ const refOf = (row: SalesBoardRow): AdminSalesBoardCardRefResponse => ({
   stage: stageOf(row),
 });
 
+/**
+ * 없는 값. 서버는 `null` 로 주지만 생성 타입은 `undefined` 만 적는다. 화면이 둘 다 견디는지 보려고 짝수 id 카드는 `null`,
+ * 홀수 id 카드는 빈 칸(`undefined`)으로 준다. 실제 서버 응답에는 `undefined` 가 없다(합성 데이터).
+ */
+const absentFor = (id: number) => (id % 2 === 0 ? (null as never) : undefined);
+
 /** 행과 그 메모(날짜 늦은 순, 같은 날은 나중에 쓴 것부터)로 카드 하나를 만든다. */
 function cardOf(row: SalesBoardRow, today: string): AdminSalesBoardCardResponse {
+  const absent = absentFor(row.id);
   const notes = notesOf(row.id);
   const stage = stageOf(row);
   const scheduled = notes.filter((note) => note.type === 'SCHEDULED');
@@ -150,30 +157,35 @@ function cardOf(row: SalesBoardRow, today: string): AdminSalesBoardCardResponse 
     kind: row.kind,
     id: row.id,
     companyName: row.companyName,
-    name: row.name,
-    title: row.title,
+    name: row.name ?? absent,
+    title: row.title ?? absent,
     stage,
-    source: optionRef(row.sourceOptionId),
-    category: row.category,
-    manager: row.manager,
+    source: optionRef(row.sourceOptionId) ?? absent,
+    category: optionRef(row.categoryOptionId) ?? absent,
+    manager: row.manager ?? absent,
     memberLinked: row.memberLinked,
     latestNote: latest
-      ? { id: latest.id, type: latest.type, date: latest.date, content: latest.content }
-      : undefined,
+      ? {
+          id: latest.id,
+          type: latest.type,
+          date: latest.date,
+          content: latest.content ?? absent,
+        }
+      : absent,
     recordCount: notes.filter((note) => note.type === 'RECORD').length,
-    lastContactedDate: latest?.date,
+    lastContactedDate: latest?.date ?? absent,
     scheduledNote: scheduledNote
       ? {
           id: scheduledNote.id,
           date: scheduledNote.date,
-          content: scheduledNote.content,
+          content: scheduledNote.content ?? absent,
           overdue: scheduledNote.date < today,
         }
-      : undefined,
+      : absent,
     stageEnteredDate:
       notes.find((note) => note.type === 'STAGE_CHANGE' && note.toStage === stage.name)?.date ??
       row.registeredAt.slice(0, 10),
-    contract: contractOf(row, today),
+    contract: contractOf(row, today) ?? absent,
     registeredAt: row.registeredAt,
   };
 }
@@ -202,6 +214,7 @@ function filterRows(url: URL): SalesBoardRow[] | Response {
   const stageOptionId = param(url, 'stageOptionId');
   const kind = param(url, 'kind');
   const sourceOptionId = param(url, 'sourceOptionId');
+  const categoryOptionId = param(url, 'categoryOptionId');
   const managerUserId = param(url, 'managerUserId');
   const keyword = param(url, 'keyword')?.toLowerCase();
   const quarterText = param(url, 'quarter');
@@ -215,6 +228,7 @@ function filterRows(url: URL): SalesBoardRow[] | Response {
     .filter((row) => !stageOptionId || row.stageOptionId === Number(stageOptionId))
     .filter((row) => !kind || row.kind === kind)
     .filter((row) => !sourceOptionId || row.sourceOptionId === Number(sourceOptionId))
+    .filter((row) => !categoryOptionId || row.categoryOptionId === Number(categoryOptionId))
     .filter((row) => !managerUserId || row.managerUserId === Number(managerUserId))
     .filter(
       (row) =>

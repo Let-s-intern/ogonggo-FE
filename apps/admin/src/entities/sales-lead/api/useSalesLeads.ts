@@ -5,23 +5,30 @@ import {
   createSalesLead,
   createSalesLeadTimelineNote,
   deleteSalesLead,
+  deleteSalesLeads,
   dismissSalesLeadMemberCandidate,
   getSalesLead,
   getSalesLeadFilterCounts,
   getSalesLeadStageCounts,
+  importCompanyMembersAsSalesLeads,
   importSalesLeadCsv,
   linkSalesLeadMember,
   listCompanyMembers,
   listGeneralMembers,
   listSalesLeads,
+  listUnlinkedCompanyMembers,
   replaceSalesLead,
   unlinkSalesLeadMember,
+  type AdminSalesLeadDetailResponse,
   type AdminSalesLeadKindRequest,
+  type AdminSalesLeadMemberImportResponse,
   type AdminSalesLeadStageRequest,
   type CreateAdminSalesLeadRequest,
   type GetSalesLeadFilterCountsParams,
   type GetSalesLeadStageCountsParams,
+  type ImportSalesLeadCsvDuplicatePolicy,
   type ListSalesLeadsParams,
+  type AdminSalesLeadSummaryResponse,
   type ReplaceAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
 import { companyCandidates } from '@/entities/sales-lead/model/companyCandidates';
@@ -132,6 +139,27 @@ export function useReplaceSalesLead(salesLeadId: number) {
 }
 
 /**
+ * 다른 행 하나를 통째로 바꾼다. 그 행의 상세를 먼저 서버에서 새로 읽고 `toBody` 로 보낼 본문을 만든다 — PUT 이 통째로
+ * 바꾸므로 상세 없이 보내면 그 행의 나머지 칸이 지워진다. 상세 모달의 같은 회사 사람 묶기(회사명만 이 사람 것으로)에 쓴다.
+ * 행 id 는 고르는 순간에야 알아서 호출할 때 받는다.
+ */
+export function useReplaceSalesLeadFromDetail() {
+  return useSalesLeadMutation(
+    async ({
+      salesLeadId,
+      toBody,
+    }: {
+      salesLeadId: number;
+      toBody: (detail: AdminSalesLeadDetailResponse) => ReplaceAdminSalesLeadRequest;
+    }) => {
+      const detail = await unwrapData(getSalesLead(salesLeadId));
+      if (!detail) throw new Error('리드·고객사를 찾을 수 없습니다.');
+      return unwrapData(replaceSalesLead(salesLeadId, toBody(detail)));
+    },
+  );
+}
+
+/**
  * 소프트 삭제. 오공고 회원 연결도 함께 끊긴다.
  *
  * 지운 행의 상세는 다시 읽지 않는다. 상세 모달이 열린 채 다시 읽으면 404 를 세 번 되풀이한 뒤에야 끝나서 삭제 성공 뒤
@@ -146,6 +174,26 @@ export function useDeleteSalesLead() {
         queryKey: ALL_KEY,
         predicate: (query) =>
           !(query.queryKey[2] === 'detail' && query.queryKey[3] === salesLeadId),
+      }),
+  });
+}
+
+/** 여러 건 삭제 한 번에 보낼 수 있는 행 수(서버 한도). */
+export const MAX_SALES_LEADS_PER_DELETE = 500;
+
+/**
+ * 여러 건 소프트 삭제(한 트랜잭션, 500건까지). 없거나 이미 지운 id 는 서버가 건너뛰고 수를 돌려준다. 한 건 삭제처럼 지운 행의
+ * 상세는 다시 읽지 않고 목록과 숫자만 다시 읽는다.
+ */
+export function useDeleteSalesLeads() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (salesLeadIds: number[]) => unwrapData(deleteSalesLeads({ salesLeadIds })),
+    onSuccess: (_data, salesLeadIds) =>
+      queryClient.invalidateQueries({
+        queryKey: ALL_KEY,
+        predicate: (query) =>
+          !(query.queryKey[2] === 'detail' && salesLeadIds.includes(query.queryKey[3] as number)),
       }),
   });
 }
@@ -199,10 +247,42 @@ export function useDismissSalesLeadMemberCandidate(salesLeadId: number) {
 
 /**
  * CSV 가져오기. 한 행이라도 잘못되면 아무것도 넣지 않고 400 의 message 에 행별 문제를 담는다(서버 규칙).
- * 같은 연락처의 행이 이미 있으면 건너뛰고 그 수를 `skippedCount` 로 준다.
+ * 이미 있는 사람과 같은 행은 `duplicatePolicy` 대로 건너뛰거나 덮어쓰거나 새로 만든다(LC-3707). 정책은 스펙대로 쿼리에 싣는다.
  */
 export function useImportSalesLeadCsv() {
-  return useSalesLeadMutation((file: File) => unwrapData(importSalesLeadCsv({ file })));
+  return useSalesLeadMutation(
+    ({
+      file,
+      duplicatePolicy,
+    }: {
+      file: File;
+      duplicatePolicy: ImportSalesLeadCsvDuplicatePolicy;
+    }) => unwrapData(importSalesLeadCsv({ file }, { duplicatePolicy })),
+  );
+}
+
+/** 끝까지 읽는 페이지 수 한도. 100건씩 50쪽, 5,000행이다. 넘으면 앞의 것만 본다. */
+const MAX_ALL_PAGES = 50;
+
+/**
+ * 지우지 않은 리드·고객사 전부(구분 무관). CSV 가져오기 미리보기가 파일 행과 이미 있는 사람을 맞춰 보는 데만 쓴다 —
+ * 서버가 같은 규칙으로 판단하므로 미리보기는 안내일 뿐이다. 100건씩 끝까지 읽는다.
+ */
+export function useAllSalesLeads(enabled: boolean) {
+  return useQuery({
+    queryKey: [...ALL_KEY, 'all'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const rows: AdminSalesLeadSummaryResponse[] = [];
+      for (let page = 1; page <= MAX_ALL_PAGES; page += 1) {
+        const data = await unwrapData(listSalesLeads({ page, size: MAX_PAGE_SIZE }));
+        rows.push(...(data?.items ?? []));
+        if (!data || page >= data.pageInfo.totalPages) break;
+      }
+      return rows;
+    },
+  });
 }
 
 /** 서버가 한 페이지에 주는 최대 건수(`size` 최대 100). */
@@ -328,6 +408,19 @@ export function useSalesLeadDuplicates(companyName: string, name: string, enable
 }
 
 /**
+ * 리드·고객사 찾기(이름·회사명 등, 서버 `keyword`). 구분은 가리지 않는다. 상세의 같은 회사 사람 묶기에서 이미 등록된
+ * 사람을 고를 때 쓴다. 입력이 멈춘 뒤에 부르고, 글자가 없으면 부르지 않는다.
+ */
+export function useSalesLeadSearch(keyword: string) {
+  const typed = useDebouncedValue(keyword.trim(), 300);
+  return useQuery({
+    queryKey: [...ALL_KEY, 'search', typed],
+    queryFn: () => unwrapData(listSalesLeads({ keyword: typed, size: 20 })),
+    enabled: typed !== '',
+  });
+}
+
+/**
  * 회사명 자동완성 후보. 리드·고객사 목록을 `keyword` 로 한 번에 100건까지 가져와 같은 회사끼리 묶는다
  * (`companyCandidates`). 구분은 가리지 않는다 — 회사는 리드든 고객사든 같은 회사다. 100건을 넘는 회사가 없으면 모두
  * 뜬다. 입력이 멈춘 뒤에 부르고, 글자가 없으면 부르지 않는다.
@@ -344,5 +437,73 @@ export function useSalesLeadCompanyCandidates(companyName: string, enabled: bool
         typed,
       ),
     enabled: enabled && keyword !== '',
+  });
+}
+
+/** 리드에 없는 비즈니스 회원 목록의 한 페이지 크기. */
+export const UNLINKED_MEMBERS_PAGE_SIZE = 20;
+
+/**
+ * 리드에 없는 비즈니스 회원(LC-3707). 어느 리드·고객사 행에도 연결되지 않은 가입 회원이다. 리드를 만들거나 연결하면 이
+ * 목록에서 빠지므로 리드·고객사 키 아래에 두어 함께 다시 읽는다.
+ */
+export function useUnlinkedCompanyMembers(keyword: string, page: number) {
+  return useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: [...ALL_KEY, 'unlinked-company-members', keyword, page],
+    queryFn: () =>
+      unwrapData(
+        listUnlinkedCompanyMembers({
+          keyword: keyword || undefined,
+          page,
+          size: UNLINKED_MEMBERS_PAGE_SIZE,
+        }),
+      ),
+  });
+}
+
+/** 일괄 추가 대상. 고른 회원이거나, 검색어에 맞는 회원 전부다. */
+export type AddMembersTarget = { userIds: number[] } | { all: true; keyword: string };
+
+/** 검색어에 맞는 리드에 없는 회원 id 전부. 100명씩 끝까지 읽는다(한도 `MAX_ALL_PAGES` 쪽). */
+async function allUnlinkedMemberIds(keyword: string): Promise<number[]> {
+  const ids: number[] = [];
+  for (let page = 1; page <= MAX_ALL_PAGES; page += 1) {
+    const data = await unwrapData(
+      listUnlinkedCompanyMembers({ keyword: keyword || undefined, page, size: MAX_PAGE_SIZE }),
+    );
+    ids.push(...(data?.items ?? []).map((member) => member.userId));
+    if (!data || page >= data.pageInfo.totalPages) break;
+  }
+  return ids;
+}
+
+/** 회원 옮기기 한 번에 보낼 수 있는 회원 수(서버 한도). */
+const MAX_MEMBERS_PER_REQUEST = 500;
+
+/**
+ * 회원 값으로 리드를 만들고 그 회원과 잇는다. 서버 한도(500명)에 맞춰 나눠 차례로 보내고 결과를 더한다. 중간에 실패하면
+ * 앞에서 보낸 묶음은 이미 들어갔다 — 다시 누르면 이미 연결된 회원은 서버가 건너뛴다.
+ */
+export function useAddSalesLeadsFromMembers() {
+  return useSalesLeadMutation(async (target: AddMembersTarget) => {
+    const userIds =
+      'userIds' in target ? target.userIds : await allUnlinkedMemberIds(target.keyword);
+    const total: AdminSalesLeadMemberImportResponse = {
+      createdCount: 0,
+      linkedCount: 0,
+      skippedCount: 0,
+    };
+    for (let start = 0; start < userIds.length; start += MAX_MEMBERS_PER_REQUEST) {
+      const result = await unwrapData(
+        importCompanyMembersAsSalesLeads({
+          userIds: userIds.slice(start, start + MAX_MEMBERS_PER_REQUEST),
+        }),
+      );
+      total.createdCount += result?.createdCount ?? 0;
+      total.linkedCount += result?.linkedCount ?? 0;
+      total.skippedCount += result?.skippedCount ?? 0;
+    }
+    return { ...total, requested: userIds.length };
   });
 }

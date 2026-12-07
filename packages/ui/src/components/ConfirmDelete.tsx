@@ -8,7 +8,7 @@
  * "useEffect only works in Client Components" 로 빌드가 깨진다 — `apps/web` 의 `not-found.tsx`
  * 가 실제로 그렇게 깨졌다.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { Callout } from './Callout';
 import { Field } from './Field';
@@ -22,8 +22,8 @@ export interface ConfirmDeleteProps {
   open: boolean;
   /** 무엇을 지우는지. 제목을 그대로 넘긴다. */
   targetName: string;
-  /** 지운 뒤 무슨 일이 벌어지는지. 되돌릴 수 없다는 사실 외에 더 있을 때만. */
-  description?: string;
+  /** 지운 뒤 무슨 일이 벌어지는지. 되돌릴 수 없다는 사실 외에 더 있을 때만. 여러 건을 지울 때는 목록 같은 요소를 넘긴다. */
+  description?: ReactNode;
   isDeleting?: boolean;
   errorMessage?: string;
   onConfirm: () => void;
@@ -64,7 +64,7 @@ export function ConfirmDelete({
       <Callout tone="error">
         <span className="font-semibold">「{targetName}」</span> 을(를) 삭제합니다. 되돌릴 수
         없습니다.
-        {description ? <span className="block pt-1">{description}</span> : null}
+        {description ? <div className="pt-1">{description}</div> : null}
       </Callout>
 
       {errorMessage ? (

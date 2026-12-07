@@ -4,7 +4,7 @@ import { type SalesOptionKind, salesOptionsOfKind } from '@/entities/sales-optio
 import { unwrapData } from '@/shared/api/unwrapData';
 
 /**
- * 세일즈 옵션 목록. 네 종류를 한 번에 읽어 한 캐시에 두고, 훅마다 종류 하나를 골라 쓴다. 한 화면에서 단계·출처·채널
+ * 세일즈 옵션 목록. 모든 종류를 한 번에 읽어 한 캐시에 두고, 훅마다 종류 하나를 골라 쓴다. 한 화면에서 단계·첫 연락 수단·채널
  * 선택 칸을 함께 그려도 요청은 한 번이다.
  *
  * 옵션은 설정 모달에서만 바뀌어 자주 다시 읽지 않는다. 바꾸는 훅(Push 9)이 이 키를 무효화한다.

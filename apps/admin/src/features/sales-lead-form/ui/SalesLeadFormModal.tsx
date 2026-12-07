@@ -1,10 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button, Callout, Field, Input, Modal, Select, Textarea } from '@ogonggo/ui';
-import type {
-  AdminSalesLeadDetailResponse,
-  AdminSalesOptionRefResponse,
-  CreateAdminSalesLeadRequest,
-} from '@ogonggo/api/src/admin';
+import type { AdminSalesLeadDetailResponse } from '@ogonggo/api/src/admin';
 import type { SalesLeadFormPrefill } from '@/entities/sales-lead/model/prefill';
 import {
   useCreateSalesLead,
@@ -12,41 +8,20 @@ import {
   useSalesLeadDuplicates,
   useSalesManagerOptions,
 } from '@/entities/sales-lead/api/useSalesLeads';
-import {
-  SALES_LEAD_CATEGORY_OPTIONS,
-  SALES_LEAD_KIND_OPTIONS,
-  salesLeadKindLabel,
-} from '@/entities/sales-lead/model/labels';
+import { SALES_LEAD_KIND_OPTIONS, salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
-import {
-  fixedFirstStage,
-  salesOptionChoices,
-  type SalesOption,
-} from '@/entities/sales-option/model/options';
+import { fixedFirstStage, salesOptionChoices } from '@/entities/sales-option/model/options';
+import { AdditionalContactsEditor } from './AdditionalContactsEditor';
 import { CompanyNameCombobox } from './CompanyNameCombobox';
+import { optionChoices, withEmpty } from '../model/choices';
+import {
+  toReplaceRequest,
+  toRequest,
+  valuesFrom,
+  type SalesLeadFormValues as FormValues,
+  type SalesLeadTextKey,
+} from '../model/request';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
-
-/**
- * 폼 칸. 입력 그대로라 모두 문자열이고 빈 문자열은 값 없음이다. 연락 수단·출처·단계는 옵션 id 를 글자로 담는다(선택 칸
- * 값이 글자라서). 단계의 빈 문자열은 "아직 고르지 않음"이고, 그때는 옵션 목록의 고정 첫 단계를 보여 주고 보낸다.
- */
-interface FormValues {
-  kind: string;
-  companyName: string;
-  name: string;
-  title: string;
-  email: string;
-  phone: string;
-  contactChannelOptionId: string;
-  contact: string;
-  sourceOptionId: string;
-  category: string;
-  websiteUrl: string;
-  businessNumber: string;
-  stageOptionId: string;
-  managerUserId: string;
-  memo: string;
-}
 
 const EMPTY: FormValues = {
   kind: 'LEAD',
@@ -55,85 +30,15 @@ const EMPTY: FormValues = {
   title: '',
   email: '',
   phone: '',
-  contactChannelOptionId: '',
-  contact: '',
+  additionalContacts: [],
   sourceOptionId: '',
-  category: '',
+  categoryOptionId: '',
   websiteUrl: '',
   businessNumber: '',
   stageOptionId: '',
   managerUserId: '',
   memo: '',
 };
-
-const optionIdText = (ref: AdminSalesOptionRefResponse | undefined) => (ref ? String(ref.id) : '');
-
-function valuesFrom(lead: AdminSalesLeadDetailResponse): FormValues {
-  return {
-    kind: lead.kind,
-    companyName: lead.companyName,
-    name: lead.name ?? '',
-    title: lead.title ?? '',
-    email: lead.email ?? '',
-    phone: lead.phone ?? '',
-    contactChannelOptionId: optionIdText(lead.contactChannel),
-    contact: lead.contact ?? '',
-    sourceOptionId: optionIdText(lead.source),
-    category: lead.category ?? '',
-    websiteUrl: lead.websiteUrl ?? '',
-    businessNumber: lead.businessNumber ?? '',
-    stageOptionId: optionIdText(lead.stage),
-    managerUserId: lead.manager ? String(lead.manager.userId) : '',
-    memo: lead.memo ?? '',
-  };
-}
-
-/**
- * 빈 칸은 보내지 않는다. 수정은 PUT(통째로 교체)이라 보내지 않은 선택 칸은 서버에서 지워진다 — 칸을 비우면 지우는
- * 것이 그래서 된다. 옵션은 id 글자를 숫자로 바꿔 보낸다. 구분·단계는 추가에서만 쓰고, 수정에서는 부르는 쪽이 뺀다.
- */
-function toRequest(values: FormValues): CreateAdminSalesLeadRequest {
-  const optional = (value: string) => (value.trim() ? value.trim() : undefined);
-  const optionId = (value: string) => (value ? Number(value) : undefined);
-  return {
-    kind: values.kind as CreateAdminSalesLeadRequest['kind'],
-    companyName: values.companyName.trim(),
-    name: values.name.trim(),
-    title: optional(values.title),
-    email: optional(values.email),
-    phone: optional(values.phone),
-    contactChannelOptionId: optionId(values.contactChannelOptionId),
-    contact: optional(values.contact),
-    sourceOptionId: optionId(values.sourceOptionId),
-    category: optional(values.category) as CreateAdminSalesLeadRequest['category'],
-    websiteUrl: optional(values.websiteUrl),
-    businessNumber: optional(values.businessNumber),
-    stageOptionId: optionId(values.stageOptionId),
-    managerUserId: optionId(values.managerUserId),
-    memo: optional(values.memo),
-  };
-}
-
-const withEmpty = (label: string, options: { value: string; label: string }[]) => [
-  { value: '', label },
-  ...options,
-];
-
-/**
- * 옵션 선택지. 행의 지금 값(`{ id, name }`)이 목록에 없으면 그 이름으로 한 칸을 더한다. 쓰는 옵션은 서버가 지우지 못하게
- * 막아 대개는 목록에 있지만, 목록을 아직 못 읽었거나 폼을 연 사이에 지워지면 없다. 없는 값을 네이티브 select 에 주면 첫
- * 칸(선택 안 함)이 보이고, 그대로 저장하면 PUT 이 그 값을 지운다 — 운영자가 고르지 않은 변경이라 막는다.
- */
-function optionChoices(
-  options: SalesOption[] | undefined,
-  current: AdminSalesOptionRefResponse | undefined,
-) {
-  const choices = salesOptionChoices(options ?? []);
-  if (current && !choices.some((choice) => choice.value === String(current.id))) {
-    choices.push({ value: String(current.id), label: current.name });
-  }
-  return choices;
-}
 
 export interface SalesLeadFormModalProps {
   /** 있으면 수정, 없으면 추가다. 리드든 고객사든 같은 폼이다. */
@@ -175,6 +80,7 @@ export function SalesLeadFormModal({
   const { data: managerOptions } = useSalesManagerOptions();
   const { data: stages } = useSalesOptions('STAGE');
   const { data: sources } = useSalesOptions('SOURCE');
+  const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   // 채워서 연 폼만 중복을 알린다. 알리기만 하고 저장은 막지 않는다(서버도 막지 않는다).
   const { data: duplicates } = useSalesLeadDuplicates(
@@ -196,7 +102,7 @@ export function SalesLeadFormModal({
   const stageOptionId = values.stageOptionId || String(fixedFirstStage(stages ?? [])?.id ?? '');
 
   const kindLabel = salesLeadKindLabel(values.kind);
-  const set = (key: keyof FormValues) => (value: string) =>
+  const set = (key: SalesLeadTextKey) => (value: string) =>
     setValues((previous) => ({ ...previous, [key]: value }));
 
   const companyError = touched && !values.companyName.trim() ? '회사명을 적어 주세요.' : undefined;
@@ -216,12 +122,10 @@ export function SalesLeadFormModal({
     event.preventDefault();
     setTouched(true);
     if (!values.companyName.trim() || (!isEdit && !values.name.trim())) return;
-    const body = toRequest({ ...values, stageOptionId });
     if (isEdit) {
-      const { kind: _kind, stageOptionId: _stage, ...fields } = body;
-      replace.mutate({ ...fields, name: fields.name || undefined }, { onSuccess: () => onClose() });
+      replace.mutate(toReplaceRequest(values), { onSuccess: () => onClose() });
     } else {
-      create.mutate(body, {
+      create.mutate(toRequest({ ...values, stageOptionId }), {
         onSuccess: (created) => {
           if (created) onSaved?.(created.id);
           onClose();
@@ -322,28 +226,7 @@ export function SalesLeadFormModal({
               maxLength={20}
             />
           </Field>
-          <Field label="연락 수단" htmlFor="lead-channel">
-            <Select
-              className="w-full"
-              id="lead-channel"
-              options={withEmpty(
-                '선택 안 함',
-                optionChoices(contactChannels, lead?.contactChannel),
-              )}
-              value={values.contactChannelOptionId}
-              onChange={(event) => set('contactChannelOptionId')(event.target.value)}
-            />
-          </Field>
-          <Field label="기타 연락처" htmlFor="lead-contact">
-            <Input
-              id="lead-contact"
-              value={values.contact}
-              onChange={(event) => set('contact')(event.target.value)}
-              placeholder="예: 링크드인 프로필 URL"
-              maxLength={255}
-            />
-          </Field>
-          <Field label="출처" htmlFor="lead-source">
+          <Field label="첫 연락 수단" htmlFor="lead-source">
             <Select
               className="w-full"
               id="lead-source"
@@ -356,9 +239,12 @@ export function SalesLeadFormModal({
             <Select
               className="w-full"
               id="lead-category"
-              options={withEmpty('선택 안 함', SALES_LEAD_CATEGORY_OPTIONS)}
-              value={values.category}
-              onChange={(event) => set('category')(event.target.value)}
+              options={withEmpty(
+                '선택 안 함',
+                optionChoices(categories, lead?.category ?? undefined),
+              )}
+              value={values.categoryOptionId}
+              onChange={(event) => set('categoryOptionId')(event.target.value)}
             />
           </Field>
           <Field label="웹사이트" htmlFor="lead-website">
@@ -400,6 +286,19 @@ export function SalesLeadFormModal({
             />
           </Field>
         </div>
+        <fieldset className="pb-4">
+          <legend className="pb-1.5 text-sm font-medium text-gray-700">추가 연락수단</legend>
+          <AdditionalContactsEditor
+            lines={values.additionalContacts}
+            onChange={(additionalContacts) =>
+              setValues((previous) => ({ ...previous, additionalContacts }))
+            }
+            channels={optionChoices(
+              contactChannels,
+              (lead?.additionalContacts ?? []).map((line) => line.channel),
+            )}
+          />
+        </fieldset>
         <Field label="고정 메모" htmlFor="lead-memo">
           <Textarea
             id="lead-memo"

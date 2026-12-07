@@ -1,17 +1,21 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Badge, Button, Callout, DescriptionList, Modal } from '@ogonggo/ui';
-import type { AdminSalesLeadContractResponse } from '@ogonggo/api/src/admin';
+import type {
+  AdminSalesLeadContractResponse,
+  AdminSalesLeadDetailResponse,
+} from '@ogonggo/api/src/admin';
 import {
   useChangeSalesLeadKind,
   useChangeSalesLeadStage,
   useDeleteSalesLead,
+  useReplaceSalesLead,
   useSalesLeadDetail,
+  useSalesManagerOptions,
 } from '@/entities/sales-lead/api/useSalesLeads';
 import {
   SalesLeadJoinedBadge,
   isFollowUpDue,
-  salesLeadCategoryLabel,
   salesLeadDealStatusLabel,
   salesLeadDisplayName,
   salesLeadKindLabel,
@@ -19,10 +23,26 @@ import {
 } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
-import { SalesLeadFormModal } from '@/features/sales-lead-form';
+import {
+  SalesLeadFormModal,
+  optionChoices,
+  toReplaceRequest,
+  valuesFrom,
+  withEmpty,
+  type SalesLeadTextKey,
+} from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount, formatDate } from '@/shared/lib/format';
 import { StageControl, TimelineNotes } from '@/widgets/sales-timeline';
+import {
+  Editable,
+  InlineContacts,
+  InlineInput,
+  InlineSelect,
+  InlineTextarea,
+  type InlineEditorProps,
+} from './InlineEdit';
+import { ColleagueSearch } from './ColleagueSearch';
 import { MemberLinkSection } from './MemberLinkSection';
 
 /** AI 비서 패널이 열려 있으면 그 폭만큼 비켜 선다(`BootcampDetailDialog` 와 같은 방식). */
@@ -53,17 +73,26 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
  *   구분 표시만 바뀐다. 서버가 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)를 남기고, 되돌릴 수 있어 확인 창을 띄우지 않는다.
  * - 광고 계약은 이 사람의 계약 전부(상태 무관)다. 계약 담당자 이메일이 이 행의 이메일과 같은 계약과 연결한 회원이 신청한
  *   계약이다. 진행 중 딜(신청·협의 중)은 그중 지금 챙길 것이라 위에 따로 모은다.
- * - 수정은 폼 모달을 같은 자리에 대신 띄운다. 서버에 메모만 바꾸는 경로가 없어(PUT 이 통째로 바꾼다) 고정 메모도 같은
- *   폼에서 고친다.
+ * - 수정은 폼 모달을 같은 자리에 대신 띄운다. 칸 하나는 더블클릭해 그 자리에서도 고친다(`inline`). 서버에 칸 하나만
+ *   바꾸는 경로가 없어(PUT 이 통째로 바꾼다) 둘 다 지금 상세 값 전체를 같은 규칙(`toReplaceRequest`)으로 보낸다.
  */
 function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const { data: stages = [] } = useSalesOptions('STAGE');
+  const { data: sources } = useSalesOptions('SOURCE');
+  const { data: categories } = useSalesOptions('CATEGORY');
+  const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
+  const { data: managerOptions } = useSalesManagerOptions();
   const remove = useDeleteSalesLead();
   const changeStage = useChangeSalesLeadStage(salesLeadId);
   const changeKind = useChangeSalesLeadKind(salesLeadId);
+  const replace = useReplaceSalesLead(salesLeadId);
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingColleague, setIsAddingColleague] = useState(false);
+  const [isSearchingColleague, setIsSearchingColleague] = useState(false);
+  const [editingField, setEditingField] = useState<SalesLeadTextKey | 'additionalContacts' | null>(
+    null,
+  );
 
   if (isEditing && lead) {
     return <SalesLeadFormModal lead={lead} onClose={() => setIsEditing(false)} />;
@@ -81,10 +110,99 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
 
   const today = todayInSeoul();
 
+  /**
+   * 더블클릭으로 칸을 연다. 한 번에 한 칸만 연다. 저장 중에는 다른 칸을 열지 않는다 — 앞 저장이 끝나 상세를 다시 읽기 전에
+   * 다음 칸을 저장하면 앞에서 바꾼 값이 빠진 상세로 PUT 이 가서 되돌려진다.
+   */
+  const startEdit = (key: SalesLeadTextKey | 'additionalContacts') => {
+    if (replace.isPending) return;
+    replace.reset();
+    setEditingField(key);
+  };
+
+  /** 더블클릭으로 고치는 글자 칸. 지금 상세 값 전체에 이 칸만 바꿔 보낸다. */
+  const inline = (
+    current: AdminSalesLeadDetailResponse,
+    key: SalesLeadTextKey,
+    display: ReactNode,
+    renderEditor: (props: InlineEditorProps) => ReactNode,
+    inlineText = false,
+  ) => (
+    <Editable
+      inline={inlineText}
+      editing={editingField === key}
+      onEdit={() => startEdit(key)}
+      display={display}
+      editor={() =>
+        renderEditor({
+          initial: valuesFrom(current)[key],
+          pending: replace.isPending,
+          error: replace.error,
+          onSave: (value) =>
+            replace.mutate(toReplaceRequest({ ...valuesFrom(current), [key]: value }), {
+              onSuccess: () => setEditingField(null),
+            }),
+          onCancel: () => setEditingField(null),
+        })
+      }
+    />
+  );
+
+  // 담당자가 선택지(관리자 100명까지)에 없어도 현재 값을 잃지 않게 한 칸을 더한다(폼 모달과 같다).
+  const managerChoices = (current: AdminSalesLeadDetailResponse) => {
+    const managers = [...(managerOptions ?? [])];
+    const manager = current.manager;
+    if (manager && !managers.some((option) => option.value === String(manager.userId))) {
+      managers.push({
+        value: String(manager.userId),
+        label: manager.name ?? `회원 ${manager.userId}`,
+      });
+    }
+    return withEmpty('선택 안 함', managers);
+  };
+
   return (
     <Modal
       open
-      title={lead ? salesLeadDisplayName(lead) : '리드·고객사'}
+      title={
+        lead ? (
+          <span className="inline-flex flex-wrap items-start gap-x-1">
+            {inline(
+              lead,
+              'companyName',
+              lead.companyName,
+              (props) => (
+                <InlineInput
+                  {...props}
+                  label="회사명"
+                  required="회사명은 비울 수 없습니다."
+                  maxLength={150}
+                  className="inline-block w-56"
+                />
+              ),
+              true,
+            )}
+            <span>-</span>
+            {inline(
+              lead,
+              'name',
+              lead.name || <span className="font-normal text-gray-400">이름 없음</span>,
+              (props) => (
+                <InlineInput
+                  {...props}
+                  label="이름"
+                  required="이름은 비울 수 없습니다."
+                  maxLength={50}
+                  className="inline-block w-40"
+                />
+              ),
+              true,
+            )}
+          </span>
+        ) : (
+          '리드·고객사'
+        )
+      }
       onClose={onClose}
       className={DIALOG_CLASS}
     >
@@ -100,9 +218,7 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
             </Badge>
             <SalesStageBadge stage={lead.stage} stages={stages} />
             <SalesLeadJoinedBadge joined={lead.joined} />
-            {lead.category ? (
-              <Badge tone="neutral">{salesLeadCategoryLabel(lead.category)}</Badge>
-            ) : null}
+            {lead.category ? <Badge tone="neutral">{lead.category.name}</Badge> : null}
             <span className="flex-1" />
             <Button
               size="sm"
@@ -163,13 +279,82 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
             <div className="flex flex-col gap-6">
               <DescriptionList
                 items={[
-                  { label: '직함', value: lead.title ?? '-' },
-                  { label: '담당자', value: lead.manager?.name ?? '-' },
-                  { label: '이메일', value: <ContactValue value={lead.email} /> },
-                  { label: '전화번호', value: <ContactValue value={lead.phone} /> },
-                  { label: '연락 채널', value: lead.contactChannel?.name ?? '-' },
-                  { label: '그 밖의 연락처', value: <ContactValue value={lead.contact} /> },
-                  { label: '출처', value: lead.source?.name ?? '-' },
+                  {
+                    label: '직함',
+                    value: inline(lead, 'title', lead.title ?? '-', (props) => (
+                      <InlineInput {...props} label="직함" maxLength={50} />
+                    )),
+                  },
+                  {
+                    label: '담당자',
+                    value: inline(lead, 'managerUserId', lead.manager?.name ?? '-', (props) => (
+                      <InlineSelect {...props} label="담당자" options={managerChoices(lead)} />
+                    )),
+                  },
+                  {
+                    label: '이메일',
+                    value: inline(lead, 'email', <ContactValue value={lead.email} />, (props) => (
+                      <InlineInput {...props} label="이메일" type="email" maxLength={255} />
+                    )),
+                  },
+                  {
+                    label: '전화번호',
+                    value: inline(lead, 'phone', <ContactValue value={lead.phone} />, (props) => (
+                      <InlineInput {...props} label="전화번호" maxLength={20} />
+                    )),
+                  },
+                  {
+                    label: '첫 연락 수단',
+                    value: inline(lead, 'sourceOptionId', lead.source?.name ?? '-', (props) => (
+                      <InlineSelect
+                        {...props}
+                        label="첫 연락 수단"
+                        options={withEmpty('선택 안 함', optionChoices(sources, lead.source))}
+                      />
+                    )),
+                  },
+                  {
+                    label: '카테고리',
+                    value: inline(lead, 'categoryOptionId', lead.category?.name ?? '-', (props) => (
+                      <InlineSelect
+                        {...props}
+                        label="카테고리"
+                        options={withEmpty(
+                          '선택 안 함',
+                          optionChoices(categories, lead.category ?? undefined),
+                        )}
+                      />
+                    )),
+                  },
+                  {
+                    label: '추가 연락수단',
+                    value: (
+                      <Editable
+                        editing={editingField === 'additionalContacts'}
+                        onEdit={() => startEdit('additionalContacts')}
+                        display={<AdditionalContactList lines={lead.additionalContacts} />}
+                        editor={() => (
+                          <InlineContacts
+                            initial={valuesFrom(lead).additionalContacts}
+                            channels={optionChoices(
+                              contactChannels,
+                              (lead.additionalContacts ?? []).map((line) => line.channel),
+                            )}
+                            pending={replace.isPending}
+                            error={replace.error}
+                            onSave={(additionalContacts) =>
+                              replace.mutate(
+                                toReplaceRequest({ ...valuesFrom(lead), additionalContacts }),
+                                { onSuccess: () => setEditingField(null) },
+                              )
+                            }
+                            onCancel={() => setEditingField(null)}
+                          />
+                        )}
+                      />
+                    ),
+                    full: true,
+                  },
                   {
                     label: '누적 거래액',
                     value:
@@ -179,21 +364,33 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                   },
                   {
                     label: '웹사이트',
-                    value: lead.websiteUrl ? (
-                      <a
-                        href={lead.websiteUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="break-all text-blue-500 underline"
-                      >
-                        {lead.websiteUrl}
-                      </a>
-                    ) : (
-                      '-'
+                    value: inline(
+                      lead,
+                      'websiteUrl',
+                      lead.websiteUrl ? (
+                        <a
+                          href={lead.websiteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="break-all text-blue-500 underline"
+                        >
+                          {lead.websiteUrl}
+                        </a>
+                      ) : (
+                        '-'
+                      ),
+                      (props) => (
+                        <InlineInput {...props} label="웹사이트" type="url" maxLength={2048} />
+                      ),
                     ),
                     full: true,
                   },
-                  { label: '사업자등록번호', value: lead.businessNumber ?? '-' },
+                  {
+                    label: '사업자등록번호',
+                    value: inline(lead, 'businessNumber', lead.businessNumber ?? '-', (props) => (
+                      <InlineInput {...props} label="사업자등록번호" maxLength={20} />
+                    )),
+                  },
                   { label: '마지막 컨택', value: lead.lastContactedDate ?? '-' },
                   {
                     label: '다음 일정',
@@ -246,10 +443,22 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                   <h3 className="text-base font-bold text-gray-900">
                     같은 회사 담당자 {lead.sameCompanyPeople.length}
                   </h3>
-                  <Button size="sm" variant="ghost" onClick={() => setIsAddingColleague(true)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-expanded={isSearchingColleague}
+                    onClick={() => setIsSearchingColleague((open) => !open)}
+                  >
                     + 같은 회사 사람 추가
                   </Button>
                 </div>
+                {isSearchingColleague ? (
+                  <ColleagueSearch
+                    lead={lead}
+                    onAddNew={() => setIsAddingColleague(true)}
+                    onClose={() => setIsSearchingColleague(false)}
+                  />
+                ) : null}
                 {lead.sameCompanyPeople.length === 0 ? (
                   <p className="text-sm text-gray-500">같은 회사로 적힌 다른 담당자가 없습니다.</p>
                 ) : (
@@ -284,12 +493,19 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                     수정
                   </Button>
                 </div>
-                {lead.memo ? (
-                  <p className="rounded-md bg-amber-50 p-3 text-sm whitespace-pre-wrap text-gray-900">
-                    {lead.memo}
-                  </p>
-                ) : (
-                  <p className="text-sm text-gray-500">고정 메모가 없습니다.</p>
+                {inline(
+                  lead,
+                  'memo',
+                  lead.memo ? (
+                    <p className="rounded-md bg-amber-50 p-3 text-sm whitespace-pre-wrap text-gray-900">
+                      {lead.memo}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-gray-500">고정 메모가 없습니다.</p>
+                  ),
+                  (props) => (
+                    <InlineTextarea {...props} label="고정 메모" maxLength={10000} />
+                  ),
                 )}
               </section>
             </div>
@@ -334,18 +550,41 @@ function ContractList({ contracts }: { contracts: AdminSalesLeadContractResponse
 }
 
 /**
- * 이메일·전화·그 밖의 연락처를 누를 수 있게 한다. 그 밖의 연락처는 링크드인 URL 같은 글자이고, 칸을 나누기 전에 적은 행은
- * 이메일·전화가 여기 섞여 있을 수 있어 모양을 보고 고른다.
+ * 추가 연락수단 목록(`종류 · 값`). 값이 주소·이메일·전화 모양이면 누를 수 있다. 없으면 `-`.
+ */
+function AdditionalContactList({
+  lines,
+}: {
+  lines: AdminSalesLeadDetailResponse['additionalContacts'] | null | undefined;
+}) {
+  if (!lines?.length) return <>-</>;
+  return (
+    <ul className="flex flex-col gap-1">
+      {lines.map((line, index) => (
+        <li key={index} className="flex min-w-0 gap-1.5">
+          <span className="shrink-0 text-gray-500">{line.channel.name} ·</span>
+          <ContactValue value={line.value} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 이메일·전화·추가 연락수단 값을 누를 수 있게 한다. 추가 연락수단 값은 링크드인 주소·이메일·전화·아이디가 섞인 글자라
+ * 모양을 보고 고른다.
  */
 function ContactValue({ value }: { value: string | undefined }) {
   if (!value) return <>-</>;
   const href = /^https?:\/\//.test(value)
     ? value
-    : value.includes('@')
-      ? `mailto:${value}`
-      : /^[\d\s+-]+$/.test(value)
-        ? `tel:${value.replace(/[^\d+]/g, '')}`
-        : undefined;
+    : value.startsWith('www.')
+      ? `https://${value}`
+      : value.includes('@')
+        ? `mailto:${value}`
+        : /^[\d\s+-]+$/.test(value)
+          ? `tel:${value.replace(/[^\d+]/g, '')}`
+          : undefined;
   return href ? (
     <a href={href} target="_blank" rel="noreferrer" className="break-all text-blue-500 underline">
       {value}

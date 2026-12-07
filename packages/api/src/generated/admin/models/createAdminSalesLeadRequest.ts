@@ -4,7 +4,7 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { CreateAdminSalesLeadRequestCategory } from './createAdminSalesLeadRequestCategory';
+import type { AdminSalesLeadContactRequest } from './adminSalesLeadContactRequest';
 import type { CreateAdminSalesLeadRequestKind } from './createAdminSalesLeadRequestKind';
 
 export interface CreateAdminSalesLeadRequest {
@@ -23,14 +23,6 @@ export interface CreateAdminSalesLeadRequest {
      * @maxLength 50
      */
   title?: string;
-  /** 연락 수단 옵션 식별자(sales_option.id, 종류 CONTACT_CHANNEL). 보내지 않으면 없습니다. */
-  contactChannelOptionId?: number;
-  /**
-     * 연락처 또는 프로필 URL. 무엇인지는 contactChannelOptionId로 구분합니다.
-     * @minLength 0
-     * @maxLength 255
-     */
-  contact?: string;
   /**
      * 이메일. 광고 계약의 담당자 이메일과 견줘 이 사람의 계약·딜·거래액을 셉니다.
      * @minLength 0
@@ -43,15 +35,10 @@ export interface CreateAdminSalesLeadRequest {
      * @maxLength 20
      */
   phone?: string;
-  /** 출처 옵션 식별자(sales_option.id, 종류 SOURCE). 보내지 않으면 없습니다. */
+  /** 첫 연락 수단 옵션 식별자(sales_option.id, 종류 SOURCE). 보내지 않으면 없습니다. */
   sourceOptionId?: number;
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `EDUCATION_PLATFORM` | 1 | 교육 플랫폼 |
-     * | `ETC` | 2 | 기타 |
-     */
-  category?: CreateAdminSalesLeadRequestCategory;
+  /** 카테고리 옵션 식별자(sales_option.id, 종류 CATEGORY). 보내지 않으면 없습니다. */
+  categoryOptionId?: number;
   /**
      * @minLength 0
      * @maxLength 2048
@@ -80,4 +67,10 @@ export interface CreateAdminSalesLeadRequest {
      * @maxLength 10000
      */
   memo?: string;
+  /**
+     * 추가 연락수단. 순서대로 저장합니다. 보내지 않으면 없습니다.
+     * @minItems 0
+     * @maxItems 20
+     */
+  additionalContacts: AdminSalesLeadContactRequest[];
 }

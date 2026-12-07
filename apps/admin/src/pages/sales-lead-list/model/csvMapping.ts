@@ -6,16 +6,22 @@ import {
   type CsvChoice,
   type CsvOptionKind,
 } from '@/entities/sales-lead/model/csvTemplate';
+import { cleanCell, normalizePhone, splitNameTitle } from './csvCleanup';
 
 /**
  * 운영자가 가진 아무 CSV 를 백엔드 리드 양식으로 바꾸는 순수 함수들. 읽기 → 매핑 → 변환이다.
  *
  * 매핑은 두 겹이다.
- * - 열 매핑: 원본 헤더 → 양식 열(없으면 가져오지 않음). 한 양식 열에는 원본 열 하나만.
- * - 값 매핑: 선택지 칸의 원본 값 → 선택지 값. 단계·출처·연락 채널은 세일즈 옵션 이름, 카테고리·구분은 enum 이름이다.
+ * - 열 매핑: 원본 헤더 → 양식 열(없으면 가져오지 않음). 한 양식 열에는 원본 열 하나만. 양식에 칸이 없는 열은
+ *   `메모 끝에 덧붙이기`(`MEMO_APPEND`)로 둘 수 있고, 이것만은 여러 열이 같이 고른다.
+ * - 값 매핑: 선택지 칸의 원본 값 → 선택지 값. 단계·첫 연락 수단·추가 연락수단·카테고리는 세일즈 옵션 이름, 구분은 enum
+ *   이름이다.
  *   선택지 값이나 라벨과 이미 같은 값(대소문자·공백 무시)은 매핑이 없어도 된다.
  *
  * 변환한 CSV 의 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절, 행별 오류).
+ *
+ * 변환할 때 셀을 정리한다(`csvCleanup.ts`): 빈 JSON 값(`[]` 등)은 비우고, 이력 JSON 배열은 `날짜 내용` 줄로, 이메일은 소문자로,
+ * 전화는 하이픈 꼴로 맞추고, 이름 칸 끝의 직함은 직함 칸으로 뗀다(직함 칸이 빈 행만).
  */
 
 export interface ParsedCsv {
@@ -164,11 +170,13 @@ export function guessColumns(headers: string[]): CsvMapping['columns'] {
 }
 
 /**
- * 원본 값이 그 칸 선택지의 값이나 라벨과 같으면(대소문자·공백·구두점 무시) 그 선택지 값. 없으면 null 이라 운영자나 AI 가
- * 골라야 한다. 지금 없는 옵션 이름(예: 예전 첫 단계 `발굴`)이나 예전 enum 이름(`CONTACTED`)도 null 이다.
+ * 원본 값이 그 칸 선택지의 값이나 라벨과 같으면(대소문자·공백·구두점 무시) 그 선택지 값. 칸에 예전 값 표(`legacyValues`)가
+ * 있으면 그 이름으로도 찾는다(카테고리의 `EDUCATION_PLATFORM` → `교육 플랫폼`). 없으면 null 이라 운영자나 AI 가 골라야
+ * 한다. 지금 없는 옵션 이름(예: 예전 첫 단계 `발굴`)이나 예전 enum 이름(`CONTACTED`)도 null 이다.
  */
 function directOption(choices: CsvChoices, fieldKey: string, rawValue: string): string | null {
-  const key = normalize(rawValue);
+  const legacy = csvFieldByKey(fieldKey)?.legacyValues?.[rawValue.trim().toUpperCase()];
+  const key = normalize(legacy ?? rawValue);
   return (
     choices[fieldKey]?.find(
       (choice) => normalize(choice.value) === key || normalize(choice.label) === key,
@@ -185,7 +193,7 @@ export function enumValuesOf(parsed: ParsedCsv, columns: CsvMapping['columns']) 
     if (!field || !isChoiceField(field)) return;
     const values = new Set<string>();
     for (const row of parsed.rows) {
-      const value = (row[index] ?? '').trim();
+      const value = cleanCell(row[index] ?? '');
       if (value) values.add(value);
       if (values.size >= 50) break;
     }
@@ -231,31 +239,71 @@ export function normalizeDate(rawValue: string, thisYear: number): string {
   return value;
 }
 
-/** 양식 열 순서대로, 매핑된 열만 둔다. 양식에 없는 열이 있으면 백엔드가 거절하므로 매핑 안 된 원본 열은 버린다. */
+/** 리드·고객사 구분. 가져오기 화면의 `가져올 구분` 값이다. */
+export type ImportKind = 'LEAD' | 'CUSTOMER';
+
+/** 구분 칸. 늘 보낸다 — 원본에 없거나 빈 칸은 `가져올 구분` 으로 채운다. */
+const KIND_FIELD = '구분';
+
+const NAME_FIELD = '이름';
+const TITLE_FIELD = '직함';
+const MEMO_FIELD = '메모';
+
+/**
+ * 열 매핑의 특별한 값. 양식에 칸이 없는 열(예: 옛 파일의 세금계산서 이메일)을 메모 끝에 `원본 열 이름: 값` 한 줄로 붙인다.
+ * 양식 열 이름과 겹치지 않는 글자다.
+ */
+export const MEMO_APPEND = '+메모';
+export const MEMO_APPEND_LABEL = '메모 끝에 덧붙이기';
+
+/**
+ * 양식 열 순서대로, 매핑된 열과 구분 열을 둔다. 양식에 없는 열이 있으면 백엔드가 거절하므로 매핑 안 된 원본 열은 버린다.
+ * 구분 열은 원본에 없어도 둔다. 서버는 빈 구분을 리드로 넣으므로 고객사로 가져오려면 값이 실려야 한다. 이름 열이 있으면
+ * 직함 열도 둔다 — 이름 칸에서 뗀 직함이 갈 곳이다.
+ */
 export function mappedFields(mapping: CsvMapping): string[] {
   const used = new Set(Object.values(mapping.columns).filter(Boolean));
+  used.add(KIND_FIELD);
+  if (used.has(NAME_FIELD)) used.add(TITLE_FIELD);
+  if (used.has(MEMO_APPEND)) used.add(MEMO_FIELD);
   return CSV_TEMPLATE_FIELDS.map((field) => field.key).filter((key) => used.has(key));
 }
 
-/** 매핑대로 바꾼 행(양식 열 순서). 미리보기와 업로드가 같은 결과를 쓴다. */
+/**
+ * 매핑대로 바꾼 행(양식 열 순서). 미리보기와 업로드가 같은 결과를 쓴다. 고객사로 가져오면 빈 구분 칸에 `고객사` 를 넣고,
+ * 원본에 적힌 구분 값은 그대로 둔다(고객사로 가져와도 `리드` 라고 적힌 행은 리드다). 리드로 가져오면 빈 칸을 비워 둔다 —
+ * 새 행은 서버가 리드로 넣고, `파일 값으로 덮어쓰기` 에서는 비운 칸이라 이미 있는 고객사를 리드로 되돌리지 않는다.
+ */
 export function convertRows(
   parsed: ParsedCsv,
   mapping: CsvMapping,
   thisYear: number,
   choices: CsvChoices,
+  defaultKind: ImportKind,
 ): string[][] {
+  const defaultKindLabel =
+    choices[KIND_FIELD]?.find((choice) => choice.value === defaultKind)?.label ?? defaultKind;
   const fields = mappedFields(mapping);
   const sourceIndex = new Map<string, number>();
   parsed.headers.forEach((header, index) => {
     const fieldKey = mapping.columns[header];
     if (fieldKey) sourceIndex.set(fieldKey, index);
   });
-  return parsed.rows.map((row) =>
+  const nameIndex = fields.indexOf(NAME_FIELD);
+  const titleIndex = fields.indexOf(TITLE_FIELD);
+  const memoIndex = fields.indexOf(MEMO_FIELD);
+  const appended = parsed.headers
+    .map((header, index) => ({ header, index }))
+    .filter(({ header }) => mapping.columns[header] === MEMO_APPEND);
+  const cells = (row: string[]) =>
     fields.map((fieldKey) => {
-      const raw = (row[sourceIndex.get(fieldKey) ?? -1] ?? '').trim();
+      const raw = cleanCell(row[sourceIndex.get(fieldKey) ?? -1] ?? '');
       const field = csvFieldByKey(fieldKey);
-      if (!raw) return '';
+      if (!raw)
+        return fieldKey === KIND_FIELD && defaultKind === 'CUSTOMER' ? defaultKindLabel : '';
       if (field?.date) return normalizeDate(raw, thisYear);
+      if (fieldKey === '이메일') return raw.toLowerCase();
+      if (fieldKey === '전화') return normalizePhone(raw);
       if (field && isChoiceField(field)) {
         /*
          * 라벨로 보낸다. 옵션 칸은 라벨이 곧 옵션 이름이라 서버가 받는 유일한 값이고, enum 칸은 서버가 라벨도 받으며
@@ -267,8 +315,24 @@ export function convertRows(
           : raw;
       }
       return raw;
-    }),
-  );
+    });
+  return parsed.rows.map((row) => {
+    const converted = cells(row);
+    // 직함 칸이 빈 행만 이름 끝의 직함을 뗀다. 직함 칸에 이미 값이 있으면 이름을 건드리지 않는다.
+    if (nameIndex >= 0 && titleIndex >= 0 && !converted[titleIndex]) {
+      const { name, title } = splitNameTitle(converted[nameIndex] ?? '');
+      converted[nameIndex] = name;
+      converted[titleIndex] = title;
+    }
+    if (memoIndex >= 0 && appended.length > 0) {
+      const lines = appended
+        .map(({ header, index }) => ({ header, value: cleanCell(row[index] ?? '') }))
+        .filter(({ value }) => value)
+        .map(({ header, value }) => `${header}: ${value}`);
+      converted[memoIndex] = [converted[memoIndex], ...lines].filter(Boolean).join('\n');
+    }
+    return converted;
+  });
 }
 
 const quote = (value: string) =>
@@ -280,10 +344,12 @@ export function toTemplateFile(
   mapping: CsvMapping,
   thisYear: number,
   choices: CsvChoices,
+  defaultKind: ImportKind,
 ): File {
-  const lines = [mappedFields(mapping), ...convertRows(parsed, mapping, thisYear, choices)].map(
-    (row) => row.map(quote).join(','),
-  );
+  const lines = [
+    mappedFields(mapping),
+    ...convertRows(parsed, mapping, thisYear, choices, defaultKind),
+  ].map((row) => row.map(quote).join(','));
   return new File([`﻿${lines.join('\r\n')}\r\n`], 'sales-leads.csv', { type: 'text/csv' });
 }
 
@@ -294,18 +360,53 @@ export function unresolvedValueCount(mapping: CsvMapping): number {
     .filter((value) => value === null).length;
 }
 
-/** 바꾼 행의 구분. 구분 칸이 없거나 비면 리드(서버 기본값)이고, 리드·고객사가 아닌 값은 null(서버가 행 오류로 알린다). */
+/**
+ * 바꾼 행의 구분. 바꾼 행은 구분 칸이 늘 차 있다(`convertRows`). 그래도 칸이 없거나 비면 리드(서버 기본값)이고, 리드·고객사가
+ * 아닌 값은 null(서버가 행 오류로 알린다).
+ */
 export function rowKinds(
   fields: string[],
   rows: string[][],
   choices: CsvChoices,
-): ('LEAD' | 'CUSTOMER' | null)[] {
-  const index = fields.indexOf('구분');
-  const kindChoices = choices['구분'] ?? [];
+): (ImportKind | null)[] {
+  const index = fields.indexOf(KIND_FIELD);
+  const kindChoices = choices[KIND_FIELD] ?? [];
   return rows.map((row) => {
     const value = index < 0 ? '' : (row[index] ?? '');
     if (!value) return 'LEAD';
     const choice = kindChoices.find((item) => item.label === value || item.value === value);
     return choice?.value === 'LEAD' || choice?.value === 'CUSTOMER' ? choice.value : null;
   });
+}
+
+/** 바꾼 행 하나에서 서버가 거절할 것을 미리 찾은 결과. `index` 는 읽은 행 순서(빈 줄을 뺀 0부터)다. */
+export interface CsvRowError {
+  index: number;
+  reasons: string[];
+}
+
+const SERVER_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 서버가 그 행을 오류로 거절할 것을 화면에서 먼저 찾는다. 서버는 한 행이라도 틀리면 파일 전체를 거절하므로, 이 행들을 빼고
+ * 보낼 수 있게 하려는 것이다. 보는 것: 빈 회사명, 선택지에 없는 값(못 정한 값·모르는 구분), 날짜로 못 바꾼 값.
+ * 길이 같은 나머지 규칙은 서버가 그대로 알려 준다.
+ */
+export function rowErrors(fields: string[], rows: string[][], choices: CsvChoices): CsvRowError[] {
+  const errors: CsvRowError[] = [];
+  rows.forEach((row, index) => {
+    const reasons: string[] = [];
+    fields.forEach((fieldKey, cellIndex) => {
+      const value = row[cellIndex] ?? '';
+      const field = csvFieldByKey(fieldKey);
+      if (field?.required && !value) reasons.push(`${fieldKey} 비어 있음`);
+      if (!value || !field) return;
+      if (isChoiceField(field) && !choices[fieldKey]?.some((choice) => choice.label === value)) {
+        reasons.push(`${fieldKey} 값을 고르지 못함`);
+      }
+      if (field.date && !SERVER_DATE.test(value)) reasons.push(`${fieldKey} 날짜 아님`);
+    });
+    if (reasons.length > 0) errors.push({ index, reasons });
+  });
+  return errors;
 }

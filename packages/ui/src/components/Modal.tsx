@@ -13,7 +13,8 @@ import { cn } from '../lib/cn';
 
 export interface ModalProps {
   open: boolean;
-  title: string;
+  /** 보통 글자다. 어드민 리드 상세처럼 제목 글자를 그 자리에서 고치는 모달은 요소를 넘긴다. */
+  title: ReactNode;
   /** 제목 아래 회색 보조 문구. */
   description?: string;
   onClose: () => void;

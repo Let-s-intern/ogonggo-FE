@@ -5,19 +5,15 @@ import { Badge, type BadgeProps } from '@ogonggo/ui';
  * 리드·고객사 선택지·라벨. 문구는 백엔드 enum 의 `desc`(codegen 스냅숏)를 그대로 쓴다. 화면에 맞지 않으면 FE 에서 덮지
  * 않고 백엔드 `desc` 를 고친다(`docs/architecture.md` enum 절).
  *
- * 단계·출처·연락 수단은 enum 이 아니라 운영자가 바꾸는 세일즈 옵션이라 여기 없다. 화면이 옵션 훅(`entities/sales-option`)
+ * 단계·첫 연락 수단·카테고리는 enum 이 아니라 운영자가 바꾸는 세일즈 옵션이라 여기 없다. 화면이 옵션 훅(`entities/sales-option`)
  * 으로 선택지와 단계 배지를 만든다.
  */
 export const SALES_LEAD_KIND_OPTIONS = enumOptions('SalesLeadKind');
-export const SALES_LEAD_CATEGORY_OPTIONS = enumOptions('SalesLeadCategory');
 export const SALES_LEAD_MEMBER_STATUS_OPTIONS = enumOptions('SalesLeadMemberStatus');
 
 /** 구분(리드, 고객사). */
 export const salesLeadKindLabel = (value: string) => enumLabel('SalesLeadKind', value);
 
-/** 값이 없으면 `-`. 빈 칸은 안 그려진 것과 구분되지 않는다. */
-export const salesLeadCategoryLabel = (value: string | undefined) =>
-  value ? enumLabel('SalesLeadCategory', value) : '-';
 export const salesLeadMatchReasonLabel = (value: string) =>
   enumLabel('SalesLeadMemberMatchReason', value);
 

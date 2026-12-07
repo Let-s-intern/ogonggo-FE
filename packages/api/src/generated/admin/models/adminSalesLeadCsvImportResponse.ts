@@ -8,6 +8,10 @@
 export interface AdminSalesLeadCsvImportResponse {
   /** 새로 만든 행 수 */
   createdCount: number;
-  /** 연락처나 이메일이 같은 행이 이미 있거나 파일 앞 행과 같아 건너뛴 행 수 */
+  /** 같은 사람인 기존 행에 파일 값을 덮어쓴 행 수. duplicatePolicy가 OVERWRITE일 때만 0보다 큽니다. */
+  overwrittenCount: number;
+  /** 건너뛴 파일 행 수. 파일 앞 행과 같은 사람인 행과, SKIP 정책에서 같은 사람인 기존 행이 있는 행입니다. */
   skippedCount: number;
+  /** 건너뛴 행 번호(헤더를 1행으로 센 파일 행 번호). 파일 순서입니다. */
+  skippedRowNumbers: number[];
 }

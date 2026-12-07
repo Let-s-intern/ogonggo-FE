@@ -15,6 +15,7 @@ export type GetSalesLeadFilterCountsParams = {
  */
 kind?: GetSalesLeadFilterCountsKind;
 stageOptionId?: number;
+categoryOptionId?: number;
 /**
  * @minLength 0
  * @maxLength 100

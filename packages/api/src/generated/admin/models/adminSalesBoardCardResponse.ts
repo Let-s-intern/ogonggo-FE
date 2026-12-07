@@ -4,7 +4,6 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { AdminSalesBoardCardResponseCategory } from './adminSalesBoardCardResponseCategory';
 import type { AdminSalesBoardCardResponseKind } from './adminSalesBoardCardResponseKind';
 import type { AdminSalesBoardContractResponse } from './adminSalesBoardContractResponse';
 import type { AdminSalesBoardManagerResponse } from './adminSalesBoardManagerResponse';
@@ -29,13 +28,7 @@ export interface AdminSalesBoardCardResponse {
   title?: string;
   stage: AdminSalesOptionRefResponse;
   source?: AdminSalesOptionRefResponse;
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `EDUCATION_PLATFORM` | 1 | 교육 플랫폼 |
-     * | `ETC` | 2 | 기타 |
-     */
-  category?: AdminSalesBoardCardResponseCategory;
+  category?: AdminSalesOptionRefResponse;
   manager?: AdminSalesBoardManagerResponse;
   /** 오공고 기업 회원과 연결했는지 */
   memberLinked: boolean;

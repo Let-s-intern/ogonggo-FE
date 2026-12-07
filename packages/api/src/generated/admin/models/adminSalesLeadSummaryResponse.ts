@@ -4,9 +4,9 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { AdminSalesLeadContactResponse } from './adminSalesLeadContactResponse';
 import type { AdminSalesLeadContractResponse } from './adminSalesLeadContractResponse';
 import type { AdminSalesLeadManagerResponse } from './adminSalesLeadManagerResponse';
-import type { AdminSalesLeadSummaryResponseCategory } from './adminSalesLeadSummaryResponseCategory';
 import type { AdminSalesLeadSummaryResponseKind } from './adminSalesLeadSummaryResponseKind';
 import type { AdminSalesLeadSummaryResponseMemberStatus } from './adminSalesLeadSummaryResponseMemberStatus';
 import type { AdminSalesOptionRefResponse } from './adminSalesOptionRefResponse';
@@ -27,19 +27,12 @@ export interface AdminSalesLeadSummaryResponse {
   /** 담당자 이름. 회사만 있는 행이면 null입니다. */
   name?: string;
   title?: string;
-  contactChannel?: AdminSalesOptionRefResponse;
-  /** 링크드인 프로필 URL 같은 그 밖의 연락처. 이메일·전화는 email·phone에 있습니다. */
-  contact?: string;
+  /** 추가 연락수단(링크드인·카카오톡 등). 저장한 순서대로입니다. 이메일·전화는 email·phone에 있습니다. 없으면 빈 배열입니다. */
+  additionalContacts: AdminSalesLeadContactResponse[];
   email?: string;
   phone?: string;
   source?: AdminSalesOptionRefResponse;
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `EDUCATION_PLATFORM` | 1 | 교육 플랫폼 |
-     * | `ETC` | 2 | 기타 |
-     */
-  category?: AdminSalesLeadSummaryResponseCategory;
+  category?: AdminSalesOptionRefResponse;
   websiteUrl?: string;
   businessNumber?: string;
   stage: AdminSalesOptionRefResponse;
