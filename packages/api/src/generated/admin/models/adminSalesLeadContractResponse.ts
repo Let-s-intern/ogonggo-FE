@@ -4,10 +4,11 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { AdminSalesLeadContractResponseSource } from './adminSalesLeadContractResponseSource';
 import type { AdminSalesLeadContractResponseStatus } from './adminSalesLeadContractResponseStatus';
 
 /**
- * 진행 중 딜(신청·협의 중 계약). 등록 역순입니다.
+ * 진행 중 딜(신청·협의 중 유료 광고 신청). 비즈니스 공고 등록 계약은 넣지 않습니다. 등록 역순입니다.
  */
 export interface AdminSalesLeadContractResponse {
   /** 광고 계약 식별자 */
@@ -23,9 +24,24 @@ export interface AdminSalesLeadContractResponse {
      * | `REJECTED` | 4 | 반려 |
      */
   status: AdminSalesLeadContractResponseStatus;
+  /**
+     * 계약이 생긴 경로. APPLICATION_FORM 광고 신청(유료), COMPANY_POSTING 비즈니스 공고 등록입니다.
+     *
+     * | 값 | code | 설명 |
+     * | --- | --- | --- |
+     * | `APPLICATION_FORM` | 1 | 광고 신청 |
+     * | `COMPANY_POSTING` | 2 | 비즈니스 공고 등록 |
+     */
+  source: AdminSalesLeadContractResponseSource;
   /** 신청 때 적은 예정 예산(원). 없을 수 있습니다. */
   budgetAmount?: number;
   /** 협의로 정한 실제 결제 금액(원). 없을 수 있습니다. */
   paymentAmount?: number;
+  /** 상품 광고 기간 중 가장 이른 시작일. 기간이 정해진 상품이 없으면 null입니다. */
+  startDate?: string;
+  /** 상품 광고 기간 중 가장 늦은 종료일. 기간이 정해진 상품이 없으면 null입니다. */
+  endDate?: string;
+  /** 광고 항목(계약 상품) 수 */
+  productCount: number;
   registeredAt: string;
 }
