@@ -7,9 +7,10 @@
 import type { AdminSalesLeadContractResponseStatus } from './adminSalesLeadContractResponseStatus';
 
 /**
- * 이 사람의 광고 계약 전부. 연락처가 이메일이면 계약 담당자 이메일이 같은 계약과, 연결한 회원이 신청한 계약입니다. 등록 역순입니다.
+ * 진행 중 딜(신청·협의 중 계약). 등록 역순입니다.
  */
 export interface AdminSalesLeadContractResponse {
+  /** 광고 계약 식별자 */
   contractId: number;
   /** 공고명 */
   recruitmentTitle: string;

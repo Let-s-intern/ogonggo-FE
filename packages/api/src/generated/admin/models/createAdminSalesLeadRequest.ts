@@ -5,9 +5,7 @@
  * OpenAPI spec version: v1
  */
 import type { CreateAdminSalesLeadRequestCategory } from './createAdminSalesLeadRequestCategory';
-import type { CreateAdminSalesLeadRequestContactChannel } from './createAdminSalesLeadRequestContactChannel';
-import type { CreateAdminSalesLeadRequestSource } from './createAdminSalesLeadRequestSource';
-import type { CreateAdminSalesLeadRequestStage } from './createAdminSalesLeadRequestStage';
+import type { CreateAdminSalesLeadRequestKind } from './createAdminSalesLeadRequestKind';
 
 export interface CreateAdminSalesLeadRequest {
   /**
@@ -25,31 +23,28 @@ export interface CreateAdminSalesLeadRequest {
      * @maxLength 50
      */
   title?: string;
+  /** 연락 수단 옵션 식별자(sales_option.id, 종류 CONTACT_CHANNEL). 보내지 않으면 없습니다. */
+  contactChannelOptionId?: number;
   /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `EMAIL` | 1 | 이메일 |
-     * | `PHONE` | 2 | 전화 |
-     * | `LINKEDIN` | 3 | 링크드인 |
-     * | `ETC` | 4 | 기타 |
-     */
-  contactChannel?: CreateAdminSalesLeadRequestContactChannel;
-  /**
-     * 연락처 또는 프로필 URL. 무엇인지는 contactChannel로 구분합니다.
+     * 연락처 또는 프로필 URL. 무엇인지는 contactChannelOptionId로 구분합니다.
      * @minLength 0
      * @maxLength 255
      */
   contact?: string;
   /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `COLD_EMAIL` | 1 | 콜드 메일 |
-     * | `COLD_CALL` | 2 | 콜드콜 |
-     * | `LINKEDIN_DM` | 3 | 링크드인 DM |
-     * | `RESEARCH` | 4 | 리서치 |
-     * | `ETC` | 5 | 기타 |
+     * 이메일. 광고 계약의 담당자 이메일과 견줘 이 사람의 계약·딜·거래액을 셉니다.
+     * @minLength 0
+     * @maxLength 255
      */
-  source?: CreateAdminSalesLeadRequestSource;
+  email?: string;
+  /**
+     * 전화번호. 받은 표기 그대로 저장합니다.
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  /** 출처 옵션 식별자(sales_option.id, 종류 SOURCE). 보내지 않으면 없습니다. */
+  sourceOptionId?: number;
   /**
      * | 값 | code | 설명 |
      * | --- | --- | --- |
@@ -68,15 +63,16 @@ export interface CreateAdminSalesLeadRequest {
      */
   businessNumber?: string;
   /**
+     * 구분. 보내지 않으면 LEAD(리드)입니다. 나중에 바꾸려면 PATCH /sales-leads/{salesLeadId}/kind
+     *
      * | 값 | code | 설명 |
      * | --- | --- | --- |
-     * | `DISCOVERED` | 1 | 발굴 |
-     * | `CONTACTED` | 2 | 컨택 |
-     * | `RESPONDED` | 3 | 응답 |
-     * | `MEETING` | 4 | 미팅·제안 |
-     * | `ON_HOLD` | 5 | 보류 |
+     * | `LEAD` | 1 | 리드 |
+     * | `CUSTOMER` | 2 | 고객사 |
      */
-  stage: CreateAdminSalesLeadRequestStage;
+  kind?: CreateAdminSalesLeadRequestKind;
+  /** 단계 옵션 식별자(sales_option.id, 종류 STAGE). 보내지 않으면 고정 첫 단계(시작 전)입니다. */
+  stageOptionId?: number;
   /** 담당 관리자 식별자(users.id). 관리자 회원이어야 합니다. */
   managerUserId?: number;
   /**

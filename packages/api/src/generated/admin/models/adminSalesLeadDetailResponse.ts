@@ -4,59 +4,39 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { AdminSalesLeadColleagueResponse } from './adminSalesLeadColleagueResponse';
 import type { AdminSalesLeadContractResponse } from './adminSalesLeadContractResponse';
 import type { AdminSalesLeadDetailResponseCategory } from './adminSalesLeadDetailResponseCategory';
-import type { AdminSalesLeadDetailResponseContactChannel } from './adminSalesLeadDetailResponseContactChannel';
+import type { AdminSalesLeadDetailResponseKind } from './adminSalesLeadDetailResponseKind';
 import type { AdminSalesLeadDetailResponseMemberStatus } from './adminSalesLeadDetailResponseMemberStatus';
-import type { AdminSalesLeadDetailResponseSource } from './adminSalesLeadDetailResponseSource';
-import type { AdminSalesLeadDetailResponseStage } from './adminSalesLeadDetailResponseStage';
-import type { AdminSalesLeadDetailResponseTargetType } from './adminSalesLeadDetailResponseTargetType';
 import type { AdminSalesLeadManagerResponse } from './adminSalesLeadManagerResponse';
 import type { AdminSalesLeadMemberCandidateResponse } from './adminSalesLeadMemberCandidateResponse';
 import type { AdminSalesLeadMemberResponse } from './adminSalesLeadMemberResponse';
+import type { AdminSalesOptionRefResponse } from './adminSalesOptionRefResponse';
 import type { AdminSalesScheduledNoteResponse } from './adminSalesScheduledNoteResponse';
 import type { AdminSalesTimelineNoteResponse } from './adminSalesTimelineNoteResponse';
 
 export interface AdminSalesLeadDetailResponse {
+  id: number;
   /**
-     * 모달 대상. 리드는 늘 SALES_LEAD입니다.
+     * 구분. LEAD 리드, CUSTOMER 고객사. 바꾸려면 PATCH /sales-leads/{salesLeadId}/kind
      *
      * | 값 | code | 설명 |
      * | --- | --- | --- |
-     * | `SALES_LEAD` | 1 | 리드 |
+     * | `LEAD` | 1 | 리드 |
      * | `CUSTOMER` | 2 | 고객사 |
      */
-  targetType: AdminSalesLeadDetailResponseTargetType;
-  id: number;
+  kind: AdminSalesLeadDetailResponseKind;
   companyName: string;
-  /** 담당자 이름. 회사만 있는 리드면 null입니다. */
+  /** 담당자 이름. 회사만 있는 행이면 null입니다. */
   name?: string;
   title?: string;
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `EMAIL` | 1 | 이메일 |
-     * | `PHONE` | 2 | 전화 |
-     * | `LINKEDIN` | 3 | 링크드인 |
-     * | `ETC` | 4 | 기타 |
-     */
-  contactChannel?: AdminSalesLeadDetailResponseContactChannel;
-  /** 연락처 또는 프로필 URL */
+  contactChannel?: AdminSalesOptionRefResponse;
+  /** 링크드인 프로필 URL 같은 그 밖의 연락처. 이메일·전화는 email·phone에 있습니다. */
   contact?: string;
-  /** 연락 채널이 이메일일 때의 연락처. 아니면 null입니다. */
   email?: string;
-  /** 연락 채널이 전화일 때의 연락처. 아니면 null입니다. */
   phone?: string;
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `COLD_EMAIL` | 1 | 콜드 메일 |
-     * | `COLD_CALL` | 2 | 콜드콜 |
-     * | `LINKEDIN_DM` | 3 | 링크드인 DM |
-     * | `RESEARCH` | 4 | 리서치 |
-     * | `ETC` | 5 | 기타 |
-     */
-  source?: AdminSalesLeadDetailResponseSource;
+  source?: AdminSalesOptionRefResponse;
   /**
      * | 값 | code | 설명 |
      * | --- | --- | --- |
@@ -66,29 +46,10 @@ export interface AdminSalesLeadDetailResponse {
   category?: AdminSalesLeadDetailResponseCategory;
   websiteUrl?: string;
   businessNumber?: string;
-  /**
-     * 리드 단계. 바꾸려면 PATCH /sales-leads/{salesLeadId}/stage
-     *
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `DISCOVERED` | 1 | 발굴 |
-     * | `CONTACTED` | 2 | 컨택 |
-     * | `RESPONDED` | 3 | 응답 |
-     * | `MEETING` | 4 | 미팅·제안 |
-     * | `ON_HOLD` | 5 | 보류 |
-     */
-  stage: AdminSalesLeadDetailResponseStage;
+  stage: AdminSalesOptionRefResponse;
   manager?: AdminSalesLeadManagerResponse;
-  /** 마지막 컨택일. 구분(기록·예정·상태변경)을 가리지 않고 타임라인 메모 중 가장 늦은 날짜입니다. 메모가 없으면 null입니다. */
-  lastContactedDate?: string;
-  nextScheduledNote?: AdminSalesScheduledNoteResponse;
-  memo?: string;
-  /** 타임라인 메모. 날짜가 늦은 순, 같은 날은 나중에 쓴 것부터입니다. */
-  timelineNotes: AdminSalesTimelineNoteResponse[];
-  /** 이 사람의 광고 계약 전부. 연락처가 이메일이면 계약 담당자 이메일이 같은 계약과, 연결한 회원이 신청한 계약입니다. 등록 역순입니다. */
-  advertisementContracts: AdminSalesLeadContractResponse[];
   /**
-     * 오공고 회원 연결 상태. 연결이 있으면 LINKED, 없으면 사람 후보(CANDIDATE), 회사 후보(COMPANY_CANDIDATE) 순으로 봅니다. 자동으로 연결하지 않습니다.
+     * 오공고 회원 연결 상태(사람 기준). 연결이 있으면 LINKED, 없으면 사람 후보(CANDIDATE), 회사 후보(COMPANY_CANDIDATE) 순으로 봅니다. 자동으로 연결하지 않습니다.
      *
      * | 값 | code | 설명 |
      * | --- | --- | --- |
@@ -98,6 +59,26 @@ export interface AdminSalesLeadDetailResponse {
      * | `NONE` | 4 | 연결 없음 |
      */
   memberStatus: AdminSalesLeadDetailResponseMemberStatus;
+  /** 오공고 가입(회사 기준). 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원이 있으면 true입니다. 탈퇴 회원은 보지 않습니다. */
+  joined: boolean;
+  latestActiveDeal?: AdminSalesLeadContractResponse;
+  /** 진행 중 딜 수 */
+  activeDealCount: number;
+  /** 누적 거래액(원). 이 사람의 승인(APPROVED) 계약 결제 금액 합입니다. 계약 담당자 이메일이 이 행의 email과 같거나 연결한 회원이 신청한 계약을 이 사람의 계약으로 봅니다. */
+  totalPaymentAmount: number;
+  /** 마지막 컨택일. 구분(기록·예정·상태변경)을 가리지 않고 타임라인 메모 중 가장 늦은 날짜입니다. 메모가 없으면 null입니다. */
+  lastContactedDate?: string;
+  nextScheduledNote?: AdminSalesScheduledNoteResponse;
+  /** 고정 메모 */
+  memo?: string;
+  /** 타임라인 메모. 날짜가 늦은 순, 같은 날은 나중에 쓴 것부터입니다. */
+  timelineNotes: AdminSalesTimelineNoteResponse[];
+  /** 이 사람의 광고 계약 전부(상태 무관). 계약 담당자 이메일이 이 행의 email과 같은 계약과, 연결한 회원이 신청한 계약입니다. 등록 역순입니다. */
+  advertisementContracts: AdminSalesLeadContractResponse[];
+  /** 진행 중 딜(신청·협의 중 계약). 등록 역순입니다. */
+  activeDeals: AdminSalesLeadContractResponse[];
+  /** 법인 표기·공백을 뺀 회사명이 같은 다른 리드·고객사 담당자. 등록 역순입니다. */
+  sameCompanyPeople: AdminSalesLeadColleagueResponse[];
   linkedMember?: AdminSalesLeadMemberResponse;
   /** 사람 후보 카드. 이메일·이름과 회사·이메일 도메인 중 하나가 맞는 회원입니다. 연결이 있으면 비어 있습니다. */
   memberCandidates: AdminSalesLeadMemberCandidateResponse[];

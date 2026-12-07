@@ -5,8 +5,6 @@
  * OpenAPI spec version: v1
  */
 import type { ReplaceAdminSalesLeadRequestCategory } from './replaceAdminSalesLeadRequestCategory';
-import type { ReplaceAdminSalesLeadRequestContactChannel } from './replaceAdminSalesLeadRequestContactChannel';
-import type { ReplaceAdminSalesLeadRequestSource } from './replaceAdminSalesLeadRequestSource';
 
 export interface ReplaceAdminSalesLeadRequest {
   /**
@@ -24,31 +22,28 @@ export interface ReplaceAdminSalesLeadRequest {
      * @maxLength 50
      */
   title?: string;
+  /** 연락 수단 옵션 식별자(sales_option.id, 종류 CONTACT_CHANNEL). 보내지 않으면 없습니다. */
+  contactChannelOptionId?: number;
   /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `EMAIL` | 1 | 이메일 |
-     * | `PHONE` | 2 | 전화 |
-     * | `LINKEDIN` | 3 | 링크드인 |
-     * | `ETC` | 4 | 기타 |
-     */
-  contactChannel?: ReplaceAdminSalesLeadRequestContactChannel;
-  /**
-     * 연락처 또는 프로필 URL. 무엇인지는 contactChannel로 구분합니다.
+     * 연락처 또는 프로필 URL. 무엇인지는 contactChannelOptionId로 구분합니다.
      * @minLength 0
      * @maxLength 255
      */
   contact?: string;
   /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `COLD_EMAIL` | 1 | 콜드 메일 |
-     * | `COLD_CALL` | 2 | 콜드콜 |
-     * | `LINKEDIN_DM` | 3 | 링크드인 DM |
-     * | `RESEARCH` | 4 | 리서치 |
-     * | `ETC` | 5 | 기타 |
+     * 이메일. 광고 계약의 담당자 이메일과 견줘 이 사람의 계약·딜·거래액을 셉니다.
+     * @minLength 0
+     * @maxLength 255
      */
-  source?: ReplaceAdminSalesLeadRequestSource;
+  email?: string;
+  /**
+     * 전화번호. 받은 표기 그대로 저장합니다.
+     * @minLength 0
+     * @maxLength 20
+     */
+  phone?: string;
+  /** 출처 옵션 식별자(sales_option.id, 종류 SOURCE). 보내지 않으면 없습니다. */
+  sourceOptionId?: number;
   /**
      * | 값 | code | 설명 |
      * | --- | --- | --- |

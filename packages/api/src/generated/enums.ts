@@ -963,25 +963,9 @@ export const ENUM_CATALOG = {
     { name: 'EXTERNAL', desc: '외부 유입', parent: null },
     { name: 'OTHER', desc: '기타', parent: null },
   ],
-  SalesLeadStage: [
-    { name: 'DISCOVERED', desc: '발굴', parent: null },
-    { name: 'CONTACTED', desc: '컨택', parent: null },
-    { name: 'RESPONDED', desc: '응답', parent: null },
-    { name: 'MEETING', desc: '미팅·제안', parent: null },
-    { name: 'ON_HOLD', desc: '보류', parent: null },
-  ],
-  SalesLeadSource: [
-    { name: 'COLD_EMAIL', desc: '콜드 메일', parent: null },
-    { name: 'COLD_CALL', desc: '콜드콜', parent: null },
-    { name: 'LINKEDIN_DM', desc: '링크드인 DM', parent: null },
-    { name: 'RESEARCH', desc: '리서치', parent: null },
-    { name: 'ETC', desc: '기타', parent: null },
-  ],
-  SalesLeadContactChannel: [
-    { name: 'EMAIL', desc: '이메일', parent: null },
-    { name: 'PHONE', desc: '전화', parent: null },
-    { name: 'LINKEDIN', desc: '링크드인', parent: null },
-    { name: 'ETC', desc: '기타', parent: null },
+  SalesLeadKind: [
+    { name: 'LEAD', desc: '리드', parent: null },
+    { name: 'CUSTOMER', desc: '고객사', parent: null },
   ],
   SalesLeadCategory: [
     { name: 'EDUCATION_PLATFORM', desc: '교육 플랫폼', parent: null },
@@ -1003,45 +987,15 @@ export const ENUM_CATALOG = {
     { name: 'EMAIL_DOMAIN', desc: '같은 이메일 도메인', parent: null },
     { name: 'BUSINESS_NUMBER', desc: '사업자등록번호 일치', parent: null },
   ],
-  CustomerSource: [
-    { name: 'COLD_EMAIL', desc: '콜드 메일', parent: null },
-    { name: 'COLD_CALL', desc: '콜드콜', parent: null },
-    { name: 'LINKEDIN_DM', desc: '링크드인 DM', parent: null },
-    { name: 'RESEARCH', desc: '리서치', parent: null },
-    { name: 'ETC', desc: '기타', parent: null },
-  ],
-  CustomerCategory: [
-    { name: 'EDUCATION_PLATFORM', desc: '교육 플랫폼', parent: null },
-    { name: 'ETC', desc: '기타', parent: null },
-  ],
-  CustomerMemberMatchReason: [
-    { name: 'EMAIL', desc: '이메일 일치', parent: null },
-    { name: 'NAME_AND_COMPANY', desc: '이름·회사 일치', parent: null },
-    { name: 'EMAIL_DOMAIN', desc: '같은 이메일 도메인', parent: null },
-  ],
-  CustomerStage: [
-    { name: 'CONTACT_STARTED', desc: '컨택 시작', parent: null },
-    { name: 'IN_DISCUSSION', desc: '논의 진행 중', parent: null },
-    { name: 'AWAITING_CONTRACT', desc: '계약·결제 대기', parent: null },
-    { name: 'IN_BUSINESS', desc: '사업 진행 중', parent: null },
-    { name: 'AD_COMPLETED', desc: '광고 완료', parent: null },
-    { name: 'SETTLED', desc: '정산 완료', parent: null },
+  SalesOptionKind: [
+    { name: 'STAGE', desc: '단계', parent: null },
+    { name: 'SOURCE', desc: '출처', parent: null },
+    { name: 'NOTE_CHANNEL', desc: '메모 채널', parent: null },
+    { name: 'CONTACT_CHANNEL', desc: '연락 수단', parent: null },
   ],
   SalesTimelineNoteType: [
     { name: 'RECORD', desc: '기록', parent: null },
     { name: 'SCHEDULED', desc: '예정', parent: null },
     { name: 'STAGE_CHANGE', desc: '상태변경', parent: null },
-  ],
-  SalesTimelineNoteChannel: [
-    { name: 'PHONE', desc: '통화', parent: null },
-    { name: 'EMAIL', desc: '이메일', parent: null },
-    { name: 'ONLINE_MEETING', desc: '비대면 미팅', parent: null },
-    { name: 'OFFLINE_MEETING', desc: '대면 미팅', parent: null },
-    { name: 'MESSAGE', desc: '문자·메신저', parent: null },
-    { name: 'ETC', desc: '기타', parent: null },
-  ],
-  SalesTimelineNoteTargetType: [
-    { name: 'SALES_LEAD', desc: '리드', parent: null },
-    { name: 'CUSTOMER', desc: '고객사', parent: null },
   ],
 } as const;

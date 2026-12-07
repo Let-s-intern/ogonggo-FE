@@ -4,23 +4,17 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { AdminSalesBoardColumnResponseStage } from './adminSalesBoardColumnResponseStage';
 
 /**
- * 칸 6개. 고객사 단계 정의 순서로 모두 줍니다.
+ * 칸. 지우지 않은 단계 옵션 전부를 옵션 순서(고정 첫 단계가 맨 앞)로 줍니다.
  */
 export interface AdminSalesBoardColumnResponse {
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `CONTACT_STARTED` | 1 | 컨택 시작 |
-     * | `IN_DISCUSSION` | 2 | 논의 진행 중 |
-     * | `AWAITING_CONTRACT` | 3 | 계약·결제 대기 |
-     * | `IN_BUSINESS` | 4 | 사업 진행 중 |
-     * | `AD_COMPLETED` | 5 | 광고 완료 |
-     * | `SETTLED` | 6 | 정산 완료 |
-     */
-  stage: AdminSalesBoardColumnResponseStage;
+  /** 단계 옵션 식별자(sales_option.id) */
+  stageOptionId: number;
+  /** 단계 옵션 이름 */
+  name: string;
+  /** 고정 첫 단계(시작 전)면 true. 늘 맨 앞 칸입니다. */
+  fixedFirst: boolean;
   count: number;
   /** 칸에 든 카드의 대표 계약 금액 합(원) */
   amount: number;

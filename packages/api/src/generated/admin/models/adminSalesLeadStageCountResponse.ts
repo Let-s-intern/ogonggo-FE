@@ -4,11 +4,11 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { AdminSalesLeadStageCountResponseCounts } from './adminSalesLeadStageCountResponseCounts';
+import type { AdminSalesLeadStageCountItemResponse } from './adminSalesLeadStageCountItemResponse';
 
 export interface AdminSalesLeadStageCountResponse {
-  /** 삭제되지 않은 리드 전체 수 */
+  /** 조건에 맞는 행 전체 수(단계 조건 제외) */
   total: number;
-  /** 단계별 리드 수. 모든 단계를 정의 순서대로 담고, 리드가 없는 단계는 0입니다. */
-  counts: AdminSalesLeadStageCountResponseCounts;
+  /** 단계별 수. 지우지 않은 단계 옵션 전부를 옵션 순서대로 담고, 행이 없는 단계는 0입니다. */
+  counts: AdminSalesLeadStageCountItemResponse[];
 }

@@ -4,29 +4,20 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { AdminSalesBoardCardRefResponseStage } from './adminSalesBoardCardRefResponseStage';
-import type { AdminSalesBoardCardRefResponseTargetType } from './adminSalesBoardCardRefResponseTargetType';
+import type { AdminSalesBoardCardRefResponseKind } from './adminSalesBoardCardRefResponseKind';
+import type { AdminSalesOptionRefResponse } from './adminSalesOptionRefResponse';
 
 export interface AdminSalesBoardCardRefResponse {
+  /** 리드·고객사 식별자(sales_lead.id) */
+  id: number;
   /**
      * | 값 | code | 설명 |
      * | --- | --- | --- |
-     * | `SALES_LEAD` | 1 | 리드 |
+     * | `LEAD` | 1 | 리드 |
      * | `CUSTOMER` | 2 | 고객사 |
      */
-  targetType: AdminSalesBoardCardRefResponseTargetType;
-  id: number;
+  kind: AdminSalesBoardCardRefResponseKind;
   companyName: string;
   name?: string;
-  /**
-     * | 값 | code | 설명 |
-     * | --- | --- | --- |
-     * | `CONTACT_STARTED` | 1 | 컨택 시작 |
-     * | `IN_DISCUSSION` | 2 | 논의 진행 중 |
-     * | `AWAITING_CONTRACT` | 3 | 계약·결제 대기 |
-     * | `IN_BUSINESS` | 4 | 사업 진행 중 |
-     * | `AD_COMPLETED` | 5 | 광고 완료 |
-     * | `SETTLED` | 6 | 정산 완료 |
-     */
-  stage: AdminSalesBoardCardRefResponseStage;
+  stage: AdminSalesOptionRefResponse;
 }

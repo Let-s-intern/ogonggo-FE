@@ -4,8 +4,8 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { ListSalesLeadsKind } from './listSalesLeadsKind';
 import type { ListSalesLeadsMemberStatus } from './listSalesLeadsMemberStatus';
-import type { ListSalesLeadsStage } from './listSalesLeadsStage';
 
 export type ListSalesLeadsParams = {
 /**
@@ -20,18 +20,17 @@ size?: number;
 /**
  * | 값 | code | 설명 |
  * | --- | --- | --- |
- * | `DISCOVERED` | 1 | 발굴 |
- * | `CONTACTED` | 2 | 컨택 |
- * | `RESPONDED` | 3 | 응답 |
- * | `MEETING` | 4 | 미팅·제안 |
- * | `ON_HOLD` | 5 | 보류 |
+ * | `LEAD` | 1 | 리드 |
+ * | `CUSTOMER` | 2 | 고객사 |
  */
-stage?: ListSalesLeadsStage;
+kind?: ListSalesLeadsKind;
+stageOptionId?: number;
 /**
  * @minLength 0
  * @maxLength 100
  */
 keyword?: string;
+managerUserId?: number;
 /**
  * | 값 | code | 설명 |
  * | --- | --- | --- |
@@ -41,4 +40,6 @@ keyword?: string;
  * | `NONE` | 4 | 연결 없음 |
  */
 memberStatus?: ListSalesLeadsMemberStatus;
+joined?: boolean;
+hasActiveDeal?: boolean;
 };

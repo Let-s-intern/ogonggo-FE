@@ -4,7 +4,6 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { AdminSalesTimelineNoteRequestChannelsItem } from './adminSalesTimelineNoteRequestChannelsItem';
 import type { AdminSalesTimelineNoteRequestType } from './adminSalesTimelineNoteRequestType';
 
 export interface AdminSalesTimelineNoteRequest {
@@ -20,8 +19,12 @@ export interface AdminSalesTimelineNoteRequest {
   type: AdminSalesTimelineNoteRequestType;
   /** 메모 날짜. 기록은 비우면 오늘이고, 예정은 필수입니다. */
   date?: string;
-  /** 연락 채널. 여러 개를 고릅니다(예: PHONE, EMAIL). */
-  channels: AdminSalesTimelineNoteRequestChannelsItem[];
+  /**
+     * 메모 채널 옵션(sales_option.id, 종류 NOTE_CHANNEL) 식별자. 여러 개를 고르며 같은 식별자는 하나로 칩니다.
+     * @minItems 0
+     * @maxItems 100
+     */
+  channelOptionIds: number[];
   /**
      * 내용. 기록·예정은 필수이고 상태변경은 비울 수 있습니다.
      * @minLength 0
