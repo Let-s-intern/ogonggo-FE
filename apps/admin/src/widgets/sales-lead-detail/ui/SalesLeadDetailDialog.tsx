@@ -1,23 +1,24 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { Badge, Button, Callout, DescriptionList, Modal } from '@ogonggo/ui';
-import { customerDealStatusLabel } from '@/entities/customer/model/labels';
+import type { AdminSalesLeadContractResponse } from '@ogonggo/api/src/admin';
 import {
+  useChangeSalesLeadKind,
   useChangeSalesLeadStage,
-  useConvertSalesLeadToCustomer,
   useDeleteSalesLead,
   useSalesLeadDetail,
 } from '@/entities/sales-lead/api/useSalesLeads';
 import {
-  SALES_LEAD_STAGE_OPTIONS,
-  SalesLeadStageBadge,
+  SalesLeadJoinedBadge,
   isFollowUpDue,
   salesLeadCategoryLabel,
-  salesLeadContactChannelLabel,
+  salesLeadDealStatusLabel,
   salesLeadDisplayName,
-  salesLeadSourceLabel,
+  salesLeadKindLabel,
   todayInSeoul,
 } from '@/entities/sales-lead/model/labels';
+import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
+import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
 import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount, formatDate } from '@/shared/lib/format';
@@ -28,29 +29,54 @@ import { MemberLinkSection } from './MemberLinkSection';
 const DIALOG_CLASS =
   'w-[min(72rem,calc(100vw-var(--assistant-width,0px)-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto';
 
-/**
- * 리드 상세 모달(시안 ⑦). 2열이다 — 왼쪽 정보·회원 연결·광고 계약·메모, 오른쪽 타임라인(백엔드 LC-3704).
- *
- * - 단계는 `StageControl` 로만 바꾼다(`PATCH .../stage`). 수정 폼(PUT)은 단계를 받지 않는다. 바꾸면 서버가 `상태변경` 메모를 남긴다.
- * - `고객사로 보내기` 는 서버가 새 고객사를 만들고 리드를 목록에서 뺀다. 성공하면 그 고객사 상세로 간다.
- * - 광고 계약은 이 사람의 계약 전부(상태 무관)다. 연락처가 이메일이면 계약 담당자 이메일이 같은 계약과 연결한 회원이 신청한 계약이다.
- */
-export function SalesLeadDetailDialog({
-  salesLeadId,
-  onClose,
-}: {
+interface SalesLeadDetailDialogProps {
   salesLeadId: number;
   onClose: () => void;
-}) {
+  /** 같은 회사 담당자나 방금 추가한 같은 회사 사람을 열 때 부른다. 부르는 쪽이 주소의 상세 id 를 바꾼다. */
+  onOpenLead: (salesLeadId: number) => void;
+}
+
+/**
+ * 리드·고객사 상세 모달(시안 ⑦). 리드와 고객사는 한 행이라 구분과 상관없이 같은 화면이다. 2열이다 — 왼쪽 정보·회원
+ * 연결·진행 중 딜·광고 계약·같은 회사 담당자·고정 메모, 오른쪽 타임라인.
+ *
+ * 다른 사람으로 옮겨 가면(같은 회사 담당자, 방금 추가한 사람) 안쪽을 id 로 새로 그린다. 수정 폼·변경 오류 같은 상태가 앞
+ * 사람의 것으로 남지 않게 하기 위해서다.
+ */
+export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
+  return <DetailDialog key={props.salesLeadId} {...props} />;
+}
+
+/**
+ * - 단계는 `StageControl` 로만 바꾼다(`PATCH .../stage`). 수정 폼(PUT)은 단계를 받지 않는다. 바꾸면 서버가 `상태변경` 메모를 남긴다.
+ * - 구분은 `고객사로 바꾸기`·`리드로 되돌리기` 로만 바꾼다(`PATCH .../kind`). id 가 그대로라 모달을 닫지 않고 그 자리에서
+ *   구분 표시만 바뀐다. 서버가 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)를 남기고, 되돌릴 수 있어 확인 창을 띄우지 않는다.
+ * - 광고 계약은 이 사람의 계약 전부(상태 무관)다. 계약 담당자 이메일이 이 행의 이메일과 같은 계약과 연결한 회원이 신청한
+ *   계약이다. 진행 중 딜(신청·협의 중)은 그중 지금 챙길 것이라 위에 따로 모은다.
+ * - 수정은 폼 모달을 같은 자리에 대신 띄운다. 서버에 메모만 바꾸는 경로가 없어(PUT 이 통째로 바꾼다) 고정 메모도 같은
+ *   폼에서 고친다.
+ */
+function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
+  const { data: stages = [] } = useSalesOptions('STAGE');
   const remove = useDeleteSalesLead();
   const changeStage = useChangeSalesLeadStage(salesLeadId);
-  const convert = useConvertSalesLeadToCustomer(salesLeadId);
+  const changeKind = useChangeSalesLeadKind(salesLeadId);
   const [isEditing, setIsEditing] = useState(false);
-  const navigate = useNavigate();
+  const [isAddingColleague, setIsAddingColleague] = useState(false);
 
   if (isEditing && lead) {
     return <SalesLeadFormModal lead={lead} onClose={() => setIsEditing(false)} />;
+  }
+  if (isAddingColleague && lead) {
+    return (
+      <SalesLeadFormModal
+        initialValues={{ companyName: lead.companyName, kind: lead.kind }}
+        companyNameLocked
+        onClose={() => setIsAddingColleague(false)}
+        onSaved={onOpenLead}
+      />
+    );
   }
 
   const today = todayInSeoul();
@@ -58,18 +84,22 @@ export function SalesLeadDetailDialog({
   return (
     <Modal
       open
-      title={lead ? salesLeadDisplayName(lead) : '리드'}
+      title={lead ? salesLeadDisplayName(lead) : '리드·고객사'}
       onClose={onClose}
       className={DIALOG_CLASS}
     >
       {isPending ? (
         <p className="text-sm text-gray-500">불러오는 중입니다.</p>
       ) : isError || !lead ? (
-        <Callout tone="error">리드를 찾을 수 없습니다.</Callout>
+        <Callout tone="error">리드·고객사를 찾을 수 없습니다.</Callout>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 pb-5">
-            <SalesLeadStageBadge value={lead.stage} />
+            <Badge tone={lead.kind === 'CUSTOMER' ? 'main' : 'neutral'}>
+              {salesLeadKindLabel(lead.kind)}
+            </Badge>
+            <SalesStageBadge stage={lead.stage} stages={stages} />
+            <SalesLeadJoinedBadge joined={lead.joined} />
             {lead.category ? (
               <Badge tone="neutral">{salesLeadCategoryLabel(lead.category)}</Badge>
             ) : null}
@@ -77,23 +107,16 @@ export function SalesLeadDetailDialog({
             <Button
               size="sm"
               variant="secondary"
-              disabled={convert.isPending}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `${salesLeadDisplayName(lead)} 리드를 고객사로 보낼까요? 리드는 목록에서 빠지고 타임라인 메모는 고객사로 이어집니다.`,
-                  )
-                ) {
-                  convert.mutate(undefined, {
-                    onSuccess: (customer) => {
-                      if (customer)
-                        navigate(`/sales/accounts?tab=customers&customer=${customer.id}`);
-                    },
-                  });
-                }
-              }}
+              disabled={changeKind.isPending}
+              onClick={() =>
+                changeKind.mutate({ kind: lead.kind === 'CUSTOMER' ? 'LEAD' : 'CUSTOMER' })
+              }
             >
-              {convert.isPending ? '보내는 중' : '고객사로 보내기'}
+              {changeKind.isPending
+                ? '바꾸는 중'
+                : lead.kind === 'CUSTOMER'
+                  ? '리드로 되돌리기'
+                  : '고객사로 바꾸기'}
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)}>
               수정
@@ -103,7 +126,11 @@ export function SalesLeadDetailDialog({
               variant="ghost"
               disabled={remove.isPending}
               onClick={() => {
-                if (window.confirm(`${salesLeadDisplayName(lead)} 리드를 지울까요?`)) {
+                if (
+                  window.confirm(
+                    `${salesLeadDisplayName(lead)} ${salesLeadKindLabel(lead.kind)}를 지울까요? 연결한 오공고 회원도 함께 끊깁니다.`,
+                  )
+                ) {
                   remove.mutate(lead.id, { onSuccess: onClose });
                 }
               }}
@@ -113,25 +140,21 @@ export function SalesLeadDetailDialog({
           </div>
           {remove.isError ? (
             <Callout tone="error" className="mb-4">
-              {serverErrorMessage(remove.error) ?? '리드를 지우지 못했습니다.'}
+              {serverErrorMessage(remove.error) ?? '지우지 못했습니다.'}
             </Callout>
           ) : null}
-          {convert.isError ? (
+          {changeKind.isError ? (
             <Callout tone="error" className="mb-4">
-              {serverErrorMessage(convert.error) ?? '고객사로 보내지 못했습니다.'}
+              {serverErrorMessage(changeKind.error) ?? '구분을 바꾸지 못했습니다.'}
             </Callout>
           ) : null}
           <div className="pb-5">
             <StageControl
               value={lead.stage}
-              options={SALES_LEAD_STAGE_OPTIONS}
               pending={changeStage.isPending}
               error={changeStage.error}
-              onChange={(stage, content, done) =>
-                changeStage.mutate(
-                  { stage: stage as typeof lead.stage, content },
-                  { onSuccess: done },
-                )
+              onChange={(stageOptionId, content, done) =>
+                changeStage.mutate({ stageOptionId, content }, { onSuccess: done })
               }
             />
           </div>
@@ -142,9 +165,18 @@ export function SalesLeadDetailDialog({
                 items={[
                   { label: '직함', value: lead.title ?? '-' },
                   { label: '담당자', value: lead.manager?.name ?? '-' },
-                  { label: '출처', value: salesLeadSourceLabel(lead.source) },
-                  { label: '연락 채널', value: salesLeadContactChannelLabel(lead.contactChannel) },
-                  { label: '연락처', value: <ContactValue value={lead.contact} /> },
+                  { label: '이메일', value: <ContactValue value={lead.email} /> },
+                  { label: '전화번호', value: <ContactValue value={lead.phone} /> },
+                  { label: '연락 채널', value: lead.contactChannel?.name ?? '-' },
+                  { label: '그 밖의 연락처', value: <ContactValue value={lead.contact} /> },
+                  { label: '출처', value: lead.source?.name ?? '-' },
+                  {
+                    label: '누적 거래액',
+                    value:
+                      lead.totalPaymentAmount > 0
+                        ? `${formatCount(lead.totalPaymentAmount)}원`
+                        : '-',
+                  },
                   {
                     label: '웹사이트',
                     value: lead.websiteUrl ? (
@@ -189,37 +221,56 @@ export function SalesLeadDetailDialog({
 
               <section className="flex flex-col gap-2">
                 <h3 className="text-base font-bold text-gray-900">
+                  진행 중 딜 {lead.activeDeals.length}
+                </h3>
+                {lead.activeDeals.length === 0 ? (
+                  <p className="text-sm text-gray-500">신청·협의 중인 광고 계약이 없습니다.</p>
+                ) : (
+                  <ContractList contracts={lead.activeDeals} />
+                )}
+              </section>
+
+              <section className="flex flex-col gap-2">
+                <h3 className="text-base font-bold text-gray-900">
                   광고 계약 {lead.advertisementContracts.length}
                 </h3>
                 {lead.advertisementContracts.length === 0 ? (
                   <p className="text-sm text-gray-500">이 사람의 광고 계약이 없습니다.</p>
                 ) : (
+                  <ContractList contracts={lead.advertisementContracts} />
+                )}
+              </section>
+
+              <section className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-bold text-gray-900">
+                    같은 회사 담당자 {lead.sameCompanyPeople.length}
+                  </h3>
+                  <Button size="sm" variant="ghost" onClick={() => setIsAddingColleague(true)}>
+                    + 같은 회사 사람 추가
+                  </Button>
+                </div>
+                {lead.sameCompanyPeople.length === 0 ? (
+                  <p className="text-sm text-gray-500">같은 회사로 적힌 다른 담당자가 없습니다.</p>
+                ) : (
                   <ul className="flex flex-col divide-y divide-gray-200 rounded-md border border-gray-200">
-                    {lead.advertisementContracts.map((contract) => (
-                      <li
-                        key={contract.contractId}
-                        className="flex items-center justify-between gap-3 px-3 py-2"
-                      >
-                        <div className="flex min-w-0 flex-col">
-                          <Link
-                            to={`/business/advertisement-contracts/${contract.contractId}`}
-                            target="_blank"
-                            className="truncate text-sm font-semibold text-gray-900 underline-offset-2 hover:underline"
-                          >
-                            {contract.recruitmentTitle}
-                          </Link>
-                          <span className="text-xs text-gray-500">
-                            {customerDealStatusLabel(contract.status)} ·{' '}
-                            {formatDate(contract.registeredAt)}
+                    {lead.sameCompanyPeople.map((colleague) => (
+                      <li key={colleague.id}>
+                        <button
+                          type="button"
+                          onClick={() => onOpenLead(colleague.id)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-gray-50"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="text-sm font-semibold text-gray-900">
+                              {colleague.name ?? '-'}
+                            </span>
+                            <Badge tone={colleague.kind === 'CUSTOMER' ? 'main' : 'neutral'}>
+                              {salesLeadKindLabel(colleague.kind)}
+                            </Badge>
                           </span>
-                        </div>
-                        <span className="shrink-0 text-sm text-gray-900">
-                          {contract.paymentAmount
-                            ? `${formatCount(contract.paymentAmount)}원`
-                            : contract.budgetAmount
-                              ? `예산 ${formatCount(contract.budgetAmount)}원`
-                              : '-'}
-                        </span>
+                          <span className="text-xs text-gray-500">{colleague.title ?? ''}</span>
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -228,9 +279,9 @@ export function SalesLeadDetailDialog({
 
               <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-gray-900">메모</h3>
+                  <h3 className="text-base font-bold text-gray-900">고정 메모</h3>
                   <Button size="sm" variant="ghost" onClick={() => setIsEditing(true)}>
-                    ✎ 수정
+                    수정
                   </Button>
                 </div>
                 {lead.memo ? (
@@ -238,15 +289,12 @@ export function SalesLeadDetailDialog({
                     {lead.memo}
                   </p>
                 ) : (
-                  <p className="text-sm text-gray-500">메모가 없습니다.</p>
+                  <p className="text-sm text-gray-500">고정 메모가 없습니다.</p>
                 )}
               </section>
             </div>
 
-            <TimelineNotes
-              target={{ targetType: 'SALES_LEAD', targetId: lead.id }}
-              notes={lead.timelineNotes}
-            />
+            <TimelineNotes salesLeadId={lead.id} notes={lead.timelineNotes} />
           </div>
         </>
       )}
@@ -254,7 +302,41 @@ export function SalesLeadDetailDialog({
   );
 }
 
-/** 연락처는 이메일·전화·링크드인 URL 이 한 칸에 섞여 온다. 모양을 보고 누를 수 있게 한다. */
+/** 광고 계약 줄. 공고명은 계약 상세로 새 탭에서 열고, 금액은 결제 금액, 없으면 예정 예산을 보인다. */
+function ContractList({ contracts }: { contracts: AdminSalesLeadContractResponse[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-gray-200 rounded-md border border-gray-200">
+      {contracts.map((contract) => (
+        <li key={contract.contractId} className="flex items-center justify-between gap-3 px-3 py-2">
+          <div className="flex min-w-0 flex-col">
+            <Link
+              to={`/business/advertisement-contracts/${contract.contractId}`}
+              target="_blank"
+              className="truncate text-sm font-semibold text-gray-900 underline-offset-2 hover:underline"
+            >
+              {contract.recruitmentTitle}
+            </Link>
+            <span className="text-xs text-gray-500">
+              {salesLeadDealStatusLabel(contract.status)} · {formatDate(contract.registeredAt)}
+            </span>
+          </div>
+          <span className="shrink-0 text-sm text-gray-900">
+            {contract.paymentAmount
+              ? `${formatCount(contract.paymentAmount)}원`
+              : contract.budgetAmount
+                ? `예산 ${formatCount(contract.budgetAmount)}원`
+                : '-'}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 이메일·전화·그 밖의 연락처를 누를 수 있게 한다. 그 밖의 연락처는 링크드인 URL 같은 글자이고, 칸을 나누기 전에 적은 행은
+ * 이메일·전화가 여기 섞여 있을 수 있어 모양을 보고 고른다.
+ */
 function ContactValue({ value }: { value: string | undefined }) {
   if (!value) return <>-</>;
   const href = /^https?:\/\//.test(value)

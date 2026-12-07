@@ -122,7 +122,11 @@ export function SalesBoardPage() {
       )}
 
       {Number.isInteger(openLeadId) && openLeadId > 0 ? (
-        <SalesLeadDetailDialog salesLeadId={openLeadId} onClose={() => setParam('lead', '')} />
+        <SalesLeadDetailDialog
+          salesLeadId={openLeadId}
+          onClose={() => setParam('lead', '')}
+          onOpenLead={open}
+        />
       ) : null}
       {isAdding ? <SalesLeadFormModal onClose={() => setIsAdding(false)} onSaved={open} /> : null}
     </>
