@@ -16,6 +16,7 @@ import {
   listSalesLeads,
   replaceSalesLead,
   unlinkSalesLeadMember,
+  type AdminSalesLeadDetailResponse,
   type AdminSalesLeadKindRequest,
   type AdminSalesLeadStageRequest,
   type CreateAdminSalesLeadRequest,
@@ -128,6 +129,27 @@ export function useCreateSalesLead() {
 export function useReplaceSalesLead(salesLeadId: number) {
   return useSalesLeadMutation((body: ReplaceAdminSalesLeadRequest) =>
     unwrapData(replaceSalesLead(salesLeadId, body)),
+  );
+}
+
+/**
+ * 다른 행 하나를 통째로 바꾼다. 그 행의 상세를 먼저 서버에서 새로 읽고 `toBody` 로 보낼 본문을 만든다 — PUT 이 통째로
+ * 바꾸므로 상세 없이 보내면 그 행의 나머지 칸이 지워진다. 상세 모달의 같은 회사 사람 묶기(회사명만 이 사람 것으로)에 쓴다.
+ * 행 id 는 고르는 순간에야 알아서 호출할 때 받는다.
+ */
+export function useReplaceSalesLeadFromDetail() {
+  return useSalesLeadMutation(
+    async ({
+      salesLeadId,
+      toBody,
+    }: {
+      salesLeadId: number;
+      toBody: (detail: AdminSalesLeadDetailResponse) => ReplaceAdminSalesLeadRequest;
+    }) => {
+      const detail = await unwrapData(getSalesLead(salesLeadId));
+      if (!detail) throw new Error('리드·고객사를 찾을 수 없습니다.');
+      return unwrapData(replaceSalesLead(salesLeadId, toBody(detail)));
+    },
   );
 }
 
@@ -324,6 +346,19 @@ export function useSalesLeadDuplicates(companyName: string, name: string, enable
         (lead) => normalizeCompanyName(lead.companyName) === key && sameName(lead.name, person),
       ),
     enabled: enabled && key !== '' && keyword !== '' && person !== '',
+  });
+}
+
+/**
+ * 리드·고객사 찾기(이름·회사명 등, 서버 `keyword`). 구분은 가리지 않는다. 상세의 같은 회사 사람 묶기에서 이미 등록된
+ * 사람을 고를 때 쓴다. 입력이 멈춘 뒤에 부르고, 글자가 없으면 부르지 않는다.
+ */
+export function useSalesLeadSearch(keyword: string) {
+  const typed = useDebouncedValue(keyword.trim(), 300);
+  return useQuery({
+    queryKey: [...ALL_KEY, 'search', typed],
+    queryFn: () => unwrapData(listSalesLeads({ keyword: typed, size: 20 })),
+    enabled: typed !== '',
   });
 }
 

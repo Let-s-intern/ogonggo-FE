@@ -42,6 +42,7 @@ import {
   InlineTextarea,
   type InlineEditorProps,
 } from './InlineEdit';
+import { ColleagueSearch } from './ColleagueSearch';
 import { MemberLinkSection } from './MemberLinkSection';
 
 /** AI 비서 패널이 열려 있으면 그 폭만큼 비켜 선다(`BootcampDetailDialog` 와 같은 방식). */
@@ -87,6 +88,7 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
   const replace = useReplaceSalesLead(salesLeadId);
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingColleague, setIsAddingColleague] = useState(false);
+  const [isSearchingColleague, setIsSearchingColleague] = useState(false);
   const [editingField, setEditingField] = useState<keyof SalesLeadFormValues | null>(null);
 
   if (isEditing && lead) {
@@ -422,10 +424,22 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                   <h3 className="text-base font-bold text-gray-900">
                     같은 회사 담당자 {lead.sameCompanyPeople.length}
                   </h3>
-                  <Button size="sm" variant="ghost" onClick={() => setIsAddingColleague(true)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-expanded={isSearchingColleague}
+                    onClick={() => setIsSearchingColleague((open) => !open)}
+                  >
                     + 같은 회사 사람 추가
                   </Button>
                 </div>
+                {isSearchingColleague ? (
+                  <ColleagueSearch
+                    lead={lead}
+                    onAddNew={() => setIsAddingColleague(true)}
+                    onClose={() => setIsSearchingColleague(false)}
+                  />
+                ) : null}
                 {lead.sameCompanyPeople.length === 0 ? (
                   <p className="text-sm text-gray-500">같은 회사로 적힌 다른 담당자가 없습니다.</p>
                 ) : (
