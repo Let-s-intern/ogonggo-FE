@@ -14,7 +14,6 @@ import { CompanyPriorityPage } from '@/pages/company-priority';
 import { ConcernDetailPage } from '@/pages/concern-detail';
 import { ConcernListPage } from '@/pages/concern-list';
 import { CompanyMemberListPage } from '@/pages/company-member-list';
-import { CustomerListPage } from '@/pages/customer-list';
 import { FeatureFlagsPage } from '@/pages/feature-flags';
 import { JobDetailPage } from '@/pages/job-detail';
 import { JobListPage } from '@/pages/job-list';
@@ -48,6 +47,7 @@ import { RequireAuth } from './RequireAuth';
 /**
  * 옛 목록 주소(`/members/companies`, `/members/leads`, `/members/customers`)를 회원·리드·고객사 페이지의 그 탭으로
  * 보낸다. 쿼리를 그대로 넘겨 `/members/leads?lead=3` 이 리드 탭의 그 상세로 열린다. 탭은 옛 주소가 정한다.
+ * 옛 고객사 상세(`/members/customers?customer=1`)는 탭 페이지가 `lead=1` 로 바꾼다(`SalesAccountsPage`).
  * 기록을 바꿔 써서 뒤로가기가 옛 주소로 돌아와 다시 넘어가는 일이 없다.
  */
 function SalesAccountsRedirect({ tab }: { tab: 'companies' | 'leads' | 'customers' }) {
@@ -161,8 +161,8 @@ export const router = createBrowserRouter([
           <SalesAccountsPage
             panels={{
               companies: <CompanyMemberListPage embedded />,
-              leads: <SalesLeadListPage embedded />,
-              customers: <CustomerListPage embedded />,
+              leads: <SalesLeadListPage embedded kind="LEAD" />,
+              customers: <SalesLeadListPage embedded kind="CUSTOMER" />,
             }}
           />
         ),
