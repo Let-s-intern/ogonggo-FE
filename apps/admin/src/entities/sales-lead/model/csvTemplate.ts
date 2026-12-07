@@ -7,9 +7,12 @@ import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
  *
  * 선택지 칸은 두 가지다(LC-3705).
  * - 카테고리·구분은 enum 이다. 서버가 화면 라벨과 enum 이름을 모두 받는다. 구분을 비우면 리드다.
- * - 연락 채널·출처·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행 오류). 선택지는
+ * - 출처·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행 오류). 선택지는
  *   옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로 선택지를 만든다. 단계를
  *   비우면 시작 전이다.
+ *
+ * 연락 채널 열은 양식에서 뺐다(LC-3706, 연락 수단 제거). 예전 양식 파일의 `연락 채널` 열은 짝지을 칸이 없어 가져오지 않는
+ * 열이 된다. 서버도 그 열을 받아서 버린다.
  *
  * 순서는 백엔드 `SalesLeadCsvParser.COLUMNS` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다.
  */
@@ -26,10 +29,7 @@ export interface CsvTemplateField {
 }
 
 /** CSV 에 쓰는 세일즈 옵션 종류. 메모 채널은 양식에 없다. */
-export type CsvOptionKind = Extract<
-  AdminSalesOptionResponseKind,
-  'STAGE' | 'SOURCE' | 'CONTACT_CHANNEL'
->;
+export type CsvOptionKind = Extract<AdminSalesOptionResponseKind, 'STAGE' | 'SOURCE'>;
 
 /** 선택지 칸의 선택지 하나. `value` 가 값 매핑에 남는 값이다(enum 이름이나 옵션 이름). */
 export interface CsvChoice {
@@ -62,11 +62,6 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
   {
     key: '직함',
     aliases: ['직책', '직급', '직위', '포지션', 'title', 'position', 'jobtitle', 'role'],
-  },
-  {
-    key: '연락 채널',
-    optionKind: 'CONTACT_CHANNEL',
-    aliases: ['연락채널', '연락수단', '채널', 'channel', 'contactchannel'],
   },
   {
     key: '연락처',

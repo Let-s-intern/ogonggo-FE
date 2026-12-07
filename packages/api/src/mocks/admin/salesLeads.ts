@@ -58,7 +58,8 @@ import {
  * - 오공고 가입은 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원(탈퇴 제외)이 있는 경우다.
  * - 회원 후보는 기업 회원 픽스처와 이메일·이름+회사·이메일 도메인으로 견준다. 사업자번호만 같으면 회사 후보다.
  *   서버처럼 탈퇴 회원은 빼고, `후보 아님` 으로 고른 회원도 뺀다.
- * - CSV 는 서버 양식대로 읽는다. 단계·출처·연락 채널 열은 옵션 이름으로 찾고, 한 행이라도 틀리면 아무것도 넣지 않고 400 이다.
+ * - CSV 는 서버 양식대로 읽는다. 단계·출처 열은 옵션 이름으로 찾고, 한 행이라도 틀리면 아무것도 넣지 않고 400 이다.
+ *   예전 양식의 `연락 채널` 열은 받아서 버린다(LC-3706).
  *   목은 UTF-8 만 읽는다.
  *
  * 메모리에만 두어 새로고침하면 처음으로 돌아간다.
@@ -1061,7 +1062,7 @@ export const salesLeadHandlers: HttpHandler[] = [
   ),
 ];
 
-/** 서버 양식의 열. 순서는 자유이고 없는 열은 빈 값이다. */
+/** 서버 양식의 열. 순서는 자유이고 없는 열은 빈 값이다. `연락 채널` 은 예전 양식 파일이 그대로 올라가도록 받기만 한다. */
 const CSV_COLUMNS = [
   '회사명',
   '이름',
@@ -1183,7 +1184,6 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
     new Map(liveOptionsOf(kind).map((option) => [option.name, option.id]));
   const stageIds = optionIds('STAGE');
   const sourceIds = optionIds('SOURCE');
-  const contactChannelIds = optionIds('CONTACT_CHANNEL');
   const today = kstDay(0);
   const errors: string[] = [];
 
@@ -1255,7 +1255,6 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
       companyName: text('회사명', 150) ?? '',
       name: text('이름', 50),
       title: text('직함', 50),
-      contactChannelOptionId: optionId('연락 채널', contactChannelIds),
       contact: text('연락처', 255),
       email: text('이메일', 255),
       phone: text('전화', 20),
