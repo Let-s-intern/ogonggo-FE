@@ -10,8 +10,8 @@ import type { SalesOptionKind } from '@/entities/sales-option/model/options';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SALES_OPTION_NAME_MAX_LENGTH, SalesOptionRow } from './SalesOptionRow';
 
-/** 탭 순서. 서버 목록이 종류를 묶는 순서와 같다. */
-const KINDS: readonly SalesOptionKind[] = ['STAGE', 'SOURCE', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+/** 탭 순서. 서버 목록이 종류를 묶는 순서와 같다. 연락 수단은 쓰지 않아 탭이 없다(LC-3706). */
+const KINDS: readonly SalesOptionKind[] = ['STAGE', 'SOURCE', 'NOTE_CHANNEL'];
 
 const kindLabel = (kind: SalesOptionKind) => enumLabel('SalesOptionKind', kind);
 
@@ -22,7 +22,7 @@ export interface SalesOptionSettingsModalProps {
 }
 
 /**
- * 세일즈 옵션 설정. 단계·출처·메모 채널·연락 수단을 종류별 탭에서 추가, 이름 수정, 순서 변경, 삭제한다.
+ * 세일즈 옵션 설정. 단계·출처·메모 채널을 종류별 탭에서 추가, 이름 수정, 순서 변경, 삭제한다.
  *
  * 저장 버튼을 따로 두지 않고 누를 때마다 바로 서버에 보낸다. 순서 변경 API 가 그 종류의 id 전부를 받고, 삭제는 쓰는 수를
  * 서버가 그때 보고 막아서, 모아 뒀다가 한꺼번에 보내면 어느 동작이 거절됐는지 운영자에게 짚어 줄 수 없다. 그래서 맨 위에

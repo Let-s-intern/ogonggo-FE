@@ -5,7 +5,7 @@ import { Badge, type BadgeProps } from '@ogonggo/ui';
  * 리드·고객사 선택지·라벨. 문구는 백엔드 enum 의 `desc`(codegen 스냅숏)를 그대로 쓴다. 화면에 맞지 않으면 FE 에서 덮지
  * 않고 백엔드 `desc` 를 고친다(`docs/architecture.md` enum 절).
  *
- * 단계·출처·연락 수단은 enum 이 아니라 운영자가 바꾸는 세일즈 옵션이라 여기 없다. 화면이 옵션 훅(`entities/sales-option`)
+ * 단계·출처는 enum 이 아니라 운영자가 바꾸는 세일즈 옵션이라 여기 없다. 화면이 옵션 훅(`entities/sales-option`)
  * 으로 선택지와 단계 배지를 만든다.
  */
 export const SALES_LEAD_KIND_OPTIONS = enumOptions('SalesLeadKind');

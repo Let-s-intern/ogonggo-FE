@@ -4,7 +4,7 @@ import type {
 } from '@ogonggo/api/src/admin';
 
 /**
- * 세일즈 옵션(단계·출처·메모 채널·연락 수단). 운영자가 이름과 순서를 바꾸고 지울 수 있는 서버 목록이라, 화면은 enum 대신
+ * 세일즈 옵션(단계·출처·메모 채널). 운영자가 이름과 순서를 바꾸고 지울 수 있는 서버 목록이라, 화면은 enum 대신
  * 이 목록으로 선택지와 라벨을 만든다. React 를 쓰지 않는 순수 함수만 두어 노드에서 바로 돌려 볼 수 있다.
  */
 export type SalesOption = AdminSalesOptionResponse;

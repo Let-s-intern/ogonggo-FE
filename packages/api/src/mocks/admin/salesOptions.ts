@@ -10,11 +10,13 @@ import type {
 import { ok } from './paging';
 
 /**
- * 세일즈 옵션(`/api/v1/admin/sales-options`, 백엔드 LC-3705). 단계·출처·메모 채널·연락 수단을 운영자가 고치는 선택지다.
+ * 세일즈 옵션(`/api/v1/admin/sales-options`, 백엔드 LC-3705). 단계·출처·메모 채널을 운영자가 고치는 선택지다.
  *
  * 경로·요청·응답은 `ogonggo-api-admin` 의 `/v3/api-docs` 그대로다. 서버 규칙 중 화면이 보는 것만 흉내 낸다.
  * - 시작 값은 백엔드 SQL(`docs/schema/2026-12-07-lc-3705-sales-option.sql`)과 같은 이름·순서이고, id 는 그 SQL 이 넣는 순서대로 1~22 다.
- * - 목록은 종류 정의 순서(단계, 출처, 메모 채널, 연락 수단), 그 안에서 정렬 순서다. 지운 옵션은 빠진다.
+ * - 목록은 종류 정의 순서(단계, 출처, 메모 채널), 그 안에서 정렬 순서다. 지운 옵션은 빠진다.
+ * - 연락 수단(`CONTACT_CHANNEL`)은 쓰지 않는다(LC-3706). 행은 시작 값에 남지만(운영 DB 와 같다) 목록에 없고, 그 종류로
+ *   추가·순서 변경·이름 수정·삭제하면 400 이다.
  * - 이름은 앞뒤 공백을 지운 1~30자. 같은 종류의 지우지 않은 옵션과 같으면 409. 지운 옵션의 이름은 다시 쓸 수 있다.
  * - 순서 변경은 그 종류의 지우지 않은 id 전부를 한 번씩 받는다. 고정 첫 단계(`시작 전`)는 맨 앞이어야 한다.
  * - 삭제는 소프트 삭제다. 이미 지운 옵션이면 200, 쓰는 행이나 메모가 있으면 409, 고정 첫 단계면 400 이다(서버와 같은 순서로 본다).
@@ -34,8 +36,11 @@ export interface SalesOption {
   deleted: boolean;
 }
 
-/** 종류 정의 순서. 목록이 이 순서로 종류를 묶는다. */
+/** 종류 정의 순서. 시작 값 id 가 이 순서로 붙는다. */
 const KIND_ORDER: SalesOptionKind[] = ['STAGE', 'SOURCE', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+
+/** 목록이 돌려주고 고칠 수 있는 종류. 목록이 이 순서로 종류를 묶는다. */
+const LISTED_KINDS: SalesOptionKind[] = KIND_ORDER.filter((kind) => kind !== 'CONTACT_CHANNEL');
 
 /** 백엔드 시작 값 SQL 의 이름. 넣는 순서가 곧 id 순서다. */
 const SEED: Record<SalesOptionKind, string[]> = {
@@ -130,7 +135,8 @@ const fixedFirstLocked = () =>
 const badRequest = (message: string) => optionError(400, 'BAD_REQUEST', message);
 
 const isKind = (value: unknown): value is SalesOptionKind =>
-  KIND_ORDER.includes(value as SalesOptionKind);
+  LISTED_KINDS.includes(value as SalesOptionKind);
+const kindUnavailable = () => badRequest('[kind] 고를 수 없는 값입니다.');
 
 /** 이름 검사. 문제가 없으면 앞뒤 공백을 지운 이름을 준다. */
 function normalizeName(name: unknown): string | undefined {
@@ -160,7 +166,7 @@ export function salesOptionHandlers(usageCountOf: UsageCountOf): HttpHandler[] {
       // 빈 값은 보내지 않은 것과 같다.
       const kind = new URL(request.url).searchParams.get('kind') || undefined;
       if (kind !== undefined && !isKind(kind)) return badRequest('[kind] 고를 수 없는 값입니다.');
-      const kinds = kind !== undefined && isKind(kind) ? [kind] : KIND_ORDER;
+      const kinds = kind !== undefined && isKind(kind) ? [kind] : LISTED_KINDS;
       const items = kinds.flatMap((each) => liveOptionsOf(each)).map(toResponse);
       return HttpResponse.json(ok({ items }));
     }),
@@ -220,6 +226,7 @@ export function salesOptionHandlers(usageCountOf: UsageCountOf): HttpHandler[] {
         (item) => item.id === Number(params.salesOptionId) && !item.deleted,
       );
       if (!option) return optionNotFound();
+      if (!isKind(option.kind)) return kindUnavailable();
       const body = (await request.json()) as UpdateAdminSalesOptionRequest;
       const name = normalizeName(body.name);
       if (!name) return badRequest(`[name] 1자 이상 ${MAX_NAME_LENGTH}자 이하여야 합니다.`);
@@ -232,6 +239,7 @@ export function salesOptionHandlers(usageCountOf: UsageCountOf): HttpHandler[] {
     http.delete('*/api/v1/admin/sales-options/:salesOptionId', ({ params }) => {
       const option = store.options.find((item) => item.id === Number(params.salesOptionId));
       if (!option) return optionNotFound();
+      if (!isKind(option.kind)) return kindUnavailable();
       if (option.deleted) return HttpResponse.json(ok(null));
       // 서버는 쓰는 수를 먼저 보고, 그다음 도메인이 고정 첫 단계를 막는다.
       if (usageCountOf(option) > 0) {
