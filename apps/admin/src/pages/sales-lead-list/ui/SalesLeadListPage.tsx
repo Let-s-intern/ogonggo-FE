@@ -44,6 +44,7 @@ import { formatCount } from '@/shared/lib/format';
 import { useListQuery } from '@/shared/lib/useListQuery';
 import { ClampText } from '@/shared/ui/ClampText';
 import { SalesLeadCsvImportModal } from './SalesLeadCsvImportModal';
+import { UnlinkedMembersSection } from './UnlinkedMembersSection';
 
 type SalesLeadKind = 'LEAD' | 'CUSTOMER';
 
@@ -90,7 +91,8 @@ const sortByCompany = (items: Row[]) =>
  * CSV 가져오기는 두 탭에 다 있다. 연 탭의 구분이 가져오기 화면의 `가져올 구분` 기본값이다.
  *
  * 필터는 구분마다 다르다.
- * - 리드: 아직 영업 중인 상대라 회원 연결(후보 확인)과 팔로업으로 거른다. `오늘 팔로업` 칩은 세일즈 보드의 팔로업 보기로 간다.
+ * - 리드: 아직 영업 중인 상대라 회원 연결(후보 확인)과 팔로업으로 거른다. 리드에 없는 비즈니스 회원을 접힌 영역에서 골라
+ *   리드로 더한다(`UnlinkedMembersSection`). `오늘 팔로업` 칩은 세일즈 보드의 팔로업 보기로 간다.
  *   보드는 리드 전체를 읽어 세므로 숫자가 이 페이지에 갇히지 않는다.
  * - 고객사: 거래가 생긴 상대라 가입·딜 칩과 담당자로 거른다. 칩 숫자는 구분·단계·검색어·담당자 조건에 맞는 행만 센다(서버
  *   규칙). 칩으로 고른 가입·딜 조건은 숫자에 들어가지 않아 칩을 바꿔도 다른 칩의 숫자는 그대로다. 한 회사의 담당자 여럿이
@@ -184,10 +186,13 @@ export function SalesLeadListPage({
           ))}
         </div>
       ) : (
-        <MemberCandidateCallout
-          counts={counts}
-          onCheck={() => setFilter('memberStatus', 'CANDIDATE')}
-        />
+        <>
+          <MemberCandidateCallout
+            counts={counts}
+            onCheck={() => setFilter('memberStatus', 'CANDIDATE')}
+          />
+          <UnlinkedMembersSection onOpenLead={setOpenLead} />
+        </>
       )}
 
       <ListToolbar>

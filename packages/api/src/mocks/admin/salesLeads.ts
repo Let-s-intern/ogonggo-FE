@@ -892,7 +892,99 @@ export function salesOptionUsageCount(option: SalesOption): number {
   }
 }
 
+/** 리드에 없는 비즈니스 회원(LC-3707 가정). 탈퇴하지 않았고 어느 행에도 연결되지 않은 회원이다. */
+const unlinkedMembers = () => {
+  const linked = new Set(store.links.values());
+  return COMPANY_MEMBER_FIXTURES.filter(
+    (member) => member.status !== 'WITHDRAWN' && !linked.has(member.id),
+  ).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+};
+
+type CompanyMemberFixture = (typeof COMPANY_MEMBER_FIXTURES)[number];
+const memberAsPerson = (member: CompanyMemberFixture) => ({
+  companyName: member.companyName,
+  name: member.managerName,
+  email: member.managerEmail,
+});
+
+/** 회원과 같은 사람으로 보이는, 아직 연결되지 않은 행 중 가장 먼저 등록된 행. */
+const similarRowOf = (member: CompanyMemberFixture) =>
+  liveRows()
+    .filter((row) => !store.links.has(row.id) && samePerson(row, memberAsPerson(member)))
+    .sort((a, b) => a.id - b.id)[0];
+
+const MAX_MEMBERS_PER_REQUEST = 500;
+
 export const salesLeadHandlers: HttpHandler[] = [
+  http.get('*/api/v1/admin/sales-leads/unlinked-company-members', ({ request }) => {
+    const url = new URL(request.url);
+    const { page, size } = readPaging(url);
+    const keyword = param(url, 'keyword');
+    const items = unlinkedMembers()
+      .filter(
+        (member) =>
+          !keyword ||
+          matches(`${member.companyName} ${member.managerName} ${member.managerEmail}`, keyword),
+      )
+      .map((member) => ({
+        userId: member.id,
+        email: member.managerEmail,
+        notificationEmail: null,
+        organizationName: member.companyName,
+        managerName: member.managerName,
+        managerTitle: null,
+        managerPhone: null,
+        joinedAt: member.joinedAt,
+        similarSalesLeadId: similarRowOf(member)?.id ?? null,
+      }));
+    return HttpResponse.json(ok(paginate(items, page, size)));
+  }),
+
+  http.post('*/api/v1/admin/sales-leads/company-members', async ({ request }) => {
+    const { userIds } = (await request.json()) as { userIds?: number[] };
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      return badRequest('[userIds] 비울 수 없습니다.');
+    }
+    if (userIds.length > MAX_MEMBERS_PER_REQUEST) {
+      return badRequest(`[userIds] 한 번에 ${MAX_MEMBERS_PER_REQUEST}명까지입니다.`);
+    }
+    let createdCount = 0;
+    let linkedCount = 0;
+    let skippedCount = 0;
+    const unlinked = new Set(unlinkedMembers().map((member) => member.id));
+    for (const userId of new Set(userIds)) {
+      const member = COMPANY_MEMBER_FIXTURES.find((fixture) => fixture.id === userId);
+      if (!member || !unlinked.has(userId)) {
+        skippedCount += 1;
+        continue;
+      }
+      const similar = similarRowOf(member);
+      if (similar) {
+        store.links.set(similar.id, userId);
+        linkedCount += 1;
+        continue;
+      }
+      // 회원 값으로 만든다. 구분 리드, 단계 시작 전, 첫 연락 수단 비움(PRD 목표 10).
+      const now = kstNow();
+      const id = store.nextId++;
+      store.rows.push({
+        id,
+        kind: 'LEAD',
+        companyName: member.companyName,
+        name: member.managerName,
+        email: member.managerEmail,
+        businessNumber: member.businessRegistrationNumber,
+        stageOptionId: fixedFirstStage().id,
+        registeredAt: now,
+        updatedAt: now,
+        deleted: false,
+      });
+      store.links.set(id, userId);
+      createdCount += 1;
+    }
+    return HttpResponse.json(ok({ createdCount, linkedCount, skippedCount }));
+  }),
+
   // `:salesLeadId` 보다 앞에 둔다. 아니면 `filter-counts`·`stage-counts` 를 id 로 받는다.
   http.get('*/api/v1/admin/sales-leads/filter-counts', ({ request }) => {
     const rows = filterRows(new URL(request.url), { chips: true });

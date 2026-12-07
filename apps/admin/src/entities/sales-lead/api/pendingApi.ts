@@ -1,4 +1,5 @@
 import { httpClient } from '@ogonggo/api';
+import type { PageInfo } from '@ogonggo/api/src/admin';
 
 /**
  * 백엔드 LC-3707(Push 7)이 더하는 API 를 codegen 전까지 손으로 부른다. 이 파일 하나에 모아 두고, 백엔드가 배포되면
@@ -43,5 +44,60 @@ export function importSalesLeadCsvWithPolicy(
       method: 'POST',
       body,
     }),
+  );
+}
+
+/** 리드·고객사 행과 연결되지 않은 가입 상태 비즈니스 회원 한 명(가정). 칸 이름은 비즈니스 회원 목록 응답과 같게 두었다. */
+export interface UnlinkedCompanyMember {
+  userId: number;
+  /** 로그인 이메일 */
+  email?: string | null;
+  notificationEmail?: string | null;
+  organizationName?: string | null;
+  managerName?: string | null;
+  managerTitle?: string | null;
+  managerPhone?: string | null;
+  joinedAt: string;
+  /** 연결은 안 됐지만 같은 사람으로 보이는 리드·고객사 행. 일괄 추가하면 새로 만들지 않고 이 행에 잇는다. */
+  similarSalesLeadId?: number | null;
+}
+
+export interface UnlinkedCompanyMemberPage {
+  items: UnlinkedCompanyMember[];
+  pageInfo: PageInfo;
+}
+
+/** 리드에 없는 비즈니스 회원 목록(`GET /api/v1/admin/sales-leads/unlinked-company-members`, 가정). */
+export function listUnlinkedCompanyMembers(params: {
+  keyword?: string;
+  page: number;
+  size: number;
+}) {
+  const query = new URLSearchParams({ page: String(params.page), size: String(params.size) });
+  if (params.keyword) query.set('keyword', params.keyword);
+  return dataOf(
+    httpClient<{ data: UnlinkedCompanyMemberPage }>(
+      `/api/v1/admin/sales-leads/unlinked-company-members?${query}`,
+    ),
+  );
+}
+
+/** 한 번에 보낼 수 있는 회원 수(서버 한도, 가정). */
+export const MAX_MEMBERS_PER_REQUEST = 500;
+
+/** 회원 일괄 추가 결과(가정). 만든 수, 비슷한 행에 연결만 한 수, 이미 연결됐거나 없어서 건너뛴 수. */
+export interface CompanyMembersToSalesLeadsResult {
+  createdCount: number;
+  linkedCount: number;
+  skippedCount: number;
+}
+
+/** 회원 여러 명으로 리드를 만들고 연결한다(`POST /api/v1/admin/sales-leads/company-members`, 가정). 500명까지. */
+export function addSalesLeadsFromCompanyMembers(userIds: number[]) {
+  return dataOf(
+    httpClient<{ data: CompanyMembersToSalesLeadsResult }>(
+      '/api/v1/admin/sales-leads/company-members',
+      { method: 'POST', body: JSON.stringify({ userIds }) },
+    ),
   );
 }

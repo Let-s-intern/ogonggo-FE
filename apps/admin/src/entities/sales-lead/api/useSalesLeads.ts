@@ -26,7 +26,11 @@ import {
   type ReplaceAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
 import {
+  MAX_MEMBERS_PER_REQUEST,
+  addSalesLeadsFromCompanyMembers,
   importSalesLeadCsvWithPolicy,
+  listUnlinkedCompanyMembers,
+  type CompanyMembersToSalesLeadsResult,
   type SalesLeadCsvDuplicatePolicy,
 } from '@/entities/sales-lead/api/pendingApi';
 import { companyCandidates } from '@/entities/sales-lead/model/companyCandidates';
@@ -410,5 +414,59 @@ export function useSalesLeadCompanyCandidates(companyName: string, enabled: bool
         typed,
       ),
     enabled: enabled && keyword !== '',
+  });
+}
+
+/** 리드에 없는 비즈니스 회원 목록의 한 페이지 크기. */
+export const UNLINKED_MEMBERS_PAGE_SIZE = 20;
+
+/**
+ * 리드에 없는 비즈니스 회원(LC-3707, 손 작성 호출). 어느 리드·고객사 행에도 연결되지 않은 가입 회원이다. 리드를 만들거나
+ * 연결하면 이 목록에서 빠지므로 리드·고객사 키 아래에 두어 함께 다시 읽는다.
+ */
+export function useUnlinkedCompanyMembers(keyword: string, page: number) {
+  return useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: [...ALL_KEY, 'unlinked-company-members', keyword, page],
+    queryFn: () => listUnlinkedCompanyMembers({ keyword, page, size: UNLINKED_MEMBERS_PAGE_SIZE }),
+  });
+}
+
+/** 일괄 추가 대상. 고른 회원이거나, 검색어에 맞는 회원 전부다. */
+export type AddMembersTarget = { userIds: number[] } | { all: true; keyword: string };
+
+/** 검색어에 맞는 리드에 없는 회원 id 전부. 100명씩 끝까지 읽는다(한도 `MAX_ALL_PAGES` 쪽). */
+async function allUnlinkedMemberIds(keyword: string): Promise<number[]> {
+  const ids: number[] = [];
+  for (let page = 1; page <= MAX_ALL_PAGES; page += 1) {
+    const data = await listUnlinkedCompanyMembers({ keyword, page, size: MAX_PAGE_SIZE });
+    ids.push(...data.items.map((member) => member.userId));
+    if (page >= data.pageInfo.totalPages) break;
+  }
+  return ids;
+}
+
+/**
+ * 회원 값으로 리드를 만들고 그 회원과 잇는다. 서버 한도(500명)에 맞춰 나눠 차례로 보내고 결과를 더한다. 중간에 실패하면
+ * 앞에서 보낸 묶음은 이미 들어갔다 — 다시 누르면 이미 연결된 회원은 서버가 건너뛴다.
+ */
+export function useAddSalesLeadsFromMembers() {
+  return useSalesLeadMutation(async (target: AddMembersTarget) => {
+    const userIds =
+      'userIds' in target ? target.userIds : await allUnlinkedMemberIds(target.keyword);
+    const total: CompanyMembersToSalesLeadsResult = {
+      createdCount: 0,
+      linkedCount: 0,
+      skippedCount: 0,
+    };
+    for (let start = 0; start < userIds.length; start += MAX_MEMBERS_PER_REQUEST) {
+      const result = await addSalesLeadsFromCompanyMembers(
+        userIds.slice(start, start + MAX_MEMBERS_PER_REQUEST),
+      );
+      total.createdCount += result.createdCount;
+      total.linkedCount += result.linkedCount;
+      total.skippedCount += result.skippedCount;
+    }
+    return { ...total, requested: userIds.length };
   });
 }
