@@ -1,10 +1,14 @@
 import { useState, type DragEvent } from 'react';
 import { Callout, cn } from '@ogonggo/ui';
-import type { AdminSalesOptionRefResponse } from '@ogonggo/api/src/admin';
+import type {
+  AdminSalesBoardColumnResponse,
+  AdminSalesOptionRefResponse,
+} from '@ogonggo/api/src/admin';
 import { useMoveSalesBoardCard } from '@/entities/sales-board/api/useSalesBoard';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { salesStageStyle } from '@/entities/sales-option/model/stageStyle';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
+import { formatCount } from '@/shared/lib/format';
 import {
   type BoardLead,
   daysBetween,
@@ -18,16 +22,24 @@ const DRAG_TYPE = 'application/x-ogonggo-sales-lead';
 
 /**
  * 칸반 보기(시안 v13 ①). 칸은 단계 옵션을 서버 순서대로 놓는다(시작 전이 맨 왼쪽). 단계는 운영자가 설정에서 바꾼다.
- * 카드를 다른 칸에 끌어 놓으면 단계가 바뀐다. 칸 안은 다음 액션일이 가까운 순이다.
+ * 칸 순서는 보드 응답의 `columns` 를 따르고, 아직 없으면 단계 옵션 목록으로 그린다. 단계 수가 정해져 있지 않아 칸은 너비를
+ * 고정하고 넘치면 옆으로 넘긴다.
+ *
+ * 리드와 고객사 카드를 한 판에 그리고, 고객사 카드에는 `고객사` 글자를 붙인다. 카드를 다른 칸에 끌어 놓으면 단계만 바뀌고
+ * 구분은 그대로다. 칸 안은 다음 액션일이 가까운 순이다.
+ *
+ * 칸 머리의 수와 금액은 지금 보이는 카드로 센다. 팔로업 보기는 화면에서 카드를 거르므로 서버의 칸 합계와 다를 수 있다.
  *
  * 모양은 시안을 따른다 — 회색 칸, 흰 카드, 위에 칩, `회사 - 사람`(사람 굵게), 아래 `다음:` 알약(오늘·지남이면 주황).
  */
 export function KanbanView({
   leads,
+  columns,
   today,
   onOpen,
 }: {
   leads: BoardLead[];
+  columns?: AdminSalesBoardColumnResponse[];
   today: string;
   onOpen: (salesLeadId: number) => void;
 }) {
@@ -35,6 +47,14 @@ export function KanbanView({
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const move = useMoveSalesBoardCard();
   const stages = useSalesOptions('STAGE').data ?? [];
+  // 서버가 이미 시작 전을 맨 앞에 주지만, 순서가 어긋나도 시작 전이 맨 왼쪽에 오게 한 번 더 세운다. 나머지 순서는 그대로다.
+  const stageColumns = [
+    ...(columns?.map((column) => ({
+      id: column.stageOptionId,
+      name: column.name,
+      fixedFirst: column.fixedFirst,
+    })) ?? stages),
+  ].sort((a, b) => Number(b.fixedFirst) - Number(a.fixedFirst));
 
   const drop = (event: DragEvent, stage: AdminSalesOptionRefResponse) => {
     event.preventDefault();
@@ -52,9 +72,10 @@ export function KanbanView({
           {serverErrorMessage(move.error) ?? '단계를 바꾸지 못했습니다. 원래 칸으로 되돌렸습니다.'}
         </Callout>
       ) : null}
-      <div className="grid grid-cols-[repeat(5,minmax(13rem,1fr))] items-start gap-2 overflow-x-auto pb-4">
-        {stages.map((column) => {
+      <div className="flex items-start gap-2 overflow-x-auto pb-4">
+        {stageColumns.map((column) => {
           const cards = sortByNextAction(leads.filter((lead) => lead.stage.id === column.id));
+          const amount = cards.reduce((sum, lead) => sum + (lead.contract?.amount ?? 0), 0);
           const isTarget = dragOver === column.id;
           return (
             <section
@@ -72,7 +93,7 @@ export function KanbanView({
               }}
               onDrop={(event) => drop(event, { id: column.id, name: column.name })}
               className={cn(
-                'flex min-h-[32rem] flex-col gap-2 rounded-xl p-2 transition-colors',
+                'flex min-h-[32rem] w-56 shrink-0 flex-col gap-2 rounded-xl p-2 transition-colors',
                 isTarget ? 'bg-blue-50 outline-2 outline-blue-300' : 'bg-gray-100',
               )}
             >
@@ -81,8 +102,13 @@ export function KanbanView({
                   aria-hidden
                   className={cn('size-2 rounded-full', salesStageStyle(stages, column.id).dot)}
                 />
-                {column.name}
+                <span className="truncate">{column.name}</span>
                 <span className="font-normal text-gray-500">{cards.length}</span>
+                {amount > 0 ? (
+                  <span className="ml-auto shrink-0 text-xs font-normal text-gray-500">
+                    {formatCount(amount)}원
+                  </span>
+                ) : null}
               </h2>
               {cards.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-gray-300 px-2 py-6 text-center text-xs text-gray-400">
@@ -155,7 +181,13 @@ function LeadCard({
       )}
     >
       <div className="flex items-center justify-between gap-1.5">
-        {lead.source ? <Chip>{lead.source.name}</Chip> : <span />}
+        <span className="flex min-w-0 items-center gap-1">
+          {/* 리드와 한 판에 섞이므로 고객사는 글자로 구분한다. 리드는 기본이라 따로 적지 않는다. */}
+          {lead.kind === 'CUSTOMER' ? (
+            <Chip className="shrink-0 bg-blue-50 text-blue-700">고객사</Chip>
+          ) : null}
+          {lead.source ? <Chip>{lead.source.name}</Chip> : null}
+        </span>
         {/* 보드 카드는 회원 연결 여부만 준다. 후보는 상세에서 본다. */}
         {lead.memberLinked ? <Chip className="bg-emerald-50 text-emerald-700">가입됨</Chip> : null}
       </div>
