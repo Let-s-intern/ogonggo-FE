@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { Callout, cn } from '@ogonggo/ui';
+import { Callout, Select, cn } from '@ogonggo/ui';
 import type {
   AdminSalesBoardColumnResponse,
   AdminSalesOptionRefResponse,
@@ -125,6 +125,7 @@ export function KanbanView({
                       key={lead.id}
                       lead={lead}
                       today={today}
+                      stages={stageColumns}
                       dragging={draggingId === lead.id}
                       saving={move.isPending && move.variables?.salesLeadId === lead.id}
                       onDragStart={() => setDraggingId(lead.id)}
@@ -133,6 +134,7 @@ export function KanbanView({
                         setDragOver(null);
                       }}
                       onOpen={() => onOpen(lead.id)}
+                      onMove={(stage) => move.mutate({ salesLeadId: lead.id, stage })}
                     />
                   ))
                 )}
@@ -148,19 +150,23 @@ export function KanbanView({
 function LeadCard({
   lead,
   today,
+  stages,
   dragging,
   saving,
   onDragStart,
   onDragEnd,
   onOpen,
+  onMove,
 }: {
   lead: BoardLead;
   today: string;
+  stages: AdminSalesOptionRefResponse[];
   dragging: boolean;
   saving: boolean;
   onDragStart: () => void;
   onDragEnd: () => void;
   onOpen: () => void;
+  onMove: (stage: AdminSalesOptionRefResponse) => void;
 }) {
   const state = nextActionState(lead, today);
   const overdueDays =
@@ -168,9 +174,10 @@ function LeadCard({
       ? daysBetween(lead.scheduledNote?.date, today)
       : 0;
 
+  // 끌어 놓을 칸이 멀거나 안 보여도 옮길 수 있게 카드 아래에 단계 드롭다운을 둔다(2026-12-07 사용자). 버튼 안에는 드롭다운을
+  // 넣을 수 없어 카드 틀은 끄는 `div` 이고, 누르면 상세가 뜨는 버튼과 드롭다운이 나란히 그 안에 있다.
   return (
-    <button
-      type="button"
+    <div
       draggable
       onDragStart={(event) => {
         event.dataTransfer.setData(DRAG_TYPE, String(lead.id));
@@ -178,65 +185,82 @@ function LeadCard({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      onClick={onOpen}
       className={cn(
-        'flex cursor-grab flex-col gap-1.5 rounded-lg border border-gray-200 bg-white p-2.5 text-left',
-        'transition-shadow hover:shadow-sm active:cursor-grabbing',
+        'flex shrink-0 flex-col rounded-lg border border-gray-200 bg-white',
+        'transition-shadow hover:shadow-sm',
         dragging && 'opacity-40',
         saving && 'animate-pulse',
       )}
     >
-      <div className="flex items-center justify-between gap-1.5">
-        <span className="flex min-w-0 items-center gap-1">
-          {/* 리드와 한 판에 섞이므로 고객사는 글자로 구분한다. 리드는 기본이라 따로 적지 않는다. */}
-          {lead.kind === 'CUSTOMER' ? (
-            <Chip className="shrink-0 bg-blue-50 text-blue-700">고객사</Chip>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex cursor-grab flex-col gap-1.5 p-2.5 pb-2 text-left active:cursor-grabbing"
+      >
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="flex min-w-0 items-center gap-1">
+            {/* 리드와 한 판에 섞이므로 고객사는 글자로 구분한다. 리드는 기본이라 따로 적지 않는다. */}
+            {lead.kind === 'CUSTOMER' ? (
+              <Chip className="shrink-0 bg-blue-50 text-blue-700">고객사</Chip>
+            ) : null}
+            {lead.source ? <Chip>{lead.source.name}</Chip> : null}
+          </span>
+          {/* 보드 카드는 회원 연결 여부만 준다. 후보는 상세에서 본다. */}
+          {lead.memberLinked ? (
+            <Chip className="bg-emerald-50 text-emerald-700">가입됨</Chip>
           ) : null}
-          {lead.source ? <Chip>{lead.source.name}</Chip> : null}
-        </span>
-        {/* 보드 카드는 회원 연결 여부만 준다. 후보는 상세에서 본다. */}
-        {lead.memberLinked ? <Chip className="bg-emerald-50 text-emerald-700">가입됨</Chip> : null}
-      </div>
+        </div>
 
-      <p className="text-[13px] leading-snug text-gray-900">
-        {lead.companyName}
-        {lead.name ? (
-          <>
-            {' - '}
-            <b className="font-bold">{lead.name}</b>
-          </>
+        <p className="text-[13px] leading-snug text-gray-900">
+          {lead.companyName}
+          {lead.name ? (
+            <>
+              {' - '}
+              <b className="font-bold">{lead.name}</b>
+            </>
+          ) : null}
+        </p>
+        {lead.title ? <p className="-mt-1 text-xs text-gray-500">{lead.title}</p> : null}
+
+        <p className="text-[11px] text-gray-500">
+          마지막 컨택 {lead.lastContactedDate ? shortDate(lead.lastContactedDate) : '없음'}
+        </p>
+
+        {state === 'none' ? null : (
+          <p
+            className={cn(
+              'rounded-md px-2 py-1 text-xs',
+              state === 'overdue' || state === 'today'
+                ? 'bg-orange-100 font-semibold text-orange-800'
+                : 'bg-gray-100 text-gray-700',
+            )}
+          >
+            다음:{' '}
+            {[
+              lead.scheduledNote?.date ? shortDate(lead.scheduledNote?.date) : null,
+              lead.scheduledNote?.content,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </p>
+        )}
+        {state === 'overdue' ? (
+          <p className="rounded-md bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">
+            팔로업 {overdueDays}일 지남
+          </p>
         ) : null}
-      </p>
-      {lead.title ? <p className="-mt-1 text-xs text-gray-500">{lead.title}</p> : null}
-
-      <p className="text-[11px] text-gray-500">
-        마지막 컨택 {lead.lastContactedDate ? shortDate(lead.lastContactedDate) : '없음'}
-      </p>
-
-      {state === 'none' ? null : (
-        <p
-          className={cn(
-            'rounded-md px-2 py-1 text-xs',
-            state === 'overdue' || state === 'today'
-              ? 'bg-orange-100 font-semibold text-orange-800'
-              : 'bg-gray-100 text-gray-700',
-          )}
-        >
-          다음:{' '}
-          {[
-            lead.scheduledNote?.date ? shortDate(lead.scheduledNote?.date) : null,
-            lead.scheduledNote?.content,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        </p>
-      )}
-      {state === 'overdue' ? (
-        <p className="rounded-md bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">
-          팔로업 {overdueDays}일 지남
-        </p>
-      ) : null}
-    </button>
+      </button>
+      <Select
+        aria-label={`${lead.companyName} 단계 옮기기`}
+        options={stages.map((stage) => ({ value: String(stage.id), label: stage.name }))}
+        value={String(lead.stage.id)}
+        onChange={(event) => {
+          const stage = stages.find((item) => String(item.id) === event.target.value);
+          if (stage) onMove({ id: stage.id, name: stage.name });
+        }}
+        className="mx-2.5 mb-2.5 h-7 border-gray-200 px-2 text-xs text-gray-600"
+      />
+    </div>
   );
 }
 
