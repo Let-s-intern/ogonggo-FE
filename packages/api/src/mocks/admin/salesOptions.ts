@@ -10,12 +10,13 @@ import type {
 import { ok } from './paging';
 
 /**
- * 세일즈 옵션(`/api/v1/admin/sales-options`, 백엔드 LC-3705). 단계·첫 연락 수단·메모 채널·추가 연락수단을 운영자가 고치는
- * 선택지다.
+ * 세일즈 옵션(`/api/v1/admin/sales-options`, 백엔드 LC-3705). 단계·첫 연락 수단·메모 채널·추가 연락수단·카테고리를
+ * 운영자가 고치는 선택지다.
  *
  * 경로·요청·응답은 `ogonggo-api-admin` 의 `/v3/api-docs` 그대로다. 서버 규칙 중 화면이 보는 것만 흉내 낸다.
  * - 시작 값은 백엔드 SQL(`docs/schema/2026-12-07-lc-3705-sales-option.sql`)과 같은 이름·순서이고, id 는 그 SQL 이 넣는 순서대로 1~22 다.
- * - 목록은 종류 정의 순서(단계, 첫 연락 수단, 메모 채널, 추가 연락수단), 그 안에서 정렬 순서다. 지운 옵션은 빠진다.
+ *   카테고리(LC-3706)는 그 뒤 23~27 이다(배포 전 SQL 이 넣는 다섯).
+ * - 목록은 종류 정의 순서(단계, 첫 연락 수단, 메모 채널, 추가 연락수단, 카테고리), 그 안에서 정렬 순서다. 지운 옵션은 빠진다.
  * - 이름은 앞뒤 공백을 지운 1~30자. 같은 종류의 지우지 않은 옵션과 같으면 409. 지운 옵션의 이름은 다시 쓸 수 있다.
  * - 순서 변경은 그 종류의 지우지 않은 id 전부를 한 번씩 받는다. 고정 첫 단계(`시작 전`)는 맨 앞이어야 한다.
  * - 삭제는 소프트 삭제다. 이미 지운 옵션이면 200, 쓰는 행이나 메모가 있으면 409, 고정 첫 단계면 400 이다(서버와 같은 순서로 본다).
@@ -36,7 +37,13 @@ export interface SalesOption {
 }
 
 /** 종류 정의 순서. 시작 값 id 가 이 순서로 붙는다. */
-const KIND_ORDER: SalesOptionKind[] = ['STAGE', 'SOURCE', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+const KIND_ORDER: SalesOptionKind[] = [
+  'STAGE',
+  'SOURCE',
+  'NOTE_CHANNEL',
+  'CONTACT_CHANNEL',
+  'CATEGORY',
+];
 
 /** 목록이 돌려주고 고칠 수 있는 종류. 목록이 이 순서로 종류를 묶는다. */
 const LISTED_KINDS: SalesOptionKind[] = KIND_ORDER;
@@ -47,6 +54,7 @@ const SEED: Record<SalesOptionKind, string[]> = {
   SOURCE: ['콜드 메일', '콜드콜', '링크드인 DM', '리서치', '기타'],
   NOTE_CHANNEL: ['통화', '이메일', '비대면 미팅', '대면 미팅', '문자·메신저', '기타'],
   CONTACT_CHANNEL: ['이메일', '전화', '링크드인', '기타'],
+  CATEGORY: ['교육 플랫폼', '기업 인하우스', '대행사', '부트캠프', '기타'],
 };
 
 const MAX_NAME_LENGTH = 30;

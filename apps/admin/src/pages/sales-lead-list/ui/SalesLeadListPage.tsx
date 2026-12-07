@@ -25,7 +25,6 @@ import {
   SalesLeadJoinedBadge,
   SalesLeadMemberStatusBadge,
   isFollowUpDue,
-  salesLeadCategoryLabel,
   salesLeadDealStatusLabel,
   salesLeadDisplayName,
   todayInSeoul,
@@ -299,6 +298,7 @@ const ALL_BOARD_CARDS: SalesBoardFilters = {
   kind: '',
   stageOptionId: '',
   sourceOptionId: '',
+  categoryOptionId: '',
   managerUserId: '',
   quarter: '',
   keyword: '',
@@ -408,9 +408,7 @@ function salesLeadColumns(
     {
       key: 'category',
       header: '카테고리',
-      render: (row) => (
-        <span className="whitespace-nowrap">{salesLeadCategoryLabel(row.category)}</span>
-      ),
+      render: (row) => <ClampText text={row.category?.name} className="w-28" />,
     },
     {
       key: 'lastContactedDate',

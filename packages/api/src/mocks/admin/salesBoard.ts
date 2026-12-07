@@ -23,7 +23,7 @@ import { kstDay, notesOf } from './salesTimeline';
  *
  * - 카드 목록은 쪽을 나누지 않는다. `columns` 는 지우지 않은 단계 옵션 전부를 옵션 순서로 담고(카드가 없으면 0), `amount` 는
  *   그 칸 카드의 `contract.amount` 합이다. `cards` 는 마지막 컨택일이 늦은 순(없으면 뒤), 같으면 등록 역순이다.
- * - 필터는 `stageOptionId`·`kind`·`sourceOptionId`·`managerUserId`·`quarter`·`keyword` 다. `keyword` 는 회사명·이름 부분
+ * - 필터는 `stageOptionId`·`kind`·`sourceOptionId`·`categoryOptionId`·`managerUserId`·`quarter`·`keyword` 다. `keyword` 는 회사명·이름 부분
  *   일치(대소문자 무시)이고, `quarter`(`2026-Q4`) 는 그 분기에 등록됐거나 그 분기 날짜의 메모(종류 무관)가 있는 카드다.
  *   모양이 틀린 분기는 400 이다.
  * - `scheduledNote` 는 오늘 이후(당일 포함) 가장 이른 예정, 없으면 가장 최근에 지난 예정(`overdue: true`)이다.
@@ -161,7 +161,7 @@ function cardOf(row: SalesBoardRow, today: string): AdminSalesBoardCardResponse 
     title: row.title ?? absent,
     stage,
     source: optionRef(row.sourceOptionId) ?? absent,
-    category: row.category ?? absent,
+    category: optionRef(row.categoryOptionId) ?? absent,
     manager: row.manager ?? absent,
     memberLinked: row.memberLinked,
     latestNote: latest
@@ -214,6 +214,7 @@ function filterRows(url: URL): SalesBoardRow[] | Response {
   const stageOptionId = param(url, 'stageOptionId');
   const kind = param(url, 'kind');
   const sourceOptionId = param(url, 'sourceOptionId');
+  const categoryOptionId = param(url, 'categoryOptionId');
   const managerUserId = param(url, 'managerUserId');
   const keyword = param(url, 'keyword')?.toLowerCase();
   const quarterText = param(url, 'quarter');
@@ -227,6 +228,7 @@ function filterRows(url: URL): SalesBoardRow[] | Response {
     .filter((row) => !stageOptionId || row.stageOptionId === Number(stageOptionId))
     .filter((row) => !kind || row.kind === kind)
     .filter((row) => !sourceOptionId || row.sourceOptionId === Number(sourceOptionId))
+    .filter((row) => !categoryOptionId || row.categoryOptionId === Number(categoryOptionId))
     .filter((row) => !managerUserId || row.managerUserId === Number(managerUserId))
     .filter(
       (row) =>

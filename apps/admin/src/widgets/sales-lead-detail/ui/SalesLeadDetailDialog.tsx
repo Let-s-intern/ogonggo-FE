@@ -16,7 +16,6 @@ import {
 import {
   SalesLeadJoinedBadge,
   isFollowUpDue,
-  salesLeadCategoryLabel,
   salesLeadDealStatusLabel,
   salesLeadDisplayName,
   salesLeadKindLabel,
@@ -81,6 +80,7 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const { data: stages = [] } = useSalesOptions('STAGE');
   const { data: sources } = useSalesOptions('SOURCE');
+  const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   const { data: managerOptions } = useSalesManagerOptions();
   const remove = useDeleteSalesLead();
@@ -218,9 +218,7 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
             </Badge>
             <SalesStageBadge stage={lead.stage} stages={stages} />
             <SalesLeadJoinedBadge joined={lead.joined} />
-            {lead.category ? (
-              <Badge tone="neutral">{salesLeadCategoryLabel(lead.category)}</Badge>
-            ) : null}
+            {lead.category ? <Badge tone="neutral">{lead.category.name}</Badge> : null}
             <span className="flex-1" />
             <Button
               size="sm"
@@ -312,6 +310,19 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                         {...props}
                         label="첫 연락 수단"
                         options={withEmpty('선택 안 함', optionChoices(sources, lead.source))}
+                      />
+                    )),
+                  },
+                  {
+                    label: '카테고리',
+                    value: inline(lead, 'categoryOptionId', lead.category?.name ?? '-', (props) => (
+                      <InlineSelect
+                        {...props}
+                        label="카테고리"
+                        options={withEmpty(
+                          '선택 안 함',
+                          optionChoices(categories, lead.category ?? undefined),
+                        )}
                       />
                     )),
                   },

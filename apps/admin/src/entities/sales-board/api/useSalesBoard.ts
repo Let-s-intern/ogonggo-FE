@@ -23,12 +23,13 @@ const BOARD_CALENDAR_KEY = [...SALES_LEADS_KEY, 'board-calendar'] as const;
 
 /**
  * 보드 필터. URL 쿼리 그대로라 모두 문자열이고 빈 문자열은 조건 없음이다. `kind` 는 `LEAD`·`CUSTOMER`,
- * `stageOptionId`·`sourceOptionId`·`managerUserId` 는 id 글자, `quarter` 는 `2026-Q4` 모양이다.
+ * `stageOptionId`·`sourceOptionId`·`categoryOptionId`·`managerUserId` 는 id 글자, `quarter` 는 `2026-Q4` 모양이다.
  */
 export type SalesBoardFilters = {
   kind: string;
   stageOptionId: string;
   sourceOptionId: string;
+  categoryOptionId: string;
   managerUserId: string;
   quarter: string;
   keyword: string;

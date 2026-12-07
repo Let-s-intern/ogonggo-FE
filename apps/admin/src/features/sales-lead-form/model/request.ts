@@ -15,7 +15,7 @@ export interface SalesLeadContactLine {
 export const MAX_ADDITIONAL_CONTACTS = 20;
 
 /**
- * 폼 칸. 입력 그대로라 추가 연락수단 말고는 모두 문자열이고 빈 문자열은 값 없음이다. 첫 연락 수단·단계는 옵션 id 를
+ * 폼 칸. 입력 그대로라 추가 연락수단 말고는 모두 문자열이고 빈 문자열은 값 없음이다. 첫 연락 수단·카테고리·단계는 옵션 id 를
  * 글자로 담는다(선택 칸 값이 글자라서). 단계의 빈 문자열은 "아직 고르지 않음"이고, 그때는 옵션 목록의 고정 첫 단계를
  * 보여 주고 보낸다.
  *
@@ -31,7 +31,7 @@ export interface SalesLeadFormValues {
   phone: string;
   additionalContacts: SalesLeadContactLine[];
   sourceOptionId: string;
-  category: string;
+  categoryOptionId: string;
   websiteUrl: string;
   businessNumber: string;
   stageOptionId: string;
@@ -57,7 +57,7 @@ export function valuesFrom(lead: AdminSalesLeadDetailResponse): SalesLeadFormVal
       value: line.value,
     })),
     sourceOptionId: optionIdText(lead.source),
-    category: lead.category ?? '',
+    categoryOptionId: optionIdText(lead.category ?? undefined),
     websiteUrl: lead.websiteUrl ?? '',
     businessNumber: lead.businessNumber ?? '',
     stageOptionId: optionIdText(lead.stage),
@@ -87,7 +87,7 @@ export function toRequest(values: SalesLeadFormValues): CreateAdminSalesLeadRequ
       .filter((line) => line.channelOptionId && line.value.trim())
       .map((line) => ({ channelOptionId: Number(line.channelOptionId), value: line.value.trim() })),
     sourceOptionId: optionId(values.sourceOptionId),
-    category: optional(values.category) as CreateAdminSalesLeadRequest['category'],
+    categoryOptionId: optionId(values.categoryOptionId),
     websiteUrl: optional(values.websiteUrl),
     businessNumber: optional(values.businessNumber),
     stageOptionId: optionId(values.stageOptionId),

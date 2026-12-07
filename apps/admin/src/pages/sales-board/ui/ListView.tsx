@@ -1,6 +1,5 @@
 import { DataTable, cn, type DataTableColumn } from '@ogonggo/ui';
 import {
-  salesLeadCategoryLabel,
   salesLeadDealStatusLabel,
   salesLeadDisplayName,
   salesLeadKindLabel,
@@ -105,9 +104,7 @@ export function ListView({
     {
       key: 'category',
       header: '카테고리',
-      render: (row) => (
-        <span className="whitespace-nowrap">{salesLeadCategoryLabel(row.category)}</span>
-      ),
+      render: (row) => <ClampText text={row.category?.name} className="w-28" />,
     },
     {
       key: 'latestNote',

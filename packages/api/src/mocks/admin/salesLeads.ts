@@ -48,7 +48,8 @@ import {
  *   거른다. `keyword` 는 회사명·이름·이메일·추가 연락수단 값을 보고, 숫자·하이픈·공백·`+` 뿐이면 전화번호도 숫자끼리 견준다.
  * - 필터 칩 수는 칩 자체의 조건(`memberStatus`·`joined`·`hasActiveDeal`)을, 단계 탭 수는 `stageOptionId` 를 빼고 센다.
  *   단계 탭은 지우지 않은 단계 옵션 전부를 옵션 순서대로 담고 행이 없으면 0 이다.
- * - 단계·출처는 세일즈 옵션 id 로 받고 `{ id, name }` 으로 준다(`salesOptions.ts`). 고를 수 없는 옵션이면 400.
+ * - 단계·첫 연락 수단·카테고리는 세일즈 옵션 id 로 받고 `{ id, name }` 으로 준다(`salesOptions.ts`). 고를 수 없는 옵션이면
+ *   400. 카테고리는 목록·필터 칩·단계 탭에서 `categoryOptionId` 로도 거른다.
  * - 추가 연락수단(LC-3706)은 행마다 순서 있는 줄 목록이다(최대 20줄, 값 1~255자, 종류는 추가 연락수단 옵션). 수정(PUT)은
  *   보내면 통째로 바꾸고(빈 배열이면 모두 지움), 보내지 않거나 null 이면 그대로 둔다. 줄의 종류 옵션이 없으면 이름이
  *   `알 수 없는 추가 연락수단` 이다. 시드는 예전 `연락처` 값이 있던 행을 배포 전 SQL 처럼 첫 줄로 옮긴 모양이다.
@@ -72,7 +73,6 @@ import {
  */
 
 type Kind = AdminSalesLeadSummaryResponse['kind'];
-type Category = NonNullable<AdminSalesLeadSummaryResponse['category']>;
 
 interface Row {
   id: number;
@@ -85,7 +85,7 @@ interface Row {
   email?: string;
   phone?: string;
   sourceOptionId?: number;
-  category?: Category;
+  categoryOptionId?: number;
   websiteUrl?: string;
   businessNumber?: string;
   stageOptionId: number;
@@ -129,6 +129,7 @@ const COMPANY_CANDIDATE_MEMBER = COMPANY_MEMBER_FIXTURES[2];
 
 const stage = (name: string) => seedOptionId('STAGE', name);
 const source = (name: string) => seedOptionId('SOURCE', name);
+const category = (name: string) => seedOptionId('CATEGORY', name);
 const contactChannel = (name: string) => seedOptionId('CONTACT_CHANNEL', name);
 const noteChannels = (...names: string[]) =>
   names.map((name) => seedOptionId('NOTE_CHANNEL', name));
@@ -153,7 +154,7 @@ function seedRows(): Row[] {
       email: 'jiwoo@sellymax.com',
       phone: '010-2345-6789',
       sourceOptionId: source('콜드 메일'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       stageOptionId: stage('완료'),
       managerUserId: MANAGER_ID,
       memo: '계약서는 매년 1월에 갱신. 세금계산서는 회계팀 별도 메일로 발송.',
@@ -186,7 +187,7 @@ function seedRows(): Row[] {
       email: 'hanul@class101.net',
       phone: '02-555-0101',
       sourceOptionId: source('링크드인 DM'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       websiteUrl: 'https://class101.net',
       stageOptionId: stage('미팅·제안'),
       managerUserId: MANAGER_ID,
@@ -202,7 +203,7 @@ function seedRows(): Row[] {
       title: '채용 담당',
       email: 'doyoon@wadiz.com',
       sourceOptionId: source('콜드 메일'),
-      category: 'ETC',
+      categoryOptionId: category('기타'),
       stageOptionId: stage('컨택'),
       offset: -40,
       updatedOffset: -6,
@@ -262,7 +263,7 @@ function seedRows(): Row[] {
       email: 'seoyun@eduworld.example',
       phone: '010-5555-1212',
       sourceOptionId: source('리서치'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       stageOptionId: stage('완료'),
       managerUserId: MANAGER_ID,
       offset: -30,
@@ -285,7 +286,7 @@ function seedRows(): Row[] {
       title: '대표',
       phone: '010-3030-4040',
       sourceOptionId: source('콜드콜'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       stageOptionId: stage('응답'),
       offset: -25,
       updatedOffset: -9,
@@ -299,7 +300,7 @@ function seedRows(): Row[] {
       email: 'chaewon@stepup-academy.example',
       businessNumber: COMPANY_CANDIDATE_MEMBER?.businessRegistrationNumber ?? '370-37-03700',
       sourceOptionId: source('리서치'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       stageOptionId: stage('컨택'),
       offset: -22,
     },
@@ -312,7 +313,7 @@ function seedRows(): Row[] {
       email: 'woojin@hanbit-learning.example',
       phone: '031-700-1234',
       sourceOptionId: source('기타'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       stageOptionId: stage('완료'),
       offset: -20,
       updatedOffset: -15,
@@ -325,7 +326,7 @@ function seedRows(): Row[] {
       title: '그로스 매니저',
       contacts: [['링크드인', 'https://www.linkedin.com/in/jiho-seo']],
       sourceOptionId: source('링크드인 DM'),
-      category: 'ETC',
+      categoryOptionId: category('기타'),
       stageOptionId: stage('컨택 실패'),
       offset: -18,
       updatedOffset: -12,
@@ -349,7 +350,7 @@ function seedRows(): Row[] {
       title: '팀장',
       email: 'seojun@class101.net',
       sourceOptionId: source('링크드인 DM'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       stageOptionId: stage('미팅·제안'),
       managerUserId: MANAGER_ID,
       offset: -14,
@@ -362,7 +363,7 @@ function seedRows(): Row[] {
       title: 'CTO',
       email: 'minhyuk@dataon.example',
       sourceOptionId: source('콜드 메일'),
-      category: 'ETC',
+      categoryOptionId: category('기타'),
       stageOptionId: stage('응답'),
       offset: -12,
       updatedOffset: -4,
@@ -407,7 +408,7 @@ function seedRows(): Row[] {
       title: '커리어팀',
       email: 'dain@nextstep.example',
       sourceOptionId: source('리서치'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       stageOptionId: stage('보류'),
       offset: -5,
     },
@@ -444,7 +445,7 @@ function seedRows(): Row[] {
       email: 'daeun@growschool.example',
       phone: '010-4545-6767',
       sourceOptionId: source('콜드 메일'),
-      category: 'EDUCATION_PLATFORM',
+      categoryOptionId: category('교육 플랫폼'),
       stageOptionId: stage('완료'),
       managerUserId: MANAGER_ID,
       offset: -1,
@@ -729,7 +730,7 @@ function toSummary(row: Row): AdminSalesLeadSummaryResponse {
     email: row.email,
     phone: row.phone,
     source: optionRef(row.sourceOptionId),
-    category: row.category,
+    category: optionRef(row.categoryOptionId),
     websiteUrl: row.websiteUrl,
     businessNumber: row.businessNumber,
     stage: stageRefOf(row),
@@ -825,6 +826,7 @@ function matchesKeyword(row: Row, keyword: string | undefined): boolean {
 function filterRows(url: URL, except: { stage?: boolean; chips?: boolean } = {}): Row[] {
   const kind = param(url, 'kind');
   const stageOptionId = param(url, 'stageOptionId');
+  const categoryOptionId = param(url, 'categoryOptionId');
   const keyword = param(url, 'keyword');
   const managerUserId = param(url, 'managerUserId');
   const memberStatus = param(url, 'memberStatus');
@@ -834,6 +836,7 @@ function filterRows(url: URL, except: { stage?: boolean; chips?: boolean } = {})
     .sort((a, b) => b.id - a.id)
     .filter((row) => !kind || row.kind === kind)
     .filter((row) => except.stage || !stageOptionId || row.stageOptionId === Number(stageOptionId))
+    .filter((row) => !categoryOptionId || row.categoryOptionId === Number(categoryOptionId))
     .filter((row) => matchesKeyword(row, keyword))
     .filter((row) => !managerUserId || row.managerUserId === Number(managerUserId))
     .filter((row) => except.chips || !memberStatus || memberStatusOf(row) === memberStatus)
@@ -889,6 +892,9 @@ function fromRequest(
   if (body.sourceOptionId != null && !selectableOption('SOURCE', body.sourceOptionId)) {
     return optionUnavailable();
   }
+  if (body.categoryOptionId != null && !selectableOption('CATEGORY', body.categoryOptionId)) {
+    return optionUnavailable();
+  }
   const contacts = contactsFrom(body.additionalContacts);
   if (contacts instanceof Response) return contacts;
   return {
@@ -899,7 +905,7 @@ function fromRequest(
     email,
     phone: blankToUndefined(body.phone),
     sourceOptionId: body.sourceOptionId ?? undefined,
-    category: body.category ?? undefined,
+    categoryOptionId: body.categoryOptionId ?? undefined,
     websiteUrl: blankToUndefined(body.websiteUrl),
     businessNumber: blankToUndefined(body.businessNumber),
     managerUserId: body.managerUserId ?? undefined,
@@ -919,6 +925,8 @@ export function salesOptionUsageCount(option: SalesOption): number {
       return rows
         .flatMap((row) => row.contacts)
         .filter((line) => line.channelOptionId === option.id).length;
+    case 'CATEGORY':
+      return rows.filter((row) => row.categoryOptionId === option.id).length;
     case 'NOTE_CHANNEL':
       return noteChannelUsageCount(option.id);
   }
@@ -1254,7 +1262,8 @@ const CSV_COLUMN_ALIASES: Record<string, CsvColumn> = {
 const CSV_MAX_ROWS = 2000;
 const CSV_MAX_TEXT = 10_000;
 const CSV_MAX_ERRORS = 50;
-const CATEGORY_LABELS: Record<Category, string> = {
+/** 카테고리가 enum 이던 때의 이름(서버 `SalesLeadCsvParser.LEGACY_CATEGORY_NAMES`). 그 이름의 옵션으로 찾는다. */
+const LEGACY_CATEGORY_NAMES: Record<string, string> = {
   EDUCATION_PLATFORM: '교육 플랫폼',
   ETC: '기타',
 };
@@ -1358,6 +1367,7 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
   const stageIds = optionIds('STAGE');
   const sourceIds = optionIds('SOURCE');
   const contactChannelIds = optionIds('CONTACT_CHANNEL');
+  const categoryIds = optionIds('CATEGORY');
   const today = kstDay(0);
   const errors: string[] = [];
 
@@ -1401,6 +1411,19 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
       }
       return found;
     };
+    /** 카테고리 옵션 이름으로 찾는다. 예전 enum 이름(`EDUCATION_PLATFORM`·`ETC`)은 그때의 화면 이름으로 바꿔 찾는다. */
+    const categoryOptionId = () => {
+      const value = raw('카테고리');
+      if (!value) return undefined;
+      const id = categoryIds.get(LEGACY_CATEGORY_NAMES[value.toUpperCase()] ?? value);
+      if (id === undefined) {
+        fail(
+          '카테고리',
+          `'${value}'은(는) 없는 카테고리입니다. (${[...categoryIds.keys()].join(', ')})`,
+        );
+      }
+      return id;
+    };
     const date = (column: CsvColumn) => {
       const value = raw(column);
       if (!value) return undefined;
@@ -1433,7 +1456,7 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
       email: text('이메일', 255),
       phone: text('전화', 20),
       sourceOptionId: optionId('첫 연락 수단', sourceIds),
-      category: enumValue('카테고리', CATEGORY_LABELS),
+      categoryOptionId: categoryOptionId(),
       websiteUrl: text('웹사이트', 2048),
       businessNumber: text('사업자등록번호', 20),
       kind: enumValue('구분', KIND_LABELS) ?? 'LEAD',
@@ -1564,7 +1587,7 @@ export interface SalesBoardRow {
   title?: string;
   stageOptionId: number;
   sourceOptionId?: number;
-  category?: Category;
+  categoryOptionId?: number;
   managerUserId?: number;
   manager?: AdminSalesLeadManagerResponse;
   memberLinked: boolean;
@@ -1583,7 +1606,7 @@ export const salesBoardRows = (): SalesBoardRow[] =>
     title: row.title,
     stageOptionId: row.stageOptionId,
     sourceOptionId: row.sourceOptionId,
-    category: row.category,
+    categoryOptionId: row.categoryOptionId,
     managerUserId: row.managerUserId,
     manager: managerOf(row.managerUserId),
     memberLinked: store.links.has(row.id),

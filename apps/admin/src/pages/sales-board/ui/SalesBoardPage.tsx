@@ -30,8 +30,8 @@ const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
 
 /**
  * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 리드와 고객사 카드를 목록·칸반·캘린더로 본다(보드 API, `entities/sales-board`).
- * 세 보기가 필터(구분·단계·첫 연락 수단·담당자·분기·검색어)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 필터는 서버가 걸고 팔로업은
- * 받은 카드에서 고른다. 목록·칸반은 카드 목록을, 캘린더는 같은 필터로 보이는 달(주간이면 주)의 캘린더 API 를 읽는다. 보기·필터·열린 카드는 주소(`?view=`·`?kind=`·`?stageOptionId=`·`?sourceOptionId=`·`?managerUserId=`·
+ * 세 보기가 필터(구분·단계·첫 연락 수단·카테고리·담당자·분기·검색어)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 필터는 서버가 걸고 팔로업은
+ * 받은 카드에서 고른다. 목록·칸반은 카드 목록을, 캘린더는 같은 필터로 보이는 달(주간이면 주)의 캘린더 API 를 읽는다. 보기·필터·열린 카드는 주소(`?view=`·`?kind=`·`?stageOptionId=`·`?sourceOptionId=`·`?categoryOptionId=`·`?managerUserId=`·
  * `?quarter=`·`?keyword=`·`?lead=`)에 둬서 새로고침해도 남는다. 캘린더의 월간·주간도 `?calendar=week` 로 남는다. 기본 보기는 칸반, 캘린더는 월간이다.
  *
  * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 맨 위 입력줄(②③④)은 메모를 AI 로 정리해 기록·단계·다음 액션을 한 번에
@@ -43,6 +43,7 @@ export function SalesBoardPage() {
     kind: searchParams.get('kind') ?? '',
     stageOptionId: searchParams.get('stageOptionId') ?? '',
     sourceOptionId: searchParams.get('sourceOptionId') ?? '',
+    categoryOptionId: searchParams.get('categoryOptionId') ?? '',
     managerUserId: searchParams.get('managerUserId') ?? '',
     quarter: searchParams.get('quarter') ?? '',
     keyword: searchParams.get('keyword') ?? '',
@@ -60,6 +61,7 @@ export function SalesBoardPage() {
   const { data: board, isPending, isError } = useSalesBoard(filters);
   const { data: stageOptions } = useSalesOptions('STAGE');
   const { data: sourceOptions } = useSalesOptions('SOURCE');
+  const { data: categoryOptions } = useSalesOptions('CATEGORY');
   const { data: managerOptions } = useSalesManagerOptions();
   const today = todayInSeoul();
 
@@ -145,6 +147,7 @@ export function SalesBoardPage() {
         {filterSelect('kind', '구분', SALES_LEAD_KIND_OPTIONS, 'w-28')}
         {filterSelect('stageOptionId', '단계', salesOptionChoices(stageOptions ?? []))}
         {filterSelect('sourceOptionId', '첫 연락 수단', salesOptionChoices(sourceOptions ?? []))}
+        {filterSelect('categoryOptionId', '카테고리', salesOptionChoices(categoryOptions ?? []))}
         {filterSelect('managerUserId', '담당자', managerOptions ?? [])}
         {filterSelect('quarter', '분기', recentQuarters(today), 'w-36')}
         <FollowUpChip

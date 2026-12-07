@@ -14,7 +14,8 @@ import { cleanCell, normalizePhone, splitNameTitle } from './csvCleanup';
  * 매핑은 두 겹이다.
  * - 열 매핑: 원본 헤더 → 양식 열(없으면 가져오지 않음). 한 양식 열에는 원본 열 하나만. 양식에 칸이 없는 열은
  *   `메모 끝에 덧붙이기`(`MEMO_APPEND`)로 둘 수 있고, 이것만은 여러 열이 같이 고른다.
- * - 값 매핑: 선택지 칸의 원본 값 → 선택지 값. 단계·첫 연락 수단은 세일즈 옵션 이름, 카테고리·구분은 enum 이름이다.
+ * - 값 매핑: 선택지 칸의 원본 값 → 선택지 값. 단계·첫 연락 수단·추가 연락수단·카테고리는 세일즈 옵션 이름, 구분은 enum
+ *   이름이다.
  *   선택지 값이나 라벨과 이미 같은 값(대소문자·공백 무시)은 매핑이 없어도 된다.
  *
  * 변환한 CSV 의 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절, 행별 오류).
@@ -169,11 +170,13 @@ export function guessColumns(headers: string[]): CsvMapping['columns'] {
 }
 
 /**
- * 원본 값이 그 칸 선택지의 값이나 라벨과 같으면(대소문자·공백·구두점 무시) 그 선택지 값. 없으면 null 이라 운영자나 AI 가
- * 골라야 한다. 지금 없는 옵션 이름(예: 예전 첫 단계 `발굴`)이나 예전 enum 이름(`CONTACTED`)도 null 이다.
+ * 원본 값이 그 칸 선택지의 값이나 라벨과 같으면(대소문자·공백·구두점 무시) 그 선택지 값. 칸에 예전 값 표(`legacyValues`)가
+ * 있으면 그 이름으로도 찾는다(카테고리의 `EDUCATION_PLATFORM` → `교육 플랫폼`). 없으면 null 이라 운영자나 AI 가 골라야
+ * 한다. 지금 없는 옵션 이름(예: 예전 첫 단계 `발굴`)이나 예전 enum 이름(`CONTACTED`)도 null 이다.
  */
 function directOption(choices: CsvChoices, fieldKey: string, rawValue: string): string | null {
-  const key = normalize(rawValue);
+  const legacy = csvFieldByKey(fieldKey)?.legacyValues?.[rawValue.trim().toUpperCase()];
+  const key = normalize(legacy ?? rawValue);
   return (
     choices[fieldKey]?.find(
       (choice) => normalize(choice.value) === key || normalize(choice.label) === key,

@@ -8,11 +8,7 @@ import {
   useSalesLeadDuplicates,
   useSalesManagerOptions,
 } from '@/entities/sales-lead/api/useSalesLeads';
-import {
-  SALES_LEAD_CATEGORY_OPTIONS,
-  SALES_LEAD_KIND_OPTIONS,
-  salesLeadKindLabel,
-} from '@/entities/sales-lead/model/labels';
+import { SALES_LEAD_KIND_OPTIONS, salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { fixedFirstStage, salesOptionChoices } from '@/entities/sales-option/model/options';
 import { AdditionalContactsEditor } from './AdditionalContactsEditor';
@@ -36,7 +32,7 @@ const EMPTY: FormValues = {
   phone: '',
   additionalContacts: [],
   sourceOptionId: '',
-  category: '',
+  categoryOptionId: '',
   websiteUrl: '',
   businessNumber: '',
   stageOptionId: '',
@@ -84,6 +80,7 @@ export function SalesLeadFormModal({
   const { data: managerOptions } = useSalesManagerOptions();
   const { data: stages } = useSalesOptions('STAGE');
   const { data: sources } = useSalesOptions('SOURCE');
+  const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   // 채워서 연 폼만 중복을 알린다. 알리기만 하고 저장은 막지 않는다(서버도 막지 않는다).
   const { data: duplicates } = useSalesLeadDuplicates(
@@ -242,9 +239,12 @@ export function SalesLeadFormModal({
             <Select
               className="w-full"
               id="lead-category"
-              options={withEmpty('선택 안 함', SALES_LEAD_CATEGORY_OPTIONS)}
-              value={values.category}
-              onChange={(event) => set('category')(event.target.value)}
+              options={withEmpty(
+                '선택 안 함',
+                optionChoices(categories, lead?.category ?? undefined),
+              )}
+              value={values.categoryOptionId}
+              onChange={(event) => set('categoryOptionId')(event.target.value)}
             />
           </Field>
           <Field label="웹사이트" htmlFor="lead-website">
