@@ -1,9 +1,7 @@
 import { DataTable, cn, type DataTableColumn } from '@ogonggo/ui';
-import {
-  SalesLeadMemberStatusBadge,
-  SalesLeadStageBadge,
-  salesLeadSourceLabel,
-} from '@/entities/sales-lead/model/labels';
+import { SalesLeadMemberStatusBadge } from '@/entities/sales-lead/model/labels';
+import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
+import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
 import { type BoardLead, nextActionState, shortDate, sortByNextAction } from '../model/board';
 
 /**
@@ -21,6 +19,7 @@ export function ListView({
   today: string;
   onOpen: (salesLeadId: number) => void;
 }) {
+  const stages = useSalesOptions('STAGE').data ?? [];
   const columns: DataTableColumn<BoardLead>[] = [
     {
       key: 'name',
@@ -44,13 +43,13 @@ export function ListView({
       key: 'stage',
       header: '단계',
       width: 'w-32',
-      render: (row) => <SalesLeadStageBadge value={row.stage} />,
+      render: (row) => <SalesStageBadge stage={row.stage} stages={stages} />,
     },
     {
       key: 'source',
       header: '출처',
       width: 'w-32',
-      render: (row) => salesLeadSourceLabel(row.source),
+      render: (row) => row.source?.name ?? '-',
     },
     {
       key: 'lastContactedDate',

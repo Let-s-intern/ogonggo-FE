@@ -1,14 +1,9 @@
 import { useState, type DragEvent } from 'react';
 import { Callout, cn } from '@ogonggo/ui';
-import {
-  type SalesLeadStage,
-  useMoveSalesLeadStage,
-} from '@/entities/sales-lead/api/useSalesLeads';
-import {
-  SALES_LEAD_STAGE_OPTIONS,
-  salesLeadSourceLabel,
-  salesLeadStageStyle,
-} from '@/entities/sales-lead/model/labels';
+import type { AdminSalesOptionRefResponse } from '@ogonggo/api/src/admin';
+import { useMoveSalesLeadStage } from '@/entities/sales-lead/api/useSalesLeads';
+import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
+import { salesStageStyle } from '@/entities/sales-option/model/stageStyle';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import {
   type BoardLead,
@@ -22,9 +17,8 @@ import {
 const DRAG_TYPE = 'application/x-ogonggo-sales-lead';
 
 /**
- * 칸반 보기(시안 v13 ①). 칸은 지금 백엔드 단계(발굴·컨택·응답·미팅·제안·보류)다. 시안의 계약 이후 칸(계약·결제 대기 ~
- * 정산 완료)은 백엔드에 단계가 없어 두지 않았다. 카드를 다른 칸에 끌어 놓으면 단계가 바뀐다. 칸 안은 다음 액션일이
- * 가까운 순이다.
+ * 칸반 보기(시안 v13 ①). 칸은 단계 옵션을 서버 순서대로 놓는다(시작 전이 맨 왼쪽). 단계는 운영자가 설정에서 바꾼다.
+ * 카드를 다른 칸에 끌어 놓으면 단계가 바뀐다. 칸 안은 다음 액션일이 가까운 순이다.
  *
  * 모양은 시안을 따른다 — 회색 칸, 흰 카드, 위에 칩, `회사 - 사람`(사람 굵게), 아래 `다음:` 알약(오늘·지남이면 주황).
  */
@@ -37,17 +31,18 @@ export function KanbanView({
   today: string;
   onOpen: (salesLeadId: number) => void;
 }) {
-  const [dragOver, setDragOver] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const move = useMoveSalesLeadStage();
+  const stages = useSalesOptions('STAGE').data ?? [];
 
-  const drop = (event: DragEvent, stage: SalesLeadStage) => {
+  const drop = (event: DragEvent, stage: AdminSalesOptionRefResponse) => {
     event.preventDefault();
     setDragOver(null);
     setDraggingId(null);
     const salesLeadId = Number(event.dataTransfer.getData(DRAG_TYPE));
     const lead = leads.find((row) => row.id === salesLeadId);
-    if (lead && lead.stage !== stage) move.mutate({ salesLeadId, stage });
+    if (lead && lead.stage.id !== stage.id) move.mutate({ salesLeadId, stage });
   };
 
   return (
@@ -58,24 +53,24 @@ export function KanbanView({
         </Callout>
       ) : null}
       <div className="grid grid-cols-[repeat(5,minmax(13rem,1fr))] items-start gap-2 overflow-x-auto pb-4">
-        {SALES_LEAD_STAGE_OPTIONS.map((column) => {
-          const cards = sortByNextAction(leads.filter((lead) => lead.stage === column.value));
-          const isTarget = dragOver === column.value;
+        {stages.map((column) => {
+          const cards = sortByNextAction(leads.filter((lead) => lead.stage.id === column.id));
+          const isTarget = dragOver === column.id;
           return (
             <section
-              key={column.value}
-              aria-label={column.label}
+              key={column.id}
+              aria-label={column.name}
               onDragOver={(event) => {
                 if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
                 event.preventDefault();
-                setDragOver(column.value);
+                setDragOver(column.id);
               }}
               onDragLeave={(event) => {
                 // 칸 안의 카드 위로 옮겨 갈 때도 dragleave 가 난다. 칸을 정말 벗어났을 때만 강조를 끈다.
                 if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-                setDragOver((current) => (current === column.value ? null : current));
+                setDragOver((current) => (current === column.id ? null : current));
               }}
-              onDrop={(event) => drop(event, column.value)}
+              onDrop={(event) => drop(event, { id: column.id, name: column.name })}
               className={cn(
                 'flex min-h-[32rem] flex-col gap-2 rounded-xl p-2 transition-colors',
                 isTarget ? 'bg-blue-50 outline-2 outline-blue-300' : 'bg-gray-100',
@@ -84,9 +79,9 @@ export function KanbanView({
               <h2 className="flex items-center gap-1.5 px-0.5 pt-0.5 pb-1 text-[13px] font-bold text-gray-900">
                 <span
                   aria-hidden
-                  className={cn('size-2 rounded-full', salesLeadStageStyle(column.value).dot)}
+                  className={cn('size-2 rounded-full', salesStageStyle(stages, column.id).dot)}
                 />
-                {column.label}
+                {column.name}
                 <span className="font-normal text-gray-500">{cards.length}</span>
               </h2>
               {cards.length === 0 ? (
@@ -160,7 +155,7 @@ function LeadCard({
       )}
     >
       <div className="flex items-center justify-between gap-1.5">
-        {lead.source ? <Chip>{salesLeadSourceLabel(lead.source)}</Chip> : <span />}
+        {lead.source ? <Chip>{lead.source.name}</Chip> : <span />}
         {lead.memberStatus === 'LINKED' ? (
           <Chip className="bg-emerald-50 text-emerald-700">가입됨</Chip>
         ) : lead.memberStatus === 'CANDIDATE' || lead.memberStatus === 'COMPANY_CANDIDATE' ? (
