@@ -13,4 +13,5 @@ export const ListSalesOptionsKind = {
   SOURCE: 'SOURCE',
   NOTE_CHANNEL: 'NOTE_CHANNEL',
   CONTACT_CHANNEL: 'CONTACT_CHANNEL',
+  CATEGORY: 'CATEGORY',
 } as const;

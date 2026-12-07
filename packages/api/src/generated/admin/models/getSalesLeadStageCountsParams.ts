@@ -15,6 +15,7 @@ export type GetSalesLeadStageCountsParams = {
  * | `CUSTOMER` | 2 | 고객사 |
  */
 kind?: GetSalesLeadStageCountsKind;
+categoryOptionId?: number;
 /**
  * @minLength 0
  * @maxLength 100

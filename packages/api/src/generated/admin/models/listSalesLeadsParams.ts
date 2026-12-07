@@ -25,6 +25,7 @@ size?: number;
  */
 kind?: ListSalesLeadsKind;
 stageOptionId?: number;
+categoryOptionId?: number;
 /**
  * @minLength 0
  * @maxLength 100

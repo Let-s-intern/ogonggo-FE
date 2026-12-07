@@ -967,10 +967,6 @@ export const ENUM_CATALOG = {
     { name: 'LEAD', desc: '리드', parent: null },
     { name: 'CUSTOMER', desc: '고객사', parent: null },
   ],
-  SalesLeadCategory: [
-    { name: 'EDUCATION_PLATFORM', desc: '교육 플랫폼', parent: null },
-    { name: 'ETC', desc: '기타', parent: null },
-  ],
   SalesLeadMemberStatus: [
     { name: 'LINKED', desc: '연결됨', parent: null },
     { name: 'CANDIDATE', desc: '후보 · 확인 필요', parent: null },
@@ -989,9 +985,10 @@ export const ENUM_CATALOG = {
   ],
   SalesOptionKind: [
     { name: 'STAGE', desc: '단계', parent: null },
-    { name: 'SOURCE', desc: '출처', parent: null },
+    { name: 'SOURCE', desc: '첫 연락 수단', parent: null },
     { name: 'NOTE_CHANNEL', desc: '메모 채널', parent: null },
-    { name: 'CONTACT_CHANNEL', desc: '연락 수단', parent: null },
+    { name: 'CONTACT_CHANNEL', desc: '추가 연락수단', parent: null },
+    { name: 'CATEGORY', desc: '카테고리', parent: null },
   ],
   SalesTimelineNoteType: [
     { name: 'RECORD', desc: '기록', parent: null },
