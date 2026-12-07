@@ -564,7 +564,7 @@ const TOOLS = [
     function: {
       name: 'get_sales_lead',
       description:
-        '리드·고객사 한 행의 상세를 가져온다. 모든 칸(옵션은 id 와 name), 추가 연락수단, 고정 메모, 타임라인 메모(id, type RECORD 기록·SCHEDULED 예정·STAGE_CHANGE 상태변경, date, content), 같은 회사 담당자, 연결 회원과 회원 후보(userId), 진행 중 딜과 광고 계약이 온다.',
+        '리드·고객사 한 행의 상세를 가져온다. 모든 칸(옵션은 id 와 name), 추가 연락수단, 고정 메모, 타임라인 메모(id, type RECORD 기록·SCHEDULED 예정·STAGE_CHANGE 상태변경, date, content), 같은 회사 담당자, 연결 회원과 회원 후보(userId), 진행 중 딜, 광고 계약이 온다. 광고 계약은 연결한 회원이 신청한 것만이라 회원을 연결하지 않았으면 비어 있다(비회원으로 낸 신청은 그 이메일로 비즈니스 계정을 발급하고 연결해야 붙는다). paidApplications 는 유료 광고 신청(status REQUESTED 신청·NEGOTIATING 협의 중·APPROVED 승인·REJECTED 반려, 승인은 paymentAmount 와 게시 기간 startDate~endDate, 그 밖에는 budgetAmount), jobPostings 는 비즈니스 회원의 채용공고 등록(status 는 공고 검수를 따른다)이다. 진행 중 딜(activeDeals)과 누적 거래액(totalPaymentAmount)은 유료 광고 신청만 센다.',
       parameters: {
         type: 'object',
         properties: { salesLeadId: { type: 'integer' } },
