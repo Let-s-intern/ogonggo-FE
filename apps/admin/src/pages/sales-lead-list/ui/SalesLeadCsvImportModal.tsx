@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import type { ImportSalesLeadCsvDuplicatePolicy } from '@ogonggo/api/src/admin';
 import { Badge, Button, Callout, Input, Modal, Select, cn } from '@ogonggo/ui';
-import type { SalesLeadCsvDuplicatePolicy } from '@/entities/sales-lead/api/pendingApi';
 import { useAllSalesLeads, useImportSalesLeadCsv } from '@/entities/sales-lead/api/useSalesLeads';
 import { CSV_TEMPLATE_FIELDS } from '@/entities/sales-lead/model/csvTemplate';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
@@ -40,13 +40,16 @@ const IMPORT_KIND_OPTIONS: readonly { value: ImportKind; label: string }[] = [
   { value: 'CUSTOMER', label: '고객사' },
 ];
 
-const DUPLICATE_POLICY_OPTIONS: readonly { value: SalesLeadCsvDuplicatePolicy; label: string }[] = [
+const DUPLICATE_POLICY_OPTIONS: readonly {
+  value: ImportSalesLeadCsvDuplicatePolicy;
+  label: string;
+}[] = [
   { value: 'SKIP', label: '기존 유지' },
   { value: 'OVERWRITE', label: '파일 값으로 덮어쓰기' },
   { value: 'CREATE', label: '그래도 새로 추가' },
 ];
 
-const DUPLICATE_POLICY_HINTS: Record<SalesLeadCsvDuplicatePolicy, string> = {
+const DUPLICATE_POLICY_HINTS: Record<ImportSalesLeadCsvDuplicatePolicy, string> = {
   SKIP: '이미 있는 사람과 같은 행은 넣지 않고 건너뛰어요.',
   OVERWRITE:
     '이미 있는 사람의 칸 중 파일에 값이 있는 칸만 파일 값으로 바꿔요. 파일의 빈 칸은 기존 값을 둬요.',
@@ -90,7 +93,7 @@ export function SalesLeadCsvImportModal({
   onClose: () => void;
 }) {
   const [importKind, setImportKind] = useState<ImportKind>(defaultKind);
-  const [duplicatePolicy, setDuplicatePolicy] = useState<SalesLeadCsvDuplicatePolicy>('SKIP');
+  const [duplicatePolicy, setDuplicatePolicy] = useState<ImportSalesLeadCsvDuplicatePolicy>('SKIP');
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<CsvMapping>({ columns: {}, values: {} });
@@ -343,8 +346,8 @@ function MappingStep({
   mapping: CsvMapping;
   choices: CsvChoices;
   importKind: ImportKind;
-  duplicatePolicy: SalesLeadCsvDuplicatePolicy;
-  onDuplicatePolicyChange: (policy: SalesLeadCsvDuplicatePolicy) => void;
+  duplicatePolicy: ImportSalesLeadCsvDuplicatePolicy;
+  onDuplicatePolicyChange: (policy: ImportSalesLeadCsvDuplicatePolicy) => void;
   thisYear: number;
   aiChanged: Set<string>;
   aiNote: string | null;

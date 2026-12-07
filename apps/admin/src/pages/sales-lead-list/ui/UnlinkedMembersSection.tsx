@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import type { AdminSalesLeadUnlinkedMemberResponse } from '@ogonggo/api/src/admin';
 import { Badge, Button, Callout, DataTable, Pagination, type DataTableColumn } from '@ogonggo/ui';
-import type { UnlinkedCompanyMember } from '@/entities/sales-lead/api/pendingApi';
 import {
   useAddSalesLeadsFromMembers,
   useUnlinkedCompanyMembers,
@@ -51,7 +51,7 @@ export function UnlinkedMembersSection({
     });
   const onAdded = () => setSelected(new Set());
 
-  const columns: DataTableColumn<UnlinkedCompanyMember>[] = [
+  const columns: DataTableColumn<AdminSalesLeadUnlinkedMemberResponse>[] = [
     {
       key: 'select',
       header: '선택',

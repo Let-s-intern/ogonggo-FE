@@ -9,30 +9,27 @@ import {
   getSalesLead,
   getSalesLeadFilterCounts,
   getSalesLeadStageCounts,
+  importCompanyMembersAsSalesLeads,
+  importSalesLeadCsv,
   linkSalesLeadMember,
   listCompanyMembers,
   listGeneralMembers,
   listSalesLeads,
+  listUnlinkedCompanyMembers,
   replaceSalesLead,
   unlinkSalesLeadMember,
   type AdminSalesLeadDetailResponse,
   type AdminSalesLeadKindRequest,
+  type AdminSalesLeadMemberImportResponse,
   type AdminSalesLeadStageRequest,
   type CreateAdminSalesLeadRequest,
   type GetSalesLeadFilterCountsParams,
   type GetSalesLeadStageCountsParams,
+  type ImportSalesLeadCsvDuplicatePolicy,
   type ListSalesLeadsParams,
   type AdminSalesLeadSummaryResponse,
   type ReplaceAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
-import {
-  MAX_MEMBERS_PER_REQUEST,
-  addSalesLeadsFromCompanyMembers,
-  importSalesLeadCsvWithPolicy,
-  listUnlinkedCompanyMembers,
-  type CompanyMembersToSalesLeadsResult,
-  type SalesLeadCsvDuplicatePolicy,
-} from '@/entities/sales-lead/api/pendingApi';
 import { companyCandidates } from '@/entities/sales-lead/model/companyCandidates';
 import { omitEmpty } from '@/shared/api/omitEmpty';
 import { unwrapData } from '@/shared/api/unwrapData';
@@ -229,12 +226,17 @@ export function useDismissSalesLeadMemberCandidate(salesLeadId: number) {
 
 /**
  * CSV 가져오기. 한 행이라도 잘못되면 아무것도 넣지 않고 400 의 message 에 행별 문제를 담는다(서버 규칙).
- * 이미 있는 사람과 같은 행은 `duplicatePolicy` 대로 건너뛰거나 덮어쓰거나 새로 만든다(LC-3707, 손 작성 호출).
+ * 이미 있는 사람과 같은 행은 `duplicatePolicy` 대로 건너뛰거나 덮어쓰거나 새로 만든다(LC-3707). 정책은 스펙대로 쿼리에 싣는다.
  */
 export function useImportSalesLeadCsv() {
   return useSalesLeadMutation(
-    ({ file, duplicatePolicy }: { file: File; duplicatePolicy: SalesLeadCsvDuplicatePolicy }) =>
-      importSalesLeadCsvWithPolicy(file, duplicatePolicy),
+    ({
+      file,
+      duplicatePolicy,
+    }: {
+      file: File;
+      duplicatePolicy: ImportSalesLeadCsvDuplicatePolicy;
+    }) => unwrapData(importSalesLeadCsv({ file }, { duplicatePolicy })),
   );
 }
 
@@ -421,14 +423,21 @@ export function useSalesLeadCompanyCandidates(companyName: string, enabled: bool
 export const UNLINKED_MEMBERS_PAGE_SIZE = 20;
 
 /**
- * 리드에 없는 비즈니스 회원(LC-3707, 손 작성 호출). 어느 리드·고객사 행에도 연결되지 않은 가입 회원이다. 리드를 만들거나
- * 연결하면 이 목록에서 빠지므로 리드·고객사 키 아래에 두어 함께 다시 읽는다.
+ * 리드에 없는 비즈니스 회원(LC-3707). 어느 리드·고객사 행에도 연결되지 않은 가입 회원이다. 리드를 만들거나 연결하면 이
+ * 목록에서 빠지므로 리드·고객사 키 아래에 두어 함께 다시 읽는다.
  */
 export function useUnlinkedCompanyMembers(keyword: string, page: number) {
   return useQuery({
     placeholderData: keepPreviousData,
     queryKey: [...ALL_KEY, 'unlinked-company-members', keyword, page],
-    queryFn: () => listUnlinkedCompanyMembers({ keyword, page, size: UNLINKED_MEMBERS_PAGE_SIZE }),
+    queryFn: () =>
+      unwrapData(
+        listUnlinkedCompanyMembers({
+          keyword: keyword || undefined,
+          page,
+          size: UNLINKED_MEMBERS_PAGE_SIZE,
+        }),
+      ),
   });
 }
 
@@ -439,12 +448,17 @@ export type AddMembersTarget = { userIds: number[] } | { all: true; keyword: str
 async function allUnlinkedMemberIds(keyword: string): Promise<number[]> {
   const ids: number[] = [];
   for (let page = 1; page <= MAX_ALL_PAGES; page += 1) {
-    const data = await listUnlinkedCompanyMembers({ keyword, page, size: MAX_PAGE_SIZE });
-    ids.push(...data.items.map((member) => member.userId));
-    if (page >= data.pageInfo.totalPages) break;
+    const data = await unwrapData(
+      listUnlinkedCompanyMembers({ keyword: keyword || undefined, page, size: MAX_PAGE_SIZE }),
+    );
+    ids.push(...(data?.items ?? []).map((member) => member.userId));
+    if (!data || page >= data.pageInfo.totalPages) break;
   }
   return ids;
 }
+
+/** 회원 옮기기 한 번에 보낼 수 있는 회원 수(서버 한도). */
+const MAX_MEMBERS_PER_REQUEST = 500;
 
 /**
  * 회원 값으로 리드를 만들고 그 회원과 잇는다. 서버 한도(500명)에 맞춰 나눠 차례로 보내고 결과를 더한다. 중간에 실패하면
@@ -454,18 +468,20 @@ export function useAddSalesLeadsFromMembers() {
   return useSalesLeadMutation(async (target: AddMembersTarget) => {
     const userIds =
       'userIds' in target ? target.userIds : await allUnlinkedMemberIds(target.keyword);
-    const total: CompanyMembersToSalesLeadsResult = {
+    const total: AdminSalesLeadMemberImportResponse = {
       createdCount: 0,
       linkedCount: 0,
       skippedCount: 0,
     };
     for (let start = 0; start < userIds.length; start += MAX_MEMBERS_PER_REQUEST) {
-      const result = await addSalesLeadsFromCompanyMembers(
-        userIds.slice(start, start + MAX_MEMBERS_PER_REQUEST),
+      const result = await unwrapData(
+        importCompanyMembersAsSalesLeads({
+          userIds: userIds.slice(start, start + MAX_MEMBERS_PER_REQUEST),
+        }),
       );
-      total.createdCount += result.createdCount;
-      total.linkedCount += result.linkedCount;
-      total.skippedCount += result.skippedCount;
+      total.createdCount += result?.createdCount ?? 0;
+      total.linkedCount += result?.linkedCount ?? 0;
+      total.skippedCount += result?.skippedCount ?? 0;
     }
     return { ...total, requested: userIds.length };
   });

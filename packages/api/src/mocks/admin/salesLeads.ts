@@ -58,7 +58,8 @@ import {
  * - 오공고 가입은 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원(탈퇴 제외)이 있는 경우다.
  * - 회원 후보는 기업 회원 픽스처와 이메일·이름+회사·이메일 도메인으로 견준다. 사업자번호만 같으면 회사 후보다.
  *   서버처럼 탈퇴 회원은 빼고, `후보 아님` 으로 고른 회원도 뺀다.
- * - CSV 가져오기의 중복 처리(`duplicatePolicy`, 같은 사람 규칙)는 LC-3707 이 아직 없어 PRD 목표 9 대로 가정했다.
+ * - CSV 가져오기의 중복 처리(`duplicatePolicy`, LC-3707)는 쿼리로 받는다(서버는 multipart 칸으로도 받아 목도 둘 다 본다).
+ *   같은 사람은 이메일이 같거나 회사명·이름이 같은 행이다(서버 `SalesLeadPersonIndex`).
  * - CSV 는 서버 양식대로 읽는다. 단계·첫 연락 수단 열은 옵션 이름으로 찾고, 한 행이라도 틀리면 아무것도 넣지 않고 400 이다.
  *   예전 양식의 `연락 채널` 열은 받아서 버리고, `출처` 열은 `첫 연락 수단` 열로 받는다(LC-3706).
  *   목은 UTF-8 만 읽는다.
@@ -892,7 +893,7 @@ export function salesOptionUsageCount(option: SalesOption): number {
   }
 }
 
-/** 리드에 없는 비즈니스 회원(LC-3707 가정). 탈퇴하지 않았고 어느 행에도 연결되지 않은 회원이다. */
+/** 리드에 없는 비즈니스 회원(LC-3707). 탈퇴하지 않았고 어느 행에도 연결되지 않은 회원이다. */
 const unlinkedMembers = () => {
   const linked = new Set(store.links.values());
   return COMPANY_MEMBER_FIXTURES.filter(
@@ -926,6 +927,7 @@ export const salesLeadHandlers: HttpHandler[] = [
           !keyword ||
           matches(`${member.companyName} ${member.managerName} ${member.managerEmail}`, keyword),
       )
+      // 픽스처에 없는 칸(알림 이메일·직함·전화·웹사이트)은 서버처럼 `null` 로 준다.
       .map((member) => ({
         userId: member.id,
         email: member.managerEmail,
@@ -934,13 +936,15 @@ export const salesLeadHandlers: HttpHandler[] = [
         managerName: member.managerName,
         managerTitle: null,
         managerPhone: null,
+        homepageUrl: null,
+        businessNumber: member.businessRegistrationNumber,
         joinedAt: member.joinedAt,
         similarSalesLeadId: similarRowOf(member)?.id ?? null,
       }));
     return HttpResponse.json(ok(paginate(items, page, size)));
   }),
 
-  http.post('*/api/v1/admin/sales-leads/company-members', async ({ request }) => {
+  http.post('*/api/v1/admin/sales-leads/member-imports', async ({ request }) => {
     const { userIds } = (await request.json()) as { userIds?: number[] };
     if (!Array.isArray(userIds) || userIds.length === 0) {
       return badRequest('[userIds] 비울 수 없습니다.');
@@ -1020,7 +1024,10 @@ export const salesLeadHandlers: HttpHandler[] = [
     if (!(file instanceof File) || file.size === 0) {
       return badRequest('[file] 파일을 올려 주세요.');
     }
-    const policy = form.get('duplicatePolicy') ?? 'SKIP';
+    const policy =
+      new URL(request.url).searchParams.get('duplicatePolicy') ??
+      form.get('duplicatePolicy') ??
+      'SKIP';
     if (policy !== 'SKIP' && policy !== 'OVERWRITE' && policy !== 'CREATE') {
       return badRequest('[duplicatePolicy] 고를 수 없는 값입니다.');
     }
@@ -1422,7 +1429,7 @@ function parseCsv(raw: string): { rows: CsvRow[] } | { errors: string[] } {
 }
 
 /**
- * 같은 사람(LC-3707 가정, PRD 목표 9). 이메일이 둘 다 있고 같거나(대소문자 무시), 회사명(법인 표기·공백 무시)과 이름(앞뒤
+ * 같은 사람(LC-3707, 서버 `SalesLeadPersonIndex`). 이메일이 둘 다 있고 같거나(대소문자 무시), 회사명(법인 표기·공백 무시)과 이름(앞뒤
  * 공백·대소문자 무시)이 둘 다 같다. 이름이 비면 회사명만으로는 같다고 보지 않는다.
  */
 function samePerson(
