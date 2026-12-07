@@ -64,7 +64,12 @@ export function Modal({
     }
     if (open && !dialog.open) {
       const beside = getComputedStyle(dialog).getPropertyValue('--assistant-width').trim() !== '';
-      setBesideAssistant(beside);
+      // 비켜 서는 `fixed` 클래스가 붙은 다음 렌더에서 연다. 붙기 전에 `show()` 하면 창이 문서 흐름(페이지 맨 아래)에 놓인 채
+      // 브라우저가 안쪽 첫 요소에 초점을 주며 뒤 페이지를 거기까지 스크롤해, 닫으면 맨 아래에 와 있었다(2026-12-07 사용자).
+      if (beside !== besideAssistant) {
+        setBesideAssistant(beside);
+        return;
+      }
       if (beside) {
         dialog.show();
       } else {
@@ -74,7 +79,7 @@ export function Modal({
     if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, besideAssistant]);
 
   // 열린 `<dialog>`(`show`)는 Esc 로 닫히지 않아 직접 받는다. `showModal` 일 때는 브라우저가 닫는다.
   useEffect(() => {
