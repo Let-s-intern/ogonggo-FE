@@ -5,29 +5,36 @@ import type {
   AdminSalesTimelineNoteResponse,
 } from '../../generated/admin/models';
 import { generalMemberName } from './members';
-import { notFound, ok } from './paging';
+import { ok } from './paging';
+import { optionRefsInOrder, optionUnavailable, selectableOption } from './salesOptions';
 
 /**
- * 타임라인 메모(`/api/v1/admin/{sales-leads|customers}/{id}/timeline-notes`, 백엔드 LC-3704 PR #181). 리드와 고객사가
- * 같은 메모 저장소를 쓰고 경로만 다르다. 서버 규칙 중 화면이 보는 것만 흉내 낸다.
+ * 타임라인 메모(`/api/v1/admin/sales-leads/{id}/timeline-notes`, 백엔드 LC-3704, 대상 통합 LC-3705). 리드와 고객사가 한 행이라
+ * 메모도 행 id 하나에 붙는다. 서버 규칙 중 화면이 보는 것만 흉내 낸다.
  *
  * - 메모는 날짜 늦은 순, 같은 날은 나중에 쓴 것부터 준다.
  * - 추가는 기록(`RECORD`)·예정(`SCHEDULED`)만 받는다. 예정은 날짜가 필수이고 기록은 비우면 오늘이다. 내용은 기록·예정에서 필수.
  * - 상태변경(`STAGE_CHANGE`) 메모는 단계를 바꿀 때 서버가 만든다(`appendStageChange`). 직접 추가하면 400 이다.
+ * - 채널은 메모 채널 옵션 id 로 받고(`channelOptionIds`), 없거나 지웠거나 다른 종류면 400 `SALES_OPTION_UNAVAILABLE` 이다.
+ *   응답 `channels` 는 `{ id, name }` 을 옵션 순서로 준다. 옵션 이름을 바꾸면 메모에도 바뀐 이름이 보인다.
  * - 수정은 날짜·채널·내용을 통째로 바꾸고 구분은 원래 값 그대로 보낸다. 구분을 바꾸려 하면 400 이다.
+ * - 삭제는 소프트 삭제이고 반복해도 200 이다. 행을 지워도 메모는 지우지 않는다(메모 채널 쓰는 수에 남는다).
  * - 마지막 컨택일은 구분을 가리지 않고 가장 늦은 메모 날짜, 다음 일정은 오늘 이후(당일 포함) 가장 이른 예정 메모다.
  */
 
-export type TimelineTargetType = 'SALES_LEAD' | 'CUSTOMER';
-
-const key = (targetType: TimelineTargetType, targetId: number) => `${targetType}:${targetId}`;
+/** 저장소의 메모. 채널은 옵션 id 로 두고 응답을 만들 때 이름을 붙인다. */
+interface StoredNote extends Omit<AdminSalesTimelineNoteResponse, 'channels'> {
+  salesLeadId: number;
+  channelOptionIds: number[];
+  deleted: boolean;
+}
 
 interface Store {
-  notes: Map<string, AdminSalesTimelineNoteResponse[]>;
+  notes: StoredNote[];
   nextNoteId: number;
 }
 
-let store: Store = { notes: new Map(), nextNoteId: 1 };
+let store: Store = { notes: [], nextNoteId: 1 };
 
 /** 한국 시간 기준 날짜. `offset` 일 뒤(음수는 앞)다. */
 export const kstDay = (offset: number): string => {
@@ -37,95 +44,83 @@ export const kstDay = (offset: number): string => {
 const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 19);
 const author = () => ({ userId: 1, name: generalMemberName(1) ?? '관리자' });
 
-const compare = (a: AdminSalesTimelineNoteResponse, b: AdminSalesTimelineNoteResponse) =>
-  b.date.localeCompare(a.date) || b.id - a.id;
+const toResponse = ({
+  salesLeadId: _salesLeadId,
+  channelOptionIds,
+  deleted: _deleted,
+  ...note
+}: StoredNote): AdminSalesTimelineNoteResponse => ({
+  ...note,
+  channels: optionRefsInOrder(channelOptionIds),
+});
 
-export const notesOf = (
-  targetType: TimelineTargetType,
-  targetId: number,
-): AdminSalesTimelineNoteResponse[] =>
-  [...(store.notes.get(key(targetType, targetId)) ?? [])].sort(compare);
+const compare = (a: StoredNote, b: StoredNote) => b.date.localeCompare(a.date) || b.id - a.id;
 
-export function lastContactedDateOf(
-  targetType: TimelineTargetType,
-  targetId: number,
-): string | undefined {
-  return notesOf(targetType, targetId)[0]?.date;
+const liveNotesOf = (salesLeadId: number) =>
+  store.notes.filter((note) => note.salesLeadId === salesLeadId && !note.deleted).sort(compare);
+
+export const notesOf = (salesLeadId: number): AdminSalesTimelineNoteResponse[] =>
+  liveNotesOf(salesLeadId).map(toResponse);
+
+export function lastContactedDateOf(salesLeadId: number): string | undefined {
+  return liveNotesOf(salesLeadId)[0]?.date;
 }
 
 export function nextScheduledNoteOf(
-  targetType: TimelineTargetType,
-  targetId: number,
+  salesLeadId: number,
 ): AdminSalesScheduledNoteResponse | undefined {
   const today = kstDay(0);
-  const next = notesOf(targetType, targetId)
+  const next = liveNotesOf(salesLeadId)
     .filter((note) => note.type === 'SCHEDULED' && note.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)[0];
   return next ? { id: next.id, date: next.date, content: next.content } : undefined;
 }
 
-type NoteSeed = Pick<AdminSalesTimelineNoteResponse, 'type' | 'date'> &
-  Partial<Pick<AdminSalesTimelineNoteResponse, 'channels' | 'content' | 'fromStage' | 'toStage'>>;
+/** 메모 채널 옵션 하나를 고른 지우지 않은 메모 수. 행을 지운 메모도 센다(서버와 같다). */
+export const noteChannelUsageCount = (channelOptionId: number): number =>
+  store.notes.filter((note) => !note.deleted && note.channelOptionIds.includes(channelOptionId))
+    .length;
 
-/** 메모 하나를 저장소에 둔다. 시드와 서버가 직접 만드는 상태변경 메모가 쓴다. */
-export function appendNote(
-  targetType: TimelineTargetType,
-  targetId: number,
-  seed: NoteSeed,
-): AdminSalesTimelineNoteResponse {
+type NoteSeed = Pick<AdminSalesTimelineNoteResponse, 'type' | 'date'> &
+  Partial<Pick<AdminSalesTimelineNoteResponse, 'content' | 'fromStage' | 'toStage'>> & {
+    channelOptionIds?: number[];
+  };
+
+/** 메모 하나를 저장소에 둔다. 시드와 서버가 직접 만드는 상태변경·구분 바꾸기 메모가 쓴다. */
+export function appendNote(salesLeadId: number, seed: NoteSeed): AdminSalesTimelineNoteResponse {
   const at = `${seed.date}T10:00:00`;
-  const note: AdminSalesTimelineNoteResponse = {
+  const note: StoredNote = {
     id: store.nextNoteId++,
+    salesLeadId,
     type: seed.type,
     date: seed.date,
-    channels: seed.channels ?? [],
+    channelOptionIds: seed.channelOptionIds ?? [],
     content: seed.content,
     fromStage: seed.fromStage,
     toStage: seed.toStage,
     author: author(),
     registeredAt: at,
     updatedAt: at,
+    deleted: false,
   };
-  store.notes.set(key(targetType, targetId), [
-    ...(store.notes.get(key(targetType, targetId)) ?? []),
-    note,
-  ]);
-  return note;
+  store.notes.push(note);
+  return toResponse(note);
 }
 
-/** 단계를 바꿀 때 서버가 남기는 오늘 날짜의 상태변경 메모. */
+/** 단계를 바꿀 때 서버가 남기는 오늘 날짜의 상태변경 메모. 단계는 그때 이름 글자로 남는다. */
 export function appendStageChange(
-  targetType: TimelineTargetType,
-  targetId: number,
+  salesLeadId: number,
   fromStage: string,
   toStage: string,
   content?: string,
 ): void {
-  appendNote(targetType, targetId, {
+  appendNote(salesLeadId, {
     type: 'STAGE_CHANGE',
     date: kstDay(0),
     fromStage,
     toStage,
     content: content?.trim() || undefined,
   });
-}
-
-/** 리드를 고객사로 보낼 때 리드의 메모가 고객사로 이어진다. */
-export function moveNotes(
-  from: { targetType: TimelineTargetType; targetId: number },
-  to: { targetType: TimelineTargetType; targetId: number },
-): void {
-  const fromKey = key(from.targetType, from.targetId);
-  const moved = store.notes.get(fromKey) ?? [];
-  store.notes.delete(fromKey);
-  store.notes.set(key(to.targetType, to.targetId), [
-    ...(store.notes.get(key(to.targetType, to.targetId)) ?? []),
-    ...moved,
-  ]);
-}
-
-export function dropNotes(targetType: TimelineTargetType, targetId: number): void {
-  store.notes.delete(key(targetType, targetId));
 }
 
 const badRequest = (message: string) =>
@@ -143,44 +138,62 @@ function validateCreate(body: AdminSalesTimelineNoteRequest): string | undefined
   return undefined;
 }
 
-type Exists = (id: number) => boolean;
+/** 고른 채널이 모두 지우지 않은 메모 채널 옵션인지. 겹친 id 는 하나로 본다. */
+function channelIdsOf(body: AdminSalesTimelineNoteRequest): number[] | undefined {
+  const ids = [...new Set(body.channelOptionIds ?? [])];
+  return ids.every((id) => selectableOption('NOTE_CHANNEL', id)) ? ids : undefined;
+}
 
-function handlersFor(
-  base: string,
-  targetType: TimelineTargetType,
-  idParam: string,
-  exists: Exists,
-  missing: () => Response,
-): HttpHandler[] {
-  const targetId = (params: Record<string, unknown>) => Number(params[idParam]);
+type Exists = (salesLeadId: number) => boolean;
+
+/** 리드 목이 행이 있는지(지우지 않았는지) 알려 주는 함수를 넘겨 핸들러를 만든다. */
+export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
+  const salesLeadId = (params: Record<string, unknown>) => Number(params.salesLeadId);
   const find = (params: Record<string, unknown>) =>
-    (store.notes.get(key(targetType, targetId(params))) ?? []).find(
-      (note) => note.id === Number(params.noteId),
+    store.notes.find(
+      (note) => note.salesLeadId === salesLeadId(params) && note.id === Number(params.noteId),
+    );
+  const leadNotFound = () =>
+    HttpResponse.json(
+      { status: 404, code: 'SALES_LEAD_NOT_FOUND', message: '리드를 찾을 수 없습니다.' },
+      { status: 404 },
     );
   const noteNotFound = () =>
-    HttpResponse.json(notFound('타임라인 메모를 찾을 수 없습니다.'), { status: 404 });
+    HttpResponse.json(
+      {
+        status: 404,
+        code: 'SALES_TIMELINE_NOTE_NOT_FOUND',
+        message: '타임라인 메모를 찾을 수 없습니다.',
+      },
+      { status: 404 },
+    );
 
   return [
-    http.post(`*/api/v1/admin/${base}/:${idParam}/timeline-notes`, async ({ params, request }) => {
-      if (!exists(targetId(params))) return missing();
-      const body = (await request.json()) as AdminSalesTimelineNoteRequest;
-      const error = validateCreate(body);
-      if (error) return badRequest(error);
-      const note = appendNote(targetType, targetId(params), {
-        type: body.type,
-        date: body.date || kstDay(0),
-        channels: body.channels ?? [],
-        content: body.content?.trim(),
-      });
-      return HttpResponse.json(ok(note), { status: 201 });
-    }),
+    http.post(
+      '*/api/v1/admin/sales-leads/:salesLeadId/timeline-notes',
+      async ({ params, request }) => {
+        if (!salesLeadExists(salesLeadId(params))) return leadNotFound();
+        const body = (await request.json()) as AdminSalesTimelineNoteRequest;
+        const error = validateCreate(body);
+        if (error) return badRequest(error);
+        const channelOptionIds = channelIdsOf(body);
+        if (!channelOptionIds) return optionUnavailable();
+        const note = appendNote(salesLeadId(params), {
+          type: body.type,
+          date: body.date || kstDay(0),
+          channelOptionIds,
+          content: body.content?.trim(),
+        });
+        return HttpResponse.json(ok(note), { status: 201 });
+      },
+    ),
 
     http.put(
-      `*/api/v1/admin/${base}/:${idParam}/timeline-notes/:noteId`,
+      '*/api/v1/admin/sales-leads/:salesLeadId/timeline-notes/:noteId',
       async ({ params, request }) => {
-        if (!exists(targetId(params))) return missing();
+        if (!salesLeadExists(salesLeadId(params))) return leadNotFound();
         const note = find(params);
-        if (!note) return noteNotFound();
+        if (!note || note.deleted) return noteNotFound();
         const body = (await request.json()) as AdminSalesTimelineNoteRequest;
         if (body.type !== note.type) return badRequest('[type] 구분은 바꿀 수 없습니다.');
         if (note.type !== 'STAGE_CHANGE') {
@@ -189,51 +202,29 @@ function handlersFor(
           }
           if (!body.content?.trim()) return badRequest('[content] 내용을 적어 주세요.');
         }
+        const channelOptionIds = channelIdsOf(body);
+        if (!channelOptionIds) return optionUnavailable();
         Object.assign(note, {
           date: body.date || note.date,
-          channels: body.channels ?? [],
+          channelOptionIds,
           content: body.content?.trim() || undefined,
           updatedAt: kstNow(),
         });
-        return HttpResponse.json(ok(note));
+        return HttpResponse.json(ok(toResponse(note)));
       },
     ),
 
-    http.delete(`*/api/v1/admin/${base}/:${idParam}/timeline-notes/:noteId`, ({ params }) => {
-      if (!exists(targetId(params))) return missing();
+    http.delete('*/api/v1/admin/sales-leads/:salesLeadId/timeline-notes/:noteId', ({ params }) => {
+      if (!salesLeadExists(salesLeadId(params))) return leadNotFound();
       const note = find(params);
       if (!note) return noteNotFound();
-      const k = key(targetType, targetId(params));
-      store.notes.set(
-        k,
-        (store.notes.get(k) ?? []).filter((item) => item.id !== note.id),
-      );
-      return HttpResponse.json(ok({}));
+      note.deleted = true;
+      return HttpResponse.json(ok(null));
     }),
   ];
 }
 
-/** 리드·고객사 목이 자기 대상이 있는지 알려 주는 함수를 넘겨 경로별 핸들러를 만든다. */
-export function timelineNoteHandlers(options: {
-  salesLeadExists: Exists;
-  customerExists: Exists;
-}): HttpHandler[] {
-  return [
-    ...handlersFor('sales-leads', 'SALES_LEAD', 'salesLeadId', options.salesLeadExists, () =>
-      HttpResponse.json(notFound('리드를 찾을 수 없습니다.'), { status: 404 }),
-    ),
-    ...handlersFor('customers', 'CUSTOMER', 'customerId', options.customerExists, () =>
-      HttpResponse.json(notFound('고객사를 찾을 수 없습니다.'), { status: 404 }),
-    ),
-  ];
-}
-
-/**
- * 한 대상 종류의 메모만 비운다. 리드·고객사 목이 시드를 다시 만들기 전에 자기 메모만 지운다 — 둘이 한 저장소를 나눠 쓰므로
- * 통째로 비우면 상대의 메모까지 사라진다.
- */
-export function clearNotesOf(targetType: TimelineTargetType): void {
-  for (const noteKey of store.notes.keys()) {
-    if (noteKey.startsWith(`${targetType}:`)) store.notes.delete(noteKey);
-  }
+/** 저장소를 비운다. 리드 목이 시드를 다시 만들기 전에 부른다. */
+export function clearNotes(): void {
+  store = { notes: [], nextNoteId: 1 };
 }
