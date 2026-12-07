@@ -6,6 +6,7 @@ import {
   type CsvChoice,
   type CsvOptionKind,
 } from '@/entities/sales-lead/model/csvTemplate';
+import { cleanCell, normalizePhone, splitNameTitle } from './csvCleanup';
 
 /**
  * 운영자가 가진 아무 CSV 를 백엔드 리드 양식으로 바꾸는 순수 함수들. 읽기 → 매핑 → 변환이다.
@@ -16,6 +17,9 @@ import {
  *   선택지 값이나 라벨과 이미 같은 값(대소문자·공백 무시)은 매핑이 없어도 된다.
  *
  * 변환한 CSV 의 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절, 행별 오류).
+ *
+ * 변환할 때 셀을 정리한다(`csvCleanup.ts`): 빈 JSON 값(`[]` 등)은 비우고, 이력 JSON 배열은 `날짜 내용` 줄로, 이메일은 소문자로,
+ * 전화는 하이픈 꼴로 맞추고, 이름 칸 끝의 직함은 직함 칸으로 뗀다(직함 칸이 빈 행만).
  */
 
 export interface ParsedCsv {
@@ -185,7 +189,7 @@ export function enumValuesOf(parsed: ParsedCsv, columns: CsvMapping['columns']) 
     if (!field || !isChoiceField(field)) return;
     const values = new Set<string>();
     for (const row of parsed.rows) {
-      const value = (row[index] ?? '').trim();
+      const value = cleanCell(row[index] ?? '');
       if (value) values.add(value);
       if (values.size >= 50) break;
     }
@@ -237,13 +241,18 @@ export type ImportKind = 'LEAD' | 'CUSTOMER';
 /** 구분 칸. 늘 보낸다 — 원본에 없거나 빈 칸은 `가져올 구분` 으로 채운다. */
 const KIND_FIELD = '구분';
 
+const NAME_FIELD = '이름';
+const TITLE_FIELD = '직함';
+
 /**
  * 양식 열 순서대로, 매핑된 열과 구분 열을 둔다. 양식에 없는 열이 있으면 백엔드가 거절하므로 매핑 안 된 원본 열은 버린다.
- * 구분 열은 원본에 없어도 둔다. 서버는 빈 구분을 리드로 넣으므로 고객사로 가져오려면 값이 실려야 한다.
+ * 구분 열은 원본에 없어도 둔다. 서버는 빈 구분을 리드로 넣으므로 고객사로 가져오려면 값이 실려야 한다. 이름 열이 있으면
+ * 직함 열도 둔다 — 이름 칸에서 뗀 직함이 갈 곳이다.
  */
 export function mappedFields(mapping: CsvMapping): string[] {
   const used = new Set(Object.values(mapping.columns).filter(Boolean));
   used.add(KIND_FIELD);
+  if (used.has(NAME_FIELD)) used.add(TITLE_FIELD);
   return CSV_TEMPLATE_FIELDS.map((field) => field.key).filter((key) => used.has(key));
 }
 
@@ -266,12 +275,16 @@ export function convertRows(
     const fieldKey = mapping.columns[header];
     if (fieldKey) sourceIndex.set(fieldKey, index);
   });
-  return parsed.rows.map((row) =>
+  const nameIndex = fields.indexOf(NAME_FIELD);
+  const titleIndex = fields.indexOf(TITLE_FIELD);
+  const cells = (row: string[]) =>
     fields.map((fieldKey) => {
-      const raw = (row[sourceIndex.get(fieldKey) ?? -1] ?? '').trim();
+      const raw = cleanCell(row[sourceIndex.get(fieldKey) ?? -1] ?? '');
       const field = csvFieldByKey(fieldKey);
       if (!raw) return fieldKey === KIND_FIELD ? defaultKindLabel : '';
       if (field?.date) return normalizeDate(raw, thisYear);
+      if (fieldKey === '이메일') return raw.toLowerCase();
+      if (fieldKey === '전화') return normalizePhone(raw);
       if (field && isChoiceField(field)) {
         /*
          * 라벨로 보낸다. 옵션 칸은 라벨이 곧 옵션 이름이라 서버가 받는 유일한 값이고, enum 칸은 서버가 라벨도 받으며
@@ -283,8 +296,17 @@ export function convertRows(
           : raw;
       }
       return raw;
-    }),
-  );
+    });
+  return parsed.rows.map((row) => {
+    const converted = cells(row);
+    // 직함 칸이 빈 행만 이름 끝의 직함을 뗀다. 직함 칸에 이미 값이 있으면 이름을 건드리지 않는다.
+    if (nameIndex >= 0 && titleIndex >= 0 && !converted[titleIndex]) {
+      const { name, title } = splitNameTitle(converted[nameIndex] ?? '');
+      converted[nameIndex] = name;
+      converted[titleIndex] = title;
+    }
+    return converted;
+  });
 }
 
 const quote = (value: string) =>
