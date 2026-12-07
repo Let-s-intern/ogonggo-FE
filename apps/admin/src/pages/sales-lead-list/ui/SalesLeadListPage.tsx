@@ -87,9 +87,11 @@ const sortByCompany = (items: Row[]) =>
  * 열은 왼쪽에 고정한다. 긴 글은 두 줄로 자르고 마우스를 올리면 전체가 보인다. 없는 값은 서버가 `null` 로 주고(생성 타입은
  * `undefined` 만 적는다) 둘 다 `-` 로 쓴다.
  *
+ * CSV 가져오기는 두 탭에 다 있다. 연 탭의 구분이 가져오기 화면의 `가져올 구분` 기본값이다.
+ *
  * 필터는 구분마다 다르다.
  * - 리드: 아직 영업 중인 상대라 회원 연결(후보 확인)과 팔로업으로 거른다. `오늘 팔로업` 칩은 세일즈 보드의 팔로업 보기로 간다.
- *   보드는 리드 전체를 읽어 세므로 숫자가 이 페이지에 갇히지 않는다. CSV 가져오기는 리드를 모으는 일이라 이 탭에만 있다.
+ *   보드는 리드 전체를 읽어 세므로 숫자가 이 페이지에 갇히지 않는다.
  * - 고객사: 거래가 생긴 상대라 가입·딜 칩과 담당자로 거른다. 칩 숫자는 구분·단계·검색어·담당자 조건에 맞는 행만 센다(서버
  *   규칙). 칩으로 고른 가입·딜 조건은 숫자에 들어가지 않아 칩을 바꿔도 다른 칩의 숫자는 그대로다. 한 회사의 담당자 여럿이
  *   흔해, 현재 페이지 안에서 회사명 순으로 놓고 앞 행과 같은 회사면 회사명을 흐리게 한다. 서버가 회사 순서를 정하지 않아
@@ -160,11 +162,9 @@ export function SalesLeadListPage({
         title={embedded ? undefined : kindLabel}
         action={
           <div className="flex gap-2">
-            {isCustomer ? null : (
-              <Button variant="secondary" onClick={() => setIsImporting(true)}>
-                CSV 가져오기
-              </Button>
-            )}
+            <Button variant="secondary" onClick={() => setIsImporting(true)}>
+              CSV 가져오기
+            </Button>
             <Button onClick={() => setIsAdding(true)}>+ {kindLabel} 추가</Button>
           </div>
         }
@@ -258,7 +258,9 @@ export function SalesLeadListPage({
           onSaved={setOpenLead}
         />
       ) : null}
-      {isImporting ? <SalesLeadCsvImportModal onClose={() => setIsImporting(false)} /> : null}
+      {isImporting ? (
+        <SalesLeadCsvImportModal defaultKind={kind} onClose={() => setIsImporting(false)} />
+      ) : null}
     </>
   );
 }

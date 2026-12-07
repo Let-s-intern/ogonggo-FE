@@ -231,19 +231,35 @@ export function normalizeDate(rawValue: string, thisYear: number): string {
   return value;
 }
 
-/** 양식 열 순서대로, 매핑된 열만 둔다. 양식에 없는 열이 있으면 백엔드가 거절하므로 매핑 안 된 원본 열은 버린다. */
+/** 리드·고객사 구분. 가져오기 화면의 `가져올 구분` 값이다. */
+export type ImportKind = 'LEAD' | 'CUSTOMER';
+
+/** 구분 칸. 늘 보낸다 — 원본에 없거나 빈 칸은 `가져올 구분` 으로 채운다. */
+const KIND_FIELD = '구분';
+
+/**
+ * 양식 열 순서대로, 매핑된 열과 구분 열을 둔다. 양식에 없는 열이 있으면 백엔드가 거절하므로 매핑 안 된 원본 열은 버린다.
+ * 구분 열은 원본에 없어도 둔다. 서버는 빈 구분을 리드로 넣으므로 고객사로 가져오려면 값이 실려야 한다.
+ */
 export function mappedFields(mapping: CsvMapping): string[] {
   const used = new Set(Object.values(mapping.columns).filter(Boolean));
+  used.add(KIND_FIELD);
   return CSV_TEMPLATE_FIELDS.map((field) => field.key).filter((key) => used.has(key));
 }
 
-/** 매핑대로 바꾼 행(양식 열 순서). 미리보기와 업로드가 같은 결과를 쓴다. */
+/**
+ * 매핑대로 바꾼 행(양식 열 순서). 미리보기와 업로드가 같은 결과를 쓴다. 구분 칸이 비면 `defaultKind` 의 라벨을 넣고,
+ * 원본에 적힌 구분 값은 그대로 둔다(고객사로 가져와도 `리드` 라고 적힌 행은 리드다).
+ */
 export function convertRows(
   parsed: ParsedCsv,
   mapping: CsvMapping,
   thisYear: number,
   choices: CsvChoices,
+  defaultKind: ImportKind,
 ): string[][] {
+  const defaultKindLabel =
+    choices[KIND_FIELD]?.find((choice) => choice.value === defaultKind)?.label ?? defaultKind;
   const fields = mappedFields(mapping);
   const sourceIndex = new Map<string, number>();
   parsed.headers.forEach((header, index) => {
@@ -254,7 +270,7 @@ export function convertRows(
     fields.map((fieldKey) => {
       const raw = (row[sourceIndex.get(fieldKey) ?? -1] ?? '').trim();
       const field = csvFieldByKey(fieldKey);
-      if (!raw) return '';
+      if (!raw) return fieldKey === KIND_FIELD ? defaultKindLabel : '';
       if (field?.date) return normalizeDate(raw, thisYear);
       if (field && isChoiceField(field)) {
         /*
@@ -280,10 +296,12 @@ export function toTemplateFile(
   mapping: CsvMapping,
   thisYear: number,
   choices: CsvChoices,
+  defaultKind: ImportKind,
 ): File {
-  const lines = [mappedFields(mapping), ...convertRows(parsed, mapping, thisYear, choices)].map(
-    (row) => row.map(quote).join(','),
-  );
+  const lines = [
+    mappedFields(mapping),
+    ...convertRows(parsed, mapping, thisYear, choices, defaultKind),
+  ].map((row) => row.map(quote).join(','));
   return new File([`﻿${lines.join('\r\n')}\r\n`], 'sales-leads.csv', { type: 'text/csv' });
 }
 
@@ -294,14 +312,17 @@ export function unresolvedValueCount(mapping: CsvMapping): number {
     .filter((value) => value === null).length;
 }
 
-/** 바꾼 행의 구분. 구분 칸이 없거나 비면 리드(서버 기본값)이고, 리드·고객사가 아닌 값은 null(서버가 행 오류로 알린다). */
+/**
+ * 바꾼 행의 구분. 바꾼 행은 구분 칸이 늘 차 있다(`convertRows`). 그래도 칸이 없거나 비면 리드(서버 기본값)이고, 리드·고객사가
+ * 아닌 값은 null(서버가 행 오류로 알린다).
+ */
 export function rowKinds(
   fields: string[],
   rows: string[][],
   choices: CsvChoices,
-): ('LEAD' | 'CUSTOMER' | null)[] {
-  const index = fields.indexOf('구분');
-  const kindChoices = choices['구분'] ?? [];
+): (ImportKind | null)[] {
+  const index = fields.indexOf(KIND_FIELD);
+  const kindChoices = choices[KIND_FIELD] ?? [];
   return rows.map((row) => {
     const value = index < 0 ? '' : (row[index] ?? '');
     if (!value) return 'LEAD';

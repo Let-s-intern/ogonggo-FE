@@ -5,6 +5,7 @@ import { CSV_TEMPLATE_FIELDS } from '@/entities/sales-lead/model/csvTemplate';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { requestCsvMapping, type CsvMappingReply } from '@/shared/api/csvMapping';
+import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import {
   MAX_BYTES,
   MAX_ROWS,
@@ -21,12 +22,18 @@ import {
   unresolvedValueCount,
   type CsvChoices,
   type CsvMapping,
+  type ImportKind,
   type ParsedCsv,
 } from '../model/csvMapping';
 
 /** 원본 파일 한도. 변환하면 쓰지 않는 열이 빠져 작아지므로 백엔드 한도(1MB)보다 넉넉히 받고, 변환 결과로 다시 잰다. */
 const MAX_SOURCE_BYTES = 5 * MAX_BYTES;
 const PREVIEW_ROWS = 5;
+
+const IMPORT_KIND_OPTIONS: readonly { value: ImportKind; label: string }[] = [
+  { value: 'LEAD', label: '리드' },
+  { value: 'CUSTOMER', label: '고객사' },
+];
 
 /** AI 에 알려 주는 양식 칸. 선택지 칸은 고를 수 있는 값(옵션 이름이나 enum 이름)과 라벨을 함께 보낸다. */
 const aiTargets = (choices: CsvChoices) =>
@@ -53,8 +60,18 @@ interface Loaded {
  *
  * 단계·첫 연락 수단 선택지는 세일즈 옵션 목록이다. 목록을 받기 전에 매핑하면 모든 값이 `모름` 이 되므로 그때까지 파일을
  * 고르지 못하게 한다.
+ *
+ * 리드와 고객사는 한 표라 가져오기도 하나다. `가져올 구분` 은 구분 열이 없거나 빈 행에 쓰고, 서버로 가는 파일의 구분 칸에
+ * 실린다. 구분 열에 적힌 값은 그대로 따른다. 고객사 탭에서 열면 고객사가 기본(`defaultKind`)이다.
  */
-export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
+export function SalesLeadCsvImportModal({
+  defaultKind = 'LEAD',
+  onClose,
+}: {
+  defaultKind?: ImportKind;
+  onClose: () => void;
+}) {
+  const [importKind, setImportKind] = useState<ImportKind>(defaultKind);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<CsvMapping>({ columns: {}, values: {} });
@@ -184,11 +201,24 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       className="w-[min(64rem,calc(100vw-var(--assistant-width,0px)-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto"
     >
+      <div className="flex flex-wrap items-center gap-3 pb-4">
+        <span className="text-sm font-bold text-gray-900">가져올 구분</span>
+        <SegmentedToggle
+          label="가져올 구분"
+          options={IMPORT_KIND_OPTIONS}
+          value={importKind}
+          onChange={setImportKind}
+        />
+        <span className="text-xs text-gray-500">
+          구분 열이 없거나 빈 행에 씁니다. 구분 열에 적힌 값은 그대로 따릅니다.
+        </span>
+      </div>
       {loaded ? (
         <MappingStep
           parsed={loaded.parsed}
           mapping={mapping}
           choices={choices}
+          importKind={importKind}
           thisYear={thisYear}
           aiChanged={aiChanged}
           aiNote={aiNote}
@@ -229,8 +259,8 @@ export function SalesLeadCsvImportModal({ onClose }: { onClose: () => void }) {
           <p className="text-sm text-gray-600">
             가진 CSV 를 그대로 올리세요. 열 이름을 보고 리드 양식 칸에 짝지어 드려요. 엑셀에서 CSV
             로 저장한 파일도 됩니다. AI 에는 첫 줄(열 이름)과 단계·첫 연락 수단 같은 분류 값만
-            보내고, 이름·연락처는 보내지 않아요. 구분 칸에 고객사라고 적은 행은 고객사로, 나머지는
-            리드로 들어가요.
+            보내고, 이름·연락처는 보내지 않아요. 구분 열에 적힌 행은 그 구분으로, 구분이 없는 행은
+            위에서 고른 구분으로 들어가요.
           </p>
           <a
             href="/sales-lead-template.csv"
@@ -271,6 +301,7 @@ function MappingStep({
   parsed,
   mapping,
   choices,
+  importKind,
   thisYear,
   aiChanged,
   aiNote,
@@ -288,6 +319,7 @@ function MappingStep({
   parsed: ParsedCsv;
   mapping: CsvMapping;
   choices: CsvChoices;
+  importKind: ImportKind;
   thisYear: number;
   aiChanged: Set<string>;
   aiNote: string | null;
@@ -304,8 +336,8 @@ function MappingStep({
 }) {
   const fields = mappedFields(mapping);
   const converted = useMemo(
-    () => convertRows(parsed, mapping, thisYear, choices),
-    [parsed, mapping, thisYear, choices],
+    () => convertRows(parsed, mapping, thisYear, choices, importKind),
+    [parsed, mapping, thisYear, choices, importKind],
   );
   const kinds = rowKinds(fields, converted, choices);
   const customerCount = kinds.filter((kind) => kind === 'CUSTOMER').length;
@@ -315,8 +347,8 @@ function MappingStep({
     companyIndex < 0 ? parsed.rows.length : converted.filter((row) => !row[companyIndex]).length;
   const unresolved = unresolvedValueCount(mapping);
   const file = useMemo(
-    () => toTemplateFile(parsed, mapping, thisYear, choices),
-    [parsed, mapping, thisYear, choices],
+    () => toTemplateFile(parsed, mapping, thisYear, choices, importKind),
+    [parsed, mapping, thisYear, choices, importKind],
   );
   const tooBig = file.size > MAX_BYTES;
   const canImport = companyIndex >= 0 && !tooBig && !upload.isPending && !upload.isSuccess;
