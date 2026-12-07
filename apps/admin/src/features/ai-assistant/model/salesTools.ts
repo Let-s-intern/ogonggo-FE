@@ -1,6 +1,10 @@
 import { HttpError } from '@ogonggo/api';
 import {
+  changeSalesLeadKind,
+  changeSalesLeadStage,
+  createSalesLead,
   createSalesOption,
+  deleteSalesLeads,
   deleteSalesOption,
   getSalesBoard,
   getSalesBoardCalendar,
@@ -11,10 +15,12 @@ import {
   listSalesLeads,
   listSalesOptions,
   listUnlinkedCompanyMembers,
+  replaceSalesLead,
   replaceSalesOptionOrder,
   updateSalesOption,
   type AdminSalesLeadContractResponse,
   type AdminSalesLeadMemberCandidateResponse,
+  type AdminSalesLeadSummaryResponse,
   type AdminSalesOptionRefResponse,
   type GetSalesBoardCalendarParams,
   type GetSalesBoardParams,
@@ -29,8 +35,17 @@ import {
   type SalesOption,
   type SalesOptionKind,
 } from '@/entities/sales-option/model/options';
+import {
+  MAX_ADDITIONAL_CONTACTS,
+  toReplaceRequest,
+  toRequest,
+  valuesFrom,
+  type SalesLeadFormValues,
+  type SalesLeadTextKey,
+} from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { unwrapData } from '@/shared/api/unwrapData';
+import { companySearchKeyword, normalizeCompanyName } from '@/shared/lib/companyName';
 import type { ToolContext } from './tools';
 
 /**
@@ -73,6 +88,12 @@ export const SALES_TOOL_NAMES: ReadonlySet<string> = new Set([
   'rename_sales_option',
   'reorder_sales_options',
   'delete_sales_option',
+  'create_sales_lead',
+  'update_sales_lead',
+  'change_sales_lead_stage',
+  'change_sales_leads_stage',
+  'change_sales_lead_kind',
+  'delete_sales_leads',
 ]);
 
 /** 옵션 종류의 화면 이름. 결과 글에 쓴다. */
@@ -109,6 +130,18 @@ export function describeSalesToolCall(name: string, args: Record<string, unknown
       return '세일즈 옵션 순서 바꾸기';
     case 'delete_sales_option':
       return `세일즈 옵션 ${String(args.salesOptionId)} 삭제`;
+    case 'create_sales_lead':
+      return `${args.kind === 'CUSTOMER' ? '고객사' : '리드'} 추가: ${String(args.companyName)} ${String(args.name ?? '')}`.trim();
+    case 'update_sales_lead':
+      return `리드·고객사 ${String(args.salesLeadId)} 수정`;
+    case 'change_sales_lead_stage':
+      return `리드·고객사 ${String(args.salesLeadId)} 단계 바꾸기`;
+    case 'change_sales_leads_stage':
+      return `리드·고객사 ${Array.isArray(args.salesLeadIds) ? args.salesLeadIds.length : 0}건 단계 바꾸기`;
+    case 'change_sales_lead_kind':
+      return `리드·고객사 ${String(args.salesLeadId)} 를 ${args.kind === 'CUSTOMER' ? '고객사' : '리드'}로 바꾸기`;
+    case 'delete_sales_leads':
+      return `리드·고객사 ${Array.isArray(args.salesLeadIds) ? args.salesLeadIds.length : 0}건 삭제`;
     default:
       return null;
   }
@@ -620,6 +653,316 @@ async function deleteOption(args: Record<string, unknown>, context: ToolContext)
   }
 }
 
+/**
+ * 리드·고객사를 바꾼 뒤 화면 캐시를 다시 읽는다. 리드 화면의 변경(`useSalesLeadMutation`)과 같은 키라 목록·숫자·보드·
+ * 캘린더·상세가 함께 다시 읽힌다. `deletedIds` 의 상세는 다시 읽지 않는다 — 열린 상세 모달이 404 를 되풀이한다
+ * (`useDeleteSalesLeads`).
+ */
+function refreshLeads(context: ToolContext, deletedIds: readonly number[] = []) {
+  return context.queryClient.invalidateQueries({
+    queryKey: SALES_LEADS_QUERY_KEY,
+    predicate: (query) =>
+      !(query.queryKey[2] === 'detail' && deletedIds.includes(query.queryKey[3] as number)),
+  });
+}
+
+/** 리드를 쓰는 동작. 성공하든 실패하든 끝나면 캐시를 다시 읽는다(여러 건은 앞의 것이 이미 바뀌었을 수 있다). */
+async function writeLeads(context: ToolContext, write: () => Promise<string>): Promise<string> {
+  try {
+    return await write();
+  } finally {
+    await refreshLeads(context);
+  }
+}
+
+const leadLabel = (lead: { id: number; companyName: string; name?: string | null }) =>
+  `${lead.id} 「${[lead.companyName, lead.name].filter(Boolean).join(' ')}」`;
+
+/** 글 칸(옵션 id 포함). 추가 연락수단은 따로 받는다. 구분·단계는 수정(PUT)이 받지 않아 다른 도구로 바꾼다. */
+const UPDATABLE_TEXT_KEYS: readonly SalesLeadTextKey[] = [
+  'companyName',
+  'name',
+  'title',
+  'email',
+  'phone',
+  'sourceOptionId',
+  'categoryOptionId',
+  'websiteUrl',
+  'businessNumber',
+  'managerUserId',
+  'memo',
+];
+const OPTION_ID_KEYS: readonly string[] = ['sourceOptionId', 'categoryOptionId', 'managerUserId'];
+
+/**
+ * 모델이 넘긴 칸을 폼 값(`SalesLeadFormValues`) 모양으로. 폼과 같은 요청 규칙(`toRequest`·`toReplaceRequest`)을 쓰려고
+ * 글자로 바꾼다. `null`·빼기는 "넘기지 않음"(그대로), 빈 글자는 "비움"이다. 맞지 않는 칸·값은 `rejected` 에 적는다.
+ */
+function formFields(raw: unknown): {
+  values: Partial<SalesLeadFormValues>;
+  rejected: string[];
+} {
+  const source = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const values: Partial<SalesLeadFormValues> = {};
+  const rejected: string[] = [];
+  for (const [key, value] of Object.entries(source)) {
+    if (value === null || value === undefined) {
+      continue;
+    }
+    if (key === 'additionalContacts') {
+      if (!Array.isArray(value)) {
+        rejected.push('additionalContacts: 배열이 아님');
+        continue;
+      }
+      const lines = value.map((line) => {
+        const { channelOptionId, value: contact } = (line ?? {}) as Record<string, unknown>;
+        return {
+          channelOptionId: int(channelOptionId) ? String(channelOptionId) : '',
+          value: typeof contact === 'string' ? contact : '',
+        };
+      });
+      const kept = lines.filter((line) => line.channelOptionId && line.value.trim());
+      if (kept.length < lines.length) {
+        rejected.push(
+          `additionalContacts: 종류(channelOptionId)나 값이 빈 줄 ${lines.length - kept.length}개는 빼고 보냄`,
+        );
+      }
+      if (kept.length > MAX_ADDITIONAL_CONTACTS) {
+        rejected.push(`additionalContacts: ${MAX_ADDITIONAL_CONTACTS}줄까지만 둘 수 있음`);
+        continue;
+      }
+      values.additionalContacts = kept;
+      continue;
+    }
+    if (!UPDATABLE_TEXT_KEYS.includes(key as SalesLeadTextKey)) {
+      rejected.push(`${key}: 바꿀 수 없는 칸`);
+      continue;
+    }
+    const field = key as SalesLeadTextKey;
+    const textValue =
+      typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : null;
+    if (textValue === null || (OPTION_ID_KEYS.includes(field) && textValue && !/^\d+$/.test(textValue))) {
+      rejected.push(`${key}=${JSON.stringify(value)}: 값이 맞지 않음`);
+      continue;
+    }
+    values[field] = textValue;
+  }
+  return { values, rejected };
+}
+
+/** 같은 사람 규칙의 이메일 키. 앞뒤 공백과 대소문자를 가리지 않는다. */
+const emailKey = (value: string | null | undefined) => (value ?? '').trim().toLowerCase();
+
+/**
+ * 같은 사람으로 보이는 행(리드와 고객사 모두). 서버의 같은 사람 규칙(LC-3707)과 같다 — 이메일이 같거나, 법인 표기·공백을
+ * 뺀 회사명과 이름(앞뒤 공백·대소문자 무시)이 같다. 서버는 추가에서 중복을 막지 않아 FE 가 목록을 찾아 본다.
+ */
+async function samePeople(values: SalesLeadFormValues): Promise<AdminSalesLeadSummaryResponse[]> {
+  const company = normalizeCompanyName(values.companyName);
+  const person = values.name.trim().toLowerCase();
+  const email = emailKey(values.email);
+  const keywords = [companySearchKeyword(values.companyName), email].filter(Boolean);
+  const pages = await Promise.all(
+    keywords.map((keyword) => unwrapData(listSalesLeads({ keyword, size: MAX_PAGE_SIZE }))),
+  );
+  const found = new Map<number, AdminSalesLeadSummaryResponse>();
+  for (const row of pages.flatMap((page) => page?.items ?? [])) {
+    const sameEmail = email !== '' && emailKey(row.email) === email;
+    const sameName =
+      normalizeCompanyName(row.companyName) === company &&
+      person !== '' &&
+      (row.name ?? '').trim().toLowerCase() === person;
+    if (sameEmail || sameName) {
+      found.set(row.id, row);
+    }
+  }
+  return [...found.values()];
+}
+
+const EMPTY_FORM: SalesLeadFormValues = {
+  kind: 'LEAD',
+  companyName: '',
+  name: '',
+  title: '',
+  email: '',
+  phone: '',
+  additionalContacts: [],
+  sourceOptionId: '',
+  categoryOptionId: '',
+  websiteUrl: '',
+  businessNumber: '',
+  stageOptionId: '',
+  managerUserId: '',
+  memo: '',
+};
+
+async function createLead(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const { stageOptionId, kind, allowDuplicate, ...fields } = args;
+  const { values, rejected } = formFields(fields);
+  const form: SalesLeadFormValues = {
+    ...EMPTY_FORM,
+    ...values,
+    kind: oneOf(kind, ['LEAD', 'CUSTOMER'] as const) ?? 'LEAD',
+    stageOptionId: int(stageOptionId) ? String(stageOptionId) : '',
+  };
+  const notes = rejected.map((reason) => `- ${reason}`);
+  if (!form.companyName.trim() || !form.name.trim()) {
+    return ['companyName 과 name 은 비울 수 없습니다.', ...notes].join('\n');
+  }
+  if (allowDuplicate !== true) {
+    const same = await samePeople(form);
+    if (same.length > 0) {
+      return [
+        '같은 사람으로 보이는 행이 있어 만들지 않았습니다(이메일이 같거나 회사명·이름이 같음):',
+        ...same.map(
+          (row) => `- ${leadLabel(row)} ${row.kind === 'CUSTOMER' ? '고객사' : '리드'}, 단계 ${row.stage.name}`,
+        ),
+        '그 행을 고치려면 update_sales_lead 를 쓴다. 그래도 따로 만들려면 사용자에게 확인한 뒤 allowDuplicate=true 로 다시 부른다.',
+      ].join('\n');
+    }
+  }
+  return writeLeads(context, async () => {
+    const lead = await unwrapData(createSalesLead(toRequest(form)));
+    return [
+      `${lead?.kind === 'CUSTOMER' ? '고객사' : '리드'} ${lead ? leadLabel(lead) : ''}를 만들었습니다. 단계 ${lead?.stage.name ?? '-'}.`,
+      ...(notes.length > 0 ? ['넣지 않은 값:', ...notes] : []),
+    ].join('\n');
+  });
+}
+
+/** 결과 글에 쓰는 값. 추가 연락수단은 `종류 id:값` 줄을 쉼표로. */
+const valueText = (values: SalesLeadFormValues, key: keyof SalesLeadFormValues) => {
+  const value = values[key];
+  return Array.isArray(value)
+    ? value.map((line) => `${line.channelOptionId}:${line.value}`).join(', ') || '(없음)'
+    : value || '(없음)';
+};
+
+/**
+ * 수정. PUT 이 통째로 바꾸므로 서버에서 지금 상세를 새로 읽어 폼 값으로 바꾸고(`valuesFrom`), 넘긴 칸만 바꿔 폼과 같은
+ * 규칙(`toReplaceRequest`)으로 보낸다. 넘기지 않은 칸(추가 연락수단·카테고리 포함)은 지금 값 그대로 간다.
+ */
+async function updateLead(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const salesLeadId = int(args.salesLeadId);
+  if (!salesLeadId) {
+    return 'salesLeadId 가 올바르지 않습니다.';
+  }
+  const { values, rejected } = formFields(args.fields);
+  const notes = rejected.map((reason) => `- ${reason}`);
+  if (Object.keys(values).length === 0) {
+    return [
+      `바꿀 칸이 없습니다. 바꿀 수 있는 칸: ${[...UPDATABLE_TEXT_KEYS, 'additionalContacts'].join(', ')}. 단계는 change_sales_lead_stage, 구분은 change_sales_lead_kind 로 바꾼다.`,
+      ...notes,
+    ].join('\n');
+  }
+  if (values.companyName === '') {
+    return '회사명은 비울 수 없습니다.';
+  }
+  const lead = await unwrapData(getSalesLead(salesLeadId));
+  if (!lead) {
+    return `리드·고객사 ${salesLeadId} 를 찾지 못했습니다.`;
+  }
+  const before = valuesFrom(lead);
+  const after: SalesLeadFormValues = { ...before, ...values };
+  const changed = (Object.keys(values) as (keyof SalesLeadFormValues)[]).filter(
+    (key) => valueText(before, key) !== valueText(after, key),
+  );
+  if (changed.length === 0) {
+    return [`리드·고객사 ${leadLabel(lead)}: 넘긴 값이 지금 값과 같아 보내지 않았습니다.`, ...notes].join(
+      '\n',
+    );
+  }
+  return writeLeads(context, async () => {
+    await unwrapData(replaceSalesLead(salesLeadId, toReplaceRequest(after)));
+    return [
+      `리드·고객사 ${leadLabel(lead)} 를 고쳤습니다.`,
+      ...changed.map(
+        (key) => `- ${String(key)}: ${valueText(before, key)} → ${valueText(after, key)}`,
+      ),
+      '넘기지 않은 칸은 지금 값 그대로 보냈습니다.',
+      ...(notes.length > 0 ? ['넣지 않은 값:', ...notes] : []),
+    ].join('\n');
+  });
+}
+
+async function changeStage(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const salesLeadId = int(args.salesLeadId);
+  const stageOptionId = int(args.stageOptionId);
+  if (!salesLeadId || !stageOptionId) {
+    return 'salesLeadId 와 stageOptionId 를 주세요.';
+  }
+  return writeLeads(context, async () => {
+    const lead = await unwrapData(
+      changeSalesLeadStage(salesLeadId, { stageOptionId, content: text(args.content) }),
+    );
+    return `리드·고객사 ${lead ? leadLabel(lead) : salesLeadId} 의 단계를 「${lead?.stage.name ?? stageOptionId}」(으)로 바꿨습니다. 상태변경 메모가 남았습니다.`;
+  });
+}
+
+/** 여러 건 단계 바꾸기의 한도. 한 건씩 차례로 보내므로 너무 많으면 오래 걸린다. */
+const MAX_STAGE_CHANGES = 200;
+
+/** 여러 건 단계 바꾸기. 서버에 한 번에 받는 경로가 없어 한 건씩 차례로 보내고, 실패한 건은 건너뛰고 이어 간다. */
+async function changeStages(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const ids = [
+    ...new Set((Array.isArray(args.salesLeadIds) ? args.salesLeadIds : []).map(int)),
+  ].filter((id): id is number => id !== undefined);
+  const stageOptionId = int(args.stageOptionId);
+  if (ids.length === 0 || !stageOptionId) {
+    return 'salesLeadIds 와 stageOptionId 를 주세요.';
+  }
+  if (ids.length > MAX_STAGE_CHANGES) {
+    return `한 번에 ${MAX_STAGE_CHANGES}건까지 바꿉니다. 나눠서 부르세요.`;
+  }
+  const content = text(args.content);
+  return writeLeads(context, async () => {
+    let stageName = '';
+    const failed: string[] = [];
+    for (const salesLeadId of ids) {
+      try {
+        const lead = await unwrapData(changeSalesLeadStage(salesLeadId, { stageOptionId, content }));
+        stageName = lead?.stage.name ?? stageName;
+      } catch (error) {
+        failed.push(`- ${salesLeadId}: ${failureText(error)}`);
+      }
+    }
+    return [
+      `단계를 「${stageName || stageOptionId}」(으)로 바꿨습니다: 성공 ${ids.length - failed.length}건, 실패 ${failed.length}건.`,
+      ...failed,
+    ].join('\n');
+  });
+}
+
+async function changeKind(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const salesLeadId = int(args.salesLeadId);
+  const kind = oneOf(args.kind, ['LEAD', 'CUSTOMER'] as const);
+  if (!salesLeadId || !kind) {
+    return 'salesLeadId 와 kind(LEAD|CUSTOMER)를 주세요.';
+  }
+  return writeLeads(context, async () => {
+    const lead = await unwrapData(changeSalesLeadKind(salesLeadId, { kind }));
+    return `리드·고객사 ${lead ? leadLabel(lead) : salesLeadId} 를 ${kind === 'CUSTOMER' ? '고객사' : '리드'}로 바꿨습니다. 단계·메모·회원 연결은 그대로입니다.`;
+  });
+}
+
+/** 여러 건 삭제 한 번에 보낼 수 있는 행 수(서버 한도, 한 트랜잭션). */
+const MAX_DELETES = 500;
+
+async function deleteLeads(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const ids = [
+    ...new Set((Array.isArray(args.salesLeadIds) ? args.salesLeadIds : []).map(int)),
+  ].filter((id): id is number => id !== undefined);
+  if (ids.length === 0) {
+    return 'salesLeadIds 를 주세요.';
+  }
+  if (ids.length > MAX_DELETES) {
+    return `한 번에 ${MAX_DELETES}건까지 지웁니다. 나눠서 부르세요.`;
+  }
+  const result = await unwrapData(deleteSalesLeads({ salesLeadIds: ids }));
+  await refreshLeads(context, ids);
+  return `리드·고객사 ${result?.deletedCount ?? 0}건을 지웠습니다. 없거나 이미 지운 ${result?.skippedCount ?? 0}건은 건너뛰었습니다. 지운 행의 회원 연결도 끊겼습니다.`;
+}
+
 export async function runSalesTool(
   name: string,
   args: Record<string, unknown>,
@@ -649,6 +992,18 @@ export async function runSalesTool(
         return await reorderOptions(args, context);
       case 'delete_sales_option':
         return await deleteOption(args, context);
+      case 'create_sales_lead':
+        return await createLead(args, context);
+      case 'update_sales_lead':
+        return await updateLead(args, context);
+      case 'change_sales_lead_stage':
+        return await changeStage(args, context);
+      case 'change_sales_leads_stage':
+        return await changeStages(args, context);
+      case 'change_sales_lead_kind':
+        return await changeKind(args, context);
+      case 'delete_sales_leads':
+        return await deleteLeads(args, context);
       default:
         return `${name} 는 없는 도구입니다.`;
     }

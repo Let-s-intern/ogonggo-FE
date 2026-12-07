@@ -173,6 +173,37 @@ const SALES_BOARD_FILTERS = {
   keyword: { type: 'string', description: '회사명·이름 검색어' },
 };
 
+/**
+ * 리드·고객사의 칸(추가·수정 공용). 옵션 id 는 list_sales_options, 담당자 userId 는 그 결과의 managers 로 얻는다.
+ * 구분·단계는 수정이 받지 않아 여기 없다(추가는 따로 받는다).
+ */
+const SALES_LEAD_FIELDS = {
+  companyName: { type: 'string', description: '회사명. 비울 수 없다.' },
+  name: { type: 'string', description: '담당자 이름' },
+  title: { type: 'string', description: '직함' },
+  email: { type: 'string' },
+  phone: { type: 'string' },
+  sourceOptionId: { type: ['integer', 'string'], description: '첫 연락 수단 옵션 id' },
+  categoryOptionId: { type: ['integer', 'string'], description: '카테고리 옵션 id' },
+  managerUserId: { type: ['integer', 'string'], description: '담당 관리자 userId' },
+  websiteUrl: { type: 'string' },
+  businessNumber: { type: 'string', description: '사업자등록번호' },
+  memo: { type: 'string', description: '고정 메모' },
+  additionalContacts: {
+    type: 'array',
+    description:
+      '추가 연락수단 목록 전체(링크드인·카카오톡 등. 이메일·전화는 email·phone). 넘기면 목록을 통째로 바꾼다. 20줄까지.',
+    items: {
+      type: 'object',
+      properties: {
+        channelOptionId: { type: 'integer', description: '추가 연락수단 옵션 id' },
+        value: { type: 'string' },
+      },
+      required: ['channelOptionId', 'value'],
+    },
+  },
+};
+
 const TOOLS = [
   {
     type: 'function',
@@ -673,6 +704,106 @@ const TOOLS = [
         type: 'object',
         properties: { salesOptionId: { type: 'integer' } },
         required: ['salesOptionId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_sales_lead',
+      description:
+        '리드나 고객사 한 행(담당자 한 명)을 만든다. companyName 과 name 은 꼭 넣는다. 단계를 빼면 고정 첫 단계(시작 전)다. 같은 사람(이메일이 같거나 회사명·이름이 같은 행)이 이미 있으면 만들지 않고 그 행을 돌려준다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: { ...SALES_LEAD_KIND, description: 'LEAD 리드(기본), CUSTOMER 고객사.' },
+          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+          ...SALES_LEAD_FIELDS,
+          allowDuplicate: {
+            type: 'boolean',
+            description: '같은 사람이 있어도 만든다. 사용자가 따로 만들라고 했을 때만 true.',
+          },
+        },
+        required: ['companyName', 'name'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_sales_lead',
+      description:
+        '리드·고객사 한 행의 칸을 고친다. fields 에 넘긴 칸만 바뀌고 나머지 칸(추가 연락수단·카테고리 포함)은 지금 값 그대로다. 빈 글자("")를 넘기면 그 칸을 비운다. additionalContacts 는 넘기면 목록 전체를 바꾸므로 한 줄을 더하려면 get_sales_lead 의 지금 목록에 더해 넘긴다. 단계는 change_sales_lead_stage, 구분은 change_sales_lead_kind 로 바꾼다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          fields: { type: 'object', properties: SALES_LEAD_FIELDS },
+        },
+        required: ['salesLeadId', 'fields'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'change_sales_lead_stage',
+      description:
+        '리드·고객사 한 행의 단계를 바꾼다(보드에서 카드를 다른 칸으로 옮기는 것과 같다). 상태변경 메모가 남고, content 를 주면 그 메모의 내용이 된다. 다른 칸은 바뀌지 않는다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+          content: { type: 'string', description: '상태변경 메모 내용(선택)' },
+        },
+        required: ['salesLeadId', 'stageOptionId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'change_sales_leads_stage',
+      description:
+        '여러 리드·고객사의 단계를 한 단계로 바꾼다. 한 건씩 차례로 바꾸고 성공·실패 수와 실패한 id 를 돌려준다. 200건까지. 쓰는 단계를 지우기 전에 그 단계의 행을 옮길 때 쓴다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadIds: { type: 'array', items: { type: 'integer' } },
+          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+          content: { type: 'string', description: '상태변경 메모 내용(선택, 모든 행에 같게)' },
+        },
+        required: ['salesLeadIds', 'stageOptionId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'change_sales_lead_kind',
+      description:
+        '리드를 고객사로, 고객사를 리드로 바꾼다. 같은 행의 구분만 바뀌고 단계·메모·회원 연결은 그대로다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          kind: { type: 'string', enum: ['LEAD', 'CUSTOMER'] },
+        },
+        required: ['salesLeadId', 'kind'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_sales_leads',
+      description:
+        '리드·고객사를 지운다(여러 건 한 번에, 500건까지). 되돌릴 수 없고 지운 행의 회원 연결도 끊긴다. 없거나 이미 지운 id 는 건너뛴다. 무엇을 몇 건 지울지 사용자에게 먼저 말하고 그러라고 한 뒤에 부른다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadIds: { type: 'array', items: { type: 'integer' } } },
+        required: ['salesLeadIds'],
       },
     },
   },
