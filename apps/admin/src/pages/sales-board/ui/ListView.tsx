@@ -42,15 +42,16 @@ export function ListView({
       header: '회사 - 이름',
       render: (row) => (
         <div className="flex w-56 flex-col gap-0.5">
+          {/* 회사명은 보통 굵기, 사람 이름은 칸반 카드처럼 굵게(2026-12-07 사용자 요청). */}
           <span
             title={salesLeadDisplayName(row)}
-            className="line-clamp-2 break-words text-gray-900"
+            className="line-clamp-2 font-normal break-words text-gray-900"
           >
             {row.companyName}
             {row.name ? (
               <>
                 {' - '}
-                <b className="font-semibold">{row.name}</b>
+                <b className="font-bold">{row.name}</b>
               </>
             ) : null}
           </span>

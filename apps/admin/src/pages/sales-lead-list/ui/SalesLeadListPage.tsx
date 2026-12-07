@@ -338,14 +338,15 @@ function salesLeadColumns(
       header: '회사 - 이름',
       render: (row) => (
         <div className="flex w-56 flex-col gap-0.5">
-          <span title={salesLeadDisplayName(row)} className="line-clamp-2 break-words">
+          {/* 회사명은 보통 굵기, 사람 이름은 칸반 카드처럼 굵게(2026-12-07 사용자 요청). */}
+          <span title={salesLeadDisplayName(row)} className="line-clamp-2 font-normal break-words">
             <span className={repeatedIds.has(row.id) ? 'text-gray-400' : 'text-gray-900'}>
               {row.companyName}
             </span>
             {row.name ? (
               <>
                 {' - '}
-                <b className="font-semibold text-gray-900">{row.name}</b>
+                <b className="font-bold text-gray-900">{row.name}</b>
               </>
             ) : null}
           </span>
