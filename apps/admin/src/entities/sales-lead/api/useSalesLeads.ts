@@ -488,8 +488,7 @@ const MAX_MEMBERS_PER_REQUEST = 500;
  * 훅 밖에서도 쓴다(AI 비서 `features/ai-assistant`). 캐시 갱신은 부르는 쪽이 한다.
  */
 export async function addSalesLeadsFromMembers(target: AddMembersTarget) {
-  const userIds =
-    'userIds' in target ? target.userIds : await allUnlinkedMemberIds(target.keyword);
+  const userIds = 'userIds' in target ? target.userIds : await allUnlinkedMemberIds(target.keyword);
   const total: AdminSalesLeadMemberImportResponse = {
     createdCount: 0,
     linkedCount: 0,
