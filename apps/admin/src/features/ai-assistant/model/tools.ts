@@ -34,6 +34,7 @@ import {
   requestClassificationFill,
 } from './reviewFill';
 import { requestReviewJob } from './reviewTarget';
+import { describeSalesToolCall, runSalesTool, SALES_TOOL_NAMES } from './salesTools';
 import { type FieldValue, fillFields, pressButton, readScreen } from './screen';
 
 /**
@@ -46,6 +47,8 @@ import { type FieldValue, fillFields, pressButton, readScreen } from './screen';
  * 갱신(`setJobInspected`)을 쓴다.
  *
  * 실행기는 모델에게 돌려줄 글을 만든다. 실패도 글로 돌려줘 모델이 사용자에게 설명하게 한다.
+ *
+ * 세일즈 도구(옵션·리드·고객사·보드·메모·회원)는 `./salesTools.ts` 에 있고 아래 두 함수가 이름으로 넘긴다.
  */
 
 export interface ToolContext {
@@ -151,7 +154,8 @@ export function describeToolCall(name: string, args: Record<string, unknown>): s
         ? `검수 화면에 공고 ${String(args.jobId)} 열기`
         : '검수 화면에 다음 미검수 공고 열기';
     default:
-      return name;
+      // 세일즈 도구는 `./salesTools.ts` 가 적는다.
+      return describeSalesToolCall(name, args) ?? name;
   }
 }
 
@@ -976,7 +980,10 @@ export async function runTool(
       case 'open_review_job':
         return await openReviewJob(args, context);
       default:
-        return `${name} 는 없는 도구입니다.`;
+        // 세일즈 도구는 `./salesTools.ts` 가 실행한다. 실패는 그쪽이 서버 오류 코드와 문구로 돌려준다.
+        return SALES_TOOL_NAMES.has(name)
+          ? await runSalesTool(name, args, context)
+          : `${name} 는 없는 도구입니다.`;
     }
   } catch (error) {
     return `도구 실행에 실패했습니다: ${error instanceof Error ? error.message : String(error)}`;

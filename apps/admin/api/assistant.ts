@@ -152,6 +152,27 @@ const ANALYSIS_SCHEMA = {
   },
 };
 
+/** 세일즈 옵션 종류(`sales_option.kind`). 단계, 첫 연락 수단, 카테고리, 메모 채널, 추가 연락수단. */
+const SALES_OPTION_KINDS = ['STAGE', 'SOURCE', 'CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+
+/** 리드·고객사 구분. 한 표의 한 칸이다. */
+const SALES_LEAD_KIND = {
+  type: 'string',
+  enum: ['LEAD', 'CUSTOMER'],
+  description: 'LEAD 리드, CUSTOMER 고객사.',
+};
+
+/** 세일즈 보드·캘린더의 필터. 보드 화면의 필터와 같다. 옵션 id 는 list_sales_options 로 얻는다. */
+const SALES_BOARD_FILTERS = {
+  kind: SALES_LEAD_KIND,
+  stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+  sourceOptionId: { type: 'integer', description: '첫 연락 수단 옵션 id' },
+  categoryOptionId: { type: 'integer', description: '카테고리 옵션 id' },
+  managerUserId: { type: 'integer', description: '담당 관리자 userId' },
+  quarter: { type: 'string', description: '분기. 예: 2026-Q4' },
+  keyword: { type: 'string', description: '회사명·이름 검색어' },
+};
+
 const TOOLS = [
   {
     type: 'function',
@@ -464,6 +485,133 @@ const TOOLS = [
       parameters: {
         type: 'object',
         properties: { jobId: { type: 'integer' } },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_sales_options',
+      description:
+        '세일즈 옵션 목록을 종류별로 가져온다. 종류: STAGE 단계(보드 칸), SOURCE 첫 연락 수단, CATEGORY 카테고리, NOTE_CHANNEL 메모 채널, CONTACT_CHANNEL 추가 연락수단. 옵션마다 id, name, order(1부터), fixedFirst(고정 첫 단계 시작 전), usageCount(그 옵션을 고른 행·메모 수)가 온다. kind 를 빼면 모든 종류와 담당자로 고를 수 있는 관리자(managers: userId, name)가 함께 온다.',
+      parameters: {
+        type: 'object',
+        properties: { kind: { type: 'string', enum: SALES_OPTION_KINDS } },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'search_sales_leads',
+      description:
+        '리드·고객사를 검색한다(리드와 고객사는 한 표이고 kind 로 가른다). keyword 는 회사명·이름·이메일·추가 연락수단 값에서 찾고, 숫자만이면 전화번호도 찾는다. 행마다 id, kind, company, name, title, stage(단계 이름)와 stageOptionId, category, nextScheduled(다음 예정), lastContactedDate 가 온다. 없는 칸은 빠진다. 첫 연락 수단으로 거르려면 get_sales_board 를 쓴다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          keyword: { type: 'string' },
+          kind: SALES_LEAD_KIND,
+          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+          categoryOptionId: { type: 'integer', description: '카테고리 옵션 id' },
+          managerUserId: { type: 'integer', description: '담당 관리자 userId' },
+          memberStatus: {
+            type: 'string',
+            enum: ['LINKED', 'CANDIDATE', 'COMPANY_CANDIDATE', 'NONE'],
+            description:
+              '오공고 회원 연결. LINKED 연결됨, CANDIDATE 사람 후보 있음, COMPANY_CANDIDATE 회사 후보만, NONE 없음.',
+          },
+          joined: { type: 'boolean', description: '오공고 가입(회사 기준)' },
+          hasActiveDeal: { type: 'boolean', description: '진행 중 딜이 있는지' },
+          page: { type: 'integer', minimum: 1 },
+          size: { type: 'integer', minimum: 1, maximum: 50 },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_sales_lead',
+      description:
+        '리드·고객사 한 행의 상세를 가져온다. 모든 칸(옵션은 id 와 name), 추가 연락수단, 고정 메모, 타임라인 메모(id, type RECORD 기록·SCHEDULED 예정·STAGE_CHANGE 상태변경, date, content), 같은 회사 담당자, 연결 회원과 회원 후보(userId), 진행 중 딜과 광고 계약이 온다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadId: { type: 'integer' } },
+        required: ['salesLeadId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_sales_board',
+      description:
+        '세일즈 보드(칸반)를 가져온다. columns 는 단계 칸(옵션 순서, 고정 첫 단계가 맨 앞)마다 카드 수(count)와 대표 계약 금액 합(amount, 원), cards 는 카드 요약(마지막 컨택일이 늦은 순)이다. 필터는 보드 화면과 같다. total 은 필터에 맞는 전체 카드 수, shown 은 실은 카드 수다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          ...SALES_BOARD_FILTERS,
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 200,
+            description: '실을 카드 수. 기본 50.',
+          },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'count_sales_leads',
+      description:
+        '리드·고객사 건수를 센다. filterCounts 는 조건에 맞는 전체(total), 오공고 가입(joined)·미가입(notJoined), 진행 중 딜(activeDeal), 회원 후보(candidate), 회사 후보만(companyCandidate) 수다. stageCounts 는 단계 조건을 뺀 단계별 수(지우지 않은 단계 전부, 옵션 순서)다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: SALES_LEAD_KIND,
+          stageOptionId: {
+            type: 'integer',
+            description: '단계 옵션 id. filterCounts 에만 걸린다.',
+          },
+          categoryOptionId: { type: 'integer', description: '카테고리 옵션 id' },
+          managerUserId: { type: 'integer', description: '담당 관리자 userId' },
+          keyword: { type: 'string' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_sales_calendar',
+      description:
+        '세일즈 캘린더를 가져온다. 기간 안의 예정(SCHEDULED)·상태변경(STAGE_CHANGE) 메모(날짜순, salesLeadId 와 회사·이름·단계)와 기간과 겹치는 광고 기간(계약 상품)이 온다. 기간은 62일까지다. 필터는 보드와 같다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          from: { type: 'string', description: '시작일 YYYY-MM-DD (당일 포함)' },
+          to: { type: 'string', description: '종료일 YYYY-MM-DD (당일 포함)' },
+          ...SALES_BOARD_FILTERS,
+        },
+        required: ['from', 'to'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_unlinked_sales_members',
+      description:
+        '리드에 없는 비즈니스 회원(어느 리드·고객사 행에도 연결되지 않은 가입 기업 회원)을 가입 역순으로 가져온다. 행마다 userId, organizationName, managerName, email, joinedAt, similarSalesLeadId(같은 사람으로 보이는 연결 안 된 리드 id)가 온다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          keyword: { type: 'string' },
+          page: { type: 'integer', minimum: 1 },
+          size: { type: 'integer', minimum: 1, maximum: 100 },
+        },
       },
     },
   },
