@@ -25,6 +25,9 @@ const DRAG_TYPE = 'application/x-ogonggo-sales-lead';
  * 칸 순서는 보드 응답의 `columns` 를 따르고, 아직 없으면 단계 옵션 목록으로 그린다. 단계 수가 정해져 있지 않아 칸은 너비를
  * 고정하고 넘치면 옆으로 넘긴다.
  *
+ * 판은 화면 높이에 맞추고 칸마다 따로 세로로 스크롤한다(칸 머리는 위에 남는다). 칸이 카드 수만큼 늘어나면 긴 칸을 내려 보는
+ * 동안 다른 칸이 화면 위로 사라져 끌어 놓을 곳이 없었다(2026-12-07 사용자). 칸 전체가 놓는 자리라 빈 곳 어디에 놓아도 된다.
+ *
  * 리드와 고객사 카드를 한 판에 그리고, 고객사 카드에는 `고객사` 글자를 붙인다. 카드를 다른 칸에 끌어 놓으면 단계만 바뀌고
  * 구분은 그대로다. 칸 안은 다음 액션일이 가까운 순이다.
  *
@@ -72,7 +75,8 @@ export function KanbanView({
           {serverErrorMessage(move.error) ?? '단계를 바꾸지 못했습니다. 원래 칸으로 되돌렸습니다.'}
         </Callout>
       ) : null}
-      <div className="flex items-start gap-2 overflow-x-auto pb-4">
+      {/* 높이는 판 위(제목·입력줄·필터)를 뺀 화면 높이쯤이다. 위가 더 길어져도 판이 화면보다 작아 한 번에 다 보인다. */}
+      <div className="flex h-[calc(100vh-15rem)] min-h-96 gap-2 overflow-x-auto pb-4">
         {stageColumns.map((column) => {
           const cards = sortByNextAction(leads.filter((lead) => lead.stage.id === column.id));
           const amount = cards.reduce((sum, lead) => sum + (lead.contract?.amount ?? 0), 0);
@@ -93,7 +97,7 @@ export function KanbanView({
               }}
               onDrop={(event) => drop(event, { id: column.id, name: column.name })}
               className={cn(
-                'flex min-h-[32rem] w-56 shrink-0 flex-col gap-2 rounded-xl p-2 transition-colors',
+                'flex w-56 shrink-0 flex-col gap-2 rounded-xl p-2 transition-colors',
                 isTarget ? 'bg-blue-50 outline-2 outline-blue-300' : 'bg-gray-100',
               )}
             >
@@ -110,27 +114,29 @@ export function KanbanView({
                   </span>
                 ) : null}
               </h2>
-              {cards.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-gray-300 px-2 py-6 text-center text-xs text-gray-400">
-                  {isTarget ? '여기에 놓기' : '카드를 끌어 놓으면 이 단계로 옮겨요'}
-                </p>
-              ) : (
-                cards.map((lead) => (
-                  <LeadCard
-                    key={lead.id}
-                    lead={lead}
-                    today={today}
-                    dragging={draggingId === lead.id}
-                    saving={move.isPending && move.variables?.salesLeadId === lead.id}
-                    onDragStart={() => setDraggingId(lead.id)}
-                    onDragEnd={() => {
-                      setDraggingId(null);
-                      setDragOver(null);
-                    }}
-                    onOpen={() => onOpen(lead.id)}
-                  />
-                ))
-              )}
+              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+                {cards.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-gray-300 px-2 py-6 text-center text-xs text-gray-400">
+                    {isTarget ? '여기에 놓기' : '카드를 끌어 놓으면 이 단계로 옮겨요'}
+                  </p>
+                ) : (
+                  cards.map((lead) => (
+                    <LeadCard
+                      key={lead.id}
+                      lead={lead}
+                      today={today}
+                      dragging={draggingId === lead.id}
+                      saving={move.isPending && move.variables?.salesLeadId === lead.id}
+                      onDragStart={() => setDraggingId(lead.id)}
+                      onDragEnd={() => {
+                        setDraggingId(null);
+                        setDragOver(null);
+                      }}
+                      onOpen={() => onOpen(lead.id)}
+                    />
+                  ))
+                )}
+              </div>
             </section>
           );
         })}
