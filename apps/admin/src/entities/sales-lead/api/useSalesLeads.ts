@@ -484,26 +484,30 @@ const MAX_MEMBERS_PER_REQUEST = 500;
 /**
  * 회원 값으로 리드를 만들고 그 회원과 잇는다. 서버 한도(500명)에 맞춰 나눠 차례로 보내고 결과를 더한다. 중간에 실패하면
  * 앞에서 보낸 묶음은 이미 들어갔다 — 다시 누르면 이미 연결된 회원은 서버가 건너뛴다.
+ *
+ * 훅 밖에서도 쓴다(AI 비서 `features/ai-assistant`). 캐시 갱신은 부르는 쪽이 한다.
  */
+export async function addSalesLeadsFromMembers(target: AddMembersTarget) {
+  const userIds =
+    'userIds' in target ? target.userIds : await allUnlinkedMemberIds(target.keyword);
+  const total: AdminSalesLeadMemberImportResponse = {
+    createdCount: 0,
+    linkedCount: 0,
+    skippedCount: 0,
+  };
+  for (let start = 0; start < userIds.length; start += MAX_MEMBERS_PER_REQUEST) {
+    const result = await unwrapData(
+      importCompanyMembersAsSalesLeads({
+        userIds: userIds.slice(start, start + MAX_MEMBERS_PER_REQUEST),
+      }),
+    );
+    total.createdCount += result?.createdCount ?? 0;
+    total.linkedCount += result?.linkedCount ?? 0;
+    total.skippedCount += result?.skippedCount ?? 0;
+  }
+  return { ...total, requested: userIds.length };
+}
+
 export function useAddSalesLeadsFromMembers() {
-  return useSalesLeadMutation(async (target: AddMembersTarget) => {
-    const userIds =
-      'userIds' in target ? target.userIds : await allUnlinkedMemberIds(target.keyword);
-    const total: AdminSalesLeadMemberImportResponse = {
-      createdCount: 0,
-      linkedCount: 0,
-      skippedCount: 0,
-    };
-    for (let start = 0; start < userIds.length; start += MAX_MEMBERS_PER_REQUEST) {
-      const result = await unwrapData(
-        importCompanyMembersAsSalesLeads({
-          userIds: userIds.slice(start, start + MAX_MEMBERS_PER_REQUEST),
-        }),
-      );
-      total.createdCount += result?.createdCount ?? 0;
-      total.linkedCount += result?.linkedCount ?? 0;
-      total.skippedCount += result?.skippedCount ?? 0;
-    }
-    return { ...total, requested: userIds.length };
-  });
+  return useSalesLeadMutation(addSalesLeadsFromMembers);
 }

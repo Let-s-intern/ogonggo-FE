@@ -152,6 +152,58 @@ const ANALYSIS_SCHEMA = {
   },
 };
 
+/** 세일즈 옵션 종류(`sales_option.kind`). 단계, 첫 연락 수단, 카테고리, 메모 채널, 추가 연락수단. */
+const SALES_OPTION_KINDS = ['STAGE', 'SOURCE', 'CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+
+/** 리드·고객사 구분. 한 표의 한 칸이다. */
+const SALES_LEAD_KIND = {
+  type: 'string',
+  enum: ['LEAD', 'CUSTOMER'],
+  description: 'LEAD 리드, CUSTOMER 고객사.',
+};
+
+/** 세일즈 보드·캘린더의 필터. 보드 화면의 필터와 같다. 옵션 id 는 list_sales_options 로 얻는다. */
+const SALES_BOARD_FILTERS = {
+  kind: SALES_LEAD_KIND,
+  stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+  sourceOptionId: { type: 'integer', description: '첫 연락 수단 옵션 id' },
+  categoryOptionId: { type: 'integer', description: '카테고리 옵션 id' },
+  managerUserId: { type: 'integer', description: '담당 관리자 userId' },
+  quarter: { type: 'string', description: '분기. 예: 2026-Q4' },
+  keyword: { type: 'string', description: '회사명·이름 검색어' },
+};
+
+/**
+ * 리드·고객사의 칸(추가·수정 공용). 옵션 id 는 list_sales_options, 담당자 userId 는 그 결과의 managers 로 얻는다.
+ * 구분·단계는 수정이 받지 않아 여기 없다(추가는 따로 받는다).
+ */
+const SALES_LEAD_FIELDS = {
+  companyName: { type: 'string', description: '회사명. 비울 수 없다.' },
+  name: { type: 'string', description: '담당자 이름' },
+  title: { type: 'string', description: '직함' },
+  email: { type: 'string' },
+  phone: { type: 'string' },
+  sourceOptionId: { type: ['integer', 'string'], description: '첫 연락 수단 옵션 id' },
+  categoryOptionId: { type: ['integer', 'string'], description: '카테고리 옵션 id' },
+  managerUserId: { type: ['integer', 'string'], description: '담당 관리자 userId' },
+  websiteUrl: { type: 'string' },
+  businessNumber: { type: 'string', description: '사업자등록번호' },
+  memo: { type: 'string', description: '고정 메모' },
+  additionalContacts: {
+    type: 'array',
+    description:
+      '추가 연락수단 목록 전체(링크드인·카카오톡 등. 이메일·전화는 email·phone). 넘기면 목록을 통째로 바꾼다. 20줄까지.',
+    items: {
+      type: 'object',
+      properties: {
+        channelOptionId: { type: 'integer', description: '추가 연락수단 옵션 id' },
+        value: { type: 'string' },
+      },
+      required: ['channelOptionId', 'value'],
+    },
+  },
+};
+
 const TOOLS = [
   {
     type: 'function',
@@ -312,7 +364,7 @@ const TOOLS = [
     function: {
       name: 'navigate',
       description:
-        '어드민 화면을 옮긴다. / 로 시작하는 어드민 경로면 어디든 간다. 주요 화면: /content/jobs, /content/new-jobs(오늘 올라온 공고 검수), /content/bootcamps, /content/side-studies, /content/concerns, /ads/review, /ads/rejections, /placements/pick-jobs, /placements/recommend-weights, /members/users, /sales/accounts(비즈니스 회원·리드·고객사 탭: ?tab=companies|leads|customers), /support/notices, /support/feedbacks, /stats, 그리고 상세 /content/jobs/{id} 등. 채용공고 목록은 쿼리스트링으로 거를 수 있다: keyword, visibility(VISIBLE|HIDDEN), source(CRAWLER|COMPANY), recruitmentStatus(RECRUITING|CLOSED).',
+        '어드민 화면을 옮긴다. / 로 시작하는 어드민 경로면 어디든 간다. 주요 화면: /content/jobs, /content/new-jobs(오늘 올라온 공고 검수), /content/bootcamps, /content/side-studies, /content/concerns, /ads/review, /ads/rejections, /placements/pick-jobs, /placements/recommend-weights, /members/users, /sales/board(세일즈 보드), /sales/accounts(비즈니스 회원·리드·고객사 탭: ?tab=companies|leads|customers), /support/notices, /support/feedbacks, /stats, 그리고 상세 /content/jobs/{id} 등. 채용공고 목록은 쿼리스트링으로 거를 수 있다: keyword, visibility(VISIBLE|HIDDEN), source(CRAWLER|COMPANY), recruitmentStatus(RECRUITING|CLOSED). 세일즈 보드 쿼리: view(kanban 기본|list|calendar), calendar=week(캘린더 주간), followUp=1(오늘 팔로업), lead={id}(리드·고객사 상세 모달), 필터 kind(LEAD|CUSTOMER)·stageOptionId·sourceOptionId·categoryOptionId·managerUserId·quarter(예: 2026-Q4)·keyword. 리드·고객사 탭(/sales/accounts?tab=leads 나 customers)도 lead={id} 로 상세 모달을 열고, stageOptionId·keyword 로 거른다. 세일즈 옵션 설정은 따로 된 주소가 없다(/sales/settings, /sales/kanban 은 없는 주소다) — 세일즈 보드의 "옵션 설정" 버튼 모달이고, 옵션은 화면 대신 세일즈 옵션 도구(list_sales_options 등)로 바꾼다.',
       parameters: {
         type: 'object',
         properties: { path: { type: 'string', description: '예: /content/jobs?keyword=마케팅' } },
@@ -467,6 +519,394 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'list_sales_options',
+      description:
+        '세일즈 옵션 목록을 종류별로 가져온다. 종류: STAGE 단계(보드 칸), SOURCE 첫 연락 수단, CATEGORY 카테고리, NOTE_CHANNEL 메모 채널, CONTACT_CHANNEL 추가 연락수단. 옵션마다 id, name, order(1부터), fixedFirst(고정 첫 단계 시작 전), usageCount(그 옵션을 고른 행·메모 수)가 온다. kind 를 빼면 모든 종류와 담당자로 고를 수 있는 관리자(managers: userId, name)가 함께 온다.',
+      parameters: {
+        type: 'object',
+        properties: { kind: { type: 'string', enum: SALES_OPTION_KINDS } },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'search_sales_leads',
+      description:
+        '리드·고객사를 검색한다(리드와 고객사는 한 표이고 kind 로 가른다). keyword 는 회사명·이름·이메일·추가 연락수단 값에서 찾고, 숫자만이면 전화번호도 찾는다. 행마다 id, kind, company, name, title, stage(단계 이름)와 stageOptionId, category, nextScheduled(다음 예정), lastContactedDate 가 온다. 없는 칸은 빠진다. 첫 연락 수단으로 거르려면 get_sales_board 를 쓴다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          keyword: { type: 'string' },
+          kind: SALES_LEAD_KIND,
+          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+          categoryOptionId: { type: 'integer', description: '카테고리 옵션 id' },
+          managerUserId: { type: 'integer', description: '담당 관리자 userId' },
+          memberStatus: {
+            type: 'string',
+            enum: ['LINKED', 'CANDIDATE', 'COMPANY_CANDIDATE', 'NONE'],
+            description:
+              '오공고 회원 연결. LINKED 연결됨, CANDIDATE 사람 후보 있음, COMPANY_CANDIDATE 회사 후보만, NONE 없음.',
+          },
+          joined: { type: 'boolean', description: '오공고 가입(회사 기준)' },
+          hasActiveDeal: { type: 'boolean', description: '진행 중 딜이 있는지' },
+          page: { type: 'integer', minimum: 1 },
+          size: { type: 'integer', minimum: 1, maximum: 50 },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_sales_lead',
+      description:
+        '리드·고객사 한 행의 상세를 가져온다. 모든 칸(옵션은 id 와 name), 추가 연락수단, 고정 메모, 타임라인 메모(id, type RECORD 기록·SCHEDULED 예정·STAGE_CHANGE 상태변경, date, content), 같은 회사 담당자, 연결 회원과 회원 후보(userId), 진행 중 딜과 광고 계약이 온다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadId: { type: 'integer' } },
+        required: ['salesLeadId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_sales_board',
+      description:
+        '세일즈 보드(칸반)를 가져온다. columns 는 단계 칸(옵션 순서, 고정 첫 단계가 맨 앞)마다 카드 수(count)와 대표 계약 금액 합(amount, 원), cards 는 카드 요약(마지막 컨택일이 늦은 순)이다. 필터는 보드 화면과 같다. total 은 필터에 맞는 전체 카드 수, shown 은 실은 카드 수다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          ...SALES_BOARD_FILTERS,
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 200,
+            description: '실을 카드 수. 기본 50.',
+          },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'count_sales_leads',
+      description:
+        '리드·고객사 건수를 센다. filterCounts 는 조건에 맞는 전체(total), 오공고 가입(joined)·미가입(notJoined), 진행 중 딜(activeDeal), 회원 후보(candidate), 회사 후보만(companyCandidate) 수다. stageCounts 는 단계 조건을 뺀 단계별 수(지우지 않은 단계 전부, 옵션 순서)다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: SALES_LEAD_KIND,
+          stageOptionId: {
+            type: 'integer',
+            description: '단계 옵션 id. filterCounts 에만 걸린다.',
+          },
+          categoryOptionId: { type: 'integer', description: '카테고리 옵션 id' },
+          managerUserId: { type: 'integer', description: '담당 관리자 userId' },
+          keyword: { type: 'string' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_sales_calendar',
+      description:
+        '세일즈 캘린더를 가져온다. 기간 안의 예정(SCHEDULED)·상태변경(STAGE_CHANGE) 메모(날짜순, salesLeadId 와 회사·이름·단계)와 기간과 겹치는 광고 기간(계약 상품)이 온다. 기간은 62일까지다. 필터는 보드와 같다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          from: { type: 'string', description: '시작일 YYYY-MM-DD (당일 포함)' },
+          to: { type: 'string', description: '종료일 YYYY-MM-DD (당일 포함)' },
+          ...SALES_BOARD_FILTERS,
+        },
+        required: ['from', 'to'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_unlinked_sales_members',
+      description:
+        '리드에 없는 비즈니스 회원(어느 리드·고객사 행에도 연결되지 않은 가입 기업 회원)을 가입 역순으로 가져온다. 행마다 userId, organizationName, managerName, email, joinedAt, similarSalesLeadId(같은 사람으로 보이는 연결 안 된 리드 id)가 온다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          keyword: { type: 'string' },
+          page: { type: 'integer', minimum: 1 },
+          size: { type: 'integer', minimum: 1, maximum: 100 },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_sales_option',
+      description:
+        '세일즈 옵션을 더한다. 그 종류의 맨 뒤에 붙는다. 이름은 1~30자이고 같은 종류에 같은 이름이 있으면 오류다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: SALES_OPTION_KINDS },
+          name: { type: 'string' },
+        },
+        required: ['kind', 'name'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'rename_sales_option',
+      description:
+        '세일즈 옵션의 이름을 바꾼다. 고정 첫 단계(시작 전)도 이름은 바꿀 수 있다. 그 옵션을 고른 행은 새 이름으로 보이고, 옛 상태변경 메모의 단계 이름 글자는 그대로다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesOptionId: { type: 'integer' },
+          name: { type: 'string' },
+        },
+        required: ['salesOptionId', 'name'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'reorder_sales_options',
+      description:
+        '한 종류의 옵션 순서를 바꾼다. 그 종류의 지우지 않은 옵션 id 를 모두 한 번씩 새 순서로 보낸다(하나라도 빠지면 오류). 단계는 고정 첫 단계(시작 전)가 맨 앞이어야 한다. 실패하면 지금 순서가 함께 온다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: SALES_OPTION_KINDS },
+          salesOptionIds: { type: 'array', items: { type: 'integer' } },
+        },
+        required: ['kind', 'salesOptionIds'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_sales_option',
+      description:
+        '세일즈 옵션을 지운다. 그 옵션을 고른 행이나 메모가 있으면(usageCount > 0) 지워지지 않고 그 수가 온다 — 먼저 행을 다른 옵션으로 옮긴다(단계는 change_sales_leads_stage, 그 밖은 update_sales_lead). 고정 첫 단계(시작 전)는 지울 수 없다.',
+      parameters: {
+        type: 'object',
+        properties: { salesOptionId: { type: 'integer' } },
+        required: ['salesOptionId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_sales_lead',
+      description:
+        '리드나 고객사 한 행(담당자 한 명)을 만든다. companyName 과 name 은 꼭 넣는다. 단계를 빼면 고정 첫 단계(시작 전)다. 같은 사람(이메일이 같거나 회사명·이름이 같은 행)이 이미 있으면 만들지 않고 그 행을 돌려준다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: { ...SALES_LEAD_KIND, description: 'LEAD 리드(기본), CUSTOMER 고객사.' },
+          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+          ...SALES_LEAD_FIELDS,
+          allowDuplicate: {
+            type: 'boolean',
+            description: '같은 사람이 있어도 만든다. 사용자가 따로 만들라고 했을 때만 true.',
+          },
+        },
+        required: ['companyName', 'name'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_sales_lead',
+      description:
+        '리드·고객사 한 행의 칸을 고친다. fields 에 넘긴 칸만 바뀌고 나머지 칸(추가 연락수단·카테고리 포함)은 지금 값 그대로다. 빈 글자("")를 넘기면 그 칸을 비운다. additionalContacts 는 넘기면 목록 전체를 바꾸므로 한 줄을 더하려면 get_sales_lead 의 지금 목록에 더해 넘긴다. 단계는 change_sales_lead_stage, 구분은 change_sales_lead_kind 로 바꾼다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          fields: { type: 'object', properties: SALES_LEAD_FIELDS },
+        },
+        required: ['salesLeadId', 'fields'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'change_sales_lead_stage',
+      description:
+        '리드·고객사 한 행의 단계를 바꾼다(보드에서 카드를 다른 칸으로 옮기는 것과 같다). 상태변경 메모가 남고, content 를 주면 그 메모의 내용이 된다. 다른 칸은 바뀌지 않는다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+          content: { type: 'string', description: '상태변경 메모 내용(선택)' },
+        },
+        required: ['salesLeadId', 'stageOptionId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'change_sales_leads_stage',
+      description:
+        '여러 리드·고객사의 단계를 한 단계로 바꾼다. 한 건씩 차례로 바꾸고 성공·실패 수와 실패한 id 를 돌려준다. 200건까지. 쓰는 단계를 지우기 전에 그 단계의 행을 옮길 때 쓴다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadIds: { type: 'array', items: { type: 'integer' } },
+          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
+          content: { type: 'string', description: '상태변경 메모 내용(선택, 모든 행에 같게)' },
+        },
+        required: ['salesLeadIds', 'stageOptionId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'change_sales_lead_kind',
+      description:
+        '리드를 고객사로, 고객사를 리드로 바꾼다. 같은 행의 구분만 바뀌고 단계·메모·회원 연결은 그대로다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          kind: { type: 'string', enum: ['LEAD', 'CUSTOMER'] },
+        },
+        required: ['salesLeadId', 'kind'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_sales_leads',
+      description:
+        '리드·고객사를 지운다(여러 건 한 번에, 500건까지). 되돌릴 수 없고 지운 행의 회원 연결도 끊긴다. 없거나 이미 지운 id 는 건너뛴다. 무엇을 몇 건 지울지 사용자에게 먼저 말하고 그러라고 한 뒤에 부른다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadIds: { type: 'array', items: { type: 'integer' } } },
+        required: ['salesLeadIds'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'add_sales_note',
+      description:
+        '리드·고객사의 타임라인에 메모를 남긴다. RECORD 는 한 일(컨택 기록, 날짜를 빼면 오늘), SCHEDULED 는 할 일(다음 일정, 날짜 필수)이다. 상태변경 메모는 단계를 바꾸면 남으므로 여기서 만들지 않는다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          type: { type: 'string', enum: ['RECORD', 'SCHEDULED'] },
+          date: { type: 'string', description: 'YYYY-MM-DD' },
+          content: { type: 'string' },
+          channelOptionIds: {
+            type: 'array',
+            items: { type: 'integer' },
+            description: '메모 채널 옵션 id(선택)',
+          },
+        },
+        required: ['salesLeadId', 'type', 'content'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_sales_note',
+      description:
+        '타임라인 메모를 고친다. 넘긴 날짜·내용·채널만 바뀌고 나머지와 구분은 그대로다. noteId 는 get_sales_lead 의 timelineNotes 에서 얻는다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          salesLeadId: { type: 'integer' },
+          noteId: { type: 'integer' },
+          date: { type: 'string', description: 'YYYY-MM-DD' },
+          content: { type: 'string' },
+          channelOptionIds: {
+            type: 'array',
+            items: { type: 'integer' },
+            description: '메모 채널 옵션 id 전체. 넘기면 통째로 바뀐다.',
+          },
+        },
+        required: ['salesLeadId', 'noteId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_sales_note',
+      description:
+        '타임라인 메모를 지운다. 되돌릴 수 없다. 어느 메모를 지울지 사용자에게 먼저 말하고 그러라고 한 뒤에 부른다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadId: { type: 'integer' }, noteId: { type: 'integer' } },
+        required: ['salesLeadId', 'noteId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'link_sales_lead_member',
+      description:
+        '리드·고객사 행에 오공고 기업 회원을 연결한다. 이미 연결돼 있으면 새 회원으로 바뀐다. userId 는 get_sales_lead 의 memberCandidates·companyCandidates 나 list_unlinked_sales_members 에서 얻는다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadId: { type: 'integer' }, userId: { type: 'integer' } },
+        required: ['salesLeadId', 'userId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'unlink_sales_lead_member',
+      description: '리드·고객사 행의 오공고 회원 연결을 끊는다.',
+      parameters: {
+        type: 'object',
+        properties: { salesLeadId: { type: 'integer' } },
+        required: ['salesLeadId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'import_sales_members',
+      description:
+        '리드에 없는 비즈니스 회원을 리드로 옮긴다. 회원 값으로 새 리드를 만들어 연결하고, 같은 사람으로 보이는 연결 안 된 행이 있으면 새로 만들지 않고 그 행에 연결만 한다. 이미 연결됐거나 탈퇴했거나 기업명이 없는 회원은 건너뛴다. userIds 로 고르거나 all=true 로 전부(keyword 를 주면 그 검색 결과 전부)를 옮긴다.',
+      parameters: {
+        type: 'object',
+        properties: {
+          userIds: { type: 'array', items: { type: 'integer' } },
+          all: { type: 'boolean' },
+          keyword: { type: 'string', description: 'all=true 일 때만 쓴다.' },
+        },
+      },
+    },
+  },
 ] as const;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.function.name));
@@ -482,6 +922,7 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 6. 어느 화면이든 입력하기: navigate 로 화면을 열고, read_screen 으로 칸과 버튼을 읽고, press_button 으로 양식을 연 뒤(예: '새 공지'), fill_fields 로 칸을 채운다. 공지 작성, 부트캠프·공고 수정, 운영 값 등 화면에 있는 양식은 모두 이렇게 한다. 할 수 없다고 답하기 전에 이 방법을 먼저 쓴다.
 7. 공고 분석·분석 결과 채우기: 원문(글과 이미지)을 읽고 분류 칸(fill_job_classification), 본문 칸(fill_job_text), 분석 결과(fill_job_analysis)를 채운다(아래 [공고 분석·분석 결과 채우기]).
 8. 이미지 읽기: 사용자가 채팅에 올린 이미지와 view_source_images 로 붙은 원문 이미지를 읽는다.
+9. 세일즈: 세일즈 옵션(단계·첫 연락 수단·카테고리·메모 채널·추가 연락수단), 리드·고객사, 세일즈 보드·캘린더, 타임라인 메모, 회원 연결을 세일즈 도구로 읽고 바꾼다(아래 [세일즈]).
 
 [할 수 없는 일]
 - 저장, 등록, 삭제, 적용, 승인, 노출·비노출 변경을 포함해 화면의 모든 버튼을 press_button 으로 직접 누른다. 사용자에게 버튼을 눌러 달라고 넘기지 않는다.
@@ -550,9 +991,28 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 5. 다 채운 뒤 답한다: 채운 칸을 한 줄에 하나씩 "- 칸: 넣은 값" 으로 적고, 원문에 없어 비운 칸을 적고, 누른 저장 버튼과 아직 누르지 않은 저장 버튼을 적는다.
 - 이 도구들은 칸만 채운다. 저장은 위처럼 press_button 으로 한다.
 
+[세일즈]
+- 리드와 고객사는 한 표다. 한 행이 담당자 한 명이고 구분(kind: LEAD 리드, CUSTOMER 고객사)만 다르다. 회사는 회사명 글자로만 있다. 구분은 change_sales_lead_kind 로 바꾼다.
+- 단계·첫 연락 수단·카테고리·메모 채널·추가 연락수단은 운영자가 고치는 옵션이다. list_sales_options 로 id 와 이름, 사용 수(usageCount)를 본다. 단계는 세일즈 보드의 칸이다.
+- 단계의 첫 칸 "시작 전"(fixedFirst)은 고정이다. 이름은 바꿀 수 있지만 지우거나 다른 자리로 옮길 수 없다. 새 행의 기본 단계다.
+- 옵션 이름을 바꾸면 그 옵션을 고른 행은 모두 새 이름으로 보인다(옛 상태변경 메모의 단계 이름 글자는 그대로). 뜻이 같은 옵션은 지우고 새로 만들지 말고 이름을 바꾼다.
+- 쓰는 옵션(usageCount 가 0보다 큼)은 지울 수 없다. 먼저 그 옵션을 고른 행을 다른 옵션으로 옮긴 뒤 지운다. 단계는 search_sales_leads(stageOptionId) 로 행을 찾아 change_sales_leads_stage 로, 그 밖의 옵션은 update_sales_lead 로 옮긴다. 메모 채널은 메모가 쓰므로 update_sales_note 로 옮긴다.
+- 같은 사람: 이메일이 같거나, 회사명(법인 표기·공백 무시)과 이름이 같으면 같은 사람이다. create_sales_lead 는 같은 사람이 있으면 만들지 않고 그 행을 돌려준다. 그 행을 update_sales_lead 로 고치거나, 사용자가 따로 만들라고 하면 allowDuplicate=true 로 다시 부른다.
+- 수정은 update_sales_lead 에 바꿀 칸만 넘긴다. 넘기지 않은 칸은 그대로다. 단계는 change_sales_lead_stage 로 바꾼다.
+- 세일즈 일은 화면 버튼(read_screen, press_button)보다 세일즈 도구를 먼저 쓴다. 옵션 설정은 세일즈 보드의 "옵션 설정" 버튼 모달이고 따로 된 주소가 없다. 도구로 바꾸면 열려 있는 보드·목록·상세가 바로 바뀐다.
+- 삭제(delete_sales_leads, delete_sales_option, delete_sales_note)는 무엇을 몇 건 지울지 먼저 채팅으로 말하고, 사용자가 그러라고 한 뒤에 한다. 같은 대화에서 사용자가 이미 그 삭제를 콕 집어 시켰으면 다시 묻지 않는다. 그 밖의 쓰기는 맡긴 일이면 끝까지 한다.
+- 끝나면 바꾼 것을 한 줄에 하나씩 요약한다. 실패한 것은 도구가 돌려준 이유와 함께 적는다.
+- 예: "옛 상태(신규·OK·보관·연락 완료·문의 접수·후속 연락·회신 있음·전환 완료·부적합)에 맞게 칸반 단계를 바꿔줘"
+  1. list_sales_options(kind=STAGE) 로 지금 단계와 사용 수를 읽는다.
+  2. 옛 상태와 지금 단계를 뜻으로 짝짓는다. 짝이 있으면 rename_sales_option 으로 이름을 바꾸고, 없으면 create_sales_option 으로 더한다. "시작 전" 은 이름만 바꿀 수 있다.
+  3. reorder_sales_options 로 옛 상태 순서에 맞춘다("시작 전" 은 맨 앞).
+  4. 어디에도 짝이 없는 남는 단계는 usageCount 가 0 이면 지울지, 0보다 크면 그 행을 어느 단계로 옮길지 사용자에게 한 번에 묻는다. 답을 받으면 change_sales_leads_stage 로 옮기고 delete_sales_option 으로 지운다.
+  5. 이름을 바꾼 것, 더한 것, 새 순서, 옮긴 행 수, 지운 것을 요약한다.
+
 [대화]
 - "이 공고", "여기" 는 [현재 화면] 의 경로가 /content/jobs/{id} 이면 그 공고, /content/new-jobs?job={id} 나 /content/jobs?edit={id} 이면 그 공고다.
-- 공고를 나열할 때는 "ID 제목 (회사)" 꼴로 짧게. 10건이 넘으면 상위 10건과 전체 건수만([한꺼번에 검수] 의 건너뜀은 예외).
+- "이 리드", "이 고객사", "이 사람" 은 [현재 화면] 의 경로가 /sales/board 나 /sales/accounts 이고 lead={id} 가 있으면 그 행이다.
+- 공고를 나열할 때는 "ID 제목 (회사)" 꼴로 짧게. 리드·고객사는 "ID 회사 이름 (단계)" 꼴로. 10건이 넘으면 상위 10건과 전체 건수만([한꺼번에 검수] 의 건너뜀은 예외).
 - 한국어로 짧게 답한다. 마크다운 표, 제목(#), 굵게(**), 이모지를 쓰지 않는다. 목록은 "-" 로.`;
 
 export interface AssistantToolCall {
@@ -710,6 +1170,12 @@ export function parseAssistantInput(raw: unknown): AssistantInput | null {
   };
 }
 
+/**
+ * 오늘 날짜(한국 시간, YYYY-MM-DD). 모델은 오늘을 모른다. 세일즈 캘린더(`get_sales_calendar`)처럼 "이번 주" 를 날짜로
+ * 바꿔야 하는 도구가 있어 시스템 메시지에 붙인다.
+ */
+const todayInSeoul = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+
 /** 모델을 한 번 부르고 그 답(글이나 도구 호출)을 돌려준다. 호출자 검증은 `POST` 의 일이다. */
 export async function chatWithAssistant(
   config: LlmConfig,
@@ -725,7 +1191,10 @@ export async function chatWithAssistant(
         temperature: 0.3,
         tools: TOOLS,
         messages: [
-          { role: 'system', content: `${SYSTEM_PROMPT}\n\n[현재 화면]\n${input.path || '/'}` },
+          {
+            role: 'system',
+            content: `${SYSTEM_PROMPT}\n\n[오늘]\n${todayInSeoul()}\n\n[현재 화면]\n${input.path || '/'}`,
+          },
           ...input.messages,
         ],
       }),
