@@ -5,16 +5,25 @@ import { delay, http, HttpResponse, type HttpHandler } from 'msw';
  *
  * 진짜 AI 대신 규칙 몇 개로 흉내 낸다. 입력줄 → 미리보기 → 확정 흐름을 보는 용도다.
  * - 쉼표·마침표 앞부분 중 `함`·`보냄`·`옴` 으로 끝나는 말을 기록으로, `다음주 X요일`·`N월 N일`·`내일`·`X요일` 이 든 말을 다음 액션으로 본다.
- * - `회신`·`답장`·`응답` → 응답, `미팅`·`제안서` → 미팅·제안, `보류`·`거절` → 보류, `연락`·`메일 보냄`·`DM` → 컨택(지금보다 앞일 때만).
+ * - 단계는 진짜 함수처럼 선택지(`stages`, value 는 단계 옵션 id)의 이름을 읽어 고른다. `회신`·`답장`·`응답` → 이름에 `응답`,
+ *   `미팅`·`제안서` → `미팅`·`제안`, `보류`·`거절` → `보류`, `연락`·`메일`·`DM`·`통화` → `컨택` 이 든 선택지다. 보류가 아니면
+ *   선택지 순서로 지금 단계보다 뒤일 때만 옮긴다. 맞는 이름이 없으면(운영자가 이름을 바꿨으면) 옮기지 않는다.
  */
 
 interface Body {
   note: string;
   today: string;
+  stages: { value: string; label: string }[];
   current: { stage: string };
 }
 
-const ORDER = ['DISCOVERED', 'CONTACTED', 'RESPONDED', 'MEETING'];
+/** 메모 낱말 → 고를 선택지 이름에 든 말. 위에서부터 먼저 맞는 것을 쓴다. */
+const STAGE_RULES: { note: RegExp; label: RegExp; forwardOnly: boolean }[] = [
+  { note: /(보류|거절|내년|미루)/, label: /보류/, forwardOnly: false },
+  { note: /(미팅|제안서)/, label: /(미팅|제안)/, forwardOnly: true },
+  { note: /(회신|답장|응답)/, label: /응답/, forwardOnly: true },
+  { note: /(연락|메일|DM|통화)/, label: /컨택(?!\s*실패)/, forwardOnly: true },
+];
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 function addDays(iso: string, days: number) {
@@ -50,14 +59,11 @@ export const salesNoteHandlers: HttpHandler[] = [
     );
     const done = parts.filter((part) => !future.includes(part));
 
-    const note = body.note;
-    let stage: string | null = null;
-    if (/(보류|거절|내년|미루)/.test(note)) stage = 'ON_HOLD';
-    else if (/(미팅|제안서)/.test(note)) stage = 'MEETING';
-    else if (/(회신|답장|응답)/.test(note)) stage = 'RESPONDED';
-    else if (/(연락|메일|DM|통화)/.test(note)) stage = 'CONTACTED';
-    if (stage && stage !== 'ON_HOLD' && ORDER.indexOf(stage) <= ORDER.indexOf(body.current.stage))
-      stage = null;
+    const rule = STAGE_RULES.find((item) => item.note.test(body.note));
+    const choice = rule ? body.stages.find((item) => rule.label.test(item.label)) : undefined;
+    const currentIndex = body.stages.findIndex((item) => item.value === body.current.stage);
+    let stage: string | null = choice?.value ?? null;
+    if (choice && rule?.forwardOnly && body.stages.indexOf(choice) <= currentIndex) stage = null;
     if (stage === body.current.stage) stage = null;
 
     const nextPart = future[0];
