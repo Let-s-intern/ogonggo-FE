@@ -9,6 +9,8 @@ import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import {
   MAX_BYTES,
   MAX_ROWS,
+  MEMO_APPEND,
+  MEMO_APPEND_LABEL,
   convertRows,
   csvChoices,
   decodeCsv,
@@ -231,8 +233,8 @@ export function SalesLeadCsvImportModal({
           }}
           onColumnChange={(header, fieldKey) => {
             const columns = { ...mapping.columns };
-            // 한 양식 칸에는 원본 열 하나만. 다른 열이 이미 그 칸이면 그 열을 비운다.
-            if (fieldKey) {
+            // 한 양식 칸에는 원본 열 하나만. 다른 열이 이미 그 칸이면 그 열을 비운다. 메모 끝 덧붙이기는 여러 열이 같이 쓴다.
+            if (fieldKey && fieldKey !== MEMO_APPEND) {
               for (const [other, value] of Object.entries(columns)) {
                 if (value === fieldKey) columns[other] = null;
               }
@@ -414,6 +416,7 @@ function MappingStep({
                             value: field.key,
                             label: field.required ? `${field.key} (필수)` : field.key,
                           })),
+                          { value: MEMO_APPEND, label: MEMO_APPEND_LABEL },
                         ]}
                       />
                     </td>

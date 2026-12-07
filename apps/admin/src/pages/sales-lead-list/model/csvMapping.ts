@@ -12,7 +12,8 @@ import { cleanCell, normalizePhone, splitNameTitle } from './csvCleanup';
  * 운영자가 가진 아무 CSV 를 백엔드 리드 양식으로 바꾸는 순수 함수들. 읽기 → 매핑 → 변환이다.
  *
  * 매핑은 두 겹이다.
- * - 열 매핑: 원본 헤더 → 양식 열(없으면 가져오지 않음). 한 양식 열에는 원본 열 하나만.
+ * - 열 매핑: 원본 헤더 → 양식 열(없으면 가져오지 않음). 한 양식 열에는 원본 열 하나만. 양식에 칸이 없는 열은
+ *   `메모 끝에 덧붙이기`(`MEMO_APPEND`)로 둘 수 있고, 이것만은 여러 열이 같이 고른다.
  * - 값 매핑: 선택지 칸의 원본 값 → 선택지 값. 단계·첫 연락 수단은 세일즈 옵션 이름, 카테고리·구분은 enum 이름이다.
  *   선택지 값이나 라벨과 이미 같은 값(대소문자·공백 무시)은 매핑이 없어도 된다.
  *
@@ -243,6 +244,14 @@ const KIND_FIELD = '구분';
 
 const NAME_FIELD = '이름';
 const TITLE_FIELD = '직함';
+const MEMO_FIELD = '메모';
+
+/**
+ * 열 매핑의 특별한 값. 양식에 칸이 없는 열(예: 옛 파일의 세금계산서 이메일)을 메모 끝에 `원본 열 이름: 값` 한 줄로 붙인다.
+ * 양식 열 이름과 겹치지 않는 글자다.
+ */
+export const MEMO_APPEND = '+메모';
+export const MEMO_APPEND_LABEL = '메모 끝에 덧붙이기';
 
 /**
  * 양식 열 순서대로, 매핑된 열과 구분 열을 둔다. 양식에 없는 열이 있으면 백엔드가 거절하므로 매핑 안 된 원본 열은 버린다.
@@ -253,6 +262,7 @@ export function mappedFields(mapping: CsvMapping): string[] {
   const used = new Set(Object.values(mapping.columns).filter(Boolean));
   used.add(KIND_FIELD);
   if (used.has(NAME_FIELD)) used.add(TITLE_FIELD);
+  if (used.has(MEMO_APPEND)) used.add(MEMO_FIELD);
   return CSV_TEMPLATE_FIELDS.map((field) => field.key).filter((key) => used.has(key));
 }
 
@@ -277,6 +287,10 @@ export function convertRows(
   });
   const nameIndex = fields.indexOf(NAME_FIELD);
   const titleIndex = fields.indexOf(TITLE_FIELD);
+  const memoIndex = fields.indexOf(MEMO_FIELD);
+  const appended = parsed.headers
+    .map((header, index) => ({ header, index }))
+    .filter(({ header }) => mapping.columns[header] === MEMO_APPEND);
   const cells = (row: string[]) =>
     fields.map((fieldKey) => {
       const raw = cleanCell(row[sourceIndex.get(fieldKey) ?? -1] ?? '');
@@ -304,6 +318,13 @@ export function convertRows(
       const { name, title } = splitNameTitle(converted[nameIndex] ?? '');
       converted[nameIndex] = name;
       converted[titleIndex] = title;
+    }
+    if (memoIndex >= 0 && appended.length > 0) {
+      const lines = appended
+        .map(({ header, index }) => ({ header, value: cleanCell(row[index] ?? '') }))
+        .filter(({ value }) => value)
+        .map(({ header, value }) => `${header}: ${value}`);
+      converted[memoIndex] = [converted[memoIndex], ...lines].filter(Boolean).join('\n');
     }
     return converted;
   });
