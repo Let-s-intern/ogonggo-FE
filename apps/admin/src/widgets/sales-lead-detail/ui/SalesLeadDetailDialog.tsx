@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Badge, Button, Callout, DescriptionList, Modal } from '@ogonggo/ui';
-import type { AdminSalesLeadContractResponse } from '@ogonggo/api/src/admin';
+import type {
+  AdminSalesLeadContractResponse,
+  AdminSalesLeadDetailResponse,
+} from '@ogonggo/api/src/admin';
 import {
   useChangeSalesLeadKind,
   useChangeSalesLeadStage,
   useDeleteSalesLead,
+  useReplaceSalesLead,
   useSalesLeadDetail,
+  useSalesManagerOptions,
 } from '@/entities/sales-lead/api/useSalesLeads';
 import {
   SalesLeadJoinedBadge,
@@ -19,10 +24,24 @@ import {
 } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
-import { SalesLeadFormModal } from '@/features/sales-lead-form';
+import {
+  SalesLeadFormModal,
+  optionChoices,
+  toReplaceRequest,
+  valuesFrom,
+  withEmpty,
+  type SalesLeadFormValues,
+} from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount, formatDate } from '@/shared/lib/format';
 import { StageControl, TimelineNotes } from '@/widgets/sales-timeline';
+import {
+  Editable,
+  InlineInput,
+  InlineSelect,
+  InlineTextarea,
+  type InlineEditorProps,
+} from './InlineEdit';
 import { MemberLinkSection } from './MemberLinkSection';
 
 /** AI 비서 패널이 열려 있으면 그 폭만큼 비켜 선다(`BootcampDetailDialog` 와 같은 방식). */
@@ -53,17 +72,22 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
  *   구분 표시만 바뀐다. 서버가 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)를 남기고, 되돌릴 수 있어 확인 창을 띄우지 않는다.
  * - 광고 계약은 이 사람의 계약 전부(상태 무관)다. 계약 담당자 이메일이 이 행의 이메일과 같은 계약과 연결한 회원이 신청한
  *   계약이다. 진행 중 딜(신청·협의 중)은 그중 지금 챙길 것이라 위에 따로 모은다.
- * - 수정은 폼 모달을 같은 자리에 대신 띄운다. 서버에 메모만 바꾸는 경로가 없어(PUT 이 통째로 바꾼다) 고정 메모도 같은
- *   폼에서 고친다.
+ * - 수정은 폼 모달을 같은 자리에 대신 띄운다. 칸 하나는 더블클릭해 그 자리에서도 고친다(`inline`). 서버에 칸 하나만
+ *   바꾸는 경로가 없어(PUT 이 통째로 바꾼다) 둘 다 지금 상세 값 전체를 같은 규칙(`toReplaceRequest`)으로 보낸다.
  */
 function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const { data: stages = [] } = useSalesOptions('STAGE');
+  const { data: sources } = useSalesOptions('SOURCE');
+  const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
+  const { data: managerOptions } = useSalesManagerOptions();
   const remove = useDeleteSalesLead();
   const changeStage = useChangeSalesLeadStage(salesLeadId);
   const changeKind = useChangeSalesLeadKind(salesLeadId);
+  const replace = useReplaceSalesLead(salesLeadId);
   const [isEditing, setIsEditing] = useState(false);
   const [isAddingColleague, setIsAddingColleague] = useState(false);
+  const [editingField, setEditingField] = useState<keyof SalesLeadFormValues | null>(null);
 
   if (isEditing && lead) {
     return <SalesLeadFormModal lead={lead} onClose={() => setIsEditing(false)} />;
@@ -81,10 +105,96 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
 
   const today = todayInSeoul();
 
+  /**
+   * 더블클릭으로 고치는 칸. 한 번에 한 칸만 연다. 저장 중에는 다른 칸을 열지 않는다 — 앞 저장이 끝나 상세를 다시 읽기 전에
+   * 다음 칸을 저장하면 앞에서 바꾼 값이 빠진 상세로 PUT 이 가서 되돌려진다.
+   */
+  const inline = (
+    current: AdminSalesLeadDetailResponse,
+    key: keyof SalesLeadFormValues,
+    display: ReactNode,
+    renderEditor: (props: InlineEditorProps) => ReactNode,
+    inlineText = false,
+  ) => (
+    <Editable
+      inline={inlineText}
+      editing={editingField === key}
+      onEdit={() => {
+        if (replace.isPending) return;
+        replace.reset();
+        setEditingField(key);
+      }}
+      display={display}
+      editor={() =>
+        renderEditor({
+          initial: valuesFrom(current)[key],
+          pending: replace.isPending,
+          error: replace.error,
+          onSave: (value) =>
+            replace.mutate(toReplaceRequest({ ...valuesFrom(current), [key]: value }), {
+              onSuccess: () => setEditingField(null),
+            }),
+          onCancel: () => setEditingField(null),
+        })
+      }
+    />
+  );
+
+  // 담당자가 선택지(관리자 100명까지)에 없어도 현재 값을 잃지 않게 한 칸을 더한다(폼 모달과 같다).
+  const managerChoices = (current: AdminSalesLeadDetailResponse) => {
+    const managers = [...(managerOptions ?? [])];
+    const manager = current.manager;
+    if (manager && !managers.some((option) => option.value === String(manager.userId))) {
+      managers.push({
+        value: String(manager.userId),
+        label: manager.name ?? `회원 ${manager.userId}`,
+      });
+    }
+    return withEmpty('선택 안 함', managers);
+  };
+
   return (
     <Modal
       open
-      title={lead ? salesLeadDisplayName(lead) : '리드·고객사'}
+      title={
+        lead ? (
+          <span className="inline-flex flex-wrap items-start gap-x-1">
+            {inline(
+              lead,
+              'companyName',
+              lead.companyName,
+              (props) => (
+                <InlineInput
+                  {...props}
+                  label="회사명"
+                  required="회사명은 비울 수 없습니다."
+                  maxLength={150}
+                  className="inline-block w-56"
+                />
+              ),
+              true,
+            )}
+            <span>-</span>
+            {inline(
+              lead,
+              'name',
+              lead.name || <span className="font-normal text-gray-400">이름 없음</span>,
+              (props) => (
+                <InlineInput
+                  {...props}
+                  label="이름"
+                  required="이름은 비울 수 없습니다."
+                  maxLength={50}
+                  className="inline-block w-40"
+                />
+              ),
+              true,
+            )}
+          </span>
+        ) : (
+          '리드·고객사'
+        )
+      }
       onClose={onClose}
       className={DIALOG_CLASS}
     >
@@ -163,13 +273,67 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
             <div className="flex flex-col gap-6">
               <DescriptionList
                 items={[
-                  { label: '직함', value: lead.title ?? '-' },
-                  { label: '담당자', value: lead.manager?.name ?? '-' },
-                  { label: '이메일', value: <ContactValue value={lead.email} /> },
-                  { label: '전화번호', value: <ContactValue value={lead.phone} /> },
-                  { label: '연락 채널', value: lead.contactChannel?.name ?? '-' },
-                  { label: '그 밖의 연락처', value: <ContactValue value={lead.contact} /> },
-                  { label: '출처', value: lead.source?.name ?? '-' },
+                  {
+                    label: '직함',
+                    value: inline(lead, 'title', lead.title ?? '-', (props) => (
+                      <InlineInput {...props} label="직함" maxLength={50} />
+                    )),
+                  },
+                  {
+                    label: '담당자',
+                    value: inline(lead, 'managerUserId', lead.manager?.name ?? '-', (props) => (
+                      <InlineSelect {...props} label="담당자" options={managerChoices(lead)} />
+                    )),
+                  },
+                  {
+                    label: '이메일',
+                    value: inline(lead, 'email', <ContactValue value={lead.email} />, (props) => (
+                      <InlineInput {...props} label="이메일" type="email" maxLength={255} />
+                    )),
+                  },
+                  {
+                    label: '전화번호',
+                    value: inline(lead, 'phone', <ContactValue value={lead.phone} />, (props) => (
+                      <InlineInput {...props} label="전화번호" maxLength={20} />
+                    )),
+                  },
+                  {
+                    label: '연락 채널',
+                    value: inline(
+                      lead,
+                      'contactChannelOptionId',
+                      lead.contactChannel?.name ?? '-',
+                      (props) => (
+                        <InlineSelect
+                          {...props}
+                          label="연락 채널"
+                          options={withEmpty(
+                            '선택 안 함',
+                            optionChoices(contactChannels, lead.contactChannel),
+                          )}
+                        />
+                      ),
+                    ),
+                  },
+                  {
+                    label: '그 밖의 연락처',
+                    value: inline(
+                      lead,
+                      'contact',
+                      <ContactValue value={lead.contact} />,
+                      (props) => <InlineInput {...props} label="그 밖의 연락처" maxLength={255} />,
+                    ),
+                  },
+                  {
+                    label: '출처',
+                    value: inline(lead, 'sourceOptionId', lead.source?.name ?? '-', (props) => (
+                      <InlineSelect
+                        {...props}
+                        label="출처"
+                        options={withEmpty('선택 안 함', optionChoices(sources, lead.source))}
+                      />
+                    )),
+                  },
                   {
                     label: '누적 거래액',
                     value:
@@ -179,21 +343,33 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                   },
                   {
                     label: '웹사이트',
-                    value: lead.websiteUrl ? (
-                      <a
-                        href={lead.websiteUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="break-all text-blue-500 underline"
-                      >
-                        {lead.websiteUrl}
-                      </a>
-                    ) : (
-                      '-'
+                    value: inline(
+                      lead,
+                      'websiteUrl',
+                      lead.websiteUrl ? (
+                        <a
+                          href={lead.websiteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="break-all text-blue-500 underline"
+                        >
+                          {lead.websiteUrl}
+                        </a>
+                      ) : (
+                        '-'
+                      ),
+                      (props) => (
+                        <InlineInput {...props} label="웹사이트" type="url" maxLength={2048} />
+                      ),
                     ),
                     full: true,
                   },
-                  { label: '사업자등록번호', value: lead.businessNumber ?? '-' },
+                  {
+                    label: '사업자등록번호',
+                    value: inline(lead, 'businessNumber', lead.businessNumber ?? '-', (props) => (
+                      <InlineInput {...props} label="사업자등록번호" maxLength={20} />
+                    )),
+                  },
                   { label: '마지막 컨택', value: lead.lastContactedDate ?? '-' },
                   {
                     label: '다음 일정',
@@ -284,12 +460,19 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                     수정
                   </Button>
                 </div>
-                {lead.memo ? (
-                  <p className="rounded-md bg-amber-50 p-3 text-sm whitespace-pre-wrap text-gray-900">
-                    {lead.memo}
-                  </p>
-                ) : (
-                  <p className="text-sm text-gray-500">고정 메모가 없습니다.</p>
+                {inline(
+                  lead,
+                  'memo',
+                  lead.memo ? (
+                    <p className="rounded-md bg-amber-50 p-3 text-sm whitespace-pre-wrap text-gray-900">
+                      {lead.memo}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-gray-500">고정 메모가 없습니다.</p>
+                  ),
+                  (props) => (
+                    <InlineTextarea {...props} label="고정 메모" maxLength={10000} />
+                  ),
                 )}
               </section>
             </div>

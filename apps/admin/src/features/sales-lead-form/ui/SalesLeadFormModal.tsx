@@ -1,9 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button, Callout, Field, Input, Modal, Select, Textarea } from '@ogonggo/ui';
-import type {
-  AdminSalesLeadDetailResponse,
-  AdminSalesOptionRefResponse,
-} from '@ogonggo/api/src/admin';
+import type { AdminSalesLeadDetailResponse } from '@ogonggo/api/src/admin';
 import type { SalesLeadFormPrefill } from '@/entities/sales-lead/model/prefill';
 import {
   useCreateSalesLead,
@@ -17,12 +14,9 @@ import {
   salesLeadKindLabel,
 } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
-import {
-  fixedFirstStage,
-  salesOptionChoices,
-  type SalesOption,
-} from '@/entities/sales-option/model/options';
+import { fixedFirstStage, salesOptionChoices } from '@/entities/sales-option/model/options';
 import { CompanyNameCombobox } from './CompanyNameCombobox';
+import { optionChoices, withEmpty } from '../model/choices';
 import {
   toReplaceRequest,
   toRequest,
@@ -48,27 +42,6 @@ const EMPTY: FormValues = {
   managerUserId: '',
   memo: '',
 };
-
-const withEmpty = (label: string, options: { value: string; label: string }[]) => [
-  { value: '', label },
-  ...options,
-];
-
-/**
- * 옵션 선택지. 행의 지금 값(`{ id, name }`)이 목록에 없으면 그 이름으로 한 칸을 더한다. 쓰는 옵션은 서버가 지우지 못하게
- * 막아 대개는 목록에 있지만, 목록을 아직 못 읽었거나 폼을 연 사이에 지워지면 없다. 없는 값을 네이티브 select 에 주면 첫
- * 칸(선택 안 함)이 보이고, 그대로 저장하면 PUT 이 그 값을 지운다 — 운영자가 고르지 않은 변경이라 막는다.
- */
-function optionChoices(
-  options: SalesOption[] | undefined,
-  current: AdminSalesOptionRefResponse | undefined,
-) {
-  const choices = salesOptionChoices(options ?? []);
-  if (current && !choices.some((choice) => choice.value === String(current.id))) {
-    choices.push({ value: String(current.id), label: current.name });
-  }
-  return choices;
-}
 
 export interface SalesLeadFormModalProps {
   /** 있으면 수정, 없으면 추가다. 리드든 고객사든 같은 폼이다. */
