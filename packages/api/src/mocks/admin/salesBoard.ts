@@ -12,7 +12,7 @@ import type {
   AdminSalesTimelineNoteResponse,
 } from '../../generated/admin/models';
 import { ok } from './paging';
-import { changeSalesLeadStage, salesBoardRows, type SalesBoardRow } from './salesLeads';
+import { changeSalesLeadStage, productsOf, salesBoardRows, type SalesBoardRow } from './salesLeads';
 import { liveOptionsOf, optionRef } from './salesOptions';
 import { kstDay, notesOf } from './salesTimeline';
 
@@ -31,79 +31,19 @@ import { kstDay, notesOf } from './salesTimeline';
  * - 카드 옮기기는 리드 단계 변경과 같은 함수(`changeSalesLeadStage`)라 상태변경 메모도 똑같이 남고 구분은 그대로다.
  * - 캘린더는 기간 안의 예정·상태변경 메모와, 반려가 아닌 계약 상품 중 게시 기간이 기간과 겹치는 것을 준다. 기간은 62일까지다.
  *
- * 리드 목의 계약에는 상품(게시 기간)과 신청 경로가 없다. 카드의 계약 기간·광고 항목 수와 캘린더의 광고 기간 막대를 목에서도
- * 보려고 계약 id 별 상품과 신청 경로를 여기 따로 둔다. 없는 계약은 상품 0개, 광고 신청이다.
+ * 계약과 그 상품(게시 기간)은 리드 목(`salesLeads.ts`)에 있다. 대표 계약과 칸 금액은 유료 광고 신청만 보고, 캘린더 광고
+ * 기간은 두 경로를 모두 본다(서버 LC-3708).
  */
-
-type ContractSource = AdminSalesBoardContractResponse['source'];
-
-interface ProductSeed {
-  productName: string;
-  /** 게시 기간. 오늘 기준 며칠 뒤(음수는 앞)인지. 비우면 기간을 아직 정하지 않은 상품이다. */
-  period?: [start: number, end: number];
-}
-
-/** 계약 id(리드 목 `seedContracts`) 별 상품. 반려 계약(37)도 하나 두어 캘린더에서 빠지는지 본다. */
-const PRODUCT_SEEDS: Record<number, ProductSeed[]> = {
-  31: [
-    { productName: '메인 배너', period: [7, 37] },
-    { productName: '추천 공고', period: [7, 21] },
-  ],
-  22: [
-    { productName: '메인 배너', period: [-55, -25] },
-    { productName: '추천 공고', period: [-55, -41] },
-  ],
-  33: [{ productName: '추천 공고', period: [3, 17] }],
-  37: [{ productName: '추천 공고', period: [0, 14] }],
-  24: [{ productName: '추천 공고', period: [-35, -5] }],
-  41: [{ productName: '메인 배너' }],
-  35: [{ productName: '뉴스레터', period: [10, 24] }],
-  26: [
-    { productName: '메인 배너', period: [-45, -15] },
-    { productName: '뉴스레터', period: [-10, 20] },
-  ],
-  29: [{ productName: '추천 공고', period: [-65, -35] }],
-};
-
-/** 비즈니스 공고 등록으로 들어온 계약. 나머지는 광고 신청이다. */
-const COMPANY_POSTING_CONTRACTS = new Set([33, 43]);
-
-interface Product {
-  contractProductId: number;
-  productName: string;
-  startDate?: string;
-  endDate?: string;
-}
-
-/** 상품 id 는 시드 순서대로 101 부터다. 오늘 기준 날짜라 부를 때마다 만든다. */
-function productsOf(contractId: number): Product[] {
-  let nextId = 101;
-  for (const [id, seeds] of Object.entries(PRODUCT_SEEDS)) {
-    if (Number(id) === contractId) {
-      return seeds.map((seed, index) => ({
-        contractProductId: nextId + index,
-        productName: seed.productName,
-        startDate: seed.period ? kstDay(seed.period[0]) : undefined,
-        endDate: seed.period ? kstDay(seed.period[1]) : undefined,
-      }));
-    }
-    nextId += seeds.length;
-  }
-  return [];
-}
-
-const sourceOf = (contractId: number): ContractSource =>
-  COMPANY_POSTING_CONTRACTS.has(contractId) ? 'COMPANY_POSTING' : 'APPLICATION_FORM';
 
 const liveContracts = (row: SalesBoardRow) =>
   row.contracts.filter((contract) => contract.status !== 'REJECTED');
 
-/** 반려가 아닌 가장 최근 계약. 금액은 결제 금액, 없으면 예산이다. */
+/** 유료 광고 신청 중 반려가 아닌 가장 최근 계약. 금액은 결제 금액, 없으면 예산이다. */
 function contractOf(
   row: SalesBoardRow,
   today: string,
 ): AdminSalesBoardContractResponse | undefined {
-  const contract = liveContracts(row)[0];
+  const contract = liveContracts(row).find((item) => item.source === 'APPLICATION_FORM');
   if (!contract) return undefined;
   const products = productsOf(contract.contractId);
   const starts = products.flatMap((product) => product.startDate ?? []).sort();
@@ -112,7 +52,7 @@ function contractOf(
     contractId: contract.contractId,
     recruitmentTitle: contract.recruitmentTitle,
     status: contract.status,
-    source: sourceOf(contract.contractId),
+    source: contract.source,
     amount: contract.paymentAmount ?? contract.budgetAmount ?? absentFor(row.id),
     amountConfirmed: contract.paymentAmount != null,
     startDate: starts[0] ?? absentFor(row.id),

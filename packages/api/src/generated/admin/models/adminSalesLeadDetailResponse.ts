@@ -57,7 +57,7 @@ export interface AdminSalesLeadDetailResponse {
   latestActiveDeal?: AdminSalesLeadContractResponse;
   /** 진행 중 딜 수 */
   activeDealCount: number;
-  /** 누적 거래액(원). 이 사람의 승인(APPROVED) 계약 결제 금액 합입니다. 계약 담당자 이메일이 이 행의 email과 같거나 연결한 회원이 신청한 계약을 이 사람의 계약으로 봅니다. */
+  /** 누적 거래액(원). 이 사람의 유료 광고 신청(APPLICATION_FORM) 중 승인(APPROVED) 계약 결제 금액 합입니다. 이 행에 연결한 회원이 신청한 계약을 이 사람의 계약으로 보고, 연결이 없으면 0입니다. */
   totalPaymentAmount: number;
   /** 마지막 컨택일. 구분(기록·예정·상태변경)을 가리지 않고 타임라인 메모 중 가장 늦은 날짜입니다. 메모가 없으면 null입니다. */
   lastContactedDate?: string;
@@ -66,9 +66,9 @@ export interface AdminSalesLeadDetailResponse {
   memo?: string;
   /** 타임라인 메모. 날짜가 늦은 순, 같은 날은 나중에 쓴 것부터입니다. */
   timelineNotes: AdminSalesTimelineNoteResponse[];
-  /** 이 사람의 광고 계약 전부(상태 무관). 계약 담당자 이메일이 이 행의 email과 같은 계약과, 연결한 회원이 신청한 계약입니다. 등록 역순입니다. */
+  /** 이 사람의 광고 계약 전부(상태·경로 무관). 이 행에 연결한 회원이 신청한 계약이고, 연결이 없으면 빈 배열입니다. 등록 역순입니다. */
   advertisementContracts: AdminSalesLeadContractResponse[];
-  /** 진행 중 딜(신청·협의 중 계약). 등록 역순입니다. */
+  /** 진행 중 딜(신청·협의 중 유료 광고 신청). 비즈니스 공고 등록 계약은 넣지 않습니다. 등록 역순입니다. */
   activeDeals: AdminSalesLeadContractResponse[];
   /** 법인 표기·공백을 뺀 회사명이 같은 다른 리드·고객사 담당자. 등록 역순입니다. */
   sameCompanyPeople: AdminSalesLeadColleagueResponse[];

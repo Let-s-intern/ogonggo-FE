@@ -23,7 +23,7 @@ export interface ReplaceAdminSalesLeadRequest {
      */
   title?: string;
   /**
-     * 이메일. 광고 계약의 담당자 이메일과 견줘 이 사람의 계약·딜·거래액을 셉니다.
+     * 이메일. 오공고 회원 후보를 찾을 때 씁니다. 광고 계약은 이메일이 아니라 연결한 회원으로 붙습니다.
      * @minLength 0
      * @maxLength 255
      */

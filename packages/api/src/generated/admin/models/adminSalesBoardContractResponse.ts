@@ -8,7 +8,7 @@ import type { AdminSalesBoardContractResponseSource } from './adminSalesBoardCon
 import type { AdminSalesBoardContractResponseStatus } from './adminSalesBoardContractResponseStatus';
 
 /**
- * 대표 계약. 이 사람의 광고 계약 중 반려를 뺀 가장 최근 계약입니다. 없으면 null입니다.
+ * 대표 계약. 이 사람의 유료 광고 신청(APPLICATION_FORM) 중 반려를 뺀 가장 최근 계약입니다. 없으면 null입니다.
  */
 export interface AdminSalesBoardContractResponse {
   contractId: number;

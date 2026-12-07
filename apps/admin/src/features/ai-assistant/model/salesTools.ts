@@ -318,6 +318,7 @@ const memberCandidate = (candidate: AdminSalesLeadMemberCandidateResponse) =>
     reasons: candidate.reasons.join(','),
   });
 
+/** 계약 한 건. 없는 금액·날짜(`null`)는 뺀다. 게시 기간·상품 수는 승인된 유료 광고 신청을 말할 때 쓴다. */
 const contract = (item: AdminSalesLeadContractResponse) =>
   dropEmpty({
     contractId: item.contractId,
@@ -325,6 +326,9 @@ const contract = (item: AdminSalesLeadContractResponse) =>
     status: item.status,
     budgetAmount: item.budgetAmount,
     paymentAmount: item.paymentAmount,
+    startDate: item.startDate,
+    endDate: item.endDate,
+    productCount: item.productCount,
     registeredAt: item.registeredAt,
   });
 
@@ -341,6 +345,10 @@ async function readLead(args: Record<string, unknown>): Promise<string> {
     return `리드·고객사 ${salesLeadId} 를 찾지 못했습니다.`;
   }
   const notes = lead.timelineNotes ?? [];
+  // 상세 모달과 같게 경로로 나눈다. 연결한 회원이 없으면 둘 다 비어 있다(서버 LC-3708).
+  const contracts = lead.advertisementContracts ?? [];
+  const paidApplications = contracts.filter((item) => item.source === 'APPLICATION_FORM');
+  const jobPostings = contracts.filter((item) => item.source === 'COMPANY_POSTING');
   return fitList(notes, (shown, cut) =>
     dropEmpty({
       id: lead.id,
@@ -384,10 +392,10 @@ async function readLead(args: Record<string, unknown>): Promise<string> {
       activeDealCount: lead.activeDealCount,
       totalPaymentAmount: lead.totalPaymentAmount,
       activeDeals: (lead.activeDeals ?? []).slice(0, MAX_DETAIL_ITEMS).map(contract),
-      advertisementContractCount: (lead.advertisementContracts ?? []).length,
-      advertisementContracts: (lead.advertisementContracts ?? [])
-        .slice(0, MAX_DETAIL_ITEMS)
-        .map(contract),
+      paidApplicationCount: paidApplications.length,
+      paidApplications: paidApplications.slice(0, MAX_DETAIL_ITEMS).map(contract),
+      jobPostingCount: jobPostings.length,
+      jobPostings: jobPostings.slice(0, MAX_DETAIL_ITEMS).map(contract),
       sameCompanyPeople: (lead.sameCompanyPeople ?? [])
         .slice(0, 20)
         .map((person) =>

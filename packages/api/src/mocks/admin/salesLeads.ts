@@ -57,8 +57,9 @@ import {
  * - 구분은 추가 때 받고, 그 뒤로는 `PATCH .../kind` 로만 바꾼다. 바뀌면 오늘 날짜의 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)가
  *   남는다. 수정(PUT)은 단계와 구분을 받지 않는다.
  * - 삭제는 소프트 삭제다(한 건 `DELETE`, 여러 건 `POST .../deletions`). 지운 행은 어디에도 보이지 않지만 메모는 남아 메모 채널 쓰는 수에 들어간다(서버와 같다).
- * - 광고 계약은 서버가 이메일·연결 회원으로 찾지만 목은 행마다 값으로 둔다. 진행 중 딜은 신청·협의 중, 누적 거래액은 승인 계약
- *   결제 금액 합이다.
+ * - 광고 계약은 서버가 연결 회원이 신청한 것으로 찾지만 목은 행마다 값으로 두고 회원을 연결한 행에만 보인다. 경로(`source`)는
+ *   유료 광고 신청과 비즈니스 공고 등록이다. 진행 중 딜은 유료 광고 신청 중 신청·협의 중, 누적 거래액은 유료 광고 신청 중 승인
+ *   계약 결제 금액 합이다.
  * - 오공고 가입은 연결한 회원이 있거나, 법인 표기·공백을 뺀 회사명이 같은 기업 회원(탈퇴 제외)이 있는 경우다.
  * - 회원 후보는 기업 회원 픽스처와 이메일·이름+회사·이메일 도메인으로 견준다. 사업자번호만 같으면 회사 후보다.
  *   서버처럼 탈퇴 회원은 빼고, `후보 아님` 으로 고른 회원도 뺀다.
@@ -104,8 +105,8 @@ type RowFields = Omit<
 
 interface Store {
   rows: Row[];
-  /** 행별 광고 계약(상태 무관). */
-  contracts: Map<number, AdminSalesLeadContractResponse[]>;
+  /** 행별 광고 계약(상태·경로 무관). 회원을 연결한 행에만 보인다. */
+  contracts: Map<number, ContractSeed[]>;
   /** 행별 연결 회원 하나. */
   links: Map<number, number>;
   /** 행별 `후보 아님` 으로 고른 회원. */
@@ -121,7 +122,8 @@ const MANAGER_ID = 1;
 
 /**
  * 기업 회원 픽스처와 겹치게 둔 행들. 첫 회원은 고객사 1 에 연결해 `연결` 을, 둘째 회원과 같은 이메일의 리드로 `후보` 를,
- * 셋째 회원과 사업자번호만 같은 리드로 `회사 후보` 를 목에서도 본다.
+ * 셋째 회원과 사업자번호만 같은 리드로 `회사 후보` 를 목에서도 본다. 계약이 보이게 넷째·다섯째 회원도 고객사 3·9 에
+ * 연결해 둔다(`seed`).
  */
 const LINKED_MEMBER = COMPANY_MEMBER_FIXTURES[0];
 const CANDIDATE_MEMBER = COMPANY_MEMBER_FIXTURES[1];
@@ -481,58 +483,155 @@ function seedRows(): Row[] {
   }));
 }
 
-function seedContracts(): Map<number, AdminSalesLeadContractResponse[]> {
+/** 시드 계약. 게시 기간과 상품 수는 상품(`PRODUCT_SEEDS`)에서 읽을 때 셈한다. */
+interface ContractSeed {
+  contractId: number;
+  recruitmentTitle: string;
+  status: AdminSalesLeadContractResponse['status'];
+  source: AdminSalesLeadContractResponse['source'];
+  budgetAmount?: number;
+  paymentAmount?: number;
+  registeredAt: string;
+}
+
+/**
+ * 행별 시드 계약. 서버는 계약을 연결 회원으로 붙이지만 목은 행마다 두고, 회원을 연결한 행에만 보인다(`contractsOf`).
+ * 6·13·24 는 회원을 연결하지 않아 계약이 0건으로 보이고, 목에서 회원을 연결하면 나타난다.
+ */
+function seedContracts(): Map<number, ContractSeed[]> {
   const contract = (
     contractId: number,
     recruitmentTitle: string,
-    status: AdminSalesLeadContractResponse['status'],
+    status: ContractSeed['status'],
+    source: ContractSeed['source'],
     offset: number,
     budgetAmount?: number,
     paymentAmount?: number,
-  ): AdminSalesLeadContractResponse => ({
+  ): ContractSeed => ({
     contractId,
     recruitmentTitle,
     status,
+    source,
     budgetAmount,
     paymentAmount,
     registeredAt: at(offset),
   });
+  const PAID = 'APPLICATION_FORM';
+  const POSTING = 'COMPANY_POSTING';
   return new Map([
     [
       1,
       [
-        contract(31, '2027 상반기 신입 마케터 채용', 'NEGOTIATING', -3, 1_500_000),
-        contract(28, '데이터 분석가 인턴 모집', 'REQUESTED', -9),
-        contract(22, '2026 하반기 마케터 채용', 'APPROVED', -60, 3_000_000, 2_700_000),
-        contract(19, '2026 상반기 영업 신입 채용', 'APPROVED', -90, 1_500_000, 1_500_000),
+        contract(46, '브랜드 디자이너 신입', 'REQUESTED', POSTING, -2),
+        contract(31, '2027 상반기 신입 마케터 채용', 'NEGOTIATING', PAID, -3, 1_500_000),
+        contract(28, '데이터 분석가 인턴 모집', 'REQUESTED', PAID, -9),
+        contract(45, '마케팅 인턴', 'APPROVED', POSTING, -12),
+        contract(44, '세일즈 매니저 경력직', 'REJECTED', PAID, -20, 500_000),
+        contract(22, '2026 하반기 마케터 채용', 'APPROVED', PAID, -60, 3_000_000, 2_700_000),
+        // 승인됐지만 결제 금액과 기간을 아직 적지 않은 계약.
+        contract(20, '2026 상반기 영업 신입 채용', 'APPROVED', PAID, -90, 1_500_000),
       ],
     ],
     [
       3,
       [
-        contract(33, '콘텐츠 에디터 신입', 'REQUESTED', -1, 800_000),
-        contract(37, '콘텐츠 에디터 인턴', 'REJECTED', -14, 600_000),
-        contract(24, '디자이너 인턴', 'APPROVED', -40, 1_000_000, 900_000),
+        contract(33, '콘텐츠 에디터 신입', 'REQUESTED', PAID, -1, 800_000),
+        contract(37, '콘텐츠 에디터 인턴', 'REJECTED', PAID, -14, 600_000),
+        contract(47, '영상 편집자 인턴', 'REJECTED', POSTING, -16),
+        contract(24, '디자이너 인턴', 'APPROVED', PAID, -40, 1_000_000, 900_000),
+        contract(25, '디자이너 신입', 'APPROVED', PAID, -42, 700_000, 600_000),
       ],
     ],
-    // 리드라도 이메일이 같은 계약이 있으면 보인다(서버 규칙).
-    [6, [contract(41, '그로스 해커 경력직', 'NEGOTIATING', -3, 2_000_000)]],
+    [6, [contract(41, '그로스 해커 경력직', 'NEGOTIATING', PAID, -3, 2_000_000)]],
     [
       9,
       [
-        contract(35, '교육 콘텐츠 기획자 채용', 'NEGOTIATING', -5, 1_200_000),
-        contract(26, '운영 매니저 경력직', 'APPROVED', -50, 2_000_000, 2_000_000),
+        contract(35, '교육 콘텐츠 기획자 채용', 'NEGOTIATING', PAID, -5, 1_200_000),
+        contract(26, '운영 매니저 경력직', 'APPROVED', PAID, -50, 2_000_000, 2_000_000),
       ],
     ],
     [
       13,
       [
-        contract(30, '강사 매니저 신입', 'REJECTED', -30, 500_000),
-        contract(29, '교육사업 인턴 모집', 'APPROVED', -70, 1_000_000, 900_000),
+        contract(30, '강사 매니저 신입', 'REJECTED', PAID, -30, 500_000),
+        contract(29, '교육사업 인턴 모집', 'APPROVED', PAID, -70, 1_000_000, 900_000),
       ],
     ],
-    [24, [contract(43, '프로덕트 디자이너 채용', 'REQUESTED', -1, 700_000)]],
+    [24, [contract(43, '프로덕트 디자이너 채용', 'REQUESTED', POSTING, -1)]],
   ]);
+}
+
+interface ProductSeed {
+  productName: string;
+  /** 게시 기간. 오늘 기준 며칠 뒤(음수는 앞)인지. 비우면 기간을 아직 정하지 않은 상품이다. */
+  period?: [start: number, end: number];
+}
+
+/** 계약 id 별 상품. 반려 계약(37)도 하나 두어 캘린더에서 빠지는지 본다. 없는 계약은 상품 0개다. */
+const PRODUCT_SEEDS: Record<number, ProductSeed[]> = {
+  31: [
+    { productName: '메인 배너', period: [7, 37] },
+    { productName: '추천 공고', period: [7, 21] },
+  ],
+  22: [
+    { productName: '메인 배너', period: [-55, -25] },
+    { productName: '추천 공고', period: [-55, -41] },
+  ],
+  33: [{ productName: '추천 공고', period: [3, 17] }],
+  37: [{ productName: '추천 공고', period: [0, 14] }],
+  24: [{ productName: '추천 공고', period: [-35, -5] }],
+  41: [{ productName: '메인 배너' }],
+  35: [{ productName: '뉴스레터', period: [10, 24] }],
+  26: [
+    { productName: '메인 배너', period: [-45, -15] },
+    { productName: '뉴스레터', period: [-10, 20] },
+  ],
+  29: [{ productName: '추천 공고', period: [-65, -35] }],
+};
+
+export interface ContractProduct {
+  contractProductId: number;
+  productName: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+/** 계약의 상품. 상품 id 는 시드 순서대로 101 부터다. 오늘 기준 날짜라 부를 때마다 만든다. 보드 목도 읽는다. */
+export function productsOf(contractId: number): ContractProduct[] {
+  let nextId = 101;
+  for (const [id, seeds] of Object.entries(PRODUCT_SEEDS)) {
+    if (Number(id) === contractId) {
+      return seeds.map((seed, index) => ({
+        contractProductId: nextId + index,
+        productName: seed.productName,
+        startDate: seed.period ? kstDay(seed.period[0]) : undefined,
+        endDate: seed.period ? kstDay(seed.period[1]) : undefined,
+      }));
+    }
+    nextId += seeds.length;
+  }
+  return [];
+}
+
+/**
+ * 없는 값. 서버는 `null` 로 주지만 생성 타입은 `undefined` 만 적는다. 화면이 둘 다 견디는지 보려고 짝수 id 계약은 `null`,
+ * 홀수 id 계약은 빈 칸(`undefined`)으로 준다. 실제 서버 응답에는 `undefined` 가 없다(합성 데이터).
+ */
+const absentFor = (id: number) => (id % 2 === 0 ? (null as never) : undefined);
+
+/** 계약 응답. 게시 기간은 상품 기간 중 가장 이른 시작일·가장 늦은 종료일이다(서버와 같다). */
+function contractResponseOf(seed: ContractSeed): AdminSalesLeadContractResponse {
+  const products = productsOf(seed.contractId);
+  const starts = products.flatMap((product) => product.startDate ?? []).sort();
+  const ends = products.flatMap((product) => product.endDate ?? []).sort();
+  return {
+    ...seed,
+    budgetAmount: seed.budgetAmount ?? absentFor(seed.contractId),
+    paymentAmount: seed.paymentAmount ?? absentFor(seed.contractId),
+    startDate: starts[0] ?? absentFor(seed.contractId),
+    endDate: ends.at(-1) ?? absentFor(seed.contractId),
+    productCount: products.length,
+  };
 }
 
 /** 타임라인 메모는 공용 저장소에 둔다. 행 id 는 시드에 적은 값이다. */
@@ -596,7 +695,15 @@ function seed(): Store {
   return {
     rows,
     contracts: seedContracts(),
-    links: new Map<number, number>(LINKED_MEMBER ? [[1, LINKED_MEMBER.id]] : []),
+    links: new Map<number, number>(
+      (
+        [
+          [1, LINKED_MEMBER],
+          [3, COMPANY_MEMBER_FIXTURES[3]],
+          [9, COMPANY_MEMBER_FIXTURES[4]],
+        ] as const
+      ).flatMap(([rowId, member]) => (member ? [[rowId, member.id] as [number, number]] : [])),
+    ),
     dismissed: new Map(),
     nextId: Math.max(...rows.map((row) => row.id)) + 1,
   };
@@ -701,16 +808,22 @@ const isJoined = (row: Row): boolean =>
       normalizeCompany(fixture.companyName) === normalizeCompany(row.companyName),
   );
 
+/** 이 행의 계약(등록 역순). 서버처럼 회원을 연결하지 않은 행은 0건이다. */
 const contractsOf = (rowId: number) =>
-  [...(store.contracts.get(rowId) ?? [])].sort((a, b) =>
-    b.registeredAt.localeCompare(a.registeredAt),
-  );
+  store.links.has(rowId)
+    ? (store.contracts.get(rowId) ?? [])
+        .map(contractResponseOf)
+        .sort((a, b) => b.registeredAt.localeCompare(a.registeredAt))
+    : [];
+/** 진행 중 딜과 누적 거래액은 유료 광고 신청만 센다(서버 `SalesLeadContractMatcher.DEAL_SOURCE`). */
+const paidContractsOf = (rowId: number) =>
+  contractsOf(rowId).filter((contract) => contract.source === 'APPLICATION_FORM');
 const activeDealsOf = (rowId: number) =>
-  contractsOf(rowId).filter(
+  paidContractsOf(rowId).filter(
     (contract) => contract.status === 'REQUESTED' || contract.status === 'NEGOTIATING',
   );
 const totalPaymentOf = (rowId: number) =>
-  contractsOf(rowId)
+  paidContractsOf(rowId)
     .filter((contract) => contract.status === 'APPROVED')
     .reduce((sum, contract) => sum + (contract.paymentAmount ?? 0), 0);
 
@@ -1640,7 +1753,7 @@ export interface SalesBoardRow {
   managerUserId?: number;
   manager?: AdminSalesLeadManagerResponse;
   memberLinked: boolean;
-  /** 등록 역순. 상태 무관(반려 포함)이다. */
+  /** 등록 역순. 상태·경로 무관(반려 포함)이다. 회원을 연결하지 않은 행은 비어 있다. */
   contracts: AdminSalesLeadContractResponse[];
   registeredAt: string;
 }
