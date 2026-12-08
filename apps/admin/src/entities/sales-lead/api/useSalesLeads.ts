@@ -217,6 +217,14 @@ export function useChangeSalesLeadKind(salesLeadId: number) {
   );
 }
 
+/** 구분 바꾸기를 행 id 를 부를 때 받아서 한다. 목록 표처럼 훅 하나로 여러 행을 고칠 때 쓴다. */
+export function useChangeSalesLeadKindById() {
+  return useSalesLeadMutation(
+    ({ salesLeadId, ...body }: AdminSalesLeadKindRequest & { salesLeadId: number }) =>
+      unwrapData(changeSalesLeadKind(salesLeadId, body)),
+  );
+}
+
 /** 오공고 기업 회원 연결·변경. 이미 연결돼 있으면 새 회원으로 바뀐다. */
 export function useLinkSalesLeadMember(salesLeadId: number) {
   return useSalesLeadMutation((userId: number) =>

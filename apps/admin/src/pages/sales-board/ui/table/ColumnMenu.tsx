@@ -1,0 +1,178 @@
+import { useRef, useState } from 'react';
+import { Select } from '@ogonggo/ui';
+import {
+  PROPERTY_TYPES,
+  newId,
+  propertyTypeLabel,
+  type PropertyType,
+  type SalesTableProperty,
+} from '@/entities/sales-table/model/types';
+import { TITLE_KEY, type TableColumn } from '../../model/table';
+import { MenuButton, Popover } from './Popover';
+
+/**
+ * 컬럼 머리. 누르면 노션처럼 그 컬럼의 메뉴가 뜬다 — 정렬, 필터 추가, 숨기기. 사용자 컬럼이면 이름·타입·선택지를 고치고
+ * 지울 수도 있다. 기본 컬럼은 서버 칸이라 이름과 타입을 바꾸지 않는다.
+ */
+export function ColumnMenu({
+  column,
+  property,
+  onSort,
+  onFilter,
+  onHide,
+  onChangeProperty,
+  onDeleteProperty,
+}: {
+  column: TableColumn;
+  /** 사용자 컬럼일 때만 있다. */
+  property?: SalesTableProperty;
+  onSort: (direction: 'asc' | 'desc') => void;
+  onFilter: () => void;
+  onHide: () => void;
+  onChangeProperty: (property: SalesTableProperty) => void;
+  onDeleteProperty: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+  const run = (action: () => void) => () => {
+    action();
+    close();
+  };
+
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className="-mx-1 flex items-center gap-1 rounded px-1 py-0.5 font-medium text-gray-500 hover:bg-gray-200"
+      >
+        {column.name}
+        {column.editable ? null : (
+          <span className="text-[11px] font-normal text-gray-400">읽기</span>
+        )}
+      </button>
+      {open ? (
+        <Popover anchor={anchor} onClose={close} className="w-64">
+          {property ? <PropertyEditor property={property} onChange={onChangeProperty} /> : null}
+          <p className="px-2 pt-1 pb-1.5 text-xs text-gray-400">
+            {propertyTypeLabel(column.type)}
+            {column.builtIn ? ' · 기본 컬럼' : ''}
+            {column.editable ? '' : ' · 기록에서 계산되어 읽기만 해요'}
+          </p>
+          <MenuButton onClick={run(() => onSort('asc'))}>오름차순 정렬</MenuButton>
+          <MenuButton onClick={run(() => onSort('desc'))}>내림차순 정렬</MenuButton>
+          <MenuButton onClick={run(onFilter)}>필터 추가</MenuButton>
+          {column.key === TITLE_KEY ? null : <MenuButton onClick={run(onHide)}>숨기기</MenuButton>}
+          {property ? (
+            <MenuButton tone="danger" onClick={run(onDeleteProperty)}>
+              컬럼 삭제
+            </MenuButton>
+          ) : null}
+        </Popover>
+      ) : null}
+    </>
+  );
+}
+
+/** 사용자 컬럼의 이름·타입·선택지. 바꾸는 즉시 저장한다(이름은 칸을 벗어나거나 Enter 를 누를 때). */
+function PropertyEditor({
+  property,
+  onChange,
+}: {
+  property: SalesTableProperty;
+  onChange: (property: SalesTableProperty) => void;
+}) {
+  const [name, setName] = useState(property.name);
+  const [optionName, setOptionName] = useState('');
+  const commitName = () => {
+    const trimmed = name.trim();
+    if (trimmed && trimmed !== property.name) onChange({ ...property, name: trimmed });
+    else setName(property.name);
+  };
+  const hasOptions = property.type === 'select' || property.type === 'multiSelect';
+  const options = property.options ?? [];
+  const addOption = () => {
+    const trimmed = optionName.trim();
+    if (!trimmed || options.some((option) => option.name === trimmed)) return;
+    onChange({ ...property, options: [...options, { id: newId('o'), name: trimmed }] });
+    setOptionName('');
+  };
+
+  return (
+    <div className="mb-1 flex flex-col gap-2 border-b border-gray-100 px-1 pb-2">
+      <input
+        aria-label="컬럼 이름"
+        value={name}
+        maxLength={50}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={commitName}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) commitName();
+        }}
+        className="h-8 rounded-md border border-gray-300 px-2 text-[13px] outline-none focus:border-blue-500"
+      />
+      <Select
+        aria-label="타입"
+        options={PROPERTY_TYPES.map((item) => ({ value: item.value, label: item.label }))}
+        value={property.type}
+        onChange={(event) => onChange({ ...property, type: event.target.value as PropertyType })}
+        className="h-8 px-2 text-[13px]"
+      />
+      <p className="text-[11px] text-gray-400">
+        타입을 바꾸면 맞지 않는 값은 비어 보여요. 값은 지우지 않아요.
+      </p>
+      {hasOptions ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-gray-500">선택지</span>
+          {options.map((option) => (
+            <div key={option.id} className="flex items-center gap-1">
+              <input
+                aria-label="선택지 이름"
+                defaultValue={option.name}
+                onBlur={(event) => {
+                  const trimmed = event.target.value.trim();
+                  if (trimmed && trimmed !== option.name) {
+                    onChange({
+                      ...property,
+                      options: options.map((item) =>
+                        item.id === option.id ? { ...item, name: trimmed } : item,
+                      ),
+                    });
+                  }
+                }}
+                className="h-7 min-w-0 flex-1 rounded border border-gray-200 px-2 text-[13px] outline-none focus:border-blue-500"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...property,
+                    options: options.filter((item) => item.id !== option.id),
+                  })
+                }
+                className="rounded px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-100"
+              >
+                삭제
+              </button>
+            </div>
+          ))}
+          <input
+            aria-label="새 선택지"
+            value={optionName}
+            onChange={(event) => setOptionName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                addOption();
+              }
+            }}
+            placeholder="새 선택지 입력 후 Enter"
+            className="h-7 rounded border border-dashed border-gray-300 px-2 text-[13px] outline-none focus:border-blue-500"
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -1,7 +1,11 @@
 import type { AdminSalesBoardCardResponse } from '@ogonggo/api/src/admin';
+import type { CustomFields } from '@/entities/sales-table/model/types';
 
-/** 보드 카드 하나. 리드·고객사 행 하나다(`kind`). */
-export type BoardLead = AdminSalesBoardCardResponse;
+/**
+ * 보드 카드 하나. 리드·고객사 행 하나다(`kind`). `customFields` 는 목록 표의 사용자 정의 값(JSON)이고 아직 백엔드에 없어
+ * 생성 타입에 없다(`entities/sales-table`).
+ */
+export type BoardLead = AdminSalesBoardCardResponse & { customFields?: CustomFields | null };
 
 /** 다음 액션일이 가까운 순. 날짜가 없으면 맨 아래, 그 안에서는 최근 등록 순이다. */
 export function sortByNextAction(rows: BoardLead[]): BoardLead[] {
