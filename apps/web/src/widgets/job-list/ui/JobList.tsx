@@ -5,6 +5,8 @@ import type { JobSummary } from '@/entities/job/model/types';
 import type { AdSlot } from '@/shared/ads/adPosting';
 import { fetchAdPostings, toAdSlot } from '@/shared/ads/fetchAdPostings';
 import type { CardImpressionSource } from '@/shared/analytics/contentEventQueue';
+import { SearchResultBeacon } from '@/shared/search-log/SearchResultBeacon';
+import { SearchResultClicks } from '@/shared/search-log/SearchResultClicks';
 import { RememberListHref } from '@/shared/ui/ListReturnLink';
 import { NumberedPagination } from '@/shared/ui/NumberedPagination';
 import { SortToggle, type SortOption } from '@/shared/ui/SortToggle';
@@ -69,8 +71,15 @@ async function fetchListAds(query: JobListQuery): Promise<{ job: JobSummary; ad:
  * 광고가 없거나 받지 못하면 일반 목록 그대로다.
  */
 export async function JobList(query: JobListProps) {
-  const [{ items: pageItems, pageInfo }, ads] = await Promise.all([
-    fetchJobPage(query),
+  // 검색어가 실제로 걸린 목록(`buildJobsApiUrl` 과 같은 판정)이 검색 결과다. 노출의 유입 경로를 가르고(PRD 5.5) 검색 기록을 남긴다.
+  const keyword = pickKeyword(query.q);
+  // 목록 조회 시간. 검색 기록의 응답 시간이다 — Next 서버에서 백엔드까지라 검색 쿼리 속도에 가깝다.
+  const started = performance.now();
+  const [{ items: pageItems, pageInfo, latencyMs }, ads] = await Promise.all([
+    fetchJobPage(query).then((page) => ({
+      ...page,
+      latencyMs: Math.round(performance.now() - started),
+    })),
     fetchListAds(query),
   ]);
   const adJobIds = new Set(ads.map(({ job }) => job.id));
@@ -90,6 +99,15 @@ export async function JobList(query: JobListProps) {
       <div className="flex w-full flex-col gap-4 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-x-8">
         {/* `buildJobListHref` 는 `page` 를 넘기지 않으면 1쪽으로 되돌린다. 보던 쪽을 기억하려면 같이 넘긴다. */}
         <RememberListHref kind="jobs" href={buildJobListHref(query, { page: query.page })} />
+        {keyword ? (
+          <SearchResultBeacon
+            scope="jobs"
+            q={keyword}
+            resultCount={pageInfo.totalElements}
+            latencyMs={latencyMs}
+            sort={query.sort}
+          />
+        ) : null}
         {/* lg 이상에서는 `contents` 로 풀려 제목과 컨트롤 줄이 그리드 칸이 된다. */}
         <div className="flex flex-wrap items-center justify-between gap-4 lg:contents">
           {/* 모바일은 정렬을 제목 줄 오른쪽 끝에 둔다. 필터 뒤에 두면 혼자 한 줄을 차지한다. */}
@@ -117,13 +135,14 @@ export async function JobList(query: JobListProps) {
             {ads.length + items.length === 0 ? (
               <p className="py-16 text-center text-sm text-gray-500">채용공고가 없습니다.</p>
             ) : (
-              <JobListItems
-                ads={ads}
-                items={items}
-                pageNumber={pageInfo.pageNum}
-                // 검색어가 실제로 걸린 목록(`buildJobsApiUrl` 과 같은 판정)이 검색 결과다. 노출의 유입 경로를 가른다(PRD 5.5).
-                impressionSource={pickKeyword(query.q) ? 'SEARCH' : 'LIST'}
-              />
+              <SearchResultClicks scope="jobs" q={keyword} targetType="job" page={pageInfo.pageNum}>
+                <JobListItems
+                  ads={ads}
+                  items={items}
+                  pageNumber={pageInfo.pageNum}
+                  impressionSource={keyword ? 'SEARCH' : 'LIST'}
+                />
+              </SearchResultClicks>
             )}
           </JobListPendingArea>
           <NumberedPagination
@@ -156,7 +175,12 @@ function JobListItems({
   return (
     <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 lg:grid-cols-3">
       {cards.map(({ job, ad }, index) => (
-        <li key={ad ? `ad-${ad.adId}` : job.id}>
+        <li
+          key={ad ? `ad-${ad.adId}` : job.id}
+          // 검색 결과의 카드 클릭이 읽는 자리(`SearchResultClicks`).
+          data-search-target={job.id}
+          data-search-position={index + 1}
+        >
           <JobCard
             job={job}
             ad={ad}

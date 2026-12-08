@@ -7,6 +7,8 @@ import type { BootcampSummary } from '@/entities/bootcamp/model/types';
 import { BootcampCard } from '@/entities/bootcamp/ui/BootcampCard';
 import type { AdSlot } from '@/shared/ads/adPosting';
 import { fetchAdPostings, MAX_AD_POSTINGS, toAdSlot } from '@/shared/ads/fetchAdPostings';
+import { SearchResultBeacon } from '@/shared/search-log/SearchResultBeacon';
+import { SearchResultClicks } from '@/shared/search-log/SearchResultClicks';
 import { RememberListHref } from '@/shared/ui/ListReturnLink';
 import { NumberedPagination } from '@/shared/ui/NumberedPagination';
 import {
@@ -88,12 +90,19 @@ async function fetchListAds(
  * 앞이고, 같은 과정이 일반 목록에도 있으면 일반 쪽에서 뺀다.
  */
 export async function BootcampList(query: BootcampListProps) {
-  const [{ items: pageItems, pageInfo }, ads] = await Promise.all([
-    fetchBootcampPage(query),
+  // 목록 조회 시간. 검색 기록의 응답 시간이다 — Next 서버에서 백엔드까지라 검색 쿼리 속도에 가깝다.
+  const started = performance.now();
+  const [{ items: pageItems, pageInfo, latencyMs }, ads] = await Promise.all([
+    fetchBootcampPage(query).then((page) => ({
+      ...page,
+      latencyMs: Math.round(performance.now() - started),
+    })),
     fetchListAds(query),
   ]);
-  // 검색어가 실제로 걸린 목록이 검색 결과다(`buildBootcampsRequestUrl` 과 같은 판정). 노출의 유입 경로를 가른다(PRD 5.5).
-  const impressionSource = pickBootcampKeyword(query.q) ? 'SEARCH' : 'LIST';
+  // 검색어가 실제로 걸린 목록이 검색 결과다(`buildBootcampsRequestUrl` 과 같은 판정). 노출의 유입 경로를 가르고(PRD 5.5)
+  // 검색 기록을 남긴다.
+  const keyword = pickBootcampKeyword(query.q);
+  const impressionSource = keyword ? 'SEARCH' : 'LIST';
   const adBootcampIds = new Set(ads.map(({ bootcamp }) => bootcamp.id));
   const cards: { bootcamp: BootcampSummary; ad?: AdSlot }[] = [
     ...ads,
@@ -103,22 +112,43 @@ export async function BootcampList(query: BootcampListProps) {
   return (
     <div className="flex w-full flex-col gap-6">
       <RememberListHref kind="bootcamps" href={buildBootcampListHref(query)} />
+      {keyword ? (
+        <SearchResultBeacon
+          scope="bootcamps"
+          q={keyword}
+          resultCount={pageInfo.totalElements}
+          latencyMs={latencyMs}
+          sort={query.sort}
+        />
+      ) : null}
       <BootcampListControls query={query} />
       {cards.length === 0 ? (
         <p className="py-16 text-center text-sm text-gray-500">교육·부트캠프가 없습니다.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
-          {cards.map(({ bootcamp, ad }, index) => (
-            <li key={ad ? `ad-${ad.adId}` : bootcamp.id}>
-              <BootcampCard
-                bootcamp={bootcamp}
-                ad={ad}
-                impressionSource={impressionSource}
-                tracking={{ listPosition: index + 1, pageNumber: pageInfo.pageNum }}
-              />
-            </li>
-          ))}
-        </ul>
+        <SearchResultClicks
+          scope="bootcamps"
+          q={keyword}
+          targetType="bootcamp"
+          page={pageInfo.pageNum}
+        >
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
+            {cards.map(({ bootcamp, ad }, index) => (
+              <li
+                key={ad ? `ad-${ad.adId}` : bootcamp.id}
+                // 검색 결과의 카드 클릭이 읽는 자리(`SearchResultClicks`).
+                data-search-target={bootcamp.id}
+                data-search-position={index + 1}
+              >
+                <BootcampCard
+                  bootcamp={bootcamp}
+                  ad={ad}
+                  impressionSource={impressionSource}
+                  tracking={{ listPosition: index + 1, pageNumber: pageInfo.pageNum }}
+                />
+              </li>
+            ))}
+          </ul>
+        </SearchResultClicks>
       )}
       <NumberedPagination
         pageInfo={pageInfo}

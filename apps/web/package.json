@@ -27,6 +27,7 @@
     "@lexical/link": "0.51.0",
     "@lexical/list": "0.51.0",
     "@lexical/rich-text": "0.51.0",
+    "@libsql/client": "^0.18.0",
     "@ogonggo/api": "workspace:*",
     "@ogonggo/ui": "workspace:*",
     "@radix-ui/react-popover": "^1.1.23",
