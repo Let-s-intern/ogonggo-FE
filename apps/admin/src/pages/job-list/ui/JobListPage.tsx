@@ -144,6 +144,22 @@ export function JobListPage({ fixedSource, title }: ContentListScope = {}) {
       ),
     },
     { key: 'companyName', header: '회사', width: 'w-40', render: (row) => row.companyName },
+    // 비즈니스 구역 목록에서만 보인다. 공고를 올린 비즈니스 회원의 기관명과 담당자명(2026-12-08 사용자, 세로 두 줄).
+    ...(fixedSource === 'COMPANY'
+      ? [
+          {
+            key: 'owner',
+            header: '비즈니스 회원',
+            width: 'w-40',
+            render: (row: AdminJobSummary) => (
+              <div className="flex flex-col">
+                <span className="text-gray-900">{row.ownerOrganizationName ?? '-'}</span>
+                <span className="text-xs text-gray-500">{row.ownerManagerName ?? '-'}</span>
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'sourceUrl',
       header: '원문',

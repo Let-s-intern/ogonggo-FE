@@ -624,6 +624,10 @@ export interface AdminTodayJobSummaryResponse {
   priorityExposed: boolean;
   /** 운영자가 비즈니스 회원 대신 등록한 공고(대리 등록)인지입니다. 회원이 직접 등록했거나 수집한 공고는 false입니다. 회원이 나중에 고쳐도 바뀌지 않습니다. */
   adminRegistered: boolean;
+  /** 공고를 등록한 비즈니스 회원의 기관명입니다. 공고의 회사명(companyName)과 다를 수 있습니다. 소유자가 없는 수집 공고이거나 회원의 기업 정보가 없으면 null입니다. */
+  ownerOrganizationName?: string;
+  /** 공고를 등록한 비즈니스 회원의 담당자 이름입니다. 소유자가 없는 수집 공고이거나 회원의 기업 정보가 없으면 null입니다. */
+  ownerManagerName?: string;
   /** 사용자 화면 카드에 굵게 보여 주는 추천 문구 제목 */
   recommendationTitle: string;
   /** 추천 문구 제목 아래 설명 */
