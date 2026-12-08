@@ -12,4 +12,8 @@ export interface ChangeAdminAdvertisementReportSettingsRequest {
   csvDownloadVisible: boolean;
   /** 비즈니스 리포트에 PDF로 저장하기 버튼을 보일지. 버튼 노출 설정입니다. */
   pdfDownloadVisible: boolean;
+  /** 리포트 집계 시작일. reportEndDate와 함께 보내거나 둘 다 비웁니다. 둘 다 비우면 상품 기간으로 셉니다. 상품 시작일보다 앞이어도 됩니다. */
+  reportStartDate?: string;
+  /** 리포트 집계 종료일(포함). 상품 종료일보다 뒤여도 되고, 리포트는 오늘까지만 셉니다. */
+  reportEndDate?: string;
 }

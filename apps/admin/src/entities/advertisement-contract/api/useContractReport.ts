@@ -42,7 +42,7 @@ export function reportProductsOf(
 }
 
 export interface ReportRange {
-  /** `YYYY-MM-DD`. 비우면 상품 기간 전체(진행 중이면 오늘까지)다. */
+  /** `YYYY-MM-DD`. 비우면 집계 기간 전체(오늘까지)다. 집계 기간은 운영자가 정하지 않으면 상품 기간이다. */
   from: string;
   to: string;
 }
@@ -65,7 +65,7 @@ export function useContractReport(
   });
 }
 
-/** 계약 전체 합계(API 계약 6.2). 리포트를 열 수 있는 상품만, 각 상품 기간 전체를 합친다. */
+/** 계약 전체 합계(API 계약 6.2). 리포트를 열 수 있는 상품만, 각 집계 기간 전체를 합친다. */
 export function useContractReportSummary(contractId: number) {
   return useQuery({
     queryKey: ['admin', 'advertisement-contracts', 'report-summary', contractId],

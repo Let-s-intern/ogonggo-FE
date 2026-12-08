@@ -1017,7 +1017,10 @@ const replaceInsightsHandler = http.put(
   },
 );
 
-/** 노출 설정을 저장한다. BE 와 같이 비즈니스 리포트가 false 이면 CSV, PDF 는 무엇을 보내든 false 로 저장·응답한다. */
+/**
+ * 노출 설정과 집계 기간을 저장한다. BE 와 같이 비즈니스 리포트가 false 이면 CSV, PDF 는 무엇을 보내든 false 로 저장·응답한다.
+ * 집계 기간은 둘 다 있거나 둘 다 없어야 하고 시작일이 종료일보다 늦으면 400 이다(LC-3711). 목 리포트 숫자는 기간을 따르지 않는다.
+ */
 const changeSettingsHandler = http.put(`${REPORT}/report-settings`, async ({ params, request }) => {
   const body = (await request.json()) as Partial<AdminAdvertisementReportSettingsResponse>;
   if (
@@ -1027,10 +1030,21 @@ const changeSettingsHandler = http.put(`${REPORT}/report-settings`, async ({ par
   ) {
     return error(400, 'BAD_REQUEST', '노출 설정은 세 값이 모두 있어야 합니다.');
   }
+  const start = body.reportStartDate || undefined;
+  const end = body.reportEndDate || undefined;
+  if (Boolean(start) !== Boolean(end) || (start && end && start > end)) {
+    return error(
+      400,
+      'REPORT_AGGREGATION_PERIOD_INVALID',
+      '집계 시작일과 종료일은 함께 넣어야 하고, 시작일은 종료일보다 늦을 수 없습니다.',
+    );
+  }
   const saved: AdminAdvertisementReportSettingsResponse = {
     businessReportVisible: body.businessReportVisible,
     csvDownloadVisible: body.businessReportVisible && body.csvDownloadVisible,
     pdfDownloadVisible: body.businessReportVisible && body.pdfDownloadVisible,
+    reportStartDate: start,
+    reportEndDate: end,
   };
   settingsStore.set(Number(params.contractProductId), saved);
   saveSettings();

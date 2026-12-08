@@ -12,4 +12,8 @@ export interface AdminAdvertisementReportSettingsResponse {
   csvDownloadVisible: boolean;
   /** 비즈니스 리포트에 PDF로 저장하기 버튼을 보이는지. 비즈니스 리포트가 꺼져 있으면 false */
   pdfDownloadVisible: boolean;
+  /** 운영자가 정한 리포트 집계 시작일. 정하지 않았으면 null이고 상품 기간으로 센다 */
+  reportStartDate?: string;
+  /** 운영자가 정한 리포트 집계 종료일(포함). 정하지 않았으면 null이고 상품 기간으로 센다 */
+  reportEndDate?: string;
 }

@@ -133,6 +133,9 @@ function ProductReport({
   const [exportError, setExportError] = useState<string | null>(null);
   const chartOption = useMemo(() => (report ? dailyChartOption(report) : null), [report]);
   const rangeInvalid = Boolean(range.from && range.to && range.from > range.to);
+  // 고를 수 있는 기간은 운영자가 정한 집계 기간(LC-3711)이고 없으면 상품 기간이다. 서버도 이 기간으로 자른다.
+  const periodStart = report?.settings.reportStartDate ?? product.startDate ?? undefined;
+  const periodEnd = report?.settings.reportEndDate ?? product.endDate ?? undefined;
 
   const fileBase = report
     ? `오공고-리포트-${contract.companyName}-${product.productName}-${report.from}_${report.to}`
@@ -167,8 +170,8 @@ function ProductReport({
             <Input
               type="date"
               value={range.from || report?.from || ''}
-              min={product.startDate ?? undefined}
-              max={product.endDate ?? undefined}
+              min={periodStart}
+              max={periodEnd}
               onChange={(event) =>
                 setRange((current) => ({ ...current, from: event.target.value }))
               }
@@ -180,8 +183,8 @@ function ProductReport({
             <Input
               type="date"
               value={range.to || report?.to || ''}
-              min={product.startDate ?? undefined}
-              max={product.endDate ?? undefined}
+              min={periodStart}
+              max={periodEnd}
               onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
               className="h-10 w-40 px-2 text-sm"
             />
@@ -192,7 +195,7 @@ function ProductReport({
             disabled={!range.from && !range.to}
             onClick={() => setRange({ from: '', to: '' })}
           >
-            상품 기간 전체
+            집계 기간 전체
           </Button>
           <span className="mb-2.5 rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">
             어드민 전용

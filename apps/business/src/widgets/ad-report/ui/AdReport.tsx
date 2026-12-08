@@ -47,7 +47,10 @@ function periodText(product: ReportableProduct): string {
     : '기간 미정';
 }
 
-/** 한 상품의 리포트. 기간을 좁히면 다시 받는다. 빈 기간은 백엔드 기본값(상품 기간 전체, 진행 중이면 오늘까지)이다. */
+/**
+ * 한 상품의 리포트. 기간을 좁히면 다시 받는다. 빈 기간은 백엔드 기본값(집계 기간 전체, 오늘까지)이다. 집계 기간은 운영자가
+ * 정한 기간(`settings.reportStartDate`~`reportEndDate`, LC-3711)이고 없으면 상품 기간이다. 첫 응답 전에는 상품 기간으로 고른다.
+ */
 function ProductReport({
   contractId,
   companyName,
@@ -58,7 +61,6 @@ function ProductReport({
   product: ReportableProduct & { startDate: string; endDate: string };
 }) {
   const today = todayYmd();
-  const lastDay = product.endDate < today ? product.endDate : today;
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -107,6 +109,9 @@ function ProductReport({
   };
   // 운영자가 끈 버튼은 그리지 않는다. 서버의 CSV 는 막지 않는다.
   const settings = load.kind === 'ready' ? load.report.settings : undefined;
+  const firstDay = settings?.reportStartDate ?? product.startDate;
+  const endDay = settings?.reportEndDate ?? product.endDate;
+  const lastDay = endDay < today ? endDay : today;
   const exportButton = (kind: 'pdf' | 'csv', label: string, busyLabel: string) => (
     <button
       type="button"
@@ -126,8 +131,8 @@ function ProductReport({
         <div className="grid grid-cols-1 gap-2 sm:w-[30rem] sm:grid-cols-2">
           <DatePicker
             aria-label="시작일"
-            value={from || product.startDate}
-            min={product.startDate}
+            value={from || firstDay}
+            min={firstDay}
             max={to || lastDay}
             onChange={setFrom}
             className="h-10 text-sm"
@@ -135,7 +140,7 @@ function ProductReport({
           <DatePicker
             aria-label="종료일"
             value={to || lastDay}
-            min={from || product.startDate}
+            min={from || firstDay}
             max={lastDay}
             onChange={setTo}
             className="h-10 text-sm"
