@@ -436,7 +436,6 @@ export function ListView({
                   label="보이는 행 모두 고르기"
                   checked={allPicked}
                   indeterminate={picked.length > 0 && !allPicked}
-                  visible={picked.length > 0}
                   onChange={togglePage}
                 />
               </th>
@@ -516,7 +515,6 @@ export function ListView({
                   <SelectBox
                     label={`${salesLeadDisplayName(row)} 고르기`}
                     checked={selected.has(row.id)}
-                    visible={selected.has(row.id)}
                     onChange={() => toggle(row.id)}
                   />
                 </td>
@@ -650,20 +648,18 @@ export function ListView({
 }
 
 /**
- * 고르기 체크박스. 노션처럼 평소에는 숨기고 행에 마우스를 올리거나 고른 행이 있을 때 보인다. 머리 칸은 일부만 골랐을 때
- * 가운데 줄(indeterminate)로 보인다.
+ * 고르기 체크박스. 마우스를 올려야 보이면 찾기 어려워(2026-12-08 사용자) 늘 보인다. 머리 칸은 일부만 골랐을 때 가운데
+ * 줄(indeterminate)로 보인다.
  */
 function SelectBox({
   label,
   checked,
   indeterminate = false,
-  visible,
   onChange,
 }: {
   label: string;
   checked: boolean;
   indeterminate?: boolean;
-  visible: boolean;
   onChange: () => void;
 }) {
   const box = useRef<HTMLInputElement>(null);
@@ -671,12 +667,7 @@ function SelectBox({
     if (box.current) box.current.indeterminate = indeterminate;
   }, [indeterminate]);
   return (
-    <label
-      className={cn(
-        'flex h-[34px] w-full cursor-pointer items-center justify-center transition-opacity',
-        visible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
-      )}
-    >
+    <label className="flex h-[34px] w-full cursor-pointer items-center justify-center">
       <input
         ref={box}
         type="checkbox"
