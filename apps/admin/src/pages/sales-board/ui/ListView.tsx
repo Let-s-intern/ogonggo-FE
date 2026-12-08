@@ -68,8 +68,11 @@ function defaultWidth(column: TableColumn): number {
   }
 }
 
-/** 고정 첫 열. 뒤로 지나가는 칸이 비치지 않게 배경을 채운다. */
-const STICKY = 'sticky left-0 z-10';
+/**
+ * 고정 첫 열(회사명). 뒤로 지나가는 칸이 비치지 않게 배경을 채우고, 옆으로 넘겨도 고정 칸인 것이 보이게 오른쪽에 굵은 선을
+ * 긋는다(2026-12-08 사용자). 선은 그림자로 그린다 — 칸 테두리는 고정 칸을 따라 움직이지 않을 수 있다.
+ */
+const STICKY = 'sticky left-0 z-10 shadow-[inset_-2px_0_0_var(--color-gray-400)]';
 /** 칸 사이 세로선과 줄 아래 가로선(노션 표의 옅은 선). */
 const GRID = 'border-r border-b border-gray-200';
 
