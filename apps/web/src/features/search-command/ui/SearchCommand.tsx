@@ -12,6 +12,8 @@ import {
 import { useRouter } from 'next/navigation';
 import { cn } from '@ogonggo/ui';
 import { useScrollLock } from '@/shared/lib/useScrollLock';
+import type { SearchTrigger } from '@/shared/search-log/searchLogBody';
+import { logSearch, logSuggestItemClick } from '@/shared/search-log/sendSearchLog';
 import {
   addChip,
   chipLabel,
@@ -221,7 +223,7 @@ type Row =
   | { kind: 'filter'; chip: SearchChip }
   | { kind: 'recent'; entry: string }
   | { kind: 'company'; name: string }
-  | { kind: 'item'; title: string; companyName: string; href: string };
+  | { kind: 'item'; id: number; title: string; companyName: string; href: string };
 
 const HEADINGS: Partial<Record<Row['kind'], string>> = {
   filter: '필터',
@@ -364,19 +366,27 @@ function SearchDialog({
       ? []
       : suggestions.items.map((item): Row => ({
           kind: 'item',
+          id: item.id,
           title: item.title,
           companyName: item.companyName,
           href: item.href,
         }))),
   ];
 
-  const finish = (next: SearchRequest, entryChips: readonly SearchChip[]) => {
+  /** `trigger` 는 검색 기록(`shared/search-log`)에 남기는 경로다. 엔터와 `검색` 줄은 `enter`, 최근 검색 줄은 `recent`, 회사 줄은 `company`. */
+  const finish = (
+    next: SearchRequest,
+    entryChips: readonly SearchChip[],
+    trigger: SearchTrigger,
+  ) => {
     const fromCompany = entryChips.some((chip) => chip.field === COMPANY_FIELD.key);
     const entry = [
       ...entryChips.map((chip) => chipToToken(fields, chip)),
       ...(next.q && !fromCompany ? [next.q] : []),
     ].join(' ');
     pushRecent(scope, entry);
+    // 검색어 없는 검색(필터만, 다 비우기)은 검색으로 세지 않는다.
+    if (next.q) logSearch({ scope, trigger, q: next.q, filters: next.filters, entry });
     rememberCompanyQuery(scope, fromCompany ? next.q : undefined);
     onSearch(next);
   };
@@ -399,19 +409,27 @@ function SearchDialog({
   };
 
   const choose = (row: Row) => {
-    if (row.kind === 'search') finish(request, shownChips);
+    if (row.kind === 'search') finish(request, shownChips, 'enter');
     else if (row.kind === 'filter') applyCompletion(row.chip);
     else if (row.kind === 'recent') {
       const again = parseQuery(fields, row.entry);
       const resolved = resolve(again.chips, again.words);
-      finish(resolved.request, resolved.shownChips);
+      finish(resolved.request, resolved.shownChips, 'recent');
     } else if (row.kind === 'company') {
       // 회사 줄을 엔터·클릭으로 고르면 그 회사 칩으로 검색한 것과 같다.
-      finish({ q: row.name, filters: request.filters }, [
-        ...shownChips.filter((chip) => chip.field !== COMPANY_FIELD.key),
-        { field: COMPANY_FIELD.key, value: row.name },
-      ]);
-    } else onGo(row.href);
+      finish(
+        { q: row.name, filters: request.filters },
+        [
+          ...shownChips.filter((chip) => chip.field !== COMPANY_FIELD.key),
+          { field: COMPANY_FIELD.key, value: row.name },
+        ],
+        'company',
+      );
+    } else {
+      // 자동완성 항목은 검색 없이 상세로 간다. 몇 번째 항목이었는지와 함께 클릭만 남긴다.
+      logSuggestItemClick(row.id, rows.filter((item) => item.kind === 'item').indexOf(row) + 1);
+      onGo(row.href);
+    }
   };
 
   const submit = (event: FormEvent) => {
@@ -419,7 +437,7 @@ function SearchDialog({
     const row = rows[active];
     if (row) choose(row);
     // 다 비우고 엔터면 검색과 필터를 푼다. 한 글자는 검색이 안 되므로 모달을 그대로 둔다.
-    else if (canSearch || empty) finish(request, shownChips);
+    else if (canSearch || empty) finish(request, shownChips, 'enter');
   };
 
   // 띄어쓰기는 그냥 띄어쓰기다. 칩은 Tab 으로만 넣는다.

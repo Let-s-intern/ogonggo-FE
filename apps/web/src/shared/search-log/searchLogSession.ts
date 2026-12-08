@@ -18,6 +18,20 @@ export function deviceOf(viewportWidth: number): SearchDevice {
   return viewportWidth < DESKTOP_MIN_WIDTH ? 'mobile' : 'desktop';
 }
 
+/**
+ * `document.referrer` 를 `referrer_path` 로. 같은 사이트면 경로와 쿼리, 다른 사이트면 그 origin 만이다(남의 주소 쿼리는 싣지
+ * 않는다). 없거나 읽을 수 없으면 `null` 이다. 클라이언트 이동은 `document.referrer` 를 바꾸지 않아, 이 탭에 문서를 처음 연 곳이다.
+ */
+export function referrerPath(referrer: string, origin: string): string | null {
+  if (!referrer) return null;
+  try {
+    const url = new URL(referrer);
+    return url.origin === origin ? `${url.pathname}${url.search}` : url.origin;
+  } catch {
+    return null;
+  }
+}
+
 /** 이 탭의 `session_id`. 없으면 `newId` 로 만들어 둔다. 저장소를 못 쓰면 `null` 이다 — 매번 새로 만들면 세션이 아니다. */
 export function readSessionId(storage: SearchLogStorage, newId: () => string): string | null {
   try {

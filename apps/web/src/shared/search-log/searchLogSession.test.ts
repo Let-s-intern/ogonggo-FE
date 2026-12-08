@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   deviceOf,
   readSearchFor,
+  referrerPath,
   readSessionId,
   rememberSearch,
   takeSearchForResult,
@@ -98,4 +99,15 @@ test('저장된 값이 깨졌거나 저장소를 못 쓰면 검색이 없는 것
   assert.equal(readSearchFor(blockedStorage, 'jobs', '백엔드'), null);
   assert.equal(takeSearchForResult(blockedStorage, 'jobs', '백엔드'), null);
   assert.doesNotThrow(() => rememberSearch(blockedStorage, lastSearch()));
+});
+
+test('referrer_path 는 같은 사이트면 경로와 쿼리, 다른 사이트면 origin 이다', () => {
+  const origin = 'https://www.ogonggo.co.kr';
+  assert.equal(referrerPath('https://www.ogonggo.co.kr/jobs?page=2', origin), '/jobs?page=2');
+  assert.equal(
+    referrerPath('https://www.google.com/search?q=%EC%98%A4%EA%B3%B5%EA%B3%A0', origin),
+    'https://www.google.com',
+  );
+  assert.equal(referrerPath('', origin), null);
+  assert.equal(referrerPath('not a url', origin), null);
 });

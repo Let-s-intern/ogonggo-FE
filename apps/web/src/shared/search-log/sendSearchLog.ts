@@ -1,5 +1,8 @@
-import type { SearchLogBody } from './searchLogBody';
-import { readSessionId } from './searchLogSession';
+import { isSignedIn } from '@/shared/api/authTokens';
+import { readMyAccount } from '@/shared/api/useMyAccount';
+import type { SearchLogBody, SearchLogUser, SearchScope, SearchTrigger } from './searchLogBody';
+import { deviceOf, readSessionId, referrerPath, rememberSearch } from './searchLogSession';
+import { toSearchLogUser } from './searchLogUser';
 
 /**
  * 검색 기록 임시 수집(`.claude/tasks/todo/prd-search-log.md`)을 `/search-log`(`app/search-log/route.ts`)로 보낸다.
@@ -40,4 +43,89 @@ export function getSearchSessionId(): string | null {
   } catch {
     return null;
   }
+}
+
+/** 회원 정보를 이만큼만 기다린다. 넘으면 회원 없이 검색을 보낸다. */
+const ACCOUNT_WAIT_MS = 2000;
+
+/** 로그인했으면 회원 정보. 로그인하지 않았으면 부르지 않는다. 실패하거나 늦으면 `null` 이다. */
+function readSignedInUser(): Promise<SearchLogUser | null> {
+  if (!isSignedIn()) return Promise.resolve(null);
+  const user = readMyAccount().then(
+    (account) => (account ? toSearchLogUser(account) : null),
+    () => null,
+  );
+  const late = new Promise<null>((resolve) =>
+    window.setTimeout(() => resolve(null), ACCOUNT_WAIT_MS),
+  );
+  return Promise.race([user, late]);
+}
+
+/** 칩 필터 가운데 고른 것만. 하나도 없으면 `null` 이다. */
+function pickedFilters(filters: Record<string, readonly string[]>) {
+  const picked = Object.entries(filters).filter(([, values]) => values.length > 0);
+  return picked.length > 0 ? Object.fromEntries(picked) : null;
+}
+
+/**
+ * 검색 1회(`SearchCommand` 의 `finish()`). `search_id` 를 만들어 이 탭의 마지막 검색으로 두고(`rememberSearch`), 목록이
+ * 그려지면 결과와 클릭이 그것에 이어진다. 검색어가 없는 검색(필터만, 다 비우기)은 부르지 않는다.
+ */
+export function logSearch({
+  scope,
+  trigger,
+  q,
+  filters,
+  entry,
+}: {
+  scope: SearchScope;
+  trigger: SearchTrigger;
+  q: string;
+  filters: Record<string, readonly string[]>;
+  entry: string;
+}): void {
+  try {
+    const searchId = newSearchId();
+    if (!searchId) return;
+    rememberSearch(sessionStorage, {
+      searchId,
+      scope,
+      q,
+      createdAt: Date.now(),
+      resultSent: false,
+    });
+    const body = {
+      type: 'search',
+      search_id: searchId,
+      session_id: getSearchSessionId(),
+      scope,
+      trigger,
+      q,
+      filters: pickedFilters(filters),
+      entry: entry || null,
+      page_path: `${location.pathname}${location.search}`,
+      referrer_path: referrerPath(document.referrer, location.origin),
+      device: deviceOf(window.innerWidth),
+      viewport_width: window.innerWidth,
+    } as const;
+    void readSignedInUser().then((user) => sendSearchLog({ ...body, user }));
+  } catch {
+    // 검색 기록은 빠져도 된다.
+  }
+}
+
+/**
+ * 검색 창의 자동완성 항목을 눌러 상세로 바로 간 것. 검색을 실행하지 않았으므로 `search` 행 없이 그 자리에서 만든
+ * `search_id` 로 클릭만 남긴다. `position` 은 자동완성 항목 가운데 몇 번째인지다.
+ */
+export function logSuggestItemClick(targetId: number, position: number): void {
+  const searchId = newSearchId();
+  if (!searchId) return;
+  sendSearchLog({
+    type: 'click',
+    search_id: searchId,
+    target_type: 'suggest_item',
+    target_id: targetId,
+    position,
+  });
 }
