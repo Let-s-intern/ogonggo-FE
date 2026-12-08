@@ -1,9 +1,17 @@
-import { useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import { Button, Callout, ConfirmDelete, cn } from '@ogonggo/ui';
 import {
   useChangeSalesLeadKindById,
   useCreateSalesLead,
   useDeleteSalesLead,
+  useDeleteSalesLeads,
+  MAX_SALES_LEADS_PER_DELETE,
   useReplaceSalesLeadFromDetail,
   useSalesManagerOptions,
 } from '@/entities/sales-lead/api/useSalesLeads';
@@ -73,7 +81,10 @@ function defaultWidth(column: TableColumn): number {
  * 고정 첫 열(회사명). 뒤로 지나가는 칸이 비치지 않게 배경을 채우고, 옆으로 넘겨도 고정 칸인 것이 보이게 오른쪽에 굵은 선을
  * 긋는다(2026-12-08 사용자). 선은 그림자로 그린다 — 칸 테두리는 고정 칸을 따라 움직이지 않을 수 있다.
  */
-const STICKY = 'sticky left-0 z-10 shadow-[inset_-2px_0_0_var(--color-gray-400)]';
+const STICKY = 'sticky left-9 z-10 shadow-[inset_-2px_0_0_var(--color-gray-400)]';
+/** 맨 왼쪽 고르기 칸. 회사명 열과 함께 고정한다. 폭은 `left-9`(36px)와 같아야 한다. */
+const SELECT_WIDTH = 36;
+const SELECT_CELL = 'sticky left-0 z-10 border-b border-gray-200 p-0 align-top';
 /** 칸 사이 세로선과 줄 아래 가로선(노션 표의 옅은 선). */
 const GRID = 'border-r border-b border-gray-200';
 
@@ -113,6 +124,10 @@ export function ListView({
   const createLead = useCreateSalesLead();
   const createOption = useCreateSalesOption();
   const remove = useDeleteSalesLead();
+  const removeMany = useDeleteSalesLeads();
+  // 고른 행. 필터로 안 보이게 된 행은 고른 것으로 치지 않는다(`picked`).
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [confirmingBulk, setConfirmingBulk] = useState(false);
   const [deletingRow, setDeletingRow] = useState<BoardLead | null>(null);
   const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
   const [deletingProperty, setDeletingProperty] = useState<SalesTableProperty | null>(null);
@@ -332,7 +347,18 @@ export function ListView({
     }
   };
 
-  const tableWidth = shownColumns.reduce((sum, column) => sum + widthOf(column), 0) + 40;
+  const tableWidth =
+    shownColumns.reduce((sum, column) => sum + widthOf(column), 0) + 40 + SELECT_WIDTH;
+  const picked = rows.filter((row) => selected.has(row.id));
+  const allPicked = rows.length > 0 && picked.length === rows.length;
+  const toggle = (id: number) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const togglePage = () => setSelected(allPicked ? new Set() : new Set(rows.map((row) => row.id)));
 
   return (
     <>
@@ -365,19 +391,55 @@ export function ListView({
         </Callout>
       ) : null}
 
+      {picked.length > 0 ? (
+        <div className="mb-1 flex items-center gap-2 rounded-md bg-blue-50 px-3 py-1.5 text-sm">
+          <span className="font-semibold text-blue-700">{picked.length}개 선택됨</span>
+          <button
+            type="button"
+            onClick={() => setConfirmingBulk(true)}
+            disabled={picked.length > MAX_SALES_LEADS_PER_DELETE}
+            className="rounded px-2 py-0.5 text-red-600 hover:bg-red-50 disabled:opacity-40"
+          >
+            삭제
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelected(new Set())}
+            className="rounded px-2 py-0.5 text-gray-600 hover:bg-white"
+          >
+            선택 해제
+          </button>
+          {picked.length > MAX_SALES_LEADS_PER_DELETE ? (
+            <span className="text-xs text-gray-500">
+              한 번에 {MAX_SALES_LEADS_PER_DELETE}건까지 지울 수 있어요.
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="overflow-x-auto pb-2">
         <table
           className="table-fixed border-separate border-spacing-0 text-sm"
           style={{ width: tableWidth }}
         >
           <colgroup>
+            <col style={{ width: SELECT_WIDTH }} />
             {shownColumns.map((column) => (
               <col key={column.key} style={{ width: widthOf(column) }} />
             ))}
             <col style={{ width: 40 }} />
           </colgroup>
           <thead>
-            <tr>
+            <tr className="group">
+              <th scope="col" className={cn(SELECT_CELL, 'border-t bg-white')}>
+                <SelectBox
+                  label="보이는 행 모두 고르기"
+                  checked={allPicked}
+                  indeterminate={picked.length > 0 && !allPicked}
+                  visible={picked.length > 0}
+                  onChange={togglePage}
+                />
+              </th>
               {shownColumns.map((column, index) => (
                 <th
                   key={column.key}
@@ -436,7 +498,7 @@ export function ListView({
             {rows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={shownColumns.length + 1}
+                  colSpan={shownColumns.length + 2}
                   className="border-b border-gray-200 px-3 py-8 text-center text-gray-400"
                 >
                   조건에 맞는 리드·고객사가 없습니다.
@@ -445,6 +507,19 @@ export function ListView({
             ) : null}
             {rows.map((row) => (
               <tr key={row.id} className="group align-top">
+                <td
+                  className={cn(
+                    SELECT_CELL,
+                    selected.has(row.id) ? 'bg-blue-50' : 'bg-white group-hover:bg-gray-50',
+                  )}
+                >
+                  <SelectBox
+                    label={`${salesLeadDisplayName(row)} 고르기`}
+                    checked={selected.has(row.id)}
+                    visible={selected.has(row.id)}
+                    onChange={() => toggle(row.id)}
+                  />
+                </td>
                 {shownColumns.map((column, index) => (
                   <td
                     key={column.key}
@@ -517,6 +592,36 @@ export function ListView({
         />
       ) : null}
       <ConfirmDelete
+        open={confirmingBulk}
+        targetName={`리드·고객사 ${picked.length}건`}
+        description={
+          <ul className="list-disc pl-5 text-sm text-gray-700">
+            {picked.slice(0, 10).map((row) => (
+              <li key={row.id}>{salesLeadDisplayName(row)}</li>
+            ))}
+            {picked.length > 10 ? <li>외 {picked.length - 10}건</li> : null}
+            <li>오공고 회원 연결도 함께 끊깁니다.</li>
+          </ul>
+        }
+        isDeleting={removeMany.isPending}
+        errorMessage={removeMany.isError ? serverErrorMessage(removeMany.error) : undefined}
+        onConfirm={() =>
+          removeMany.mutate(
+            picked.map((row) => row.id),
+            {
+              onSuccess: () => {
+                setSelected(new Set());
+                setConfirmingBulk(false);
+              },
+            },
+          )
+        }
+        onClose={() => {
+          removeMany.reset();
+          setConfirmingBulk(false);
+        }}
+      />
+      <ConfirmDelete
         open={deletingRow !== null}
         targetName={deletingRow ? salesLeadDisplayName(deletingRow) : ''}
         description="오공고 회원 연결도 함께 끊깁니다."
@@ -541,6 +646,46 @@ export function ListView({
         onClose={() => setDeletingProperty(null)}
       />
     </>
+  );
+}
+
+/**
+ * 고르기 체크박스. 노션처럼 평소에는 숨기고 행에 마우스를 올리거나 고른 행이 있을 때 보인다. 머리 칸은 일부만 골랐을 때
+ * 가운데 줄(indeterminate)로 보인다.
+ */
+function SelectBox({
+  label,
+  checked,
+  indeterminate = false,
+  visible,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  indeterminate?: boolean;
+  visible: boolean;
+  onChange: () => void;
+}) {
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (box.current) box.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <label
+      className={cn(
+        'flex h-[34px] w-full cursor-pointer items-center justify-center transition-opacity',
+        visible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
+      )}
+    >
+      <input
+        ref={box}
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        onChange={onChange}
+        className="size-4 cursor-pointer accent-blue-600"
+      />
+    </label>
   );
 }
 
