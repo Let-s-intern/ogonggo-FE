@@ -570,11 +570,6 @@ function salesLeadColumns(
       render: (row) => <SalesStageBadge stage={row.stage} stages={stages} />,
     },
     {
-      key: 'source',
-      header: '첫 연락 수단',
-      render: (row) => <ClampText text={row.source?.name} className="w-28" />,
-    },
-    {
       key: 'manager',
       header: '담당자',
       render: (row) => <ClampText text={row.manager?.name} className="w-24" />,

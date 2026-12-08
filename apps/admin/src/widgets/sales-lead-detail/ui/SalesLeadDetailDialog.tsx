@@ -81,7 +81,6 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
 function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const { data: stages = [] } = useSalesOptions('STAGE');
-  const { data: sources } = useSalesOptions('SOURCE');
   const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   const { data: managerOptions } = useSalesManagerOptions();
@@ -304,16 +303,6 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                     label: '전화번호',
                     value: inline(lead, 'phone', <ContactValue value={lead.phone} />, (props) => (
                       <InlineInput {...props} label="전화번호" maxLength={20} />
-                    )),
-                  },
-                  {
-                    label: '첫 연락 수단',
-                    value: inline(lead, 'sourceOptionId', lead.source?.name ?? '-', (props) => (
-                      <InlineSelect
-                        {...props}
-                        label="첫 연락 수단"
-                        options={withEmpty('선택 안 함', optionChoices(sources, lead.source))}
-                      />
                     )),
                   },
                   {
