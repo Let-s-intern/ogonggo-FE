@@ -1,7 +1,14 @@
 import { isSignedIn } from '@/shared/api/authTokens';
 import { readMyAccount } from '@/shared/api/useMyAccount';
 import type { SearchLogBody, SearchLogUser, SearchScope, SearchTrigger } from './searchLogBody';
-import { deviceOf, readSessionId, referrerPath, rememberSearch } from './searchLogSession';
+import {
+  deviceOf,
+  readSearchFor,
+  readSessionId,
+  referrerPath,
+  rememberSearch,
+  takeSearchForResult,
+} from './searchLogSession';
 import { toSearchLogUser } from './searchLogUser';
 
 /**
@@ -61,6 +68,12 @@ function readSignedInUser(): Promise<SearchLogUser | null> {
   return Promise.race([user, late]);
 }
 
+/**
+ * 마지막 검색 본문을 보낸 뒤 풀린다. 결과(`type: "result"`)는 이것을 기다려 보낸다 — 회원 정보를 읽는 동안 결과가 먼저 가면
+ * 갱신할 `search` 행이 아직 없다.
+ */
+let searchSent: Promise<void> = Promise.resolve();
+
 /** 칩 필터 가운데 고른 것만. 하나도 없으면 `null` 이다. */
 function pickedFilters(filters: Record<string, readonly string[]>) {
   const picked = Object.entries(filters).filter(([, values]) => values.length > 0);
@@ -108,7 +121,7 @@ export function logSearch({
       device: deviceOf(window.innerWidth),
       viewport_width: window.innerWidth,
     } as const;
-    void readSignedInUser().then((user) => sendSearchLog({ ...body, user }));
+    searchSent = readSignedInUser().then((user) => sendSearchLog({ ...body, user }));
   } catch {
     // 검색 기록은 빠져도 된다.
   }
@@ -128,4 +141,71 @@ export function logSuggestItemClick(targetId: number, position: number): void {
     target_id: targetId,
     position,
   });
+}
+
+/**
+ * 검색 결과(`SearchResultBeacon`). 지금 목록이 이 탭의 마지막 검색(scope, 검색어)이고 아직 결과를 보내지 않았을 때만 한 번
+ * 보낸다. 주소를 직접 쳐서 연 검색 목록, 다시 그려진 목록, 2쪽은 보내지 않는다.
+ */
+export function logSearchResult({
+  scope,
+  q,
+  resultCount,
+  latencyMs,
+  sort,
+}: {
+  scope: SearchScope;
+  q: string;
+  resultCount: number;
+  latencyMs: number;
+  sort: string;
+}): void {
+  try {
+    const search = takeSearchForResult(sessionStorage, scope, q);
+    if (!search) return;
+    void searchSent.then(() =>
+      sendSearchLog({
+        type: 'result',
+        search_id: search.searchId,
+        result_count: resultCount,
+        latency_ms: latencyMs,
+        sort,
+      }),
+    );
+  } catch {
+    // 검색 기록은 빠져도 된다.
+  }
+}
+
+/** 검색 결과 목록의 카드 클릭(`SearchResultClicks`). 지금 목록이 이 탭의 마지막 검색일 때만 그 `search_id` 로 보낸다. */
+export function logSearchClick({
+  scope,
+  q,
+  targetType,
+  targetId,
+  position,
+  page,
+}: {
+  scope: SearchScope;
+  q: string;
+  targetType: 'job' | 'bootcamp';
+  targetId: number;
+  position: number;
+  page: number;
+}): void {
+  try {
+    const search = readSearchFor(sessionStorage, scope, q);
+    if (!search) return;
+    sendSearchLog({
+      type: 'click',
+      search_id: search.searchId,
+      target_type: targetType,
+      target_id: targetId,
+      position,
+      page,
+      ms_since_search: Date.now() - search.createdAt,
+    });
+  } catch {
+    // 검색 기록은 빠져도 된다.
+  }
 }
