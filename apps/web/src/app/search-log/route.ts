@@ -11,7 +11,8 @@ import {
  * 검색 기록 임시 수집(`.claude/tasks/todo/prd-search-log.md`). 브라우저가 `sendBeacon` 으로 보낸 검색, 결과, 클릭을
  * Turso 에 저장만 한다. 조회는 Turso 대시보드나 CLI 로 하므로 GET 은 두지 않는다. 테이블은 `./schema.sql` 이다.
  *
- * `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` 이 없으면 아무것도 하지 않고 204 를 준다. 로컬과 프리뷰는 DB 없이 돈다.
+ * `OGONGGO_FE_WEB_TURSO_DATABASE_URL`, `OGONGGO_FE_WEB_TURSO_AUTH_TOKEN` 이 없으면 아무것도 하지 않고 204 를 준다.
+ * 로컬과 프리뷰는 DB 없이 돈다. 두 이름은 Vercel Storage 연결이 프로젝트 이름을 접두사로 붙여 넣은 것이다.
  * 본문이 틀리면 400, 저장이 실패하면 500 이지만 브라우저는 응답을 보지 않는다.
  *
  * Turso 는 HTTP 클라이언트(`@libsql/client/web`)로 부른다. 로컬 확인용 `file:` 주소는 그 클라이언트가 받지 않아
@@ -23,8 +24,8 @@ import {
 let clientPromise: Promise<Client> | null = null;
 
 function connect(): Promise<Client> | null {
-  const url = process.env.TURSO_DATABASE_URL;
-  const authToken = process.env.TURSO_AUTH_TOKEN;
+  const url = process.env.OGONGGO_FE_WEB_TURSO_DATABASE_URL;
+  const authToken = process.env.OGONGGO_FE_WEB_TURSO_AUTH_TOKEN;
   if (!url) return null;
   if (url.startsWith('file:')) {
     clientPromise ??= import('@libsql/client').then((libsql) => libsql.createClient({ url }));
