@@ -49,6 +49,8 @@ export function ColumnMenu({
         className={cn(
           'flex h-[34px] w-full items-center px-2 text-left text-[13px] font-normal hover:bg-gray-100',
           column.editable ? 'text-gray-500' : 'text-gray-400',
+          // 행 이름 칸의 머리. 다른 속성 머리와 갈리게 진하게 둔다.
+          column.key === TITLE_KEY && 'font-semibold text-gray-800',
           open && 'bg-gray-100',
         )}
       >

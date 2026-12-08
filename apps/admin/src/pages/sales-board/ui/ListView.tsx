@@ -469,7 +469,16 @@ export function ListView({
                         <PropertyCell
                           column={column}
                           value={column.value(row)}
-                          display={column.key === TITLE_KEY ? undefined : displayOf(row, column)}
+                          display={
+                            column.key === TITLE_KEY ? (
+                              // 행 이름이라 값 칸과 갈리게 굵고 진하게 쓴다(2026-12-08 사용자).
+                              <span className="line-clamp-2 font-semibold break-words text-gray-900">
+                                {row.companyName}
+                              </span>
+                            ) : (
+                              displayOf(row, column)
+                            )
+                          }
                           onSave={(value) => saveCell(row, column, value)}
                           onCreateOption={optionCreator(column)}
                         />
