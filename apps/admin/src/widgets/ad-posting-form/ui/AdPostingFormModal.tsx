@@ -20,6 +20,7 @@ import {
   type AdPostingExposure,
   type AdPostingPosition,
 } from '@/entities/advertisement-exposure/lib/adPosting';
+import { exposureStatus } from '@/entities/advertisement-exposure/lib/exposure';
 import type { AdvertisementProduct } from '@/entities/advertisement-product/api/useAdvertisementProducts';
 import { positionLabel } from '@/entities/advertisement-product/lib/product';
 import { isRecommendationValid } from '@/features/today-job/lib/validate';
@@ -41,7 +42,8 @@ interface AdPostingFormModalProps {
   /** `null` 이면 새 광고 공고다. */
   exposure: AdPostingExposure | null;
   /**
-   * 이 자리(상품)에 이미 건 노출. 같은 자리에 같은 공고를 두 번 걸 수 없다(BE 409). 리스트 상단 고정은 같은 탭(`전체`
+   * 이 자리(상품)에 이미 건 노출. 같은 자리에 같은 공고를 두 번 걸 수 없다(BE 409). 꺼졌거나 기간이 끝난 노출은 세지 않는다
+   * (BE LC-3710). 리스트 상단 고정은 같은 탭(`전체`
    * 또는 직무) 안에서만 막는다 — 다른 탭이면 같은 공고를 또 걸 수 있다(계약 8·10절).
    */
   taken: AdPostingExposure[];
@@ -151,13 +153,15 @@ export function AdPostingFormModal({
   });
   const [submitted, setSubmitted] = useState(false);
 
-  // 수정 중인 노출 자신은 빼고, 리스트 상단 고정이면 고른 탭의 노출만 본다. 새로 걸 때는 고른 탭 중 하나라도 이미 그
+  // 수정 중인 노출 자신과 꺼졌거나 기간이 끝난 노출은 빼고, 리스트 상단 고정이면 고른 탭의 노출만 본다. 새로 걸 때는 고른 탭 중 하나라도 이미 그
   // 공고가 있으면 막는다 — 그 탭은 409 로 실패한다.
   const chosenTabs = exposure ? [jobField] : tabs;
   const fixedType = position ? AD_POSTING_FIXED_TARGET[position] : undefined;
   const blocked = new Set(
     taken.flatMap((row) =>
       row.id !== exposure?.id &&
+      exposureStatus(row) !== 'OFF' &&
+      exposureStatus(row) !== 'ENDED' &&
       row.targetType &&
       row.targetId != null &&
       (!withJobField || chosenTabs.includes(tabOf(row.jobField)))

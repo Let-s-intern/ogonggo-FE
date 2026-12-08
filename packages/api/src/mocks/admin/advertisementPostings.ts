@@ -386,9 +386,13 @@ function targetError(
   if (!findContent(body.targetType, body.targetId)) {
     return error(404, 'ADVERTISEMENT_EXPOSURE_TARGET_NOT_FOUND', '광고할 공고를 찾을 수 없습니다.');
   }
+  // 꺼졌거나 기간이 끝난 노출은 세지 않는다(BE LC-3710). 기간은 KST 로컬 시각 문자열이라 그대로 비교한다.
+  const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 19);
   const duplicated = advertisementStore.exposures.some(
     (exposure) =>
       exposure.id !== selfId &&
+      exposure.exposed &&
+      (!exposure.endAt || exposure.endAt >= nowKst) &&
       exposure.productId === productId &&
       exposure.targetType === body.targetType &&
       exposure.targetId === body.targetId &&
