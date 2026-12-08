@@ -71,6 +71,8 @@ export interface SalesTableView {
   hidden: string[];
   sorts: SalesTableSort[];
   filters: SalesTableFilter[];
+  /** 컬럼 폭(px). 머리 오른쪽 끝을 끌어 바꾼다. 없으면 타입별 기본 폭이다. */
+  widths?: Record<string, number>;
 }
 
 export interface SalesTable {

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Select } from '@ogonggo/ui';
+import { Select, cn } from '@ogonggo/ui';
 import {
   PROPERTY_TYPES,
   newId,
@@ -7,12 +7,12 @@ import {
   type PropertyType,
   type SalesTableProperty,
 } from '@/entities/sales-table/model/types';
+import { MenuButton, Popover } from '@/shared/ui/Popover';
 import { TITLE_KEY, type TableColumn } from '../../model/table';
-import { MenuButton, Popover } from './Popover';
 
 /**
- * 컬럼 머리. 누르면 노션처럼 그 컬럼의 메뉴가 뜬다 — 정렬, 필터 추가, 숨기기. 사용자 컬럼이면 이름·타입·선택지를 고치고
- * 지울 수도 있다. 기본 컬럼은 서버 칸이라 이름과 타입을 바꾸지 않는다.
+ * 컬럼 머리. 칸 전체가 버튼이고 누르면 노션처럼 그 컬럼의 메뉴가 뜬다 — 위에 이름·타입(사용자 컬럼만), 아래에 정렬·필터·
+ * 숨기기·삭제. 기본 컬럼은 서버 칸이라 이름과 타입을 바꾸지 않는다. 읽기만 되는 컬럼은 머리 글자도 옅다.
  */
 export function ColumnMenu({
   column,
@@ -46,15 +46,16 @@ export function ColumnMenu({
         ref={anchor}
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="-mx-1 flex items-center gap-1 rounded px-1 py-0.5 font-medium text-gray-500 hover:bg-gray-200"
-      >
-        {column.name}
-        {column.editable ? null : (
-          <span className="text-[11px] font-normal text-gray-400">읽기</span>
+        className={cn(
+          'flex h-[34px] w-full items-center px-2 text-left text-[13px] font-normal hover:bg-gray-100',
+          column.editable ? 'text-gray-500' : 'text-gray-400',
+          open && 'bg-gray-100',
         )}
+      >
+        <span className="truncate">{column.name}</span>
       </button>
       {open ? (
-        <Popover anchor={anchor} onClose={close} className="w-64">
+        <Popover anchor={anchor} onClose={close} className="w-64 p-1">
           {property ? <PropertyEditor property={property} onChange={onChangeProperty} /> : null}
           <p className="px-2 pt-1 pb-1.5 text-xs text-gray-400">
             {propertyTypeLabel(column.type)}
@@ -63,11 +64,11 @@ export function ColumnMenu({
           </p>
           <MenuButton onClick={run(() => onSort('asc'))}>오름차순 정렬</MenuButton>
           <MenuButton onClick={run(() => onSort('desc'))}>내림차순 정렬</MenuButton>
-          <MenuButton onClick={run(onFilter)}>필터 추가</MenuButton>
+          <MenuButton onClick={run(onFilter)}>필터</MenuButton>
           {column.key === TITLE_KEY ? null : <MenuButton onClick={run(onHide)}>숨기기</MenuButton>}
           {property ? (
             <MenuButton tone="danger" onClick={run(onDeleteProperty)}>
-              컬럼 삭제
+              속성 삭제
             </MenuButton>
           ) : null}
         </Popover>
@@ -101,9 +102,9 @@ function PropertyEditor({
   };
 
   return (
-    <div className="mb-1 flex flex-col gap-2 border-b border-gray-100 px-1 pb-2">
+    <div className="mb-1 flex flex-col gap-2 border-b border-gray-100 px-1 pt-1 pb-2">
       <input
-        aria-label="컬럼 이름"
+        aria-label="속성 이름"
         value={name}
         maxLength={50}
         onChange={(event) => setName(event.target.value)}
@@ -111,13 +112,19 @@ function PropertyEditor({
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) commitName();
         }}
-        className="h-8 rounded-md border border-gray-300 px-2 text-[13px] outline-none focus:border-blue-500"
+        className="h-8 rounded-md border border-gray-300 bg-gray-50 px-2 text-[13px] outline-none focus:border-blue-500 focus:bg-white"
       />
       <Select
         aria-label="타입"
         options={PROPERTY_TYPES.map((item) => ({ value: item.value, label: item.label }))}
         value={property.type}
-        onChange={(event) => onChange({ ...property, type: event.target.value as PropertyType })}
+        onChange={(event) =>
+          onChange({
+            ...property,
+            type: event.target.value as PropertyType,
+            options: property.options ?? [],
+          })
+        }
         className="h-8 px-2 text-[13px]"
       />
       <p className="text-[11px] text-gray-400">
@@ -125,11 +132,11 @@ function PropertyEditor({
       </p>
       {hasOptions ? (
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">선택지</span>
+          <span className="text-xs text-gray-500">옵션</span>
           {options.map((option) => (
             <div key={option.id} className="flex items-center gap-1">
               <input
-                aria-label="선택지 이름"
+                aria-label="옵션 이름"
                 defaultValue={option.name}
                 onBlur={(event) => {
                   const trimmed = event.target.value.trim();
@@ -159,7 +166,7 @@ function PropertyEditor({
             </div>
           ))}
           <input
-            aria-label="새 선택지"
+            aria-label="새 옵션"
             value={optionName}
             onChange={(event) => setOptionName(event.target.value)}
             onKeyDown={(event) => {
@@ -168,7 +175,7 @@ function PropertyEditor({
                 addOption();
               }
             }}
-            placeholder="새 선택지 입력 후 Enter"
+            placeholder="+ 옵션 추가 (Enter)"
             className="h-7 rounded border border-dashed border-gray-300 px-2 text-[13px] outline-none focus:border-blue-500"
           />
         </div>

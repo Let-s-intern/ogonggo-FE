@@ -18,6 +18,8 @@ import type {
 import { COMPANY_MEMBER_FIXTURES, USER_MEMBER_FIXTURES } from '../fixtures/admin-member';
 import { generalMemberName } from './members';
 import { matches, ok, paginate, readPaging } from './paging';
+// 순환 참조지만 요청을 받을 때에야 부르므로 모듈을 읽는 순서와 상관없다.
+import { customFieldsOf } from './salesTable';
 import {
   fixedFirstStage,
   liveOptionsOf,
@@ -910,7 +912,13 @@ function toDetail(row: Row): AdminSalesLeadDetailResponse {
   return withNull as unknown as AdminSalesLeadDetailResponse;
 }
 
-function toFullDetail(row: Row): AdminSalesLeadDetailResponse {
+/**
+ * `customFields` 는 세일즈 보드 목록 표의 사용자 정의 값(JSON)이다. 아직 백엔드에 없는 칸이라 생성 타입에 없다
+ * (`salesTable.ts`). 상세의 속성 줄이 읽는다.
+ */
+function toFullDetail(
+  row: Row,
+): AdminSalesLeadDetailResponse & { customFields: Record<string, unknown> } {
   const linkedUserId = store.links.get(row.id);
   const { person, company } = candidatesOf(row);
   return {
@@ -931,6 +939,7 @@ function toFullDetail(row: Row): AdminSalesLeadDetailResponse {
     // 연결되면 후보를 보이지 않는다. 서버도 연결된 행에는 후보를 비워 준다.
     memberCandidates: linkedUserId === undefined ? person : [],
     companyCandidates: linkedUserId === undefined ? company : [],
+    customFields: customFieldsOf(row.id),
   };
 }
 

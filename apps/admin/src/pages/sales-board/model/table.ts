@@ -7,6 +7,13 @@ import type {
   SalesTableSort,
   SalesTableView,
 } from '@/entities/sales-table/model/types';
+import {
+  type CellValue,
+  type PropertyColumn,
+  customValue,
+  isEmptyValue,
+  propertyColumn,
+} from '@/entities/sales-table/model/value';
 import { type BoardLead, sortByNextAction } from './board';
 
 /**
@@ -19,16 +26,8 @@ import { type BoardLead, sortByNextAction } from './board';
  * 첫 연락 수단은 기본 컬럼에 두지 않는다(2026-12-08 사용자 요청으로 세일즈 화면에서 숨김). 값은 서버에 그대로 남아 있다.
  */
 
-export type CellValue = string | number | boolean | string[] | null;
-
-export interface TableColumn {
-  key: string;
-  name: string;
-  type: PropertyType;
+export interface TableColumn extends PropertyColumn {
   builtIn: boolean;
-  editable: boolean;
-  /** 선택·다중 선택의 선택지. 순서가 정렬 순서다. */
-  options?: PropertyOption[];
   value: (row: BoardLead) => CellValue;
 }
 
@@ -84,38 +83,10 @@ export function builtInColumns(choices: {
   ];
 }
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-/** 사용자 컬럼 값. JSON 이라 아무 모양이나 올 수 있어 타입에 맞지 않으면 빈 값으로 본다. 지운 선택지도 빈 값이다. */
-export function customValue(property: SalesTableProperty, raw: unknown): CellValue {
-  const optionIds = new Set(property.options?.map((option) => option.id));
-  switch (property.type) {
-    case 'text':
-    case 'url':
-      return typeof raw === 'string' && raw ? raw : null;
-    case 'number':
-      return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-    case 'date':
-      return typeof raw === 'string' && DATE_PATTERN.test(raw) ? raw : null;
-    case 'select':
-      return typeof raw === 'string' && optionIds.has(raw) ? raw : null;
-    case 'multiSelect': {
-      const ids = Array.isArray(raw) ? raw.filter((id) => optionIds.has(id)) : [];
-      return ids.length > 0 ? ids : null;
-    }
-    case 'checkbox':
-      return raw === true;
-  }
-}
-
 export function customColumns(properties: SalesTableProperty[]): TableColumn[] {
   return properties.map((property) => ({
-    key: property.id,
-    name: property.name,
-    type: property.type,
+    ...propertyColumn(property),
     builtIn: false,
-    editable: true,
-    options: property.options ?? [],
     value: (row) => customValue(property, row.customFields?.[property.id]),
   }));
 }
@@ -131,9 +102,6 @@ export function orderColumns(columns: TableColumn[], view: SalesTableView): Tabl
     ...all.filter((column) => column.key !== TITLE_KEY),
   ];
 }
-
-export const isEmptyValue = (value: CellValue) =>
-  value === null || value === '' || (Array.isArray(value) && value.length === 0);
 
 const OPERATOR_LABELS: Record<FilterOperator, string> = {
   contains: '포함',

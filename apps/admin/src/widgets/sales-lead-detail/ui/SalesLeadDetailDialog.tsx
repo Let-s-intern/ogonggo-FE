@@ -44,6 +44,7 @@ import {
   type InlineEditorProps,
 } from './InlineEdit';
 import { ColleagueSearch } from './ColleagueSearch';
+import { CustomPropertiesSection } from './CustomPropertiesSection';
 import { MemberLinkSection } from './MemberLinkSection';
 
 /** AI 비서 패널이 열려 있으면 그 폭만큼 비켜 선다(`BootcampDetailDialog` 와 같은 방식). */
@@ -404,6 +405,14 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                     full: true,
                   },
                 ]}
+              />
+
+              {/* 세일즈 보드 목록 표의 사용자 컬럼. 상세 응답의 `customFields` 는 아직 백엔드에 없어 생성 타입에 없다. */}
+              <CustomPropertiesSection
+                salesLeadId={lead.id}
+                customFields={
+                  (lead as { customFields?: Record<string, unknown> | null }).customFields
+                }
               />
 
               <div ref={memberLinkRef} className="scroll-mt-4">

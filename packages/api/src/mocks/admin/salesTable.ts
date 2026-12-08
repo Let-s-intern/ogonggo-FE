@@ -9,7 +9,7 @@ import { salesLeadExists } from './salesLeads';
  *   뷰 설정(`view`: 컬럼 순서·숨김·정렬·필터)을 통째로 읽고 통째로 저장한다. 서버는 한 행(JSON 컬럼)에 그대로 두면 된다.
  * - `PATCH /api/v1/admin/sales-leads/{salesLeadId}/custom-fields` — 리드 한 행의 사용자 정의 값(`sales_lead.custom_fields`,
  *   JSON)을 합친다. 키는 컬럼 id, `null` 은 그 키를 지운다. 응답은 합친 뒤의 값 전부다.
- * - 보드 카드(`GET /sales-board/cards`)는 `customFields` 를 함께 준다(`salesBoard.ts`).
+ * - 보드 카드(`GET /sales-board/cards`)와 리드 상세(`GET /sales-leads/{salesLeadId}`)는 `customFields` 를 함께 준다.
  *
  * 컬럼을 지워도 행에 남은 그 키는 서버가 지우지 않아도 된다. 화면은 정의에 없는 키를 읽지 않는다.
  */
@@ -38,6 +38,7 @@ interface MockTable {
     hidden: string[];
     sorts: { key: string; direction: 'asc' | 'desc' }[];
     filters: { id: string; key: string; operator: string; value?: string }[];
+    widths?: Record<string, number>;
   };
 }
 
