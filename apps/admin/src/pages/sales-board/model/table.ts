@@ -29,6 +29,8 @@ import { type BoardLead, sortByNextAction } from './board';
 export interface TableColumn extends PropertyColumn {
   builtIn: boolean;
   value: (row: BoardLead) => CellValue;
+  /** 칸에서 바로 고치지 않고 눌러서 타임라인 모달로 고치는 칸(최근 상황·다음 예정). */
+  opensNotes?: boolean;
 }
 
 /** 늘 맨 앞에 고정되고 숨길 수 없는 컬럼(노션의 제목 칸). */
@@ -73,8 +75,15 @@ export function builtInColumns(choices: {
       (row) => (row.manager ? String(row.manager.userId) : null),
       choices.managers,
     ),
-    column('latestNote', '최근 상황', 'text', false, (row) => text(row.latestNote?.content)),
-    column('scheduledNote', '다음 예정', 'date', false, (row) => text(row.scheduledNote?.date)),
+    // 타임라인 메모에서 계산되는 칸이지만 누르면 타임라인 모달이 떠서 고칠 수 있다(2026-12-08 사용자).
+    {
+      ...column('latestNote', '최근 상황', 'text', true, (row) => text(row.latestNote?.content)),
+      opensNotes: true,
+    },
+    {
+      ...column('scheduledNote', '다음 예정', 'date', true, (row) => text(row.scheduledNote?.date)),
+      opensNotes: true,
+    },
     column('recordCount', '컨택 기록', 'number', false, (row) => row.recordCount),
     column('lastContactedDate', '마지막 컨택', 'date', false, (row) => text(row.lastContactedDate)),
     column('contract', '대표 계약', 'text', false, (row) => text(row.contract?.recruitmentTitle)),

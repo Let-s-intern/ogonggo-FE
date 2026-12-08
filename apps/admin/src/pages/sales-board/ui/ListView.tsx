@@ -46,6 +46,7 @@ import {
   type TableColumn,
 } from '../model/table';
 import { ColumnMenu } from './table/ColumnMenu';
+import { NotesModal } from './table/NotesModal';
 import { ViewControls } from './table/ViewControls';
 
 /** 컬럼 폭(px)의 가장 작은 값. 끌어서 이보다 좁히지 않는다. */
@@ -82,8 +83,8 @@ const GRID = 'border-r border-b border-gray-200';
  * - 노션처럼 칸 사이에 옅은 세로선을 긋고, 칸 어디를 눌러도 고친다. 머리 오른쪽 끝을 끌어 폭을 바꾸고, 머리 끝 `+` 로 속성
  *   (컬럼)을 더한다. 회사명 칸에 마우스를 올리면 `열기`(상세 모달)와 `⋯`(삭제)가 뜬다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
  * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈), 단계는 보드의 칸 옮기기,
- *   구분은 구분 바꾸기로 저장한다. 단계·카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 메모·계약에서
- *   계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
+ *   구분은 구분 바꾸기로 저장한다. 단계·카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·
+ *   다음 예정은 누르면 타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
  *
@@ -113,6 +114,7 @@ export function ListView({
   const createOption = useCreateSalesOption();
   const remove = useDeleteSalesLead();
   const [deletingRow, setDeletingRow] = useState<BoardLead | null>(null);
+  const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
   const [deletingProperty, setDeletingProperty] = useState<SalesTableProperty | null>(null);
   // 끄는 동안의 폭. 놓을 때 뷰에 저장한다.
   const [dragWidth, setDragWidth] = useState<{ key: string; width: number } | null>(null);
@@ -454,13 +456,24 @@ export function ListView({
                     )}
                   >
                     <div className={cn(index === 0 && 'relative')}>
-                      <PropertyCell
-                        column={column}
-                        value={column.value(row)}
-                        display={column.key === TITLE_KEY ? undefined : displayOf(row, column)}
-                        onSave={(value) => saveCell(row, column, value)}
-                        onCreateOption={optionCreator(column)}
-                      />
+                      {column.opensNotes ? (
+                        <button
+                          type="button"
+                          title="눌러서 타임라인 메모 고치기"
+                          onClick={() => setNotesRow(row)}
+                          className="block min-h-[34px] w-full px-2 py-[7px] text-left text-sm hover:bg-gray-100/70"
+                        >
+                          {displayOf(row, column)}
+                        </button>
+                      ) : (
+                        <PropertyCell
+                          column={column}
+                          value={column.value(row)}
+                          display={column.key === TITLE_KEY ? undefined : displayOf(row, column)}
+                          onSave={(value) => saveCell(row, column, value)}
+                          onCreateOption={optionCreator(column)}
+                        />
+                      )}
                       {index === 0 ? (
                         <RowActions
                           onOpen={() => onOpen(row.id)}
@@ -487,6 +500,13 @@ export function ListView({
         />
       </div>
 
+      {notesRow ? (
+        <NotesModal
+          salesLeadId={notesRow.id}
+          title={`${salesLeadDisplayName(notesRow)} 타임라인`}
+          onClose={() => setNotesRow(null)}
+        />
+      ) : null}
       <ConfirmDelete
         open={deletingRow !== null}
         targetName={deletingRow ? salesLeadDisplayName(deletingRow) : ''}
