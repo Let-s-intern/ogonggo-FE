@@ -52,7 +52,20 @@ export interface SalesRevenue {
   id: number;
   kind: SalesRevenueKind;
   salesLeadId: number;
-  salesLead: { id: number; kind: 'LEAD' | 'CUSTOMER'; companyName: string; name: string | null };
+  /** 붙은 리드·고객사 행의 요약. 매출 표의 리드 칸(기본으로 숨김)이 읽는다. */
+  salesLead: {
+    id: number;
+    kind: 'LEAD' | 'CUSTOMER';
+    companyName: string;
+    name: string | null;
+    title: string | null;
+    email: string | null;
+    stage: { id: number; name: string } | null;
+    category: { id: number; name: string } | null;
+    manager: { userId: number; name: string | null } | null;
+    /** 세일즈 보드 목록 표의 사용자 정의 값. 키는 그 표 문서의 속성 id 다. */
+    customFields: CustomFields;
+  };
   advertisementContractId: number | null;
   advertisementContract: {
     id: number;

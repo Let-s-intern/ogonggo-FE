@@ -3,7 +3,15 @@ import type { AdminSalesBoardTableResponse } from '../../generated/admin/models'
 import { advertisementStore } from '../fixtures/advertisement-exposures';
 import { ok } from './paging';
 import { salesBoardRows } from './salesLeads';
-import { badRequest, invalidValues, isCalendarDate, isRecord, readTable } from './salesTable';
+import { optionRef } from './salesOptions';
+import {
+  badRequest,
+  customFieldsOf,
+  invalidValues,
+  isCalendarDate,
+  isRecord,
+  readTable,
+} from './salesTable';
 
 /**
  * 세일즈 매출 기록(백엔드 없음, 이 목이 계약 초안이다). 매출 기록 한 건은 리드·고객사 행(`salesLeadId`) 하나에 붙은 결제
@@ -62,7 +70,22 @@ export interface AdminSalesRevenueResponse {
   id: number;
   kind: string;
   salesLeadId: number;
-  salesLead: { id: number; kind: 'LEAD' | 'CUSTOMER'; companyName: string; name: string | null };
+  /**
+   * 붙은 리드·고객사 행의 요약. 매출 표의 리드 칸(기본으로 숨김)이 읽는다. 단계·카테고리는 세일즈 옵션 이름, 담당자는 이름,
+   * `customFields` 는 세일즈 보드 목록 표의 사용자 정의 값이다.
+   */
+  salesLead: {
+    id: number;
+    kind: 'LEAD' | 'CUSTOMER';
+    companyName: string;
+    name: string | null;
+    title: string | null;
+    email: string | null;
+    stage: { id: number; name: string } | null;
+    category: { id: number; name: string } | null;
+    manager: { userId: number; name: string | null } | null;
+    customFields: Record<string, unknown>;
+  };
   advertisementContractId: number | null;
   advertisementContract: {
     id: number;
@@ -450,6 +473,8 @@ const hasKind = (id: unknown) => state.options.kinds.some((option) => option.id 
 const contractOf = (id: number | null) =>
   id === null ? undefined : advertisementStore.contracts.find((contract) => contract.id === id);
 const leadsById = () => new Map(salesBoardRows().map((row) => [row.id, row]));
+const ref = (option: { id: number; name: string } | undefined) =>
+  option ? { id: option.id, name: option.name } : null;
 
 function toResponse(
   row: Stored,
@@ -468,6 +493,14 @@ function toResponse(
       kind: lead.kind,
       companyName: lead.companyName,
       name: lead.name ?? null,
+      title: lead.title ?? null,
+      email: lead.email ?? null,
+      stage: ref(optionRef(lead.stageOptionId)),
+      category: ref(optionRef(lead.categoryOptionId)),
+      manager: lead.manager
+        ? { userId: lead.manager.userId, name: lead.manager.name ?? null }
+        : null,
+      customFields: { ...customFieldsOf(lead.id) },
     },
     advertisementContractId: row.advertisementContractId,
     advertisementContract: contract

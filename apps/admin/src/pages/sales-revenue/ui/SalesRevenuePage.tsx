@@ -7,9 +7,16 @@ import {
   useSalesRevenueTableEditor,
   useSalesRevenues,
 } from '@/entities/sales-revenue/api/useSalesRevenues';
+import { useSalesTable } from '@/entities/sales-table/api/useSalesTable';
 import { applyView, orderColumns } from '@/entities/sales-table/model/table';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
-import { TITLE_KEY, byPeriodDesc, revenueColumns, type RevenueColumn } from '../model/columns';
+import {
+  TITLE_KEY,
+  byPeriodDesc,
+  leadColumns,
+  revenueColumns,
+  type RevenueColumn,
+} from '../model/columns';
 import { RevenueDashboard } from './RevenueDashboard';
 import { RevenueTable } from './RevenueTable';
 
@@ -18,7 +25,7 @@ import { RevenueTable } from './RevenueTable';
  * 대시보드의 딜을 옮겨 올 자리다.
  *
  * 표의 필터·정렬·숨기기·폭과 사용자 속성은 매출 표 문서 하나로 저장되어 팀 모두에게 같게 보인다(리드 표와 따로다). 대시보드는
- * 표의 필터 결과를 그대로 받는다. 회사 칸을 누르면 그 리드·고객사 상세가 뜨고, 열린 상세는 주소(`?lead=`)에 남는다.
+ * 표의 필터 결과를 그대로 받는다. 리드 칸(단계·담당자 등)은 세일즈 보드에서 온 읽기 전용 칸이라 기본으로 숨긴다. 회사 칸을 누르면 그 리드·고객사 상세가 뜨고, 열린 상세는 주소(`?lead=`)에 남는다.
  *
  * 매출 기록 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-revenue`).
  */
@@ -28,8 +35,14 @@ export function SalesRevenuePage() {
   const editor = useSalesRevenueTableEditor(setError);
   const { data: revenues = [], isPending, isError } = useSalesRevenues();
   const { options, isPending: optionsPending } = useSalesRevenueOptions();
+  // 세일즈 보드 목록 표의 사용자 속성. 매출 표의 리드 칸이 그 값을 읽는다.
+  const leadProperties = useSalesTable().data?.properties ?? [];
   const { properties, view } = editor.table;
-  const columns = orderColumns<RevenueColumn>(revenueColumns(properties, options), view, TITLE_KEY);
+  const columns = orderColumns<RevenueColumn>(
+    [...revenueColumns(properties, options), ...leadColumns(leadProperties)],
+    view,
+    TITLE_KEY,
+  );
   const rows = applyView(revenues, columns, view, byPeriodDesc);
   const openLeadId = Number(searchParams.get('lead'));
 

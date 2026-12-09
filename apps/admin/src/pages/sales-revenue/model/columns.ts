@@ -3,6 +3,7 @@ import {
   type SalesRevenue,
   type SalesRevenueOptions,
 } from '@/entities/sales-revenue/model/types';
+import { salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
 import { type TableColumn, customColumns } from '@/entities/sales-table/model/table';
 import type {
   PropertyOption,
@@ -60,6 +61,45 @@ export function revenueColumns(
     column('memo', '메모', 'TEXT', true, (row) => row.memo),
     column('createdAt', '등록일', 'DATE', false, (row) => row.createdAt.slice(0, 10)),
     ...customColumns<SalesRevenue>(properties, (row) => row.customFields),
+  ];
+}
+
+/**
+ * 리드 칸(2026-12-09 사용자). 매출이 붙은 리드·고객사 행의 세일즈 정보를 노션 롤업처럼 읽어 보인다. 세일즈 보드에서 온 칸이라
+ * 기본으로 숨기고(`defaultHidden`) 숨기기 메뉴에서 켠다. 읽기만 한다. 세일즈 보드 목록 표의 사용자 속성(`leadProperties`)도
+ * `리드 · 이름` 으로 함께 온다. 키는 `lead.` 로 시작해 매출 표의 속성 id 와 겹치지 않는다.
+ */
+export function leadColumns(leadProperties: SalesTableProperty[]): RevenueColumn[] {
+  const column = (
+    key: string,
+    name: string,
+    value: (row: SalesRevenue) => string | null,
+  ): RevenueColumn => ({
+    key: `lead.${key}`,
+    name,
+    type: 'TEXT',
+    builtIn: true,
+    editable: false,
+    defaultHidden: true,
+    value,
+  });
+  return [
+    column('kind', '리드 구분', (row) => salesLeadKindLabel(row.salesLead.kind)),
+    column('stage', '리드 단계', (row) => row.salesLead.stage?.name ?? null),
+    column('category', '리드 카테고리', (row) => row.salesLead.category?.name ?? null),
+    column('manager', '리드 담당자', (row) => row.salesLead.manager?.name ?? null),
+    column('title', '리드 직함', (row) => row.salesLead.title),
+    column('email', '리드 이메일', (row) => row.salesLead.email),
+    ...customColumns<SalesRevenue>(leadProperties, (row) => row.salesLead.customFields).map(
+      (item): RevenueColumn => ({
+        ...item,
+        key: `lead.${item.key}`,
+        name: `리드 · ${item.name}`,
+        builtIn: true,
+        editable: false,
+        defaultHidden: true,
+      }),
+    ),
   ];
 }
 

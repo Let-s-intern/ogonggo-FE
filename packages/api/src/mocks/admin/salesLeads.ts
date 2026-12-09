@@ -1751,6 +1751,7 @@ export interface SalesBoardRow {
   companyName: string;
   name?: string;
   title?: string;
+  email?: string;
   stageOptionId: number;
   sourceOptionId?: number;
   categoryOptionId?: number;
@@ -1770,6 +1771,7 @@ export const salesBoardRows = (): SalesBoardRow[] =>
     companyName: row.companyName,
     name: row.name,
     title: row.title,
+    email: row.email,
     stageOptionId: row.stageOptionId,
     sourceOptionId: row.sourceOptionId,
     categoryOptionId: row.categoryOptionId,
