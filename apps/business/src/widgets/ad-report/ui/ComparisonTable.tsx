@@ -1,5 +1,6 @@
 import { cn } from '@ogonggo/ui';
 import { comparisonRows } from '../model/derive';
+import { countedPeriods } from '../model/format';
 import type { AdReport } from '../model/types';
 
 /**
@@ -9,6 +10,12 @@ import type { AdReport } from '../model/types';
  */
 export function ComparisonTable({ report, banner }: { report: AdReport; banner: boolean }) {
   const rows = comparisonRows(report, banner);
+  const periods = countedPeriods(
+    report.from,
+    report.to,
+    report.product.startDate,
+    report.product.endDate,
+  );
   return (
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto rounded-2xl border border-gray-200">
@@ -21,10 +28,11 @@ export function ComparisonTable({ report, banner }: { report: AdReport; banner: 
               <th scope="col" className="px-4 py-3 text-left font-medium whitespace-nowrap">
                 지표
               </th>
-              <HeadCell title="공고 전체" sub="모든 경로 합계" />
+              <HeadCell title="공고 전체" sub="모든 경로 합계" period={periods.total} />
               <HeadCell
                 title="광고 구좌"
                 sub={banner ? '배너로 들어온 것만' : '광고 카드로 들어온 것만'}
+                period={periods.slot}
                 accent
               />
               <HeadCell title="공고 전체 대비" sub="개수는 비중, 비율은 차이" />
@@ -67,7 +75,18 @@ export function ComparisonTable({ report, banner }: { report: AdReport; banner: 
   );
 }
 
-function HeadCell({ title, sub, accent }: { title: string; sub: string; accent?: boolean }) {
+function HeadCell({
+  title,
+  sub,
+  period,
+  accent,
+}: {
+  title: string;
+  sub: string;
+  /** 이 열이 센 기간. */
+  period?: string;
+  accent?: boolean;
+}) {
   return (
     <th
       scope="col"
@@ -78,6 +97,7 @@ function HeadCell({ title, sub, accent }: { title: string; sub: string; accent?:
     >
       {title}
       <span className="mt-0.5 block text-xs font-normal text-gray-500">{sub}</span>
+      {period ? <span className="block text-xs font-normal text-gray-500">{period}</span> : null}
     </th>
   );
 }
