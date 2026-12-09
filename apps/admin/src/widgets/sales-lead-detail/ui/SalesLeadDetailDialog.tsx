@@ -64,10 +64,10 @@ interface SalesLeadDetailDialogProps {
  * 연결·유료 광고 신청·채용공고 등록·같은 회사 담당자·고정 메모, 오른쪽 타임라인.
  *
  * 다른 사람으로 옮겨 가면(같은 회사 담당자, 방금 추가한 사람) 안쪽을 id 로 새로 그린다. 수정 폼·변경 오류 같은 상태가 앞
- * 사람의 것으로 남지 않게 하기 위해서다.
+ * 사람의 것으로 남지 않게 하기 위해서다. 주소의 딜(`?deal=`)이 바뀌어도 새로 그려 그 딜을 펼친다.
  */
 export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
-  return <DetailDialog key={props.salesLeadId} {...props} />;
+  return <DetailDialog key={`${props.salesLeadId}-${props.salesDealId ?? 0}`} {...props} />;
 }
 
 /**
@@ -95,6 +95,8 @@ function DetailDialog({
   const changeKind = useChangeSalesLeadKind(salesLeadId);
   const replace = useReplaceSalesLead(salesLeadId);
   const [isEditing, setIsEditing] = useState(false);
+  // 펼친 딜. 주소(`?deal=`)로 시작하고, 타임라인의 딜 태그를 누르면 그 딜로 바뀐다.
+  const [focusDealId, setFocusDealId] = useState(salesDealId);
   const [isAddingColleague, setIsAddingColleague] = useState(false);
   const [isSearchingColleague, setIsSearchingColleague] = useState(false);
   const [editingField, setEditingField] = useState<SalesLeadTextKey | 'additionalContacts' | null>(
@@ -414,8 +416,8 @@ function DetailDialog({
                 }
               />
 
-              {/* 다른 딜을 골라 다시 열면 펼친 딜을 그 딜로 새로 정한다. */}
-              <DealSection key={salesDealId ?? 0} lead={lead} openDealId={salesDealId} />
+              {/* 다른 딜을 고르면 펼친 딜을 그 딜로 새로 정하고 그 줄로 스크롤한다. */}
+              <DealSection key={focusDealId ?? 0} lead={lead} openDealId={focusDealId} />
 
               <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
@@ -489,7 +491,11 @@ function DetailDialog({
               </section>
             </div>
 
-            <TimelineNotes salesLeadId={lead.id} notes={lead.timelineNotes} />
+            <TimelineNotes
+              salesLeadId={lead.id}
+              notes={lead.timelineNotes}
+              onOpenDeal={setFocusDealId}
+            />
           </div>
         </>
       )}

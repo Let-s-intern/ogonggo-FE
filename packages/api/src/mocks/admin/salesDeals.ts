@@ -2,7 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { AdminSalesBoardTableResponse } from '../../generated/admin/models';
 import { ok } from './paging';
 import { managerOf, salesBoardRows } from './salesLeads';
-import { appendDealChange, registerDealOwnerLookup } from './salesTimeline';
+import { appendDealChange, registerDealLookup } from './salesTimeline';
 import { optionRef } from './salesOptions';
 import {
   badRequest,
@@ -43,7 +43,7 @@ import {
  * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 딜·리드는 404 다.
  *
  * 딜 변경 기록: 만들기·고치기(고정 칸, 사용자 속성)·지우기(한 건, 여러 건)는 그 딜의 리드 타임라인에 오늘 날짜의 딜 변경
- * (`DEAL_CHANGE`) 메모를 하나 남긴다(`./salesTimeline.ts`). 내용은 딜 이름과 바뀐 칸을 한 줄씩(`단계: 시작 전 → 완료`)이고,
+ * (`DEAL_CHANGE`) 메모를 하나 남긴다(`./salesTimeline.ts`, 그 딜의 `salesDealId`·`salesDealName` 을 단다). 내용은 딜 이름과 바뀐 칸을 한 줄씩(`단계: 시작 전 → 완료`)이고,
  * 바뀐 것이 없는 저장은 남기지 않는다. 리드를 바꾸면 옛 리드와 새 리드 둘 다에 남긴다. CSV 가져오기는 옛 데이터 이전이라
  * 남기지 않는다.
  */
@@ -414,7 +414,7 @@ function seed(): Stored[] {
 let state = { table: seedTable(), options: seedOptions(), rows: seed() };
 
 // 타임라인 메모에 붙일 딜이 그 리드의 것인지 메모 목이 묻는다(`salesDealId`).
-registerDealOwnerLookup((id) => state.rows.find((row) => row.id === id)?.salesLeadId);
+registerDealLookup((id) => state.rows.find((row) => row.id === id));
 
 const error = (status: number, code: string, message: string) =>
   HttpResponse.json({ status, code, message }, { status });
@@ -736,8 +736,8 @@ function recordChange(before: Stored, after: Stored): void {
   const lines = changeLines(before, after);
   if (lines.length === 0) return;
   const content = dealNote(after.name, lines);
-  appendDealChange(before.salesLeadId, content);
-  if (after.salesLeadId !== before.salesLeadId) appendDealChange(after.salesLeadId, content);
+  appendDealChange(before.salesLeadId, content, after);
+  if (after.salesLeadId !== before.salesLeadId) appendDealChange(after.salesLeadId, content, after);
 }
 
 const snapshot = (row: Stored): Stored => ({
@@ -838,7 +838,7 @@ export const salesDealHandlers: HttpHandler[] = [
         continue;
       }
       state.rows = state.rows.filter((item) => item !== row);
-      appendDealChange(row.salesLeadId, dealNote(row.name, ['지움']));
+      appendDealChange(row.salesLeadId, dealNote(row.name, ['지움']), row);
       deletedCount += 1;
     }
     return HttpResponse.json(ok({ deletedCount, skippedCount }));
@@ -858,7 +858,7 @@ export const salesDealHandlers: HttpHandler[] = [
     }
     const row: Stored = { ...read, id: nextId(), createdAt: kstNow() };
     state.rows.push(row);
-    appendDealChange(row.salesLeadId, dealNote(row.name, ['만듦']));
+    appendDealChange(row.salesLeadId, dealNote(row.name, ['만듦']), row);
     return respond(row);
   }),
 
@@ -908,7 +908,7 @@ export const salesDealHandlers: HttpHandler[] = [
     const row = findRow(params.id);
     if (!row) return dealNotFound();
     state.rows = state.rows.filter((item) => item !== row);
-    appendDealChange(row.salesLeadId, dealNote(row.name, ['지움']));
+    appendDealChange(row.salesLeadId, dealNote(row.name, ['지움']), row);
     return HttpResponse.json(ok(null));
   }),
 ];

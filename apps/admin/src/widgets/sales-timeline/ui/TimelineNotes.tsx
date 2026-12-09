@@ -16,7 +16,7 @@ import {
 } from '@/entities/sales-timeline/model/labels';
 import { useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
 import type { SalesDeal } from '@/entities/sales-deal/model/types';
-import { noteSalesDealId } from '@/entities/sales-timeline/model/deal';
+import { noteSalesDealId, noteSalesDealName } from '@/entities/sales-timeline/model/deal';
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
@@ -45,17 +45,23 @@ const TYPE_TONES: Record<string, BadgeProps['tone']> = {
  * - 리드와 고객사는 한 행이라 구분을 바꿔도 메모는 그대로 이어진다.
  * - 기록·예정 메모에 이 리드의 딜 하나를 붙일 수 있다(선택, PRD `prd-sales-deal-board.md` 5장). 딜이 붙은 예정은 세일즈 보드
  *   캘린더에 딜 이름으로 보인다. 이 리드에 딜이 없으면 고르는 칸을 감춘다.
+ * - 딜 변경 메모와 딜을 붙인 메모에는 작은 태그 `딜 · <이름>` 을 단다(2026-12-09 사용자). 내용이 길어도 어떤 딜인지 늘 보인다.
+ *   이름은 지금 딜 이름이고, 누르면 상세 안에서 그 딜이 펼쳐진다(`onOpenDeal`). 지운 딜은 메모에 남은 이름으로 `지운 딜 · <이름>`
+ *   을 보이고 누를 수 없다. 다른 리드로 옮긴 딜도 이 상세에 없어 누를 수 없다.
  */
 export function TimelineNotes({
   salesLeadId,
   notes,
+  onOpenDeal,
 }: {
   salesLeadId: number;
   notes: AdminSalesTimelineNoteResponse[];
+  /** 딜 태그를 누르면 그 딜을 펼친다. 없으면 태그를 누를 수 없다. */
+  onOpenDeal?: (salesDealId: number) => void;
 }) {
   const create = useCreateTimelineNote(salesLeadId);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const { data: allDeals = [] } = useSalesDeals();
+  const { data: allDeals = [], isSuccess: dealsLoaded } = useSalesDeals();
   const deals = allDeals.filter((deal) => deal.salesLeadId === salesLeadId);
 
   return (
@@ -96,6 +102,8 @@ export function TimelineNotes({
                 key={note.id}
                 salesLeadId={salesLeadId}
                 note={note}
+                dealTag={dealTagOf(note, salesLeadId, allDeals, dealsLoaded)}
+                onOpenDeal={onOpenDeal}
                 onEdit={() => setEditingId(note.id)}
               />
             ),
@@ -106,13 +114,46 @@ export function TimelineNotes({
   );
 }
 
+/** 메모의 딜 태그. 딜이 붙지 않았으면 `null`. */
+interface DealTag {
+  salesDealId: number;
+  label: string;
+  /** 이 상세에서 펼칠 수 있는지(이 리드의 지우지 않은 딜). */
+  openable: boolean;
+}
+
+function dealTagOf(
+  note: AdminSalesTimelineNoteResponse,
+  salesLeadId: number,
+  allDeals: SalesDeal[],
+  dealsLoaded: boolean,
+): DealTag | null {
+  const salesDealId = noteSalesDealId(note);
+  if (salesDealId == null) return null;
+  const saved = noteSalesDealName(note);
+  const deal = allDeals.find((item) => item.id === salesDealId);
+  // 딜 목록을 아직 못 읽었으면 지운 딜로 단정하지 않고 남은 이름만 보인다.
+  if (!deal && dealsLoaded) {
+    return { salesDealId, label: `지운 딜${saved ? ` · ${saved}` : ''}`, openable: false };
+  }
+  return {
+    salesDealId,
+    label: `딜 · ${deal?.name ?? saved ?? salesDealId}`,
+    openable: deal?.salesLeadId === salesLeadId,
+  };
+}
+
 function NoteItem({
   salesLeadId,
   note,
+  dealTag,
+  onOpenDeal,
   onEdit,
 }: {
   salesLeadId: number;
   note: AdminSalesTimelineNoteResponse;
+  dealTag: DealTag | null;
+  onOpenDeal?: (salesDealId: number) => void;
   onEdit: () => void;
 }) {
   const remove = useDeleteTimelineNote(salesLeadId);
@@ -138,6 +179,22 @@ function NoteItem({
               {channel.name}
             </span>
           ))}
+          {dealTag ? (
+            dealTag.openable && onOpenDeal ? (
+              <button
+                type="button"
+                title="눌러서 이 딜 펼치기"
+                onClick={() => onOpenDeal(dealTag.salesDealId)}
+                className="max-w-60 truncate rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-100"
+              >
+                {dealTag.label}
+              </button>
+            ) : (
+              <span className="max-w-60 truncate rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500">
+                {dealTag.label}
+              </span>
+            )
+          ) : null}
         </span>
         {isSystem ? null : (
           <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

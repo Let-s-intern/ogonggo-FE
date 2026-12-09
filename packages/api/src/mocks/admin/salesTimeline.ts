@@ -25,6 +25,8 @@ import { optionRefsInOrder, optionUnavailable, selectableOption } from './salesO
  * - 기록·예정 메모에 그 리드의 딜 하나를 붙일 수 있다(`salesDealId`, 선택, PRD `prd-sales-deal-board.md` 5장). BE 스펙에 아직
  *   없는 손 필드라 요청·응답 모두 생성 타입 밖에 둔다. 없는 딜이나 다른 리드의 딜이면 400 `[salesDealId]` 다. 수정에서 키를
  *   빼거나 붙어 있던 딜을 그대로 보내면 그대로 두고, `null` 이면 뗀다. 딜을 지워도 메모의 `salesDealId` 는 남는다.
+ * - 딜 변경 메모도 그 딜의 `salesDealId` 를 단다. 딜이 붙은 메모는 붙일 때(딜 변경은 남길 때)의 딜 이름을 `salesDealName` 에
+ *   함께 둔다(손 필드). 딜을 지운 뒤에도 타임라인이 어떤 딜이었는지 보이게 하려는 것이다.
  */
 
 /** 딜 변경 메모의 구분. 생성 enum 에 없는 손 값이라 응답 타입에는 넣지 않고 저장소에서만 넓힌다. */
@@ -37,6 +39,7 @@ interface StoredNote extends Omit<AdminSalesTimelineNoteResponse, 'channels' | '
   type: NoteType;
   salesLeadId: number;
   salesDealId: number | null;
+  salesDealName: string | null;
   channelOptionIds: number[];
   deleted: boolean;
 }
@@ -48,10 +51,11 @@ interface Store {
 
 let store: Store = { notes: [], nextNoteId: 1 };
 
-/** 딜 id → 그 딜의 리드 id(지운 딜이면 `undefined`). 딜 목이 등록한다. 딜 목이 이 파일을 가져오므로 거꾸로 가져오지 않는다. */
-let dealOwnerOf: (salesDealId: number) => number | undefined = () => undefined;
-export function registerDealOwnerLookup(lookup: (salesDealId: number) => number | undefined) {
-  dealOwnerOf = lookup;
+/** 딜 id → 그 딜의 리드 id 와 이름(지운 딜이면 `undefined`). 딜 목이 등록한다. 딜 목이 이 파일을 가져오므로 거꾸로 가져오지 않는다. */
+type DealLookup = (salesDealId: number) => { salesLeadId: number; name: string } | undefined;
+let findDeal: DealLookup = () => undefined;
+export function registerDealLookup(lookup: DealLookup) {
+  findDeal = lookup;
 }
 
 /** 요청의 손 필드. 생성 요청 타입에 아직 없다. */
@@ -109,6 +113,7 @@ type NoteSeed = Pick<AdminSalesTimelineNoteResponse, 'date'> & { type: NoteType 
   > & {
     channelOptionIds?: number[];
     salesDealId?: number | null;
+    salesDealName?: string | null;
   };
 
 /** 메모 하나를 저장소에 둔다. 시드와 서버가 직접 만드는 상태변경·구분 바꾸기 메모가 쓴다. */
@@ -118,6 +123,7 @@ export function appendNote(salesLeadId: number, seed: NoteSeed): AdminSalesTimel
     id: store.nextNoteId++,
     salesLeadId,
     salesDealId: seed.salesDealId ?? null,
+    salesDealName: seed.salesDealName ?? null,
     type: seed.type,
     date: seed.date,
     channelOptionIds: seed.channelOptionIds ?? [],
@@ -149,9 +155,19 @@ export function appendStageChange(
   });
 }
 
-/** 딜을 만들고 고치고 지울 때 딜 목이 남기는 오늘 날짜의 딜 변경 메모. 내용은 딜 이름과 바뀐 칸이다. */
-export function appendDealChange(salesLeadId: number, content: string): void {
-  appendNote(salesLeadId, { type: DEAL_CHANGE, date: kstDay(0), content });
+/** 딜을 만들고 고치고 지울 때 딜 목이 남기는 오늘 날짜의 딜 변경 메모. 내용은 딜 이름과 바뀐 칸이고 그 딜을 단다. */
+export function appendDealChange(
+  salesLeadId: number,
+  content: string,
+  deal: { id: number; name: string },
+): void {
+  appendNote(salesLeadId, {
+    type: DEAL_CHANGE,
+    date: kstDay(0),
+    content,
+    salesDealId: deal.id,
+    salesDealName: deal.name,
+  });
 }
 
 const badRequest = (message: string) =>
@@ -161,8 +177,12 @@ const REQUEST_TYPES = new Set(['RECORD', 'SCHEDULED', 'STAGE_CHANGE']);
 
 /** 붙일 딜이 이 리드의 지우지 않은 딜인지. 비우면(없음·`null`) 맞다. */
 function invalidDeal(salesLeadId: number, salesDealId: number | null | undefined): boolean {
-  return salesDealId != null && dealOwnerOf(Number(salesDealId)) !== salesLeadId;
+  return salesDealId != null && findDeal(Number(salesDealId))?.salesLeadId !== salesLeadId;
 }
+
+/** 붙일 딜의 지금 이름. 비우면 `null`. */
+const dealNameOf = (salesDealId: number | null | undefined) =>
+  salesDealId == null ? null : (findDeal(Number(salesDealId))?.name ?? null);
 const DEAL_MESSAGE = '[salesDealId] 이 리드의 딜이 아닙니다.';
 
 function validateCreate(body: AdminSalesTimelineNoteRequest): string | undefined {
@@ -222,6 +242,7 @@ export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
           channelOptionIds,
           content: body.content?.trim(),
           salesDealId: body.salesDealId ?? null,
+          salesDealName: dealNameOf(body.salesDealId),
         });
         return HttpResponse.json(ok(note), { status: 201 });
       },
@@ -253,7 +274,9 @@ export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
         const channelOptionIds = channelIdsOf(body);
         if (!channelOptionIds) return optionUnavailable();
         Object.assign(note, {
-          ...('salesDealId' in body ? { salesDealId: body.salesDealId ?? null } : {}),
+          ...('salesDealId' in body && body.salesDealId !== note.salesDealId
+            ? { salesDealId: body.salesDealId ?? null, salesDealName: dealNameOf(body.salesDealId) }
+            : {}),
           date: body.date || note.date,
           channelOptionIds,
           content: body.content?.trim() || undefined,
