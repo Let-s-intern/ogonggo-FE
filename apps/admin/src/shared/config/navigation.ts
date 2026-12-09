@@ -163,6 +163,8 @@ export const NAV_SECTIONS: NavSection[] = [
     title: '세일즈',
     items: [
       { path: '/sales/board', label: '세일즈 보드' },
+      // 리드·고객사에 붙은 결제(매출 기록) 표와 매출 대시보드. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이다.
+      { path: '/sales/revenue', label: '매출' },
       // 비즈니스 회원, 리드, 고객사 목록을 한 페이지의 탭으로 모았다(PRD prd-sales-editable-options.md). 비즈니스 구역의
       // `회원` 묶음에 따로 있던 세 항목이다. 회원 상세는 옛 주소 그대로라 이 항목에 묶는다.
       { path: '/sales/accounts', label: '회원·리드·고객사', relatedPaths: ['/members/companies'] },

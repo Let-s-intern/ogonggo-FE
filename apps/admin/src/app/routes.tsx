@@ -32,6 +32,7 @@ import { RejectionsPage } from '@/pages/rejections';
 import { SalesAccountsPage } from '@/pages/sales-accounts';
 import { SalesBoardPage } from '@/pages/sales-board';
 import { SalesLeadListPage } from '@/pages/sales-lead-list';
+import { SalesRevenuePage } from '@/pages/sales-revenue';
 import { ReviewQueuePage } from '@/pages/review-queue';
 import { ServerInstancesPage } from '@/pages/server-instances';
 import { ServiceFeedbackListPage } from '@/pages/service-feedback-list';
@@ -153,6 +154,8 @@ export const router = createBrowserRouter([
       { path: 'members/customers', element: <SalesAccountsRedirect tab="customers" /> },
       // 세일즈 보드(칸반). 리드를 단계별 칸에 놓는다. 상세는 리드 목록과 같은 모달(`?lead=<id>`)이다.
       { path: 'sales/board', element: <SalesBoardPage /> },
+      // 매출 기록 표와 매출 대시보드. 연결 행 상세는 보드와 같은 모달(`?lead=<id>`)이다.
+      { path: 'sales/revenue', element: <SalesRevenuePage /> },
       // 비즈니스 회원, 리드, 고객사를 한 페이지의 탭(`?tab=`)으로 본다. 페이지가 다른 페이지를 가져오지 않도록 세 화면은
       // 여기서 넣는다.
       {
