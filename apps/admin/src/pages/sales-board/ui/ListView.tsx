@@ -16,6 +16,10 @@ import {
   salesLeadKindLabel,
 } from '@/entities/sales-lead/model/labels';
 import { useMoveSalesBoardCard } from '@/entities/sales-board/api/useSalesBoard';
+import {
+  useSalesRevenueOptions,
+  useSalesRevenues,
+} from '@/entities/sales-revenue/api/useSalesRevenues';
 import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
@@ -39,6 +43,12 @@ import {
   orderColumns,
   type LeadColumn,
 } from '../model/table';
+import {
+  REVENUE_COUNT_KEY,
+  REVENUE_LAST_START_KEY,
+  REVENUE_MONEY_KEYS,
+  revenueColumns,
+} from '../model/revenue';
 import { NotesModal } from './table/NotesModal';
 
 /**
@@ -51,6 +61,9 @@ import { NotesModal } from './table/NotesModal';
  *   다음 예정은 누르면 타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
+ *
+ * - 매출 칸(매출 합계, 진행 중 금액, 매출 기록 수, 회사 매출 합계, 마지막 매출 시작일)은 매출 표에서 온 읽기 전용 칸이라 기본으로
+ *   숨기고 숨기기 메뉴에서 켠다(`model/revenue`).
  *
  * 표 문서와 사용자 정의 값 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-table`). 위의 필터(구분·단계·검색어 등)는
  * 서버가 걸고, 이 표의 필터·정렬은 받은 카드에 화면에서 건다.
@@ -71,6 +84,8 @@ export function ListView({
   const categories = useSalesOptions('CATEGORY').data ?? [];
   const { data: managers } = useSalesManagerOptions();
   const updateCustom = useUpdateCustomFields();
+  const { data: revenues = [] } = useSalesRevenues();
+  const { options: revenueOptions } = useSalesRevenueOptions();
   const replace = useReplaceSalesLeadFromDetail();
   const move = useMoveSalesBoardCard();
   const changeKind = useChangeSalesLeadKindById();
@@ -92,6 +107,7 @@ export function ListView({
         managers: (managers ?? []).map((option) => ({ id: option.value, name: option.label })),
       }),
       ...customColumns(properties),
+      ...revenueColumns(revenues, revenueOptions),
     ],
     view,
   );
@@ -257,8 +273,25 @@ export function ListView({
       }
       case 'memberLinked':
         return row.memberLinked ? '연결' : null;
-      default:
-        return undefined;
+      case REVENUE_COUNT_KEY: {
+        const count = column.value(row);
+        return typeof count === 'number' ? (
+          <span className="block text-right whitespace-nowrap">{formatCount(count)}건</span>
+        ) : null;
+      }
+      case REVENUE_LAST_START_KEY: {
+        const date = column.value(row);
+        return typeof date === 'string' ? shortDate(date) : null;
+      }
+      default: {
+        if (!REVENUE_MONEY_KEYS.includes(column.key)) return undefined;
+        const amount = column.value(row);
+        return typeof amount === 'number' ? (
+          <span className="block text-right whitespace-nowrap [font-variant-numeric:tabular-nums]">
+            {formatCount(amount)}원
+          </span>
+        ) : null;
+      }
     }
   };
 
