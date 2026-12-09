@@ -1,6 +1,6 @@
 import type { AdminSalesBoardCardResponse } from '@ogonggo/api/src/admin';
 
-/** 보드 카드 하나. 리드·고객사 행 하나다(`kind`). */
+/** 보드 카드 하나. 리드·고객사 행 하나다(`kind`). `customFields` 는 목록 표의 사용자 정의 값이다(`entities/sales-table`). */
 export type BoardLead = AdminSalesBoardCardResponse;
 
 /** 다음 액션일이 가까운 순. 날짜가 없으면 맨 아래, 그 안에서는 최근 등록 순이다. */

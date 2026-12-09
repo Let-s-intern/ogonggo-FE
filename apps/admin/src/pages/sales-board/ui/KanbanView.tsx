@@ -8,7 +8,6 @@ import { useMoveSalesBoardCard } from '@/entities/sales-board/api/useSalesBoard'
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { salesStageStyle } from '@/entities/sales-option/model/stageStyle';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
-import { formatCount } from '@/shared/lib/format';
 import {
   type BoardLead,
   daysBetween,
@@ -28,10 +27,10 @@ const DRAG_TYPE = 'application/x-ogonggo-sales-lead';
  * 판은 화면 높이에 맞추고 칸마다 따로 세로로 스크롤한다(칸 머리는 위에 남는다). 칸이 카드 수만큼 늘어나면 긴 칸을 내려 보는
  * 동안 다른 칸이 화면 위로 사라져 끌어 놓을 곳이 없었다(2026-12-07 사용자). 칸 전체가 놓는 자리라 빈 곳 어디에 놓아도 된다.
  *
- * 리드와 고객사 카드를 한 판에 그리고, 고객사 카드에는 `고객사` 글자를 붙인다. 카드를 다른 칸에 끌어 놓으면 단계만 바뀌고
- * 구분은 그대로다. 칸 안은 다음 액션일이 가까운 순이다.
+ * 리드와 고객사 카드를 한 판에 그리고, 카드마다 `리드`·`고객사` 칩을 붙인다. 카드를 다른 칸에 끌어 놓으면 단계만 바뀌고
+ * 구분은 그대로다. 칸 안은 다음 액션일이 가까운 순이다. 첫 연락 수단 칩과 칸 머리 금액은 두지 않는다(2026-12-08 사용자).
  *
- * 칸 머리의 수와 금액은 지금 보이는 카드로 센다. 팔로업 보기는 화면에서 카드를 거르므로 서버의 칸 합계와 다를 수 있다.
+ * 칸 머리의 수는 지금 보이는 카드로 센다. 팔로업 보기는 화면에서 카드를 거르므로 서버의 칸 합계와 다를 수 있다.
  *
  * 모양은 시안을 따른다 — 회색 칸, 흰 카드, 위에 칩, `회사 - 사람`(사람 굵게), 아래 `다음:` 알약(오늘·지남이면 주황).
  */
@@ -79,7 +78,6 @@ export function KanbanView({
       <div className="flex h-[calc(100vh-15rem)] min-h-96 gap-2 overflow-x-auto pb-4">
         {stageColumns.map((column) => {
           const cards = sortByNextAction(leads.filter((lead) => lead.stage.id === column.id));
-          const amount = cards.reduce((sum, lead) => sum + (lead.contract?.amount ?? 0), 0);
           const isTarget = dragOver === column.id;
           return (
             <section
@@ -108,11 +106,6 @@ export function KanbanView({
                 />
                 <span className="truncate">{column.name}</span>
                 <span className="font-normal text-gray-500">{cards.length}</span>
-                {amount > 0 ? (
-                  <span className="ml-auto shrink-0 text-xs font-normal text-gray-500">
-                    {formatCount(amount)}원
-                  </span>
-                ) : null}
               </h2>
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
                 {cards.length === 0 ? (
@@ -199,11 +192,12 @@ function LeadCard({
       >
         <div className="flex items-center justify-between gap-1.5">
           <span className="flex min-w-0 items-center gap-1">
-            {/* 리드와 한 판에 섞이므로 고객사는 글자로 구분한다. 리드는 기본이라 따로 적지 않는다. */}
+            {/* 리드와 고객사가 한 판에 섞이므로 둘 다 글자로 구분한다(2026-12-08 사용자). */}
             {lead.kind === 'CUSTOMER' ? (
               <Chip className="shrink-0 bg-blue-50 text-blue-700">고객사</Chip>
-            ) : null}
-            {lead.source ? <Chip>{lead.source.name}</Chip> : null}
+            ) : (
+              <Chip className="shrink-0">리드</Chip>
+            )}
           </span>
           {/* 보드 카드는 회원 연결 여부만 준다. 후보는 상세에서 본다. */}
           {lead.memberLinked ? (

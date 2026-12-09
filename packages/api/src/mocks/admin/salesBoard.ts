@@ -14,6 +14,7 @@ import type {
 import { ok } from './paging';
 import { changeSalesLeadStage, productsOf, salesBoardRows, type SalesBoardRow } from './salesLeads';
 import { liveOptionsOf, optionRef } from './salesOptions';
+import { customFieldsOf } from './salesTable';
 import { kstDay, notesOf } from './salesTimeline';
 
 /**
@@ -81,7 +82,10 @@ const refOf = (row: SalesBoardRow): AdminSalesBoardCardRefResponse => ({
  */
 const absentFor = (id: number) => (id % 2 === 0 ? (null as never) : undefined);
 
-/** 행과 그 메모(날짜 늦은 순, 같은 날은 나중에 쓴 것부터)로 카드 하나를 만든다. */
+/**
+ * 행과 그 메모(날짜 늦은 순, 같은 날은 나중에 쓴 것부터)로 카드 하나를 만든다. `customFields` 는 목록 표의 사용자 정의 값이다
+ * (`salesTable.ts`).
+ */
 function cardOf(row: SalesBoardRow, today: string): AdminSalesBoardCardResponse {
   const absent = absentFor(row.id);
   const notes = notesOf(row.id);
@@ -127,6 +131,7 @@ function cardOf(row: SalesBoardRow, today: string): AdminSalesBoardCardResponse 
       row.registeredAt.slice(0, 10),
     contract: contractOf(row, today) ?? absent,
     registeredAt: row.registeredAt,
+    customFields: customFieldsOf(row.id),
   };
 }
 

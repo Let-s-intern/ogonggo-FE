@@ -79,7 +79,6 @@ export function SalesLeadFormModal({
   const mutation = isEdit ? replace : create;
   const { data: managerOptions } = useSalesManagerOptions();
   const { data: stages } = useSalesOptions('STAGE');
-  const { data: sources } = useSalesOptions('SOURCE');
   const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   // 채워서 연 폼만 중복을 알린다. 알리기만 하고 저장은 막지 않는다(서버도 막지 않는다).
@@ -226,15 +225,7 @@ export function SalesLeadFormModal({
               maxLength={20}
             />
           </Field>
-          <Field label="첫 연락 수단" htmlFor="lead-source">
-            <Select
-              className="w-full"
-              id="lead-source"
-              options={withEmpty('선택 안 함', optionChoices(sources, lead?.source))}
-              value={values.sourceOptionId}
-              onChange={(event) => set('sourceOptionId')(event.target.value)}
-            />
-          </Field>
+          {/* 첫 연락 수단은 세일즈 화면에서 숨긴다(2026-12-08 사용자). 수정하면 지금 값(`valuesFrom`)을 그대로 다시 보내 지워지지 않는다. */}
           <Field label="카테고리" htmlFor="lead-category">
             <Select
               className="w-full"

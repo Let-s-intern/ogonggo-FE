@@ -44,6 +44,7 @@ import {
   type InlineEditorProps,
 } from './InlineEdit';
 import { ColleagueSearch } from './ColleagueSearch';
+import { CustomPropertiesSection } from './CustomPropertiesSection';
 import { MemberLinkSection } from './MemberLinkSection';
 
 /** AI 비서 패널이 열려 있으면 그 폭만큼 비켜 선다(`BootcampDetailDialog` 와 같은 방식). */
@@ -81,7 +82,6 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
 function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const { data: stages = [] } = useSalesOptions('STAGE');
-  const { data: sources } = useSalesOptions('SOURCE');
   const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   const { data: managerOptions } = useSalesManagerOptions();
@@ -307,16 +307,6 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                     )),
                   },
                   {
-                    label: '첫 연락 수단',
-                    value: inline(lead, 'sourceOptionId', lead.source?.name ?? '-', (props) => (
-                      <InlineSelect
-                        {...props}
-                        label="첫 연락 수단"
-                        options={withEmpty('선택 안 함', optionChoices(sources, lead.source))}
-                      />
-                    )),
-                  },
-                  {
                     label: '카테고리',
                     value: inline(lead, 'categoryOptionId', lead.category?.name ?? '-', (props) => (
                       <InlineSelect
@@ -416,6 +406,9 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                   },
                 ]}
               />
+
+              {/* 세일즈 보드 목록 표의 사용자 컬럼. */}
+              <CustomPropertiesSection salesLeadId={lead.id} customFields={lead.customFields} />
 
               <div ref={memberLinkRef} className="scroll-mt-4">
                 <MemberLinkSection lead={lead} />

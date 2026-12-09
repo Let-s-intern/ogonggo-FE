@@ -22,6 +22,7 @@ import { rejectionHandlers } from './rejections';
 import { salesBoardHandlers } from './salesBoard';
 import { salesLeadExists, salesLeadHandlers, salesOptionUsageCount } from './salesLeads';
 import { salesOptionHandlers } from './salesOptions';
+import { salesTableHandlers } from './salesTable';
 import { timelineNoteHandlers } from './salesTimeline';
 import { reviewHandlers } from './review';
 import { salesNoteHandlers } from './salesNote';
@@ -56,6 +57,7 @@ export const adminHandlers: HttpHandler[] = [
   ...salesOptionHandlers(salesOptionUsageCount),
   ...timelineNoteHandlers(salesLeadExists),
   ...salesBoardHandlers,
+  ...salesTableHandlers,
   // 어드민 서버리스 함수(`apps/admin/api/csv-mapping.ts`)의 목이다. 백엔드 API 가 아니다.
   ...csvMappingHandlers,
   ...proxyRegistrationHandlers,

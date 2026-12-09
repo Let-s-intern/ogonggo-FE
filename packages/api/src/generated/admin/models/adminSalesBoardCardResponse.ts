@@ -4,6 +4,7 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { AdminSalesBoardCardResponseCustomFields } from './adminSalesBoardCardResponseCustomFields';
 import type { AdminSalesBoardCardResponseKind } from './adminSalesBoardCardResponseKind';
 import type { AdminSalesBoardContractResponse } from './adminSalesBoardContractResponse';
 import type { AdminSalesBoardManagerResponse } from './adminSalesBoardManagerResponse';
@@ -42,4 +43,6 @@ export interface AdminSalesBoardCardResponse {
   stageEnteredDate: string;
   contract?: AdminSalesBoardContractResponse;
   registeredAt: string;
+  /** 목록 표의 사용자 속성 값. 키는 속성 id(GET /sales-board/table), 값은 그 속성 타입의 값입니다. 없으면 빈 객체입니다. 속성을 지우거나 타입을 바꿔도 남은 값은 그대로 오므로 정의에 없거나 타입이 맞지 않는 값은 빈 값으로 봅니다. */
+  customFields: AdminSalesBoardCardResponseCustomFields;
 }

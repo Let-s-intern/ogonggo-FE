@@ -995,4 +995,13 @@ export const ENUM_CATALOG = {
     { name: 'SCHEDULED', desc: '예정', parent: null },
     { name: 'STAGE_CHANGE', desc: '상태변경', parent: null },
   ],
+  SalesBoardTablePropertyType: [
+    { name: 'TEXT', desc: '텍스트', parent: null },
+    { name: 'NUMBER', desc: '숫자', parent: null },
+    { name: 'DATE', desc: '날짜', parent: null },
+    { name: 'SELECT', desc: '선택', parent: null },
+    { name: 'MULTI_SELECT', desc: '다중 선택', parent: null },
+    { name: 'CHECKBOX', desc: '체크박스', parent: null },
+    { name: 'URL', desc: 'URL', parent: null },
+  ],
 } as const;

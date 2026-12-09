@@ -7,6 +7,7 @@
 import type { AdminSalesLeadColleagueResponse } from './adminSalesLeadColleagueResponse';
 import type { AdminSalesLeadContactResponse } from './adminSalesLeadContactResponse';
 import type { AdminSalesLeadContractResponse } from './adminSalesLeadContractResponse';
+import type { AdminSalesLeadDetailResponseCustomFields } from './adminSalesLeadDetailResponseCustomFields';
 import type { AdminSalesLeadDetailResponseKind } from './adminSalesLeadDetailResponseKind';
 import type { AdminSalesLeadDetailResponseMemberStatus } from './adminSalesLeadDetailResponseMemberStatus';
 import type { AdminSalesLeadManagerResponse } from './adminSalesLeadManagerResponse';
@@ -64,6 +65,8 @@ export interface AdminSalesLeadDetailResponse {
   nextScheduledNote?: AdminSalesScheduledNoteResponse;
   /** 고정 메모 */
   memo?: string;
+  /** 세일즈 보드 목록 표의 사용자 속성 값. 키는 속성 id(GET /sales-board/table), 값은 그 속성 타입의 값입니다. 없으면 빈 객체입니다. 속성을 지우거나 타입을 바꿔도 남은 값은 그대로 오므로 정의에 없거나 타입이 맞지 않는 값은 빈 값으로 봅니다. */
+  customFields: AdminSalesLeadDetailResponseCustomFields;
   /** 타임라인 메모. 날짜가 늦은 순, 같은 날은 나중에 쓴 것부터입니다. */
   timelineNotes: AdminSalesTimelineNoteResponse[];
   /** 이 사람의 광고 계약 전부(상태·경로 무관). 이 행에 연결한 회원이 신청한 계약이고, 연결이 없으면 빈 배열입니다. 등록 역순입니다. */
