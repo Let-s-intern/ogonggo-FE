@@ -34,8 +34,3 @@ export function salesOptionName(
 export function salesOptionChoices(options: readonly SalesOption[]) {
   return options.map((option) => ({ value: String(option.id), label: option.name }));
 }
-
-/** 고정 첫 단계(시작 전). 새 행의 기본 단계다. 목록을 아직 못 읽었으면 없다. */
-export function fixedFirstStage(stages: readonly SalesOption[]): SalesOption | undefined {
-  return stages.find((stage) => stage.fixedFirst);
-}

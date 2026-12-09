@@ -1,0 +1,84 @@
+import type { SalesTableProperty } from '@/entities/sales-table/model/types';
+import type { SalesDeal } from './types';
+
+/**
+ * 세일즈 보드의 딜 기준 필터와 카드 계산(PRD `prd-sales-deal-board.md` 3·8장). 칸반·목록·캘린더가 같은 필터를 쓴다. 딜 API 는
+ * 한 번에 전부 주고 거르기는 화면이 한다. React 를 쓰지 않는 순수 함수만 두어 노드에서 바로 돌려 볼 수 있다.
+ *
+ * `오늘 팔로업` 은 리드의 예정 메모로 정해져 여기 없다. 딜이 붙은 예정도 그 리드의 메모라, 보드 카드의 예정(리드마다 하나)이
+ * 오늘까지인 리드의 딜이 팔로업이다. 부르는 쪽이 그 리드 id 를 넘겨 거른다.
+ */
+
+/** URL 쿼리 그대로라 모두 글자이고 빈 글자는 조건 없음이다. `kind` 는 `LEAD`·`CUSTOMER`, `quarter` 는 `2026-Q4` 모양이다. */
+export interface DealBoardFilters {
+  keyword: string;
+  kind: string;
+  categoryOptionId: string;
+  managerUserId: string;
+  quarter: string;
+}
+
+/** `2026-Q4` → 그 분기의 첫날과 다음 분기 첫날(`YYYY-MM-DD`). 모양이 틀리면 `undefined`. */
+export function quarterRange(text: string): [start: string, end: string] | undefined {
+  const match = /^(\d{4})-Q([1-4])$/.exec(text);
+  if (!match) return undefined;
+  const year = Number(match[1]);
+  const quarter = Number(match[2]);
+  const day = (y: number, month: number) => `${y}-${String(month).padStart(2, '0')}-01`;
+  return [
+    day(year, (quarter - 1) * 3 + 1),
+    quarter === 4 ? day(year + 1, 1) : day(year, quarter * 3 + 1),
+  ];
+}
+
+/** 날짜가 분기 안인지. 분기가 비었으면 늘 참, 틀린 분기는 조건 없음으로 본다. 날짜가 없으면 분기를 골랐을 때 거짓이다. */
+export function inQuarter(date: string | null | undefined, quarter: string): boolean {
+  const range = quarter ? quarterRange(quarter) : undefined;
+  if (!range) return true;
+  return date != null && date >= range[0] && date < range[1];
+}
+
+const includes = (texts: (string | null | undefined)[], keyword: string) => {
+  const key = keyword.trim().toLowerCase();
+  return !key || texts.some((text) => text?.toLowerCase().includes(key));
+};
+
+/**
+ * 딜 하나가 보드 필터에 맞는지. 검색은 딜 이름·회사·담당자(리드의 사람) 이름 부분 일치(대소문자 무시), 구분·카테고리는 딜이 붙은
+ * 리드의 값, 담당자는 딜 담당자, 분기는 딜 기간 시작일이다(시작일이 없는 딜은 분기를 고르면 빠진다).
+ */
+export function matchesDeal(deal: SalesDeal, filters: DealBoardFilters): boolean {
+  const lead = deal.salesLead;
+  return (
+    includes([deal.name, lead.companyName, lead.name], filters.keyword) &&
+    (!filters.kind || lead.kind === filters.kind) &&
+    (!filters.categoryOptionId || String(lead.category?.id ?? '') === filters.categoryOptionId) &&
+    (!filters.managerUserId || String(deal.manager?.userId ?? '') === filters.managerUserId) &&
+    inQuarter(deal.periodStartDate, filters.quarter)
+  );
+}
+
+/** 카드에 적는 상품 속성 이름. 딜 표의 사용자 선택 속성 중 이름이 이것인 첫 속성을 쓴다. */
+const PRODUCT_PROPERTY_NAMES = ['유형', '상품'];
+
+/** 딜의 상품(선택지 이름). 이름이 `유형`·`상품` 인 선택 속성이 없거나 값이 없으면 `null` 이다. */
+export function dealProductName(deal: SalesDeal, properties: SalesTableProperty[]): string | null {
+  const property = properties.find(
+    (item) => item.type === 'SELECT' && PRODUCT_PROPERTY_NAMES.includes(item.name.trim()),
+  );
+  if (!property) return null;
+  const value = deal.customFields[property.id];
+  return property.options.find((option) => option.id === value)?.name ?? null;
+}
+
+/** 칸 안의 순서. 기간 시작일이 늦은 순이고, 없으면 뒤, 같으면 최근 등록 순이다. */
+export function sortBoardDeals(deals: SalesDeal[]): SalesDeal[] {
+  return [...deals].sort((a, b) => {
+    if (a.periodStartDate !== b.periodStartDate) {
+      if (!a.periodStartDate) return 1;
+      if (!b.periodStartDate) return -1;
+      return b.periodStartDate.localeCompare(a.periodStartDate);
+    }
+    return b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
+  });
+}

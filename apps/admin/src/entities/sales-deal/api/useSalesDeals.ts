@@ -23,8 +23,11 @@ import {
  * (`mocks/admin/salesDeals.ts`)가 계약이고, 생성 함수와 같은 `httpClient` 로 불러 인증·오류 처리는 같다. 백엔드가 생기면 생성
  * 함수로 바꾼다.
  *
- * 목록은 한 번에 전부 받고(거르기는 화면이 한다) 칸을 고치면 목록 캐시를 바로 바꾼다. 매출 탭, 리드 상세의 딜 칸, 세일즈 목록
- * 표의 매출 칸이 같은 목록 캐시를 본다.
+ * 목록은 한 번에 전부 받고(거르기는 화면이 한다) 칸을 고치면 목록 캐시를 바로 바꾼다. 세일즈 보드(칸반·목록·캘린더), 매출 탭,
+ * 리드 상세의 딜 칸, 리드 표의 매출 칸이 같은 목록 캐시를 본다.
+ *
+ * 딜을 만들고 고치고 지우면 서버가 그 리드 타임라인에 딜 변경 메모를 남긴다. 그래서 바꾼 뒤에는 리드·고객사 키
+ * (`['admin', 'sales-leads']`, 리드 상세·보드 카드)도 다시 읽는다. 표 문서와 단계 선택지는 메모를 남기지 않는다.
  */
 
 const BASE = '/api/v1/admin/sales-deals';
@@ -32,6 +35,8 @@ const ALL_KEY = ['admin', 'sales-deals'] as const;
 const LIST_KEY = [...ALL_KEY, 'list'] as const;
 const TABLE_KEY = [...ALL_KEY, 'table'] as const;
 const OPTIONS_KEY = [...ALL_KEY, 'options'] as const;
+/** 딜 변경 메모가 붙는 리드 상세·보드 카드의 키(`entities/sales-lead`, `entities/sales-board`). */
+const SALES_LEADS_KEY = ['admin', 'sales-leads'] as const;
 
 /** 여러 건 삭제 한 번에 보낼 수 있는 딜 수(목 한도, 리드와 같다). */
 export const MAX_SALES_DEALS_PER_DELETE = 500;
@@ -92,6 +97,7 @@ export function useCreateSalesDeal() {
       queryClient.setQueryData<SalesDeal[]>(LIST_KEY, (deals) =>
         deals ? [...deals, created] : deals,
       );
+      void queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY });
       return queryClient.invalidateQueries({ queryKey: LIST_KEY });
     },
   });
@@ -116,7 +122,10 @@ export function useUpdateSalesDeal() {
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(LIST_KEY, context.previous);
     },
-    onSuccess: (updated) => replace(updated.id, () => updated),
+    onSuccess: (updated) => {
+      replace(updated.id, () => updated);
+      return queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY });
+    },
   });
 }
 
@@ -147,6 +156,7 @@ export function useUpdateSalesDealCustomFields() {
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(LIST_KEY, context.previous);
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY }),
   });
 }
 
@@ -154,7 +164,11 @@ export function useDeleteSalesDeal() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => send<null>(`${BASE}/${id}`, 'DELETE'),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+        queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY }),
+      ]),
   });
 }
 
@@ -166,7 +180,11 @@ export function useDeleteSalesDeals() {
       send<{ deletedCount: number; skippedCount: number }>(`${BASE}/deletions`, 'POST', {
         salesDealIds,
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+        queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY }),
+      ]),
   });
 }
 

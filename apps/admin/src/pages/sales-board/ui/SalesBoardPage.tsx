@@ -2,6 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 import { Button, Callout, Select, cn } from '@ogonggo/ui';
 import { type SalesBoardFilters, useSalesBoard } from '@/entities/sales-board/api/useSalesBoard';
+import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
+import { type DealBoardFilters, matchesDeal } from '@/entities/sales-deal/model/board';
+import type { SalesDeal } from '@/entities/sales-deal/model/types';
 import { useSalesManagerOptions } from '@/entities/sales-lead/api/useSalesLeads';
 import { SALES_LEAD_KIND_OPTIONS, todayInSeoul } from '@/entities/sales-lead/model/labels';
 import { FollowUpChip } from '@/entities/sales-lead/ui/FollowUpChip';
@@ -27,34 +30,51 @@ type View = (typeof VIEWS)[number]['value'];
 const SELECT_UNSET = 'text-gray-500';
 const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
 
+/** 보드 카드를 거르지 않고 받는 필터. */
+const ALL_LEADS: SalesBoardFilters = {
+  kind: '',
+  stageOptionId: '',
+  sourceOptionId: '',
+  categoryOptionId: '',
+  managerUserId: '',
+  quarter: '',
+  keyword: '',
+};
+
 /**
- * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 리드와 고객사 카드를 칸반·캘린더로 본다(보드 API, `entities/sales-board`).
- * 세 보기가 필터(구분·단계·카테고리·담당자·분기·검색어)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 필터는 서버가 걸고 팔로업은
- * 받은 카드에서 고른다. 칸반은 카드 목록을, 캘린더는 같은 필터로 보이는 달(주간이면 주)의 캘린더 API 를 읽는다. 보기·필터·열린 카드는 주소(`?view=`·`?kind=`·`?stageOptionId=`·`?categoryOptionId=`·`?managerUserId=`·
- * `?quarter=`·`?keyword=`·`?lead=`)에 둬서 새로고침해도 남는다. 캘린더의 월간·주간도 `?calendar=week` 로 남는다. 기본 보기는 칸반, 캘린더는 월간이다.
+ * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 딜 중심이다(PRD `prd-sales-deal-board.md`) — 칸반 카드 하나가 딜 하나이고 칸은
+ * 딜 단계다. 보기들이 필터(검색어·구분·카테고리·담당자·분기)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 딜은 한 번에 전부
+ * 받고(`entities/sales-deal`) 필터는 화면이 건다(`matchesDeal`). 팔로업은 리드의 예정 메모라 보드 카드(리드마다 하나, 보드 API)의
+ * 예정이 오늘까지인 리드의 딜을 고른다. 보기·필터·열린 리드·딜은 주소(`?view=`·`?kind=`·`?categoryOptionId=`·`?managerUserId=`·
+ * `?quarter=`·`?keyword=`·`?lead=`·`?deal=`)에 둬서 새로고침해도 남는다. 캘린더의 월간·주간도 `?calendar=week` 로 남는다. 기본
+ * 보기는 칸반, 캘린더는 월간이다. 단계 필터는 없다 — 칸반의 칸이 단계다.
  *
- * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 맨 위 입력줄(②③④)은 메모를 AI 로 정리해 기록·단계·다음 액션을 한 번에
- * 저장한다(`NoteBar`).
+ * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 딜 카드는 그 딜의 리드 상세를 열고 딜을 펼친다(`?deal=`). 맨 위
+ * 입력줄(②③④)은 메모를 AI 로 정리해 기록·다음 액션을 한 번에 저장한다(`NoteBar`). 대상은 리드다.
  *
  * 노션식 목록 표는 회원·리드·고객사 페이지의 리드·고객사 탭으로 옮겼다(2026-12-09 사용자). 예전 목록 주소(`?view=list`)는
  * 리드 탭으로 보낸다.
  *
  * `매출` 탭(`?view=revenue`, 2026-12-09 사용자)은 딜 기준 매출 대시보드·표다. 페이지가 페이지를 가져오지 않도록 라우트가
- * 패널을 넘긴다(`revenuePanel`). 그 탭에서는 리드 필터 막대와 리드 건수를 감추고, 보드 카드를 기다리지 않고 그린다. 메모
+ * 패널을 넘긴다(`revenuePanel`). 그 탭에서는 보드 필터 막대와 딜 건수를 감추고, 보드 카드를 기다리지 않고 그린다. 메모
  * 입력줄과 리드 상세 모달(`?lead=`)은 그대로 쓴다.
  */
 export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const listRedirect = searchParams.get('view') === 'list';
-  const filters: SalesBoardFilters = {
+  // 예전 주소에 남은 단계·첫 연락 수단 값으로 몰래 거르지 않게 읽지 않는다.
+  const filters: DealBoardFilters = {
+    keyword: searchParams.get('keyword') ?? '',
     kind: searchParams.get('kind') ?? '',
-    stageOptionId: searchParams.get('stageOptionId') ?? '',
-    // 첫 연락 수단은 세일즈 화면에서 숨겨(2026-12-08 사용자) 필터도 없다. 예전 주소에 남은 값으로 몰래 거르지 않게 읽지 않는다.
-    sourceOptionId: '',
     categoryOptionId: searchParams.get('categoryOptionId') ?? '',
     managerUserId: searchParams.get('managerUserId') ?? '',
     quarter: searchParams.get('quarter') ?? '',
-    keyword: searchParams.get('keyword') ?? '',
+  };
+  // 캘린더는 아직 리드 기준 보드 캘린더 API 를 그대로 쓴다.
+  const calendarFilters: SalesBoardFilters = {
+    ...filters,
+    stageOptionId: '',
+    sourceOptionId: '',
   };
   const view: View = VIEWS.some((item) => item.value === searchParams.get('view'))
     ? (searchParams.get('view') as View)
@@ -66,8 +86,10 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const [isAdding, setIsAdding] = useState(false);
   const [isSettingOptions, setIsSettingOptions] = useState(false);
 
-  const { data: board, isPending, isError } = useSalesBoard(filters);
-  const { data: stageOptions } = useSalesOptions('STAGE');
+  // 보드 카드는 리드마다 하나다. 입력줄의 대상 고르기와 팔로업(리드의 예정)에 쓰여 필터 없이 전부 받는다.
+  const { data: board } = useSalesBoard(ALL_LEADS);
+  const { data: deals = [], isPending, isError } = useSalesDeals();
+  const { options: dealOptions } = useSalesDealOptions();
   const { data: categoryOptions } = useSalesOptions('CATEGORY');
   const { data: managerOptions } = useSalesManagerOptions();
   const today = todayInSeoul();
@@ -78,21 +100,44 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
     else next.delete(key);
     setSearchParams(next);
   };
-  const open = (salesLeadId: number) => setParam('lead', String(salesLeadId));
+  /** 리드 상세를 연다. 딜을 주면 그 딜을 펼친다. */
+  const open = (salesLeadId: number, salesDealId?: number) => {
+    const next = new URLSearchParams(window.location.search);
+    next.set('lead', String(salesLeadId));
+    if (salesDealId) next.set('deal', String(salesDealId));
+    else next.delete('deal');
+    setSearchParams(next);
+  };
+  const close = () => {
+    const next = new URLSearchParams(window.location.search);
+    next.delete('lead');
+    next.delete('deal');
+    setSearchParams(next);
+  };
 
-  const all = board?.cards ?? [];
+  const leads = board?.cards ?? [];
   // 카드의 예정은 오늘 이후 가장 이른 것, 없으면 가장 최근에 지난 것이라(서버 규칙) 날짜가 오늘까지면 할 일이다.
   // 예정 메모가 없으면 서버는 `null` 을 준다(생성 타입은 `undefined` 만 적는다). 둘 다 없음으로 본다.
-  const isDue = (card: (typeof all)[number]) =>
-    card.scheduledNote != null && card.scheduledNote.date <= today;
-  const dueCount = all.filter(isDue).length;
-  const overdueCount = all.filter(
-    (card) => card.scheduledNote != null && card.scheduledNote.date < today,
-  ).length;
-  const visible = followUpOnly ? all.filter(isDue) : all;
+  const dueLeadIds = new Set(
+    leads
+      .filter((card) => card.scheduledNote != null && card.scheduledNote.date <= today)
+      .map((card) => card.id),
+  );
+  const overdueLeadIds = new Set(
+    leads
+      .filter((card) => card.scheduledNote != null && card.scheduledNote.date < today)
+      .map((card) => card.id),
+  );
+  const matched = deals.filter((deal) => matchesDeal(deal, filters));
+  const dueCount = matched.filter((deal) => dueLeadIds.has(deal.salesLeadId)).length;
+  const overdueCount = matched.filter((deal) => overdueLeadIds.has(deal.salesLeadId)).length;
+  const visible = followUpOnly
+    ? matched.filter((deal) => dueLeadIds.has(deal.salesLeadId))
+    : matched;
+  const openDeal = (deal: SalesDeal) => open(deal.salesLeadId, deal.id);
   /** 드롭다운 하나. 고르지 않았을 때는 첫 선택지(빈 값)가 칸 이름이다. */
   const filterSelect = (
-    key: keyof SalesBoardFilters,
+    key: keyof DealBoardFilters,
     label: string,
     options: { value: string; label: string }[],
     width = 'w-32',
@@ -113,7 +158,7 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900">세일즈 보드</h1>
         <span className="text-sm text-gray-500">
-          {board && view !== 'revenue' ? `${board.total}건` : ''}
+          {!isPending && view !== 'revenue' ? `딜 ${visible.length}건` : ''}
         </span>
         <div className="ml-auto flex items-center gap-2">
           <div role="tablist" aria-label="보기" className="flex h-9 rounded-lg bg-gray-100 p-[3px]">
@@ -145,18 +190,17 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
         </div>
       </div>
 
-      <NoteBar leads={all} today={today} />
+      <NoteBar leads={leads} today={today} />
 
       <div className={cn('mb-3 flex flex-wrap items-center gap-2', view === 'revenue' && 'hidden')}>
         <div className="w-80">
           <SearchBox
             value={filters.keyword}
             onSubmit={(value) => setParam('keyword', value)}
-            placeholder="회사명·이름 검색"
+            placeholder="딜 이름·회사·담당자 검색"
           />
         </div>
         {filterSelect('kind', '구분', SALES_LEAD_KIND_OPTIONS, 'w-28')}
-        {filterSelect('stageOptionId', '단계', salesOptionChoices(stageOptions ?? []))}
         {filterSelect('categoryOptionId', '카테고리', salesOptionChoices(categoryOptions ?? []))}
         {filterSelect('managerUserId', '담당자', managerOptions ?? [])}
         {filterSelect('quarter', '분기', recentQuarters(today), 'w-36')}
@@ -171,28 +215,24 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
       {view === 'revenue' ? (
         revenuePanel
       ) : isError ? (
-        <Callout tone="error">세일즈 보드를 불러오지 못했습니다.</Callout>
+        <Callout tone="error">딜을 불러오지 못했습니다.</Callout>
       ) : isPending ? (
         <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
       ) : view === 'calendar' ? (
         <CalendarView
-          filters={filters}
-          cardIds={followUpOnly ? new Set(visible.map((card) => card.id)) : undefined}
+          filters={calendarFilters}
+          cardIds={followUpOnly ? dueLeadIds : undefined}
           today={today}
           scale={calendarScale}
           onScaleChange={(scale) => setParam('calendar', scale === 'week' ? scale : '')}
           onOpen={open}
         />
       ) : (
-        <KanbanView leads={visible} columns={board?.columns} today={today} onOpen={open} />
+        <KanbanView deals={visible} options={dealOptions} onOpen={openDeal} />
       )}
 
       {Number.isInteger(openLeadId) && openLeadId > 0 ? (
-        <SalesLeadDetailDialog
-          salesLeadId={openLeadId}
-          onClose={() => setParam('lead', '')}
-          onOpenLead={open}
-        />
+        <SalesLeadDetailDialog salesLeadId={openLeadId} onClose={close} onOpenLead={open} />
       ) : null}
       {isAdding ? <SalesLeadFormModal onClose={() => setIsAdding(false)} onSaved={open} /> : null}
       {isSettingOptions ? (

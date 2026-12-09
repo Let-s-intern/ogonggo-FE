@@ -10,7 +10,8 @@ const INPUT =
 const SELECT = 'h-[30px] px-2 text-sm';
 
 /**
- * 딜 만들기 한 줄(PRD `prd-sales-deal.md` 3장). 매출 탭 딜 표 맨 아래 `+ 새로 만들기` 와 리드 상세의 `+ 딜 추가` 가 함께 쓴다.
+ * 딜 만들기 한 줄(PRD `prd-sales-deal.md` 3장). 매출 탭 딜 표 맨 아래 `+ 새로 만들기`, 리드 상세의 `+ 딜 추가`, 칸반 칸 맨 위의
+ * `+ 딜 추가`(그 칸의 단계로 시작, `stageId`)가 함께 쓴다.
  *
  * - 리드: 딜은 리드·고객사 행 없이 만들 수 없어 먼저 고른다. 상세에서는 그 행으로 정해져 있고(`salesLeadId`), 표에서는
  *   회사명·이름을 적어 찾고 고른다.
@@ -20,9 +21,12 @@ const SELECT = 'h-[30px] px-2 text-sm';
  */
 export function NewDealForm({
   salesLeadId: fixedLeadId,
+  stageId: initialStage = '',
   onClose,
 }: {
   salesLeadId?: number;
+  /** 처음 고른 단계. 없으면 첫 단계다. */
+  stageId?: string;
   onClose: () => void;
 }) {
   const create = useCreateSalesDeal();
@@ -32,7 +36,7 @@ export function NewDealForm({
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   // 고르기 전에는 비워 두고 첫 단계를 쓴다. 선택지가 늦게 와도 맞는 값이 된다.
-  const [pickedStage, setStage] = useState('');
+  const [pickedStage, setStage] = useState(initialStage);
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const leads = useSalesLeadSearch(fixedLeadId === undefined ? leadKeyword : '');
@@ -49,7 +53,7 @@ export function NewDealForm({
   const reset = () => {
     setName('');
     setAmount('');
-    setStage('');
+    setStage(initialStage);
     setStart('');
     setEnd('');
   };
