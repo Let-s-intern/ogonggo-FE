@@ -2,14 +2,13 @@ import { useMemo, useRef, useState } from 'react';
 import { Badge, Button, Callout, Input, Modal, Select, cn } from '@ogonggo/ui';
 import { useAllSalesLeads, useCreateSalesLead } from '@/entities/sales-lead/api/useSalesLeads';
 import {
-  MAX_SALES_REVENUES_PER_IMPORT,
-  useImportSalesRevenues,
-} from '@/entities/sales-revenue/api/useSalesRevenues';
+  MAX_MANUAL_CONTRACTS_PER_IMPORT,
+  useImportManualContracts,
+} from '@/entities/sales-revenue/api/useRevenueContracts';
 import {
-  type ImportSalesRevenuesResult,
-  type SalesRevenueStatusOption,
-  optionName,
-} from '@/entities/sales-revenue/model/types';
+  type ImportManualContractsResult,
+  contractStatusName,
+} from '@/entities/sales-revenue/model/revenueContract';
 import type { TableDocumentEditor } from '@/entities/sales-table/api/useSalesTable';
 import {
   PROPERTY_TYPES,
@@ -34,7 +33,9 @@ import {
   type LinkChoice,
   type LinkSuggestion,
   type RevenueCsvMapping,
+  type StatusOption,
   buildImportRows,
+  contractCompanyName,
   convertRevenueRows,
   effectiveLink,
   fieldTarget,
@@ -47,6 +48,7 @@ import {
   propertyTarget,
   suggestLinks,
   syncRevenueValues,
+  withDetailStatus,
 } from '../model/csvImport';
 
 /** 원본 파일 한도. 쓰지 않는 열이 많아도 넉넉히 받는다. */
@@ -59,7 +61,7 @@ interface Loaded {
 }
 
 interface Done {
-  result: ImportSalesRevenuesResult;
+  result: ImportManualContractsResult;
   leftOut: number;
   customers: number;
 }
@@ -67,11 +69,12 @@ interface Done {
 const readFile = async (file: File) => parseCsv(decodeCsv(await file.arrayBuffer()));
 
 /**
- * 매출 CSV 가져오기. 흐름은 리드 가져오기와 같다(파일 → 열 짝짓기 → 값 짝짓기 → 미리보기 → 가져오기). 옛 세일즈 대시보드의 딜
- * 내보내기면 프리셋으로 짝을 채우고, `client_id` 가 있으면 옛 고객 파일을 함께 올려 회사명·담당자·이메일을 채울 수 있다.
+ * 매출 CSV 가져오기. 행마다 직접 추가 계약 하나를 만든다. 흐름은 리드 가져오기와 같다(파일 → 열 짝짓기 → 값 짝짓기 → 미리보기
+ * → 가져오기). 옛 세일즈 대시보드의 딜 내보내기면 프리셋으로 짝을 채우고(옛 상태는 계약 상태로 바꾸고 원래 값은 `세부 상태`
+ * 속성에 남긴다), `client_id` 가 있으면 옛 고객 파일을 함께 올려 회사명·담당자·이메일을 채울 수 있다.
  *
- * 행마다 붙일 리드·고객사 행을 회사명과 이메일로 찾아 제안하고, 못 찾은 행은 기존 행을 고르거나 새 고객사로 만든다. 연결이
- * 없거나 값 오류가 있는 행은 빼고 보낸다.
+ * 행마다 붙일 리드·고객사 행을 회사명과 이메일로 찾아 제안하고, 못 찾은 행은 기존 행을 고르거나 새 고객사로 만들거나 연결 없이
+ * 파일의 회사명으로 둔다. 값 오류가 있거나 회사명을 정할 수 없는 행은 빼고 보낸다.
  *
  * 가져오기 순서: 새 속성·선택지를 표 문서에 저장 → 새 고객사를 회사마다 하나 만들기 → 가져오기 API. 앞 단계가 끝나면 매핑과
  * 연결을 만든 것으로 바꿔 두어, 뒤 단계가 실패해 다시 눌러도 같은 속성·고객사를 또 만들지 않는다.
@@ -82,7 +85,7 @@ export function RevenueCsvImportModal({
   onClose,
 }: {
   editor: TableDocumentEditor;
-  statuses: readonly SalesRevenueStatusOption[];
+  statuses: readonly StatusOption[];
   onClose: () => void;
 }) {
   const [deals, setDeals] = useState<Loaded | null>(null);
@@ -95,7 +98,7 @@ export function RevenueCsvImportModal({
   const [sentIndexes, setSentIndexes] = useState<number[]>([]);
   const [done, setDone] = useState<Done | null>(null);
   const createLead = useCreateSalesLead();
-  const importRows = useImportSalesRevenues();
+  const importRows = useImportManualContracts();
   const leads = useAllSalesLeads(deals !== null);
   const { table } = editor;
   const thisYear = new Date().getFullYear();
@@ -120,14 +123,15 @@ export function RevenueCsvImportModal({
       setFileError('5MB 이하 파일만 올릴 수 있어요.');
       return;
     }
-    const parsed = await readFile(file);
+    const read = await readFile(file);
+    const parsed = isLegacyDealFile(read.headers) ? withDetailStatus(read) : read;
     if (parsed.headers.length === 0 || parsed.rows.length === 0) {
       setFileError('첫 줄에 열 이름이 있고 그 아래에 한 행 이상 있는 CSV 를 올려 주세요.');
       return;
     }
-    if (parsed.rows.length > MAX_SALES_REVENUES_PER_IMPORT) {
+    if (parsed.rows.length > MAX_MANUAL_CONTRACTS_PER_IMPORT) {
       setFileError(
-        `한 번에 ${formatCount(MAX_SALES_REVENUES_PER_IMPORT)}행까지 가져올 수 있어요. 지금 ${formatCount(parsed.rows.length)}행입니다.`,
+        `한 번에 ${formatCount(MAX_MANUAL_CONTRACTS_PER_IMPORT)}행까지 가져올 수 있어요. 지금 ${formatCount(parsed.rows.length)}행입니다.`,
       );
       return;
     }
@@ -162,6 +166,10 @@ export function RevenueCsvImportModal({
     [merged, plan, statuses, thisYear],
   );
   const candidates: LeadCandidate[] = useMemo(() => leads.data ?? [], [leads.data]);
+  const leadCompany = useMemo(() => {
+    const byId = new Map(candidates.map((lead) => [lead.id, lead.companyName]));
+    return (salesLeadId: number) => byId.get(salesLeadId);
+  }, [candidates]);
   const suggestions = useMemo(
     () =>
       suggestLinks(
@@ -206,7 +214,7 @@ export function RevenueCsvImportModal({
         }));
       }
       setRunning('가져오는 중');
-      const built = buildImportRows(rows, links, created);
+      const built = buildImportRows(rows, links, created, leadCompany);
       setSentIndexes(built.sourceIndexes);
       const result = await importRows.mutateAsync(built.rows);
       setDone({ result, leftOut: rows.length - built.rows.length, customers: groups.length });
@@ -229,12 +237,12 @@ export function RevenueCsvImportModal({
         <div className="flex flex-col gap-4">
           <Callout tone="success">
             <p>
-              만든 기록 {done.result.createdCount}건 · 건너뛴 {done.result.skippedCount}건
+              만든 계약 {done.result.createdCount}건 · 건너뛴 {done.result.skippedCount}건
               {done.leftOut > 0 ? ` · 빼고 보낸 ${done.leftOut}행` : ''}
               {done.customers > 0 ? ` · 새 고객사 ${done.customers}곳` : ''}
             </p>
             {done.result.skippedCount > 0 ? (
-              <p className="text-xs">건너뛴 행은 옛 딜 id 가 이미 있는 기록이에요.</p>
+              <p className="text-xs">건너뛴 행은 옛 딜 id 가 이미 있는 계약이에요.</p>
             ) : null}
           </Callout>
           <div className="flex justify-end">
@@ -253,8 +261,8 @@ export function RevenueCsvImportModal({
           ) : null}
           {isLegacyDealFile(deals.parsed.headers) ? (
             <p className="text-xs text-gray-500">
-              옛 세일즈 대시보드 딜 파일이라 짝을 미리 채웠어요. 이름이 빈 행은 `유형 분기` 로
-              채워요.
+              옛 세일즈 대시보드 딜 파일이라 짝을 미리 채웠어요. 상태는 계약 상태로 바꾸고 원래 값은
+              `세부 상태` 에 남겨요. 이름이 빈 행은 `유형 분기` 로 채워요.
             </p>
           ) : null}
           <ColumnStep
@@ -283,7 +291,6 @@ export function RevenueCsvImportModal({
             links={links}
             leads={candidates}
             leadsPending={leads.isPending}
-            statuses={statuses}
             onChoose={(index, choice) =>
               setChoices((current) => {
                 const next = { ...current };
@@ -302,6 +309,7 @@ export function RevenueCsvImportModal({
           <ImportButtons
             rows={converted}
             links={links}
+            leadCompany={leadCompany}
             running={running}
             onBack={() => {
               setDeals(null);
@@ -317,8 +325,9 @@ export function RevenueCsvImportModal({
       ) : (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-gray-600">
-            가진 CSV 를 그대로 올리세요. 열 이름을 보고 매출 칸에 짝지어 드려요. 엑셀에서 CSV 로
-            저장한 파일도 됩니다. 옛 세일즈 대시보드에서 내보낸 딜 파일이면 짝을 미리 채워요.
+            가진 CSV 를 그대로 올리세요. 행마다 직접 추가 계약을 만들어요. 열 이름을 보고 계약 칸에
+            짝지어 드려요. 엑셀에서 CSV 로 저장한 파일도 됩니다. 옛 세일즈 대시보드에서 내보낸 딜
+            파일이면 짝을 미리 채워요.
           </p>
           <input
             type="file"
@@ -512,7 +521,7 @@ function ValueStep({
 }: {
   mapping: RevenueCsvMapping;
   table: SalesTable;
-  statuses: readonly SalesRevenueStatusOption[];
+  statuses: readonly StatusOption[];
   onChange: (header: string, rawValue: string, option: string | null) => void;
 }) {
   const entries = Object.entries(mapping.values).filter(([, map]) => Object.keys(map).length > 0);
@@ -585,7 +594,6 @@ function PreviewStep({
   links,
   leads,
   leadsPending,
-  statuses,
   onChoose,
 }: {
   rows: ConvertedRevenueRow[];
@@ -593,7 +601,6 @@ function PreviewStep({
   links: LinkChoice[];
   leads: readonly LeadCandidate[];
   leadsPending: boolean;
-  statuses: readonly SalesRevenueStatusOption[];
   onChoose: (index: number, choice: LinkChoice | null) => void;
 }) {
   const [onlyProblems, setOnlyProblems] = useState(false);
@@ -671,7 +678,9 @@ function PreviewStep({
                 key={row.index}
                 className={cn(
                   'border-t border-gray-100',
-                  (row.errors.length > 0 || links[position]?.type === 'none') && 'bg-orange-50',
+                  (row.errors.length > 0 ||
+                    (links[position]?.type === 'none' && !row.link.companyName)) &&
+                    'bg-orange-50',
                 )}
               >
                 <td className="px-2.5 py-1.5 text-gray-500">{row.index + 2}</td>
@@ -688,14 +697,17 @@ function PreviewStep({
                 <td className="max-w-40 truncate px-2.5 py-1.5" title={row.link.companyName}>
                   {row.link.companyName || <span className="text-gray-300">-</span>}
                 </td>
-                <td className="max-w-48 truncate px-2.5 py-1.5 text-gray-900" title={row.row.name}>
-                  {row.row.name}
+                <td
+                  className="max-w-48 truncate px-2.5 py-1.5 text-gray-900"
+                  title={row.row.recruitmentTitle}
+                >
+                  {row.row.recruitmentTitle}
                 </td>
                 <td className="px-2.5 py-1.5 text-right whitespace-nowrap">
-                  {formatCount(row.row.amount)}
+                  {formatCount(row.row.paymentAmount)}
                 </td>
                 <td className="px-2.5 py-1.5 whitespace-nowrap">
-                  {optionName(statuses, row.row.status)}
+                  {contractStatusName(row.row.status)}
                 </td>
                 <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-500">
                   {row.row.periodStartDate ?? '-'} ~ {row.row.periodEndDate ?? '-'}
@@ -703,7 +715,9 @@ function PreviewStep({
                 <td className="px-2.5 py-1.5 text-orange-700">
                   {[
                     ...row.errors,
-                    ...(links[position]?.type === 'none' ? ['연결 없음'] : []),
+                    ...(links[position]?.type === 'none'
+                      ? [row.link.companyName ? '연결 없이 파일 회사명으로' : '회사명이 없어 뺌']
+                      : []),
                     ...(links[position]?.type === 'new' && !row.link.companyName
                       ? ['회사명이 없어 새 고객사를 만들 수 없음']
                       : []),
@@ -863,6 +877,7 @@ const leadLabel = (lead: LeadCandidate) =>
 function ImportButtons({
   rows,
   links,
+  leadCompany,
   running,
   onBack,
   onClose,
@@ -870,24 +885,25 @@ function ImportButtons({
 }: {
   rows: ConvertedRevenueRow[];
   links: LinkChoice[];
+  leadCompany: (salesLeadId: number) => string | undefined;
   running: string | null;
   onBack: () => void;
   onClose: () => void;
   onImport: () => void;
 }) {
-  const ready = rows.filter(
-    (row, position) =>
-      row.errors.length === 0 &&
-      (links[position]?.type === 'lead' ||
-        (links[position]?.type === 'new' && row.link.companyName !== '')),
-  ).length;
+  const ready = rows.filter((row, position) => {
+    if (row.errors.length > 0) return false;
+    const link = links[position];
+    const salesLeadId = link?.type === 'lead' ? link.salesLeadId : null;
+    return contractCompanyName(row, salesLeadId, leadCompany) !== '';
+  }).length;
   const leftOut = rows.length - ready;
   return (
     <>
       {leftOut > 0 ? (
         <Callout tone="warning">
-          값 오류가 있거나 연결이 없는 {leftOut}행은 빼고 {ready}행만 가져와요. 연결은 미리보기의
-          `바꾸기` 에서 고르세요.
+          값 오류가 있거나 회사명을 정할 수 없는 {leftOut}행은 빼고 {ready}행만 가져와요. 연결은
+          미리보기의 `바꾸기` 에서 고르세요.
         </Callout>
       ) : null}
       <div className="flex justify-between gap-2">

@@ -1,7 +1,7 @@
 import type {
-  ImportSalesRevenueRow,
-  SalesRevenueStatusOption,
-} from '@/entities/sales-revenue/model/types';
+  ContractStatus,
+  ImportManualContractRow,
+} from '@/entities/sales-revenue/model/revenueContract';
 import {
   type CustomFields,
   type PropertyType,
@@ -14,16 +14,18 @@ import { normalizeDate, type ParsedCsv } from '@/shared/lib/csv';
 import { cleanCell, splitNameTitle } from '@/shared/lib/csvCleanup';
 
 /**
- * 매출 CSV 가져오기의 순수 함수들. 읽기(`shared/lib/csv`) → 열 매핑 → 값 매핑 → 표 문서 계획 → 변환 → 리드 연결 → 요청 행이다.
+ * 매출 CSV 가져오기의 순수 함수들. 가져온 행은 직접 추가 계약이 된다(PRD `prd-sales-contract-revenue.md` 3장). 읽기
+ * (`shared/lib/csv`) → 열 매핑 → 값 매핑 → 표 문서 계획 → 변환 → 리드 연결 → 요청 행이다.
  *
  * 열 매핑의 값(가져올 곳)은 글자 하나로 적는다.
  * - `field:<칸>` 고정 칸(이름·금액·상태·기간·메모·옛 딜 id). 한 칸에 원본 열 하나.
- * - `link:<칸>` 연결용(회사명·담당자 이름·이메일). 기존 리드·고객사 행을 찾거나 새 고객사를 만들 때만 쓰고 매출 기록에는 들지 않는다.
+ * - `link:<칸>` 연결용(회사명·담당자 이름·이메일). 기존 리드·고객사 행을 찾거나 새 고객사를 만들 때 쓴다. 회사명은 연결한 행이
+ *   없을 때 계약의 회사명이 된다.
  * - `prop:<속성 id>` 매출 표 문서의 기존 사용자 속성. `new` 는 새 속성이고 이름·타입은 `newProperties` 에 둔다.
  * - `memo+` 메모 끝에 `열 이름: 값` 한 줄로 덧붙이기. 여러 열이 같이 고른다.
  * - `null` 가져오지 않음.
  *
- * 값 매핑은 상태 열과 선택·다중 선택 속성 열에만 있다. 상태는 상태 선택지 id(못 정하면 `null`, 그 행은 오류), 속성은 선택지
+ * 값 매핑은 상태 열과 선택·다중 선택 속성 열에만 있다. 상태는 계약 상태(못 정하면 `null`, 그 행은 오류), 속성은 선택지
  * id 이거나 `NEW_OPTION`(가져올 때 그 이름으로 선택지를 만든다)이다.
  *
  * 새 속성·선택지는 가져오기 직전에 표 문서에 먼저 저장한다(`planTable`). 계획한 표와 바뀐 매핑으로 변환하므로 미리보기와 보내는
@@ -46,8 +48,8 @@ export type FixedField =
 export type LinkField = 'company' | 'contact' | 'email';
 
 export const FIXED_FIELDS: readonly { key: FixedField; label: string; aliases: string[] }[] = [
-  { key: 'name', label: '이름', aliases: ['name', '건명', '매출명', '딜 이름'] },
-  { key: 'amount', label: '금액', aliases: ['amount', '매출액', '결제 금액'] },
+  { key: 'name', label: '계약 이름', aliases: ['name', '이름', '건명', '매출명', '딜 이름'] },
+  { key: 'amount', label: '결제 금액', aliases: ['amount', '금액', '매출액'] },
   { key: 'status', label: '상태', aliases: ['status'] },
   { key: 'periodStartDate', label: '기간 시작일', aliases: ['period_start', '시작일'] },
   { key: 'periodEndDate', label: '기간 종료일', aliases: ['period_end', '종료일'] },
@@ -130,19 +132,25 @@ const isMulti = (table: SalesTable, mapping: RevenueCsvMapping, header: string) 
   return propertyOf(table, target)?.type === 'MULTI_SELECT';
 };
 
-/** 옛 대시보드 딜 상태 라벨 → 상태 선택지 id. 선택지 이름을 바꿔도 옛 파일을 읽는다. */
-const LEGACY_STATUS: Record<string, string> = {
-  '시작 전': 'NOT_STARTED',
-  '논의 진행 중': 'DISCUSSING',
-  '사업 진행 중': 'IN_PROGRESS',
-  '광고 완료': 'AD_DONE',
-  '보고 완료': 'REPORT_DONE',
-  완료: 'DONE',
-  Drop: 'DROP',
-  Fail: 'FAIL',
+/**
+ * 옛 대시보드 딜 상태 라벨 → 계약 상태(PRD 3장 대응표). 시작 전은 신청, 논의 진행 중은 협의 중, 사업 진행 중·광고 완료·보고
+ * 완료·완료는 승인, Drop·Fail 은 반려다. 원래 값은 프리셋이 `세부 상태` 속성으로 남긴다(`withDetailStatus`).
+ */
+const LEGACY_STATUS: Record<string, ContractStatus> = {
+  '시작 전': 'REQUESTED',
+  '논의 진행 중': 'NEGOTIATING',
+  '사업 진행 중': 'APPROVED',
+  '광고 완료': 'APPROVED',
+  '보고 완료': 'APPROVED',
+  완료: 'APPROVED',
+  Drop: 'REJECTED',
+  Fail: 'REJECTED',
 };
 
-function directStatus(statuses: readonly SalesRevenueStatusOption[], raw: string): string | null {
+/** 상태 선택지(계약 상태 4개). */
+export type StatusOption = { id: string; name: string };
+
+function directStatus(statuses: readonly StatusOption[], raw: string): string | null {
   const key = normalize(raw);
   const byName = statuses.find((option) => normalize(option.name) === key);
   if (byName) return byName.id;
@@ -158,7 +166,7 @@ export function syncRevenueValues(
   parsed: ParsedCsv,
   mapping: RevenueCsvMapping,
   table: SalesTable,
-  statuses: readonly SalesRevenueStatusOption[],
+  statuses: readonly StatusOption[],
 ): RevenueCsvMapping['values'] {
   const values: RevenueCsvMapping['values'] = {};
   parsed.headers.forEach((header, index) => {
@@ -210,6 +218,22 @@ const LEGACY_DEAL_HEADERS = ['id', 'client_id', 'type', 'status', 'amount', 'qua
 export const isLegacyDealFile = (headers: readonly string[]) =>
   LEGACY_DEAL_HEADERS.every((header) => headers.includes(header));
 
+/** 옛 딜 상태를 옮겨 담는 열. 옛 딜 파일이면 `status` 를 그대로 베껴 붙이고, 프리셋이 `세부 상태` 속성에 짝짓는다. */
+export const DETAIL_STATUS_HEADER = '세부 상태';
+
+/**
+ * 옛 딜 파일에 `세부 상태` 열을 붙인다. `status` 열 하나는 계약 상태(4개)로 바뀌므로, 원래 값(`광고 완료` 등)을 남길 열을 따로
+ * 둔다. 이미 있으면 그대로 둔다.
+ */
+export function withDetailStatus(parsed: ParsedCsv): ParsedCsv {
+  const at = parsed.headers.indexOf('status');
+  if (at < 0 || parsed.headers.includes(DETAIL_STATUS_HEADER)) return parsed;
+  return {
+    headers: [...parsed.headers, DETAIL_STATUS_HEADER],
+    rows: parsed.rows.map((row) => [...row, row[at] ?? '']),
+  };
+}
+
 /** 옛 고객 id 열. 있으면 옛 고객 파일(`clients_rows.csv`)을 함께 올려 회사명·담당자·이메일을 채울 수 있다. */
 export const CLIENT_ID_HEADER = 'client_id';
 
@@ -228,6 +252,7 @@ const LEGACY_PROPERTIES: Record<string, { name: string; type: PropertyType }> = 
   invoice_status: { name: '계산서 상태', type: 'SELECT' },
   quarter: { name: '분기', type: 'SELECT' },
   owner: { name: '담당자', type: 'SELECT' },
+  [DETAIL_STATUS_HEADER]: { name: '세부 상태', type: 'SELECT' },
 };
 
 const LEGACY_FIELDS: Record<string, string> = {
@@ -246,7 +271,8 @@ const LEGACY_FIELDS: Record<string, string> = {
 };
 
 /**
- * 처음 열 매핑. 옛 딜 파일이면 프리셋(유형·구분·결제 여부·계산서 상태·분기·담당자는 속성으로, 이름이 비면 `유형 분기`)이고,
+ * 처음 열 매핑. 옛 딜 파일이면 프리셋(유형·구분·결제 여부·계산서 상태·분기·담당자·세부 상태는 속성으로, 이름이 비면
+ * `유형 분기`)이고,
  * 아니면 헤더 이름이 칸 이름·별칭·기존 속성 이름과 같은 열만 짝짓는다(대소문자·공백·`_`·`-` 무시).
  */
 export function guessRevenueMapping(headers: string[], table: SalesTable): RevenueCsvMapping {
@@ -394,7 +420,7 @@ export interface ConvertedRevenueRow {
   /** 원본 행 순서(빈 줄을 뺀 0부터). */
   index: number;
   link: RevenueLinkInput;
-  row: Omit<ImportSalesRevenueRow, 'salesLeadId'>;
+  row: Omit<ImportManualContractRow, 'salesLeadId' | 'companyName'>;
   /** 서버가 거절할 것을 화면이 먼저 찾은 것. 있으면 그 행은 빼고 보낸다. */
   errors: string[];
 }
@@ -478,17 +504,17 @@ function propertyValue(
 }
 
 /**
- * 매핑대로 바꾼 행. 계획한 표(`planTable`)와 그 매핑으로 부른다. 종류는 서버가 기타로 정한다.
- * - 이름이 비면 `nameFallback` 열 값을 띄어 잇는다(`광고 대행 2026-4Q`). 첫 열도 비면 `이름 없음`.
+ * 매핑대로 바꾼 행. 계획한 표(`planTable`)와 그 매핑으로 부른다.
+ * - 계약 이름이 비면 `nameFallback` 열 값을 띄어 잇는다(`광고 대행 2026-4Q`). 첫 열도 비면 `이름 없음`.
  * - 금액은 쉼표·`원` 을 뗀 0 이상의 정수다. 0 은 0 이고 빈 칸은 `null`.
- * - 상태가 빈 칸이면 첫 상태 선택지, 열이 없어도 첫 상태다.
+ * - 상태가 빈 칸이면 첫 상태(신청), 열이 없어도 첫 상태다.
  * - 메모는 메모 칸 아래에 덧붙이기 열을 한 줄씩 잇는다.
  */
 export function convertRevenueRows(
   parsed: ParsedCsv,
   mapping: RevenueCsvMapping,
   table: SalesTable,
-  statuses: readonly SalesRevenueStatusOption[],
+  statuses: readonly StatusOption[],
   thisYear: number,
 ): ConvertedRevenueRow[] {
   const at = (target: string) =>
@@ -527,10 +553,10 @@ export function convertRevenueRows(
     }
 
     const rawStatus = cell(fixed.status);
-    let status = statuses[0]?.id ?? '';
+    let status = (statuses[0]?.id ?? 'REQUESTED') as ContractStatus;
     if (rawStatus) {
       const id = mapping.values[statusHeader]?.[rawStatus] ?? null;
-      if (id && statuses.some((option) => option.id === id)) status = id;
+      if (id && statuses.some((option) => option.id === id)) status = id as ContractStatus;
       else errors.push('상태 값을 고르지 못함');
     }
 
@@ -577,8 +603,8 @@ export function convertRevenueRows(
         email: cell(links.email).toLowerCase(),
       },
       row: {
-        name,
-        amount,
+        recruitmentTitle: name,
+        paymentAmount: amount,
         status,
         periodStartDate,
         periodEndDate,
@@ -708,19 +734,36 @@ export function linkedLeadId(
   return null;
 }
 
-/** 보낼 행. 오류가 있거나 연결이 없는 행은 뺀다. `sourceIndexes` 는 보낸 행의 원본 순서다. */
+/**
+ * 계약의 회사명. 연결한 리드·고객사 행이 있으면 그 행의 회사명(`leadCompany`), 없으면 파일의 회사명이다. 새 고객사는 파일의
+ * 회사명으로 만드므로 같다. 둘 다 없으면 빈 값이고 그 행은 보내지 않는다.
+ */
+export function contractCompanyName(
+  row: ConvertedRevenueRow,
+  salesLeadId: number | null,
+  leadCompany: (salesLeadId: number) => string | undefined,
+): string {
+  return (salesLeadId === null ? undefined : leadCompany(salesLeadId)) || row.link.companyName;
+}
+
+/**
+ * 보낼 행. 값 오류가 있거나 회사명을 정할 수 없는 행(연결도 파일 회사명도 없음)은 뺀다. 연결이 없어도 회사명이 있으면 연결 없는
+ * 직접 추가 계약으로 보낸다. `sourceIndexes` 는 보낸 행의 원본 순서다.
+ */
 export function buildImportRows(
   rows: readonly ConvertedRevenueRow[],
   links: readonly LinkChoice[],
   created: ReadonlyMap<string, number>,
-): { rows: ImportSalesRevenueRow[]; sourceIndexes: number[] } {
-  const result: ImportSalesRevenueRow[] = [];
+  leadCompany: (salesLeadId: number) => string | undefined,
+): { rows: ImportManualContractRow[]; sourceIndexes: number[] } {
+  const result: ImportManualContractRow[] = [];
   const sourceIndexes: number[] = [];
   rows.forEach((row, position) => {
     if (row.errors.length > 0) return;
     const salesLeadId = linkedLeadId(row, links[position] ?? { type: 'none' }, created);
-    if (salesLeadId === null) return;
-    result.push({ ...row.row, salesLeadId });
+    const companyName = contractCompanyName(row, salesLeadId, leadCompany);
+    if (!companyName) return;
+    result.push({ ...row.row, companyName, salesLeadId });
     sourceIndexes.push(row.index);
   });
   return { rows: result, sourceIndexes };

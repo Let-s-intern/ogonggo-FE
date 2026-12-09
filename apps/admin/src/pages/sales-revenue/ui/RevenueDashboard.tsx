@@ -10,10 +10,10 @@ import {
   periodMonths,
   summarize,
   totalsByCompany,
-  totalsByKind,
   totalsByOption,
-} from '@/entities/sales-revenue/model/aggregate';
-import type { SalesRevenue, SalesRevenueOptions } from '@/entities/sales-revenue/model/types';
+  totalsBySource,
+} from '@/entities/sales-revenue/model/revenueAggregate';
+import type { RevenueContract } from '@/entities/sales-revenue/model/revenueContract';
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
 import { formatCount } from '@/shared/lib/format';
 
@@ -29,11 +29,12 @@ const shortWon = (amount: number) =>
 const DEFAULT_BREAKDOWN = '유형';
 
 /**
- * 매출 대시보드. 옛 세일즈 대시보드의 월별 매출 막대를 옮기고 요약·종류별·속성별·회사별 합계를 더했다. 차트 라이브러리 없이
- * div 막대로 그린다.
+ * 매출 대시보드. 옛 세일즈 대시보드의 월별 매출 막대를 옮기고 요약·결제 종류별·속성별·회사별 합계를 더했다. 차트 라이브러리
+ * 없이 div 막대로 그린다.
  *
- * 숫자는 아래 표의 필터 결과(`rows`)에 이 위의 기간을 더 건 것이다. 노션처럼 표에 필터를 걸면 대시보드도 바뀐다. 합계는 묶음이
- * `매출로 셈` 인 상태만 세고, 진행 중 금액은 묶음이 `진행 중` 인 상태의 합이다(상태 컬럼 메뉴에서 고친다).
+ * 숫자는 아래 표(계약 표)의 필터 결과(`rows`)에 이 위의 기간을 더 건 것이다. 노션처럼 표에 필터를 걸면 대시보드도 바뀐다. 매출은
+ * 승인된 광고 신청·직접 추가 계약의 결제 금액이고, 진행 중 금액은 신청·협의 중의 합이다. 기간과 월별은 매출 월(직접 추가는 기간
+ * 시작일, 광고 신청은 상품 시작일 또는 계약 수정일)을 따른다.
  *
  * 배경은 흰색이다(2026-12-09 사용자, 회색 칸이 마음에 들지 않음). 요약 칸과 기간 탭은 옅은 테두리로 가른다.
  *
@@ -46,14 +47,12 @@ export function RevenueDashboard({
   rows,
   filtered,
   properties,
-  options,
   today,
 }: {
-  rows: SalesRevenue[];
+  rows: RevenueContract[];
   /** 표에 필터가 걸려 있는지. 걸려 있으면 그 사실을 적는다. */
   filtered: boolean;
   properties: SalesTableProperty[];
-  options: SalesRevenueOptions;
   today: string;
 }) {
   const [period, setPeriod] = useState<RevenuePeriod>('year');
@@ -67,21 +66,16 @@ export function RevenueDashboard({
     choices[0];
 
   const scoped = inPeriod(rows, period, today);
-  const summary = summarize(scoped, options);
+  const summary = summarize(scoped);
   const missingPayments = missingPaymentCount(scoped);
-  const monthly = monthlyTotals(scoped, options, periodMonths(scoped, period, today));
-  const groupNames = (group: string) =>
-    options.statuses
-      .filter((option) => option.group === group)
-      .map((option) => option.name)
-      .join('·');
+  const monthly = monthlyTotals(scoped, periodMonths(scoped, period, today));
 
   return (
     <section className="mb-6 flex flex-col gap-5 rounded-lg border border-gray-200 bg-white p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-bold text-gray-900">매출 대시보드</h2>
         <span className="text-xs text-gray-500">
-          {filtered ? '아래 표의 필터를 따름 · ' : ''}기간 시작일 기준
+          {filtered ? '아래 표의 필터를 따름 · ' : ''}매출 월 기준
         </span>
         <div
           role="tablist"
@@ -112,14 +106,14 @@ export function RevenueDashboard({
         <SummaryTile
           label="매출 합계"
           value={won(summary.revenue)}
-          note={`${summary.revenueCount}건 · ${groupNames('REVENUE') || '매출로 세는 상태 없음'}`}
+          note={`${summary.revenueCount}건 · 승인`}
         />
         <SummaryTile
           label="진행 중 금액"
           value={won(summary.pending)}
-          note={`${summary.pendingCount}건 · ${groupNames('PENDING') || '진행 중 상태 없음'}`}
+          note={`${summary.pendingCount}건 · 신청·협의 중`}
         />
-        <SummaryTile label="전체 건수" value={`${formatCount(summary.count)}건`} note="모든 상태" />
+        <SummaryTile label="전체 계약" value={`${formatCount(summary.count)}건`} note="모든 상태" />
       </div>
       {missingPayments > 0 ? (
         <p className="-mt-2 text-sm text-gray-600">
@@ -132,8 +126,10 @@ export function RevenueDashboard({
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="flex flex-col gap-3">
-          <h3 className="flex h-8 items-center text-sm font-bold text-gray-900">종류별 매출</h3>
-          <HorizontalBars buckets={totalsByKind(scoped, options)} total={summary.revenue} />
+          <h3 className="flex h-8 items-center text-sm font-bold text-gray-900">
+            결제 종류별 매출
+          </h3>
+          <HorizontalBars buckets={totalsBySource(scoped)} total={summary.revenue} />
         </div>
         <div className="flex flex-col gap-3">
           <div className="flex h-8 items-center gap-2">
@@ -149,10 +145,7 @@ export function RevenueDashboard({
             ) : null}
           </div>
           {breakdown ? (
-            <HorizontalBars
-              buckets={totalsByOption(scoped, options, breakdown)}
-              total={summary.revenue}
-            />
+            <HorizontalBars buckets={totalsByOption(scoped, breakdown)} total={summary.revenue} />
           ) : (
             <p className="text-sm text-gray-500">
               표에 선택·다중 선택 속성을 더하면 그 선택지별로 나눠 봐요.
@@ -163,7 +156,7 @@ export function RevenueDashboard({
           <h3 className="flex h-8 items-center text-sm font-bold text-gray-900">
             회사별 매출 상위 10
           </h3>
-          <HorizontalBars buckets={totalsByCompany(scoped, options)} total={summary.revenue} />
+          <HorizontalBars buckets={totalsByCompany(scoped)} total={summary.revenue} />
         </div>
       </div>
     </section>
@@ -195,7 +188,7 @@ function MonthlyBars({ buckets }: { buckets: RevenueBucket[] }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-bold text-gray-900">월별 매출</h3>
-        <span className="text-xs text-gray-500">기간 시작월 기준</span>
+        <span className="text-xs text-gray-500">매출 월 기준</span>
         <span className="ml-auto text-sm font-semibold text-gray-900">합계 {won(total)}</span>
       </div>
       {max === 0 ? (
@@ -238,7 +231,7 @@ function MonthlyBars({ buckets }: { buckets: RevenueBucket[] }) {
 }
 
 /**
- * 이름 · 막대 · 금액 한 줄씩. 종류별·속성별·회사별이 같은 모양이다. 금액 아래에 건수와 매출 합계 대비 비율을 적는다(다중
+ * 이름 · 막대 · 금액 한 줄씩. 결제 종류별·속성별·회사별이 같은 모양이다. 금액 아래에 건수와 매출 합계 대비 비율을 적는다(다중
  * 선택 속성은 선택지마다 세어 비율의 합이 100% 를 넘을 수 있다).
  */
 function HorizontalBars({ buckets, total }: { buckets: RevenueBucket[]; total: number }) {
