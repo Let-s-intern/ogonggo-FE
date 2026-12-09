@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Callout, cn } from '@ogonggo/ui';
 import {
+  useDeleteSalesDeal,
   useSalesDealOptions,
   useSalesDealTableEditor,
   useSalesDeals,
@@ -34,16 +35,60 @@ const HIDDEN_KEYS = new Set([LEAD_KEY, 'legacyId']);
  * 속성을 노션 페이지 속성처럼 고친다. 저장 규칙은 딜 표와 같다(`useDealCellSaver`). 칸반 카드나 딜 표의 `열기` 로 들어오면
  * (`openDealId`, 주소 `?deal=`) 그 딜이 펼쳐진 채 강조되고 보이는 곳으로 스크롤된다.
  *
+ * 딜 보기(`dealOnly`, 주소 `?deal=` 만, 2026-12-09 사용자)에서는 그 딜 하나만 펼친 채 보이고 개수·합계·딜 추가를 감춘다. 펼친
+ * 딜 아래 `딜 지우기` 로 지운다(지우면 `onDealDeleted`).
+ *
  * 딜 목록 전체를 읽어 이 행의 것만 고른다. 매출은 결제 완료 딜, 미결제는 결제 완료가 아니고 미결제에서 빼는 단계도 아닌
  * 딜의 합이다.
  */
-export function DealSection({ lead, openDealId }: { lead: { id: number }; openDealId?: number }) {
+export function DealSection({
+  lead,
+  openDealId,
+  dealOnly = false,
+  onDealDeleted,
+}: {
+  lead: { id: number };
+  openDealId?: number;
+  /** 딜 보기. `openDealId` 의 딜 하나만 펼친 채 보인다. */
+  dealOnly?: boolean;
+  onDealDeleted?: (salesDealId: number) => void;
+}) {
   const { data: deals = [], isPending, isError } = useSalesDeals();
   const { options } = useSalesDealOptions();
   const [adding, setAdding] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(openDealId ?? null);
-  const rows = deals.filter((deal) => deal.salesLeadId === lead.id);
+  const rows = deals.filter(
+    (deal) => deal.salesLeadId === lead.id && (!dealOnly || deal.id === openDealId),
+  );
   const summary = summarize(rows, options);
+
+  if (dealOnly) {
+    return (
+      <section className="flex flex-col gap-2">
+        <h3 className="text-base font-bold text-gray-900">딜</h3>
+        {isError ? (
+          <Callout tone="error">딜을 불러오지 못했습니다.</Callout>
+        ) : isPending ? (
+          <p className="text-sm text-gray-500">불러오는 중입니다.</p>
+        ) : rows.length === 0 ? (
+          <p className="text-sm text-gray-500">
+            이 리드에 그 딜이 없습니다. 지웠거나 옮긴 딜이에요.
+          </p>
+        ) : (
+          <ul className="flex flex-col rounded-md border border-gray-200">
+            <DealItem
+              deal={rows[0]!}
+              options={options}
+              expanded
+              highlighted={false}
+              onToggle={() => {}}
+              onDeleted={onDealDeleted}
+            />
+          </ul>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-2">
@@ -85,6 +130,7 @@ export function DealSection({ lead, openDealId }: { lead: { id: number }; openDe
               expanded={expandedId === deal.id}
               highlighted={openDealId === deal.id}
               onToggle={() => setExpandedId((current) => (current === deal.id ? null : deal.id))}
+              onDeleted={onDealDeleted}
             />
           ))}
         </ul>
@@ -99,12 +145,14 @@ function DealItem({
   expanded,
   highlighted,
   onToggle,
+  onDeleted,
 }: {
   deal: SalesDeal;
   options: SalesDealOptions;
   expanded: boolean;
   highlighted: boolean;
   onToggle: () => void;
+  onDeleted?: (salesDealId: number) => void;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   // 카드·행에서 이 딜을 골라 열었으면 모달 안에서 이 줄이 보이게 내린다. 처음 그릴 때 한 번이다.
@@ -144,14 +192,23 @@ function DealItem({
           </span>
         </span>
       </button>
-      {expanded ? <DealProperties deal={deal} options={options} /> : null}
+      {expanded ? <DealProperties deal={deal} options={options} onDeleted={onDeleted} /> : null}
     </li>
   );
 }
 
 /** 펼친 딜의 칸들. 이름 · 값 줄이고 값 칸을 누르면 그 자리에서 고친다(딜 표와 같은 칸 편집기). */
-function DealProperties({ deal, options }: { deal: SalesDeal; options: SalesDealOptions }) {
+function DealProperties({
+  deal,
+  options,
+  onDeleted,
+}: {
+  deal: SalesDeal;
+  options: SalesDealOptions;
+  onDeleted?: (salesDealId: number) => void;
+}) {
   const [error, setError] = useState<unknown>(null);
+  const remove = useDeleteSalesDeal();
   const { table, createOption } = useSalesDealTableEditor(setError);
   const { data: managerOptions } = useSalesManagerOptions();
   const { saveCell, createStage } = useDealCellSaver(options, setError);
@@ -200,6 +257,28 @@ function DealProperties({ deal, options }: { deal: SalesDeal; options: SalesDeal
           </div>
         ))}
       </dl>
+      <div className="flex items-center justify-end gap-2 px-2 pt-1">
+        {remove.isError ? (
+          <span className="text-xs text-red-600">
+            {serverErrorMessage(remove.error) ?? '딜을 지우지 못했습니다.'}
+          </span>
+        ) : null}
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={remove.isPending}
+          onClick={() => {
+            if (
+              !window.confirm(`딜 '${deal.name}' 을(를) 지울까요? 결제 기록도 함께 지워집니다.`)
+            ) {
+              return;
+            }
+            remove.mutate(deal.id, { onSuccess: () => onDeleted?.(deal.id) });
+          }}
+        >
+          {remove.isPending ? '지우는 중' : '딜 지우기'}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -30,7 +30,7 @@ export function dealCellDisplay(row: SalesDeal, column: DealColumn): ReactNode {
  *
  * - 칸 저장 규칙은 리드 상세의 펼친 딜과 같다(`useDealCellSaver`).
  * - 단계 선택지는 컬럼 메뉴에서 고치고, 선택 창에서 새 단계를 바로 만든다(`/sales-deals/options`).
- * - 딜 이름 칸의 `열기` 는 그 딜의 리드 상세를 띄우고 딜을 펼친다(`onOpenDeal`).
+ * - 딜 이름 칸의 `열기` 는 그 딜을 연다(`onOpenDeal`, 보드에서는 딜 보기).
  * - 리드 칸은 누르면 그 리드·고객사 상세가 뜨고 `바꾸기` 로 다른 행을 고른다(`LeadLinkCell`). 딜은 리드 없이 두지 않는다.
  * - 사용자 칸은 `customFields` 합치기로 저장하고, 선택 창에서 새 선택지를 바로 만든다.
  * - 새 행은 `+ 새로 만들기` 의 작은 폼에서 리드를 먼저 고르고 만든다(`NewDealForm`).

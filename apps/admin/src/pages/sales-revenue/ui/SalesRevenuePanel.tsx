@@ -10,7 +10,7 @@ import { RevenueDashboard } from './RevenueDashboard';
  * 한 줄 요약이 맡는다.
  *
  * 페이지가 페이지를 가져오지 않도록 앱 라우트가 이 패널을 보드에 넣는다(`app/routes.tsx`). 옛 주소 `/sales/revenue` 는 이
- * 탭으로 넘어간다. 결제 완료 목록의 줄을 누르면 그 딜을 펼친 리드 상세가 뜨고 주소(`?lead=`·`?deal=`)에 남는다. 상세 모달은
+ * 탭으로 넘어간다. 결제 완료 목록의 줄을 누르면 딜 보기(`?deal=`)가 뜬다. 상세 모달은
  * 보드가 그린다.
  *
  * 딜 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-deal`).
@@ -30,7 +30,7 @@ export function SalesRevenuePanel() {
       today={todayInSeoul()}
       onOpenDeal={(deal) => {
         const next = new URLSearchParams(window.location.search);
-        next.set('lead', String(deal.salesLeadId));
+        next.delete('lead');
         next.set('deal', String(deal.id));
         setSearchParams(next);
       }}

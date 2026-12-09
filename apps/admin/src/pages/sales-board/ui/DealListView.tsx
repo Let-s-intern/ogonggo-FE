@@ -15,7 +15,7 @@ import { DealTable, useDealTableView } from '@/widgets/sales-deal-table';
  *   않는다. 그래프와 실제 매출은 `매출` 탭이 맡는다.
  * - `CSV 가져오기`: 옛 대시보드 딜 파일이나 다른 CSV 를 딜로 옮겨 온다. 딜 표 문서를 받은 뒤에만 열린다 — 프리셋이 기존 속성을
  *   이름으로 찾기 때문이다.
- * - 딜 이름 칸의 `열기` 는 그 딜을 펼친 리드 상세를, 리드 칸은 리드 상세를 띄운다. 칸은 그 자리에서 고친다.
+ * - 딜 이름 칸의 `열기` 는 그 딜의 딜 보기(`?deal=`)를, 리드 칸은 리드 상세를 띄운다. 칸은 그 자리에서 고친다.
  */
 export function DealListView({
   deals,

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { Button, Callout, Select, cn } from '@ogonggo/ui';
+import { Button, Callout, Modal, Select, cn } from '@ogonggo/ui';
 import { type SalesBoardFilters, useSalesBoard } from '@/entities/sales-board/api/useSalesBoard';
 import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
 import {
@@ -55,7 +55,7 @@ const ALL_LEADS: SalesBoardFilters = {
  * `?quarter=`·`?keyword=`·`?lead=`·`?deal=`)에 둬서 새로고침해도 남는다. 캘린더의 월간·주간도 `?calendar=week` 로 남는다. 기본
  * 보기는 칸반, 캘린더는 월간이다. 단계 필터는 없다 — 칸반의 칸이 단계다.
  *
- * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 딜 카드는 그 딜의 리드 상세를 열고 딜을 펼친다(`?deal=`). 맨 위
+ * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 딜 카드·딜 표 행·캘린더 딜 항목은 같은 상세의 딜 보기(`?deal=` 만, 리드 머리와 그 딜과 그 딜의 메모만)를 열고, 그 안 `크게 보기` 가 전체 상세(`?lead=&deal=`, 그 딜 펼침)로 바꾼다. 맨 위
  * 입력줄(②③④)은 메모를 AI 로 정리해 기록·다음 액션을 한 번에 저장한다(`NoteBar`). 대상은 리드다.
  *
  * `목록` 보기(`?view=list`)는 노션식 딜 표다(`DealListView`). 리드·고객사 노션 표는 회원·리드·고객사 페이지의 리드·고객사 탭에
@@ -141,7 +141,18 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   );
   // 캘린더의 딜 없는 예정 메모도 같은 리드만 보인다.
   const leadCardIds = new Set(leadCards.map((card) => card.id));
-  const openDeal = (deal: SalesDeal) => open(deal.salesLeadId, deal.id);
+  /** 딜 보기(`?deal=` 만). 칸반 딜 카드·딜 표 행·캘린더 딜 항목이 연다. `크게 보기` 는 여기에 리드 id 를 더한다. */
+  const openDealView = (salesDealId: number) => {
+    const next = new URLSearchParams(window.location.search);
+    next.delete('lead');
+    next.set('deal', String(salesDealId));
+    setSearchParams(next);
+  };
+  const openDeal = (deal: SalesDeal) => openDealView(deal.id);
+  const hasLead = Number.isInteger(openLeadId) && openLeadId > 0;
+  const hasDeal = Number.isInteger(openDealId) && openDealId > 0;
+  // 딜 보기의 리드는 딜 목록에서 찾는다. 목록을 받기 전에는 아무것도 띄우지 않는다.
+  const viewedDeal = !hasLead && hasDeal ? deals.find((deal) => deal.id === openDealId) : undefined;
   /** 드롭다운 하나. 고르지 않았을 때는 첫 선택지(빈 값)가 칸 이름이다. */
   const filterSelect = (
     key: keyof DealBoardFilters,
@@ -233,7 +244,9 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
           today={today}
           scale={calendarScale}
           onScaleChange={(scale) => setParam('calendar', scale === 'week' ? scale : '')}
-          onOpen={open}
+          onOpen={(salesLeadId, salesDealId) =>
+            salesDealId ? openDealView(salesDealId) : open(salesLeadId)
+          }
         />
       ) : (
         <KanbanView
@@ -246,13 +259,26 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
         />
       )}
 
-      {Number.isInteger(openLeadId) && openLeadId > 0 ? (
+      {hasLead ? (
         <SalesLeadDetailDialog
           salesLeadId={openLeadId}
-          salesDealId={Number.isInteger(openDealId) && openDealId > 0 ? openDealId : undefined}
+          salesDealId={hasDeal ? openDealId : undefined}
           onClose={close}
           onOpenLead={open}
         />
+      ) : viewedDeal ? (
+        <SalesLeadDetailDialog
+          salesLeadId={viewedDeal.salesLeadId}
+          salesDealId={viewedDeal.id}
+          dealView
+          onExpand={() => open(viewedDeal.salesLeadId, viewedDeal.id)}
+          onClose={close}
+          onOpenLead={open}
+        />
+      ) : hasDeal && !isPending ? (
+        <Modal open title="딜" onClose={close} className="w-[min(28rem,calc(100vw-2rem))]">
+          <Callout tone="error">딜을 찾을 수 없습니다. 지웠거나 없는 딜이에요.</Callout>
+        </Modal>
       ) : null}
       {isAdding ? <SalesLeadFormModal onClose={() => setIsAdding(false)} onSaved={open} /> : null}
       {isSettingOptions ? (

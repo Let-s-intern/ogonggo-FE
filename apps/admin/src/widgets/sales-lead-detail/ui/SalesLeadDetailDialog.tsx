@@ -54,6 +54,13 @@ interface SalesLeadDetailDialogProps {
   salesLeadId: number;
   /** 펼쳐 강조할 딜(칸반 카드·딜 표의 `열기`, 주소 `?deal=`). 이 리드의 딜이 아니면 아무것도 펼치지 않는다. */
   salesDealId?: number;
+  /**
+   * 딜 보기(주소 `?deal=` 만, 2026-12-09 사용자). 같은 틀에 리드 머리와 그 딜 하나, 그 딜이 붙은 타임라인만 보인다. `salesDealId`
+   * 가 있어야 한다.
+   */
+  dealView?: boolean;
+  /** 딜 보기의 `크게 보기`. 부르는 쪽이 주소에 리드 id 를 더해 전체 상세로 바꾼다. */
+  onExpand?: () => void;
   onClose: () => void;
   /** 같은 회사 담당자나 방금 추가한 같은 회사 사람을 열 때 부른다. 부르는 쪽이 주소의 상세 id 를 바꾼다. */
   onOpenLead: (salesLeadId: number) => void;
@@ -65,6 +72,11 @@ interface SalesLeadDetailDialogProps {
  *
  * 다른 사람으로 옮겨 가면(같은 회사 담당자, 방금 추가한 사람) 안쪽을 id 로 새로 그린다. 수정 폼·변경 오류 같은 상태가 앞
  * 사람의 것으로 남지 않게 하기 위해서다. 주소의 딜(`?deal=`)이 바뀌어도 새로 그려 그 딜을 펼친다.
+ *
+ * 딜 보기(`dealView`)는 따로 만든 딜 창이 아니라 이 상세의 같은 틀에서 필요한 것만 남긴 것이다(2026-12-09 사용자): 제목의
+ * `회사 - 이름`, 구분·담당자, 펼친 그 딜(그 자리에서 고치고 지움), 그 딜이 붙은 타임라인 메모와 메모 쓰기(딜이 미리 골라짐).
+ * 연락처·회원 연결·광고 신청·다른 딜·리드 속성·같은 회사 담당자·고정 메모·딜이 없는 메모는 감춘다. `크게 보기` 를 누르면 같은
+ * 모달이 전체 상세로 바뀌고 그 딜이 펼쳐져 강조된다. 딜 보기에서 그 딜을 지우면 창을 닫는다.
  */
 export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
   return <DetailDialog key={`${props.salesLeadId}-${props.salesDealId ?? 0}`} {...props} />;
@@ -84,6 +96,8 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
 function DetailDialog({
   salesLeadId,
   salesDealId,
+  dealView = false,
+  onExpand,
   onClose,
   onOpenLead,
 }: SalesLeadDetailDialogProps) {
@@ -220,6 +234,27 @@ function DetailDialog({
         <p className="text-sm text-gray-500">불러오는 중입니다.</p>
       ) : isError || !lead ? (
         <Callout tone="error">리드·고객사를 찾을 수 없습니다.</Callout>
+      ) : dealView && salesDealId != null ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 pb-5">
+            <Badge tone={lead.kind === 'CUSTOMER' ? 'main' : 'neutral'}>
+              {salesLeadKindLabel(lead.kind)}
+            </Badge>
+            {lead.manager?.name ? (
+              <span className="text-sm text-gray-600">담당 {lead.manager.name}</span>
+            ) : null}
+            <span className="flex-1" />
+            {onExpand ? (
+              <Button size="sm" variant="secondary" onClick={onExpand}>
+                크게 보기
+              </Button>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <DealSection lead={lead} openDealId={salesDealId} dealOnly onDealDeleted={onClose} />
+            <TimelineNotes salesLeadId={lead.id} notes={lead.timelineNotes} dealId={salesDealId} />
+          </div>
+        </>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 pb-5">

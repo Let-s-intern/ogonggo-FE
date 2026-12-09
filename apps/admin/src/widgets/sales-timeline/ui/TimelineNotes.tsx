@@ -48,14 +48,19 @@ const TYPE_TONES: Record<string, BadgeProps['tone']> = {
  * - 딜 변경 메모와 딜을 붙인 메모에는 작은 태그 `딜 · <이름>` 을 단다(2026-12-09 사용자). 내용이 길어도 어떤 딜인지 늘 보인다.
  *   이름은 지금 딜 이름이고, 누르면 상세 안에서 그 딜이 펼쳐진다(`onOpenDeal`). 지운 딜은 메모에 남은 이름으로 `지운 딜 · <이름>`
  *   을 보이고 누를 수 없다. 다른 리드로 옮긴 딜도 이 상세에 없어 누를 수 없다.
+ * - 딜 보기(`dealId`, 2026-12-09 사용자)에서는 그 딜이 붙은 메모(딜 변경, 딜 붙은 기록·예정)만 보이고, 새 메모는 그 딜이 미리
+ *   골라진 채 시작한다.
  */
 export function TimelineNotes({
   salesLeadId,
-  notes,
+  notes: allNotes,
+  dealId,
   onOpenDeal,
 }: {
   salesLeadId: number;
   notes: AdminSalesTimelineNoteResponse[];
+  /** 딜 보기. 이 딜이 붙은 메모만 보이고 새 메모에 이 딜을 미리 고른다. */
+  dealId?: number;
   /** 딜 태그를 누르면 그 딜을 펼친다. 없으면 태그를 누를 수 없다. */
   onOpenDeal?: (salesDealId: number) => void;
 }) {
@@ -63,10 +68,14 @@ export function TimelineNotes({
   const [editingId, setEditingId] = useState<number | null>(null);
   const { data: allDeals = [], isSuccess: dealsLoaded } = useSalesDeals();
   const deals = allDeals.filter((deal) => deal.salesLeadId === salesLeadId);
+  const notes =
+    dealId == null ? allNotes : allNotes.filter((note) => noteSalesDealId(note) === dealId);
 
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-base font-bold text-gray-900">타임라인</h3>
+      <h3 className="text-base font-bold text-gray-900">
+        {dealId == null ? '타임라인' : '이 딜의 타임라인'}
+      </h3>
       <NoteForm
         // 추가가 끝나면 새 메모가 늘어나 폼이 처음 상태로 돌아간다.
         key={`new-${notes.length}`}
@@ -75,7 +84,7 @@ export function TimelineNotes({
           date: todayInSeoul(),
           channelOptionIds: [],
           content: '',
-          salesDealId: null,
+          salesDealId: dealId ?? null,
         }}
         deals={deals}
         submitLabel="메모 추가"
@@ -84,7 +93,9 @@ export function TimelineNotes({
         onSubmit={(input) => create.mutate(input)}
       />
       {notes.length === 0 ? (
-        <p className="py-6 text-center text-sm text-gray-500">아직 타임라인 메모가 없습니다.</p>
+        <p className="py-6 text-center text-sm text-gray-500">
+          {dealId == null ? '아직 타임라인 메모가 없습니다.' : '이 딜이 붙은 메모가 없습니다.'}
+        </p>
       ) : (
         <ol className="flex flex-col">
           {notes.map((note) =>
