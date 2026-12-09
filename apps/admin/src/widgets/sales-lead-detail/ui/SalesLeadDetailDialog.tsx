@@ -46,6 +46,7 @@ import {
 import { ColleagueSearch } from './ColleagueSearch';
 import { CustomPropertiesSection } from './CustomPropertiesSection';
 import { MemberLinkSection } from './MemberLinkSection';
+import { RevenueSection } from './RevenueSection';
 
 /** AI 비서 패널이 열려 있으면 그 폭만큼 비켜 선다(`BootcampDetailDialog` 와 같은 방식). */
 const DIALOG_CLASS =
@@ -420,6 +421,8 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                   memberLinkRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                 }
               />
+
+              <RevenueSection salesLeadId={lead.id} />
 
               <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
