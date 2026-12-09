@@ -9,14 +9,15 @@ import { badRequest, invalidValues, isCalendarDate, isRecord, readTable } from '
  * 세일즈 매출 기록(백엔드 없음, 이 목이 계약 초안이다). 매출 기록 한 건은 리드·고객사 행(`salesLeadId`) 하나에 붙은 결제
  * 한 건이다. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도 하다.
  *
- * 종류(`kind`)
- * - `AD_PRODUCT` 오공고 광고상품 결제. 광고 계약 하나(`advertisementContractId`)를 가리키고, 금액은 그 계약의 `paymentAmount`
- *   를 읽는다(저장하지 않는다). 한 계약은 매출 기록 하나에만 붙는다.
- * - `OTHER` 기타 결제. 금액을 직접 적는다. 옛 딜 id 는 `legacyId` 에 둔다.
- * 종류는 만들 때 정하고 바꾸지 않는다.
- *
- * 상태(`status`)는 옛 대시보드의 딜 상태 그대로다. 매출로 세는 상태는 `IN_PROGRESS`·`AD_DONE`·`REPORT_DONE`·`DONE` 이다
- * (집계는 화면이 한다).
+ * 종류(`kind`)와 상태(`status`)는 운영자가 더하고 이름을 바꾸고 지우는 선택지다(`/options`). 행에는 선택지 id 가 저장된다.
+ * - 종류 `AD_PRODUCT`(광고상품)는 고정 선택지다. 이름은 바꿀 수 있지만 지우지 못한다. 광고 계약 하나
+ *   (`advertisementContractId`)를 가리키고, 금액은 그 계약의 `paymentAmount` 를 읽는다(저장하지 않는다). 한 계약은 매출 기록
+ *   하나에만 붙는다. 다른 종류는 금액을 직접 적는다. 옛 딜 id 는 `legacyId` 에 둔다.
+ * - 종류는 PATCH 로 바꿀 수 있다. 광고상품으로 바꿀 때는 같은 요청에 계약을 보내야 하고, 광고상품에서 다른 종류로 바꾸면
+ *   계약을 떼고 계약의 결제 금액을 그 행의 금액으로 옮긴다(`amount` 를 함께 보내면 그 값).
+ * - 상태 선택지마다 묶음(`group`)이 있다. `REVENUE` 는 매출로 세고 `PENDING` 은 진행 중 금액, `CLOSED` 는 어디에도 세지 않는다
+ *   (집계는 화면이 한다). 시작 값은 옛 대시보드의 딜 상태 그대로이고 id 도 옛 값에서 왔다.
+ * - 쓰는 행이 있는 선택지는 지울 수 없다(400 `SALES_REVENUE_OPTION_IN_USE`).
  *
  * 경로
  * - `GET /api/v1/admin/sales-revenues` → `{ revenues }` 전부. 지운 리드·고객사에 붙은 기록은 빠진다. 거르기는 화면이 한다.
@@ -28,31 +29,38 @@ import { badRequest, invalidValues, isCalendarDate, isRecord, readTable } from '
  * - `POST /api/v1/admin/sales-revenues/deletions` `{ salesRevenueIds }` → `{ deletedCount, skippedCount }`. 500건까지.
  * - `DELETE /api/v1/admin/sales-revenues/{id}` → `null`.
  * - `GET·PUT /api/v1/admin/sales-revenues/table` → 매출 표 문서. 리드 표 문서(`./salesTable.ts`)와 모양·검사가 같다.
+ * - `GET·PUT /api/v1/admin/sales-revenues/options` → `{ kinds, statuses }`. PUT 은 목록 전체를 받아 바꾼다. 순서가 곧 보이는
+ *   순서다. id 는 화면이 만들고(1~40자), 이름은 앞뒤 공백을 지운 1~30자로 목록 안에서 겹치지 않는다.
  *
  * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 매출 기록·리드·계약은 404 다. 같은 계약을 두 번 붙이면 400
  * `SALES_REVENUE_CONTRACT_TAKEN` 이다.
  */
 
-export type SalesRevenueKind = 'AD_PRODUCT' | 'OTHER';
+/** 광고상품 종류의 id. 지우지 못하는 고정 선택지다. */
+export const AD_PRODUCT_KIND = 'AD_PRODUCT';
 
-/** 옛 대시보드 `DEAL_STATUS` 의 순서. */
-export const SALES_REVENUE_STATUSES = [
-  'NOT_STARTED',
-  'DISCUSSING',
-  'IN_PROGRESS',
-  'AD_DONE',
-  'REPORT_DONE',
-  'DONE',
-  'DROP',
-  'FAIL',
-] as const;
+export type SalesRevenueStatusGroup = 'PENDING' | 'REVENUE' | 'CLOSED';
 
-export type SalesRevenueStatus = (typeof SALES_REVENUE_STATUSES)[number];
+export interface SalesRevenueKindOption {
+  id: string;
+  name: string;
+}
+
+export interface SalesRevenueStatusOption {
+  id: string;
+  name: string;
+  group: SalesRevenueStatusGroup;
+}
+
+export interface AdminSalesRevenueOptionsResponse {
+  kinds: SalesRevenueKindOption[];
+  statuses: SalesRevenueStatusOption[];
+}
 
 /** 목록 한 줄(계약 초안). 없는 값은 `null` 이다. */
 export interface AdminSalesRevenueResponse {
   id: number;
-  kind: SalesRevenueKind;
+  kind: string;
   salesLeadId: number;
   salesLead: { id: number; kind: 'LEAD' | 'CUSTOMER'; companyName: string; name: string | null };
   advertisementContractId: number | null;
@@ -65,7 +73,7 @@ export interface AdminSalesRevenueResponse {
   name: string;
   /** `OTHER` 는 적은 값, `AD_PRODUCT` 는 계약의 결제 금액(없으면 `null`). */
   amount: number | null;
-  status: SalesRevenueStatus;
+  status: string;
   periodStartDate: string | null;
   periodEndDate: string | null;
   memo: string | null;
@@ -76,13 +84,13 @@ export interface AdminSalesRevenueResponse {
 
 interface Stored {
   id: number;
-  kind: SalesRevenueKind;
+  kind: string;
   salesLeadId: number;
   advertisementContractId: number | null;
   name: string;
   /** `OTHER` 만 쓴다. */
   amount: number | null;
-  status: SalesRevenueStatus;
+  status: string;
   periodStartDate: string | null;
   periodEndDate: string | null;
   memo: string | null;
@@ -95,7 +103,9 @@ const NAME_MAX = 200;
 const MEMO_MAX = 2000;
 const LEGACY_ID_MAX = 100;
 const MAX_PER_DELETE = 500;
-const KINDS: readonly string[] = ['AD_PRODUCT', 'OTHER'];
+const OPTION_ID_MAX = 40;
+const OPTION_NAME_MAX = 30;
+const STATUS_GROUPS: readonly string[] = ['PENDING', 'REVENUE', 'CLOSED'];
 
 const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 19);
 
@@ -145,11 +155,31 @@ function seedTable(): AdminSalesBoardTableResponse {
   };
 }
 
+/** 시작 선택지. 상태는 옛 대시보드 `DEAL_STATUS` 의 순서와 매출 규칙(`REVENUE_STATUS`) 그대로다. */
+function seedOptions(): AdminSalesRevenueOptionsResponse {
+  return {
+    kinds: [
+      { id: AD_PRODUCT_KIND, name: '광고상품' },
+      { id: 'OTHER', name: '기타' },
+    ],
+    statuses: [
+      { id: 'NOT_STARTED', name: '시작 전', group: 'PENDING' },
+      { id: 'DISCUSSING', name: '논의 진행 중', group: 'PENDING' },
+      { id: 'IN_PROGRESS', name: '사업 진행 중', group: 'REVENUE' },
+      { id: 'AD_DONE', name: '광고 완료', group: 'REVENUE' },
+      { id: 'REPORT_DONE', name: '보고 완료', group: 'REVENUE' },
+      { id: 'DONE', name: '완료', group: 'REVENUE' },
+      { id: 'DROP', name: 'Drop', group: 'CLOSED' },
+      { id: 'FAIL', name: 'Fail', group: 'CLOSED' },
+    ],
+  };
+}
+
 type SeedRow = [
   salesLeadId: number,
   name: string,
   amount: number | null,
-  status: SalesRevenueStatus,
+  status: string,
   period: [string, string] | null,
   type: string,
   segment: string,
@@ -332,7 +362,7 @@ const AD_PRODUCT_SEED: [
   salesLeadId: number,
   contractId: number,
   name: string,
-  status: SalesRevenueStatus,
+  status: string,
   period: [string, string],
   paid: boolean,
 ][] = [
@@ -380,7 +410,7 @@ function seed(): Stored[] {
   for (const [salesLeadId, contractId, name, status, period, paid] of AD_PRODUCT_SEED) {
     rows.push({
       id: rows.length + 1,
-      kind: 'AD_PRODUCT',
+      kind: AD_PRODUCT_KIND,
       salesLeadId,
       advertisementContractId: contractId,
       name,
@@ -397,7 +427,7 @@ function seed(): Stored[] {
   return rows;
 }
 
-let state = { table: seedTable(), rows: seed() };
+let state = { table: seedTable(), options: seedOptions(), rows: seed() };
 
 const error = (status: number, code: string, message: string) =>
   HttpResponse.json({ status, code, message }, { status });
@@ -408,6 +438,14 @@ const contractNotFound = () =>
   error(404, 'ADVERTISEMENT_CONTRACT_NOT_FOUND', '광고 계약을 찾을 수 없습니다.');
 const contractTaken = () =>
   error(400, 'SALES_REVENUE_CONTRACT_TAKEN', '이미 다른 매출 기록에 붙은 광고 계약입니다.');
+const optionInUse = (name: string, count: number) =>
+  error(
+    400,
+    'SALES_REVENUE_OPTION_IN_USE',
+    `'${name}'을(를) 쓰는 매출 기록이 ${count}건 있어 지울 수 없습니다. 그 기록의 값을 먼저 바꿔 주세요.`,
+  );
+
+const hasKind = (id: unknown) => state.options.kinds.some((option) => option.id === id);
 
 const contractOf = (id: number | null) =>
   id === null ? undefined : advertisementStore.contracts.find((contract) => contract.id === id);
@@ -441,7 +479,7 @@ function toResponse(
         }
       : null,
     name: row.name,
-    amount: row.kind === 'AD_PRODUCT' ? paymentAmount : row.amount,
+    amount: row.kind === AD_PRODUCT_KIND ? paymentAmount : row.amount,
     status: row.status,
     periodStartDate: row.periodStartDate,
     periodEndDate: row.periodEndDate,
@@ -491,11 +529,58 @@ function readAmount(raw: unknown): Read<number | null> {
   return { value: raw };
 }
 
-function readStatus(raw: unknown): Read<SalesRevenueStatus> {
-  if (typeof raw !== 'string' || !(SALES_REVENUE_STATUSES as readonly string[]).includes(raw)) {
+function readStatus(raw: unknown): Read<string> {
+  if (typeof raw !== 'string' || !state.options.statuses.some((option) => option.id === raw)) {
     return { field: 'status', reason: `${String(raw)}는 고를 수 없는 값입니다.` };
   }
-  return { value: raw as SalesRevenueStatus };
+  return { value: raw };
+}
+
+/** 선택지 목록 하나의 검사. 상태 목록이면 묶음도 본다. */
+function readOptionList<T extends SalesRevenueKindOption>(
+  field: string,
+  raw: unknown,
+  withGroup: boolean,
+): Read<T[]> {
+  if (!Array.isArray(raw) || raw.length === 0) return { field, reason: '비울 수 없습니다.' };
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  const options: T[] = [];
+  for (const [index, item] of raw.entries()) {
+    const at = `${field}[${index}]`;
+    if (!isRecord(item)) return { field: at, reason: 'JSON 객체여야 합니다.' };
+    const { id, name, group } = item;
+    if (typeof id !== 'string' || !id || id.length > OPTION_ID_MAX) {
+      return { field: `${at}.id`, reason: `1~${OPTION_ID_MAX}자 글자여야 합니다.` };
+    }
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (!trimmed || trimmed.length > OPTION_NAME_MAX) {
+      return { field: `${at}.name`, reason: `1~${OPTION_NAME_MAX}자여야 합니다.` };
+    }
+    if (ids.has(id)) return { field: `${at}.id`, reason: '겹치는 id 입니다.' };
+    if (names.has(trimmed)) return { field: `${at}.name`, reason: '같은 이름이 이미 있습니다.' };
+    if (withGroup && (typeof group !== 'string' || !STATUS_GROUPS.includes(group))) {
+      return { field: `${at}.group`, reason: `${String(group)}는 고를 수 없는 값입니다.` };
+    }
+    ids.add(id);
+    names.add(trimmed);
+    options.push((withGroup ? { id, name: trimmed, group } : { id, name: trimmed }) as T);
+  }
+  return { value: options };
+}
+
+/** 빠진 선택지 중 쓰는 행이 있는 첫 선택지의 응답. 없으면 `undefined`. */
+function removedInUse(
+  before: SalesRevenueKindOption[],
+  after: SalesRevenueKindOption[],
+  used: (row: Stored) => string,
+): Response | undefined {
+  for (const option of before) {
+    if (after.some((item) => item.id === option.id)) continue;
+    const count = state.rows.filter((row) => used(row) === option.id).length;
+    if (count > 0) return optionInUse(option.name, count);
+  }
+  return undefined;
 }
 
 /** 고정 칸 검사. 보낸 칸만 본다. 처음 어긴 칸의 응답, 또는 바꿀 칸들을 준다. */
@@ -542,6 +627,26 @@ export const salesRevenueHandlers: HttpHandler[] = [
     return HttpResponse.json(ok(state.table));
   }),
 
+  http.get('*/api/v1/admin/sales-revenues/options', () => HttpResponse.json(ok(state.options))),
+
+  http.put('*/api/v1/admin/sales-revenues/options', async ({ request }) => {
+    const body = await readJson(request);
+    if (!isRecord(body)) return badRequest('body', 'JSON 객체여야 합니다.');
+    const kinds = readOptionList<SalesRevenueKindOption>('kinds', body.kinds, false);
+    if ('field' in kinds) return badRequest(kinds.field, kinds.reason);
+    const statuses = readOptionList<SalesRevenueStatusOption>('statuses', body.statuses, true);
+    if ('field' in statuses) return badRequest(statuses.field, statuses.reason);
+    if (!kinds.value.some((option) => option.id === AD_PRODUCT_KIND)) {
+      return badRequest('kinds', '광고상품 종류는 지울 수 없습니다.');
+    }
+    const inUse =
+      removedInUse(state.options.kinds, kinds.value, (row) => row.kind) ??
+      removedInUse(state.options.statuses, statuses.value, (row) => row.status);
+    if (inUse) return inUse;
+    state.options = { kinds: kinds.value, statuses: statuses.value };
+    return HttpResponse.json(ok(state.options));
+  }),
+
   http.post('*/api/v1/admin/sales-revenues/deletions', async ({ request }) => {
     const body = await readJson(request);
     const ids = isRecord(body) ? body.salesRevenueIds : undefined;
@@ -572,7 +677,7 @@ export const salesRevenueHandlers: HttpHandler[] = [
     const body = await readJson(request);
     if (!isRecord(body)) return badRequest('body', 'JSON 객체여야 합니다.');
     const { kind, salesLeadId, advertisementContractId } = body;
-    if (typeof kind !== 'string' || !KINDS.includes(kind)) {
+    if (typeof kind !== 'string' || !hasKind(kind)) {
       return badRequest('kind', `${String(kind)}는 고를 수 없는 값입니다.`);
     }
     if (!('name' in body)) return badRequest('name', '비울 수 없습니다.');
@@ -581,7 +686,7 @@ export const salesRevenueHandlers: HttpHandler[] = [
     const fields = readFields(body);
     if (fields instanceof Response) return fields;
     let contractId: number | null = null;
-    if (kind === 'AD_PRODUCT') {
+    if (kind === AD_PRODUCT_KIND) {
       if (typeof advertisementContractId !== 'number') {
         return badRequest('advertisementContractId', '광고상품 결제는 광고 계약이 있어야 합니다.');
       }
@@ -592,7 +697,10 @@ export const salesRevenueHandlers: HttpHandler[] = [
       if (takenBy(advertisementContractId)) return contractTaken();
       contractId = advertisementContractId;
     } else if (advertisementContractId != null) {
-      return badRequest('advertisementContractId', '기타 결제는 광고 계약을 붙이지 않습니다.');
+      return badRequest(
+        'advertisementContractId',
+        '광고상품이 아니면 광고 계약을 붙이지 않습니다.',
+      );
     }
     const customFields = isRecord(body.customFields) ? body.customFields : {};
     const invalid = invalidValues(state.table.properties, customFields);
@@ -600,12 +708,12 @@ export const salesRevenueHandlers: HttpHandler[] = [
       return badRequest(`customFields.${invalid.field.slice('values.'.length)}`, invalid.reason);
     const row: Stored = {
       id: Math.max(0, ...state.rows.map((item) => item.id)) + 1,
-      kind: kind as SalesRevenueKind,
+      kind,
       salesLeadId,
       advertisementContractId: contractId,
       name: fields.name ?? '',
-      amount: kind === 'OTHER' ? (fields.amount ?? null) : null,
-      status: fields.status ?? 'NOT_STARTED',
+      amount: kind === AD_PRODUCT_KIND ? null : (fields.amount ?? null),
+      status: fields.status ?? state.options.statuses[0]?.id ?? '',
       periodStartDate: fields.periodStartDate ?? null,
       periodEndDate: fields.periodEndDate ?? null,
       memo: fields.memo ?? null,
@@ -642,9 +750,17 @@ export const salesRevenueHandlers: HttpHandler[] = [
     if (!row) return revenueNotFound();
     const body = await readJson(request);
     if (!isRecord(body)) return badRequest('body', 'JSON 객체여야 합니다.');
-    if ('kind' in body) return badRequest('kind', '종류는 바꿀 수 없습니다.');
-    if ('amount' in body && row.kind === 'AD_PRODUCT') {
+    if ('kind' in body && !hasKind(body.kind)) {
+      return badRequest('kind', `${String(body.kind)}는 고를 수 없는 값입니다.`);
+    }
+    const kind = 'kind' in body ? (body.kind as string) : row.kind;
+    const toAd = kind === AD_PRODUCT_KIND && row.kind !== AD_PRODUCT_KIND;
+    const fromAd = row.kind === AD_PRODUCT_KIND && kind !== AD_PRODUCT_KIND;
+    if ('amount' in body && kind === AD_PRODUCT_KIND) {
       return badRequest('amount', '광고상품 결제의 금액은 계약의 결제 금액을 읽습니다.');
+    }
+    if (toAd && !('advertisementContractId' in body)) {
+      return badRequest('advertisementContractId', '광고상품 결제는 광고 계약이 있어야 합니다.');
     }
     const fields = readFields(body);
     if (fields instanceof Response) return fields;
@@ -656,8 +772,11 @@ export const salesRevenueHandlers: HttpHandler[] = [
     }
     if ('advertisementContractId' in body) {
       const contractId = body.advertisementContractId;
-      if (row.kind !== 'AD_PRODUCT') {
-        return badRequest('advertisementContractId', '기타 결제는 광고 계약을 붙이지 않습니다.');
+      if (kind !== AD_PRODUCT_KIND) {
+        return badRequest(
+          'advertisementContractId',
+          '광고상품이 아니면 광고 계약을 붙이지 않습니다.',
+        );
       }
       if (typeof contractId !== 'number') {
         return badRequest('advertisementContractId', '광고상품 결제는 광고 계약이 있어야 합니다.');
@@ -666,6 +785,15 @@ export const salesRevenueHandlers: HttpHandler[] = [
       if (takenBy(contractId, row.id)) return contractTaken();
       fields.advertisementContractId = contractId;
     }
+    if (toAd) fields.amount = null;
+    if (fromAd) {
+      // 계약을 떼도 그 결제 금액은 행에 남긴다.
+      fields.advertisementContractId = null;
+      if (!('amount' in body)) {
+        fields.amount = contractOf(row.advertisementContractId)?.paymentAmount ?? null;
+      }
+    }
+    fields.kind = kind;
     const period = invalidPeriod({ ...row, ...fields });
     if (period) return period;
     Object.assign(row, fields);
@@ -682,5 +810,5 @@ export const salesRevenueHandlers: HttpHandler[] = [
 
 /** 테스트에서 처음 상태로 돌린다. */
 export function resetSalesRevenueStore(): void {
-  state = { table: seedTable(), rows: seed() };
+  state = { table: seedTable(), options: seedOptions(), rows: seed() };
 }

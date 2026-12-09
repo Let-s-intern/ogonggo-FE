@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Select, cn } from '@ogonggo/ui';
 import {
   PROPERTY_TYPES,
@@ -12,12 +12,14 @@ import { MenuButton, Popover } from '@/shared/ui/Popover';
 
 /**
  * 컬럼 머리. 칸 전체가 버튼이고 누르면 노션처럼 그 컬럼의 메뉴가 뜬다 — 위에 이름·타입(사용자 컬럼만), 아래에 정렬·필터·
- * 숨기기·삭제. 기본 컬럼은 서버 칸이라 이름과 타입을 바꾸지 않는다. 읽기만 되는 컬럼은 머리 글자도 옅다.
+ * 숨기기·삭제. 기본 컬럼은 서버 칸이라 이름과 타입을 바꾸지 않는다(선택지는 부르는 쪽이 `settings` 로 고치게 할 수 있다).
+ * 읽기만 되는 컬럼은 머리 글자도 옅다.
  */
 export function ColumnMenu({
   column,
   isTitle,
   property,
+  settings,
   onSort,
   onFilter,
   onHide,
@@ -29,6 +31,8 @@ export function ColumnMenu({
   isTitle: boolean;
   /** 사용자 컬럼일 때만 있다. */
   property?: SalesTableProperty;
+  /** 기본 컬럼의 설정(선택지 편집 등). 메뉴 맨 위에 둔다. */
+  settings?: ReactNode;
   onSort: (direction: 'asc' | 'desc') => void;
   onFilter: () => void;
   onHide: () => void;
@@ -60,8 +64,11 @@ export function ColumnMenu({
         <span className="truncate">{column.name}</span>
       </button>
       {open ? (
-        <Popover anchor={anchor} onClose={close} className="w-64 p-1">
+        <Popover anchor={anchor} onClose={close} className={cn('p-1', settings ? 'w-80' : 'w-64')}>
           {property ? <PropertyEditor property={property} onChange={onChangeProperty} /> : null}
+          {settings ? (
+            <div className="mb-1 border-b border-gray-100 px-1 pt-1 pb-2">{settings}</div>
+          ) : null}
           <p className="px-2 pt-1 pb-1.5 text-xs text-gray-400">
             {propertyTypeLabel(column.type)}
             {column.builtIn ? ' · 기본 컬럼' : ''}

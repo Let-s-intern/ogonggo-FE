@@ -79,6 +79,8 @@ export interface PropertyTableProps<Row extends { id: number }, Column extends T
   onSaveCell: (row: Row, column: Column, value: CellValue) => void;
   /** 선택 창의 `만들기`. 만들 수 없는 컬럼이면 `undefined`. */
   optionCreator: (column: Column) => OptionCreator | undefined;
+  /** 기본 컬럼 메뉴 위에 둘 설정(선택지 편집 등). 없으면 `undefined`. */
+  columnSettings?: (column: Column) => ReactNode;
   /** 제목 칸의 `열기`. 없으면 `⋯` 메뉴에 삭제만 있다. */
   onOpen?: (row: Row) => void;
   deletion: {
@@ -121,6 +123,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
   renderCell,
   onSaveCell,
   optionCreator,
+  columnSettings,
   onOpen,
   deletion,
   footer,
@@ -284,6 +287,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
                     column={column}
                     isTitle={column.key === titleKey}
                     property={properties.find((item) => item.id === column.key)}
+                    settings={columnSettings?.(column)}
                     onSort={(direction) =>
                       saveView({ ...view, sorts: [{ key: column.key, direction }] })
                     }

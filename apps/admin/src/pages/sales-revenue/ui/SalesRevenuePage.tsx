@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { Callout } from '@ogonggo/ui';
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
 import {
+  useSalesRevenueOptions,
   useSalesRevenueTableEditor,
   useSalesRevenues,
 } from '@/entities/sales-revenue/api/useSalesRevenues';
@@ -17,7 +18,7 @@ import { RevenueTable } from './RevenueTable';
  * 대시보드의 딜을 옮겨 올 자리다.
  *
  * 표의 필터·정렬·숨기기·폭과 사용자 속성은 매출 표 문서 하나로 저장되어 팀 모두에게 같게 보인다(리드 표와 따로다). 대시보드는
- * 표의 필터 결과를 그대로 받는다. 연결 행을 누르면 그 리드·고객사 상세가 뜨고, 열린 상세는 주소(`?lead=`)에 남는다.
+ * 표의 필터 결과를 그대로 받는다. 회사 칸을 누르면 그 리드·고객사 상세가 뜨고, 열린 상세는 주소(`?lead=`)에 남는다.
  *
  * 매출 기록 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-revenue`).
  */
@@ -26,8 +27,9 @@ export function SalesRevenuePage() {
   const [error, setError] = useState<unknown>(null);
   const editor = useSalesRevenueTableEditor(setError);
   const { data: revenues = [], isPending, isError } = useSalesRevenues();
+  const { options, isPending: optionsPending } = useSalesRevenueOptions();
   const { properties, view } = editor.table;
-  const columns = orderColumns<RevenueColumn>(revenueColumns(properties), view, TITLE_KEY);
+  const columns = orderColumns<RevenueColumn>(revenueColumns(properties, options), view, TITLE_KEY);
   const rows = applyView(revenues, columns, view, byPeriodDesc);
   const openLeadId = Number(searchParams.get('lead'));
 
@@ -47,7 +49,7 @@ export function SalesRevenuePage() {
 
       {isError ? (
         <Callout tone="error">매출 기록을 불러오지 못했습니다.</Callout>
-      ) : isPending ? (
+      ) : isPending || optionsPending ? (
         <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
       ) : (
         <>
@@ -55,12 +57,14 @@ export function SalesRevenuePage() {
             rows={rows}
             filtered={rows.length !== revenues.length}
             properties={properties}
+            options={options}
             today={todayInSeoul()}
           />
           <RevenueTable
             rows={rows}
             totalCount={revenues.length}
             columns={columns}
+            options={options}
             editor={editor}
             error={error}
             onError={setError}

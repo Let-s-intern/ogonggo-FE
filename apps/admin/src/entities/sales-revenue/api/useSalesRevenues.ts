@@ -8,7 +8,13 @@ import {
   type SalesTableProperty,
   parseView,
 } from '@/entities/sales-table/model/types';
-import type { CreateSalesRevenueRequest, SalesRevenue, SalesRevenueFields } from '../model/types';
+import {
+  type CreateSalesRevenueRequest,
+  EMPTY_REVENUE_OPTIONS,
+  type SalesRevenue,
+  type SalesRevenueFields,
+  type SalesRevenueOptions,
+} from '../model/types';
 
 /**
  * 매출 기록 목록·만들기·고치기·지우기와 매출 표 문서. 백엔드가 아직 없어 생성 함수가 없다. 목 핸들러
@@ -23,6 +29,7 @@ const BASE = '/api/v1/admin/sales-revenues';
 const ALL_KEY = ['admin', 'sales-revenues'] as const;
 const LIST_KEY = [...ALL_KEY, 'list'] as const;
 const TABLE_KEY = [...ALL_KEY, 'table'] as const;
+const OPTIONS_KEY = [...ALL_KEY, 'options'] as const;
 
 /** 여러 건 삭제 한 번에 보낼 수 있는 행 수(목 한도, 리드와 같다). */
 export const MAX_SALES_REVENUES_PER_DELETE = 500;
@@ -160,4 +167,35 @@ export function useSalesRevenueTable() {
 export function useSalesRevenueTableEditor(onError: (error: unknown) => void) {
   const { data: table = EMPTY_TABLE } = useSalesRevenueTable();
   return useTableDocumentEditor({ queryKey: TABLE_KEY, table, put: putTable }, onError);
+}
+
+/** 종류·상태 선택지. 매출 페이지·리드 상세·새 매출 폼이 함께 본다. */
+export function useSalesRevenueOptions() {
+  const query = useQuery({
+    queryKey: OPTIONS_KEY,
+    queryFn: () => send<SalesRevenueOptions>(`${BASE}/options`, 'GET'),
+  });
+  return { ...query, options: query.data ?? EMPTY_REVENUE_OPTIONS };
+}
+
+/**
+ * 종류·상태 선택지 목록 전체를 바꾼다. 바로 바뀌어 보이도록 낙관적으로 고치고, 실패하면(쓰는 행이 있는 선택지를 지울 때 등)
+ * 되돌린다. 행에는 선택지 id 가 있어 이름을 바꿔도 목록을 다시 읽을 필요가 없다.
+ */
+export function useSaveSalesRevenueOptions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (options: SalesRevenueOptions) =>
+      send<SalesRevenueOptions>(`${BASE}/options`, 'PUT', options),
+    onMutate: async (options) => {
+      await queryClient.cancelQueries({ queryKey: OPTIONS_KEY });
+      const previous = queryClient.getQueryData<SalesRevenueOptions>(OPTIONS_KEY);
+      queryClient.setQueryData(OPTIONS_KEY, options);
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(OPTIONS_KEY, context.previous);
+    },
+    onSuccess: (saved) => queryClient.setQueryData(OPTIONS_KEY, saved),
+  });
 }

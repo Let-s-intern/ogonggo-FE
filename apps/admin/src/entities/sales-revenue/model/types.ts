@@ -5,33 +5,47 @@ import type { CustomFields } from '@/entities/sales-table/model/types';
  * 계약이고, 생성 타입이 없어 여기 손으로 적는다. 백엔드가 생기면 생성 타입으로 바꾼다.
  */
 
-/** 광고상품 결제(광고 계약 하나를 가리키고 금액은 계약에서 읽음)와 기타 결제(금액을 직접 적음). */
-export type SalesRevenueKind = 'AD_PRODUCT' | 'OTHER';
+/**
+ * 종류와 상태는 운영자가 더하고 이름을 바꾸고 지우는 선택지다(`GET·PUT /sales-revenues/options`). 행에는 선택지 id 가 저장된다.
+ * 시작 값은 옛 세일즈 대시보드의 딜 상태(`DEAL_STATUS`)이고 id 도 옛 값에서 왔다.
+ */
+export type SalesRevenueKind = string;
+export type SalesRevenueStatus = string;
 
-export const SALES_REVENUE_KIND_OPTIONS: { value: SalesRevenueKind; label: string }[] = [
-  { value: 'AD_PRODUCT', label: '광고상품' },
-  { value: 'OTHER', label: '기타' },
+/** 광고상품 종류의 id. 광고 계약 하나를 가리키고 금액은 계약에서 읽는 고정 선택지라 지우지 못한다(이름은 바꿀 수 있다). */
+export const AD_PRODUCT_KIND = 'AD_PRODUCT';
+
+/** 상태 묶음. 매출은 합계에 들고, 진행 중은 진행 중 금액에 들고, 제외는 어디에도 세지 않는다. */
+export type SalesRevenueStatusGroup = 'PENDING' | 'REVENUE' | 'CLOSED';
+
+export const STATUS_GROUP_OPTIONS: { value: SalesRevenueStatusGroup; label: string }[] = [
+  { value: 'REVENUE', label: '매출로 셈' },
+  { value: 'PENDING', label: '진행 중' },
+  { value: 'CLOSED', label: '세지 않음' },
 ];
 
-/** 옛 세일즈 대시보드의 딜 상태(`DEAL_STATUS`) 순서 그대로다. */
-export const SALES_REVENUE_STATUS_OPTIONS = [
-  { value: 'NOT_STARTED', label: '시작 전' },
-  { value: 'DISCUSSING', label: '논의 진행 중' },
-  { value: 'IN_PROGRESS', label: '사업 진행 중' },
-  { value: 'AD_DONE', label: '광고 완료' },
-  { value: 'REPORT_DONE', label: '보고 완료' },
-  { value: 'DONE', label: '완료' },
-  { value: 'DROP', label: 'Drop' },
-  { value: 'FAIL', label: 'Fail' },
-] as const;
+export interface SalesRevenueKindOption {
+  id: string;
+  name: string;
+}
 
-export type SalesRevenueStatus = (typeof SALES_REVENUE_STATUS_OPTIONS)[number]['value'];
+export interface SalesRevenueStatusOption extends SalesRevenueKindOption {
+  group: SalesRevenueStatusGroup;
+}
 
-export const salesRevenueKindLabel = (kind: SalesRevenueKind) =>
-  SALES_REVENUE_KIND_OPTIONS.find((option) => option.value === kind)?.label ?? kind;
+export interface SalesRevenueOptions {
+  kinds: SalesRevenueKindOption[];
+  statuses: SalesRevenueStatusOption[];
+}
 
-export const salesRevenueStatusLabel = (status: SalesRevenueStatus) =>
-  SALES_REVENUE_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status;
+export const EMPTY_REVENUE_OPTIONS: SalesRevenueOptions = { kinds: [], statuses: [] };
+
+/** 선택지 이름. 지운 선택지를 가리키면 id 를 그대로 보인다. */
+export const optionName = (options: readonly SalesRevenueKindOption[], id: string) =>
+  options.find((option) => option.id === id)?.name ?? id;
+
+export const statusGroupOf = (options: SalesRevenueOptions, status: SalesRevenueStatus) =>
+  options.statuses.find((option) => option.id === status)?.group ?? 'CLOSED';
 
 /** 목록 한 줄. 없는 값은 `null` 이다. */
 export interface SalesRevenue {
@@ -59,11 +73,15 @@ export interface SalesRevenue {
   createdAt: string;
 }
 
-/** 고정 칸 수정(`PATCH`). 보낸 칸만 바뀌고 `null` 은 비운다. 종류는 바꾸지 않는다. */
+/**
+ * 고정 칸 수정(`PATCH`). 보낸 칸만 바뀌고 `null` 은 비운다. 종류를 광고상품으로 바꿀 때는 계약을 함께 보내고, 광고상품에서
+ * 다른 종류로 바꾸면 서버가 계약을 떼고 계약의 결제 금액을 행의 금액으로 옮긴다.
+ */
 export type SalesRevenueFields = Partial<
   Pick<
     SalesRevenue,
     | 'name'
+    | 'kind'
     | 'amount'
     | 'status'
     | 'periodStartDate'
@@ -75,10 +93,10 @@ export type SalesRevenueFields = Partial<
   >
 >;
 
-/** 만들기(`POST`). 종류·연결 행·이름이 필수이고, 광고상품은 계약이, 기타는 금액을 적을 수 있다. */
+/** 만들기(`POST`). 종류·회사(리드·고객사 행)·이름이 필수이고, 광고상품은 계약을, 다른 종류는 금액을 적는다. */
 export interface CreateSalesRevenueRequest extends Omit<
   SalesRevenueFields,
-  'name' | 'salesLeadId'
+  'name' | 'salesLeadId' | 'kind'
 > {
   kind: SalesRevenueKind;
   salesLeadId: number;

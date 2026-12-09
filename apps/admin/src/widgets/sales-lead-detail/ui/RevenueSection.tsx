@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Badge, Button, Callout } from '@ogonggo/ui';
-import { useSalesRevenues } from '@/entities/sales-revenue/api/useSalesRevenues';
-import { isRevenueStatus, summarize } from '@/entities/sales-revenue/model/aggregate';
 import {
-  salesRevenueKindLabel,
-  salesRevenueStatusLabel,
-} from '@/entities/sales-revenue/model/types';
+  useSalesRevenueOptions,
+  useSalesRevenues,
+} from '@/entities/sales-revenue/api/useSalesRevenues';
+import { isRevenueStatus, summarize } from '@/entities/sales-revenue/model/aggregate';
+import { optionName } from '@/entities/sales-revenue/model/types';
 import { NewRevenueForm } from '@/features/sales-revenue-create';
 import { formatCount } from '@/shared/lib/format';
 
@@ -14,13 +14,14 @@ import { formatCount } from '@/shared/lib/format';
  * 상세의 매출 칸. 이 리드·고객사 행에 붙은 매출 기록(이름, 종류, 상태, 금액, 기간)과 매출 합계를 보이고, 작은 폼으로 매출을
  * 더한다. 칸을 고치는 일은 매출 표에서 한다 — 줄을 누르면 매출 페이지가 새 탭으로 열린다.
  *
- * 매출 페이지와 같은 목록을 읽어 이 행의 것만 고른다. 합계는 매출 상태(사업 진행 중·광고 완료·보고 완료·완료)만 센다.
+ * 매출 페이지와 같은 목록을 읽어 이 행의 것만 고른다. 합계는 묶음이 `매출로 셈` 인 상태만 센다.
  */
 export function RevenueSection({ salesLeadId }: { salesLeadId: number }) {
   const { data: revenues = [], isPending, isError } = useSalesRevenues();
+  const { options } = useSalesRevenueOptions();
   const [adding, setAdding] = useState(false);
   const rows = revenues.filter((revenue) => revenue.salesLeadId === salesLeadId);
-  const summary = summarize(rows);
+  const summary = summarize(rows, options);
 
   return (
     <section className="flex flex-col gap-2">
@@ -64,10 +65,10 @@ export function RevenueSection({ salesLeadId }: { salesLeadId: number }) {
                     {revenue.name}
                   </span>
                   <span className="flex items-center gap-1.5 text-xs text-gray-500">
-                    <Badge tone={isRevenueStatus(revenue.status) ? 'main' : 'neutral'}>
-                      {salesRevenueStatusLabel(revenue.status)}
+                    <Badge tone={isRevenueStatus(options, revenue.status) ? 'main' : 'neutral'}>
+                      {optionName(options.statuses, revenue.status)}
                     </Badge>
-                    <span>{salesRevenueKindLabel(revenue.kind)}</span>
+                    <span>{optionName(options.kinds, revenue.kind)}</span>
                     {revenue.periodStartDate || revenue.periodEndDate ? (
                       <span>
                         · {revenue.periodStartDate ?? ''} ~ {revenue.periodEndDate ?? ''}
