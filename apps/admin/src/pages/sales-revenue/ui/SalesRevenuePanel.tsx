@@ -9,7 +9,6 @@ import {
 } from '@/entities/sales-deal/api/useSalesDeals';
 import { useSalesManagerOptions } from '@/entities/sales-lead/api/useSalesLeads';
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
-import { CONTRACT_STATUS_OPTIONS } from '@/entities/sales-revenue/model/revenueContract';
 import { useSalesTable } from '@/entities/sales-table/api/useSalesTable';
 import { applyView, orderColumns } from '@/entities/sales-table/model/table';
 import {
@@ -19,8 +18,8 @@ import {
   leadColumns,
   type DealColumn,
 } from '../model/columns';
+import { DealCsvImportModal } from './DealCsvImportModal';
 import { DealTable } from './DealTable';
-import { RevenueCsvImportModal } from './RevenueCsvImportModal';
 import { RevenueDashboard } from './RevenueDashboard';
 
 /**
@@ -34,7 +33,7 @@ import { RevenueDashboard } from './RevenueDashboard';
  * 표의 필터 결과를 그대로 받는다. 리드 롤업 칸(단계·담당자 등)은 세일즈 보드에서 온 읽기 전용 칸이라 기본으로 숨긴다. 리드 칸을
  * 누르면 그 리드·고객사 상세가 뜨고, 열린 상세는 주소(`?lead=`)에 남는다. 상세 모달은 보드가 그린다.
  *
- * 표 위 `CSV 가져오기` 로 옛 대시보드 딜 파일이나 다른 CSV 를 딜로 옮겨 온다(`RevenueCsvImportModal`). 딜 표 문서를 받은 뒤에만
+ * 표 위 `CSV 가져오기` 로 옛 대시보드 딜 파일이나 다른 CSV 를 딜로 옮겨 온다(`DealCsvImportModal`). 딜 표 문서를 받은 뒤에만
  * 열린다 — 프리셋이 기존 속성을 이름으로 찾기 때문이다.
  *
  * 딜 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-deal`).
@@ -114,9 +113,9 @@ export function SalesRevenuePanel() {
       )}
 
       {isImporting ? (
-        <RevenueCsvImportModal
+        <DealCsvImportModal
           editor={editor}
-          statuses={CONTRACT_STATUS_OPTIONS}
+          statuses={options.statuses}
           onClose={() => setIsImporting(false)}
         />
       ) : null}
