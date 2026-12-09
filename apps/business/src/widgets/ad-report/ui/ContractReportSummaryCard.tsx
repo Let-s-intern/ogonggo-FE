@@ -10,7 +10,7 @@ const TH = 'px-2 py-2 text-right font-medium first:text-left';
 const TD = 'px-2 py-2.5 text-right tabular-nums first:text-left';
 
 /**
- * 계약 전체 합계(계약 6.2, 2026-11-19 사용자 결정). 리포트를 열 수 있는 상품의 숫자를 각 상품 기간 전체로 합치고, 아래에
+ * 계약 전체 합계(계약 6.2, 2026-11-19 사용자 결정). 리포트를 열 수 있는 상품의 숫자를 각 리포트 기간 전체로 합치고, 아래에
  * 상품마다 한 줄씩 작은 표를 둔다. 표는 접혀 있고 `상품별 보기` 로 연다. 합칠 상품이 없거나 불러오지 못하면 그리지 않는다 — 상품별 리포트가 그 이유를 적는다.
  * 폰에서는 표의 상세 조회 열을 숨겨 가로로 넘치지 않게 한다.
  */
@@ -32,7 +32,7 @@ export function ContractReportSummaryCard({ contractId }: { contractId: number }
 
   if (!summary || summary.products.length === 0) return null;
   const { total } = summary;
-  const hint = `리포트가 있는 상품 ${summary.products.length}개를 각 상품 기간 전체로 합쳤어요.`;
+  const hint = `리포트가 있는 상품 ${summary.products.length}개를 각 리포트 기간 전체로 합쳤어요.`;
   const stats = [
     ['노출', formatCount(total.impressions)],
     ['클릭', formatCount(total.adClicks)],

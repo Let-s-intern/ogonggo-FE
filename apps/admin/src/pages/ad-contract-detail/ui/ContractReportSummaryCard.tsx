@@ -12,7 +12,7 @@ import { InfoTip, Tile } from './reportParts';
 type Row = ContractReportSummary['products'][number];
 
 /**
- * 계약 전체 합계(API 계약 6.2). 계약 상세 맨 위에서 리포트를 열 수 있는 상품을 상품 기간 전체로 합친다. 상품마다 한 줄씩 작은
+ * 계약 전체 합계(API 계약 6.2). 계약 상세 맨 위에서 리포트를 열 수 있는 상품을 집계 기간(없으면 상품 기간) 전체로 합친다. 상품마다 한 줄씩 작은
  * 표를 둔다. 상품을 하나씩 보는 것은 아래 성과 리포트다.
  *
  * 열 수 있는 상품이 없으면(기간 미정·채널 상품뿐) 카드를 그리지 않는다.
@@ -72,7 +72,7 @@ export function ContractReportSummaryCard({ contractId }: { contractId: number }
     <Card>
       <div className="flex items-center gap-1.5">
         <CardTitle>계약 전체 성과</CardTitle>
-        <InfoTip text="리포트를 열 수 있는 상품을 각 상품 기간 전체(진행 중이면 오늘까지)로 합쳤습니다." />
+        <InfoTip text="리포트를 열 수 있는 상품을 각 집계 기간 전체(오늘까지)로 합쳤습니다. 집계 기간을 정하지 않은 상품은 상품 기간입니다." />
       </div>
       <div className="mt-3 flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">

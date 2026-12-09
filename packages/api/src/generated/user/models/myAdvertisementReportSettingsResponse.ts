@@ -13,4 +13,8 @@ export interface MyAdvertisementReportSettingsResponse {
   csvDownloadVisible: boolean;
   /** PDF로 저장하기 버튼을 보일지 */
   pdfDownloadVisible: boolean;
+  /** 운영자가 정한 리포트 집계 시작일. null이면 상품 시작일이다. 기간을 고르는 칸의 가장 이른 날 */
+  reportStartDate?: string;
+  /** 운영자가 정한 리포트 집계 종료일(포함). null이면 상품 종료일이다. 리포트는 오늘까지만 센다 */
+  reportEndDate?: string;
 }

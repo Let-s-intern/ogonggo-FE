@@ -28,7 +28,9 @@ const MESSAGES: Record<string, string> = {
   JOB_NOT_FOUND: '공고를 찾을 수 없어요. 지워졌을 수 있어요.',
   BOOTCAMP_NOT_FOUND: '부트캠프를 찾을 수 없어요. 지워졌을 수 있어요.',
   REPORT_NOT_AVAILABLE: '기간이 없거나 오공고 화면에 노출하지 않는 상품이라 리포트가 없어요.',
-  REPORT_PERIOD_INVALID: '조회 기간은 상품 기간 안에서, 시작일이 종료일보다 앞서게 골라 주세요.',
+  REPORT_PERIOD_INVALID: '조회 기간은 집계 기간 안에서, 시작일이 종료일보다 앞서게 골라 주세요.',
+  REPORT_AGGREGATION_PERIOD_INVALID:
+    '집계 시작일과 종료일을 함께 넣고, 시작일이 종료일과 같거나 앞서게 골라 주세요.',
   ADVERTISEMENT_CONTRACT_TARGET_FIXED: '공고 등록 계약의 공고는 광고할 공고에서 뺄 수 없어요.',
   BUSINESS_ACCOUNT_NOT_ISSUABLE:
     '이미 회원이 붙은 신청이거나 비즈니스 공고 계약이라 계정을 발급할 수 없어요.',
