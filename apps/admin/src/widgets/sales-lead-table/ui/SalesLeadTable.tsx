@@ -10,6 +10,7 @@ import {
 } from '@/entities/sales-lead/api/useSalesLeads';
 import { salesLeadDealStatusLabel, salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
+import { stageName } from '@/entities/sales-deal/model/types';
 import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import {
@@ -33,10 +34,14 @@ import {
   type LeadColumn,
 } from '../model/table';
 import {
+  ACTIVE_DEALS_KEY,
+  PAID_DEALS_KEY,
   REVENUE_COUNT_KEY,
   REVENUE_LAST_DATE_KEY,
   REVENUE_MONEY_KEYS,
+  dealsOf,
   revenueColumns,
+  rollupDeals,
 } from '../model/revenue';
 import { NotesModal } from './NotesModal';
 
@@ -54,8 +59,9 @@ import { NotesModal } from './NotesModal';
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
  *
- * - 매출 칸(매출 합계, 미결제 금액, 딜 수, 회사 매출 합계, 마지막 매출일)은 그 행에 붙은 딜에서 온 읽기 전용 칸이라
- *   기본으로 숨기고 숨기기 메뉴에서 켠다(`model/revenue`).
+ * - 매출 칸(총 결제 금액, 진행했던 딜, 진행 중인 딜, 미결제 금액, 딜 수, 회사 매출 합계, 마지막 매출일)은 그 행에 붙은 딜에서
+ *   온 읽기 전용 칸이라 기본으로 숨기고 숨기기 메뉴에서 켠다(`model/revenue`). 진행했던·진행 중인 딜은 건수 아래 딜 이름을 두
+ *   줄까지 보이고(진행 중은 단계 이름 함께) 마우스를 올리면 전체가 보인다.
  *
  * 표 문서와 사용자 정의 값 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-table`). 필터·정렬은 받은 카드에 화면에서 건다.
  */
@@ -87,6 +93,7 @@ export function SalesLeadTable({
   const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
 
   const { properties, view } = table;
+  const rollups = rollupDeals(deals, dealOptions);
   const columns = orderColumns<LeadColumn>(
     [
       ...builtInColumns({
@@ -94,7 +101,7 @@ export function SalesLeadTable({
         managers: (managers ?? []).map((option) => ({ id: option.value, name: option.label })),
       }),
       ...customColumns(properties),
-      ...revenueColumns(deals, dealOptions),
+      ...revenueColumns(rollups),
     ],
     view,
   );
@@ -221,6 +228,24 @@ export function SalesLeadTable({
         return typeof count === 'number' ? (
           <span className="block text-right whitespace-nowrap">{formatCount(count)}건</span>
         ) : null;
+      }
+      case PAID_DEALS_KEY:
+      case ACTIVE_DEALS_KEY: {
+        const list = dealsOf(rollups, row, column.key);
+        if (list.length === 0) return null;
+        const names = list
+          .map((deal) =>
+            column.key === ACTIVE_DEALS_KEY
+              ? `${deal.name}(${stageName(dealOptions, deal.stageId)})`
+              : deal.name,
+          )
+          .join(', ');
+        return (
+          <span className="flex flex-col gap-0.5">
+            <span className="text-xs text-gray-400">{formatCount(list.length)}건</span>
+            <ClampText text={names} />
+          </span>
+        );
       }
       case REVENUE_LAST_DATE_KEY: {
         const date = column.value(row);
