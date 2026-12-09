@@ -652,7 +652,13 @@ export const effectiveLink = (
     ? { type: 'lead', salesLeadId: suggestion.salesLeadId }
     : { type: 'none' });
 
-/** 새로 만들 고객사 하나. 같은 회사의 행은 고객사 하나로 묶는다. 담당자·이메일은 그 회사 첫 행의 것이다. */
+/** 서버가 받는 이메일 모양. 옛 고객 파일에는 `@` 가 빠진 값도 있어 새 고객사를 만들 때 이 모양만 싣는다. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * 새로 만들 고객사 하나. 같은 회사의 행은 고객사 하나로 묶는다. 담당자는 그 회사 첫 행의 것이고, 이메일은 그 회사 행 중 처음
+ * 나온 올바른 이메일이다(없으면 빈 값).
+ */
 export interface NewCustomer {
   key: string;
   companyName: string;
@@ -672,10 +678,11 @@ export function newCustomerGroups(
     if (links[position]?.type !== 'new') return;
     const key = normalizeCompanyName(row.link.companyName);
     if (!key) return;
+    const email = EMAIL_PATTERN.test(row.link.email) ? row.link.email : '';
     const group = groups.get(key);
     if (group) {
       group.rowIndexes.push(row.index);
-      if (!group.email && row.link.email) group.email = row.link.email;
+      if (!group.email) group.email = email;
       return;
     }
     groups.set(key, {
@@ -683,7 +690,7 @@ export function newCustomerGroups(
       companyName: row.link.companyName,
       name: row.link.contactName,
       title: row.link.title,
-      email: row.link.email,
+      email,
       rowIndexes: [row.index],
     });
   });
