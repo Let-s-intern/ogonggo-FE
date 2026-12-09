@@ -1,8 +1,10 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { AdminSalesBoardTableResponse } from '../../generated/admin/models';
+import { COMPANY_MEMBER_FIXTURES, USER_MEMBER_FIXTURES } from '../fixtures/admin-member';
 import { advertisementStore } from '../fixtures/advertisement-exposures';
+import { generalMemberName } from './members';
 import { ok } from './paging';
-import { normalizeCompany, salesBoardRows } from './salesLeads';
+import { salesBoardRows } from './salesLeads';
 import { optionRef } from './salesOptions';
 import {
   badRequest,
@@ -15,35 +17,38 @@ import {
 } from './salesTable';
 
 /**
- * 세일즈 매출 기록(백엔드 없음, 이 목이 계약 초안이다). 매출 기록 한 건은 리드·고객사 행(`salesLeadId`) 하나에 붙은 결제
- * 한 건이다. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도 하다.
+ * 세일즈 매출 기록(백엔드 없음, 이 목이 계약 초안이다). 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도 하다.
  *
  * 종류(`kind`)와 상태(`status`)는 운영자가 더하고 이름을 바꾸고 지우는 선택지다(`/options`). 행에는 선택지 id 가 저장된다.
- * - 종류 `AD_PRODUCT`(광고상품)는 고정 선택지다. 이름은 바꿀 수 있지만 지우지 못한다. 광고 계약 하나
- *   (`advertisementContractId`)를 가리키고, 금액은 그 계약의 `paymentAmount` 를 읽는다(저장하지 않는다). 한 계약은 매출 기록
- *   하나에만 붙는다. 다른 종류는 금액을 직접 적는다. 옛 딜 id 는 `legacyId` 에 둔다.
- * - 종류는 PATCH 로 바꿀 수 있다. 광고상품으로 바꿀 때는 같은 요청에 계약을 보내야 하고, 광고상품에서 다른 종류로 바꾸면
- *   계약을 떼고 계약의 결제 금액을 그 행의 금액으로 옮긴다(`amount` 를 함께 보내면 그 값).
  * - 상태 선택지마다 묶음(`group`)이 있다. `REVENUE` 는 매출로 세고 `PENDING` 은 진행 중 금액, `CLOSED` 는 어디에도 세지 않는다
- *   (집계는 화면이 한다). 시작 값은 옛 대시보드의 딜 상태 그대로이고 id 도 옛 값에서 왔다.
- * - 쓰는 행이 있는 선택지는 지울 수 없다(400 `SALES_REVENUE_OPTION_IN_USE`).
+ *   (집계는 화면이 한다). 시작 값은 옛 대시보드의 딜 상태 그대로이고 id 도 옛 값에서 왔다. `REVENUE` 상태는 하나 이상 있어야
+ *   한다(광고상품 행의 상태다).
+ * - 쓰는 행이 있는 선택지는 지울 수 없다(400 `SALES_REVENUE_OPTION_IN_USE`). 광고상품 행의 상태는 세지 않는다.
  *
- * 승인된 광고 계약은 매출이다(2026-12-09 사용자). 승인 계약 중 매출 기록이 없는 것은 광고상품 매출 기록을 자동으로 만든다
- * (`syncApprovedContracts`). 서버는 계약이 승인될 때 만들고, 목은 매출 목록을 읽을 때 맞춘다.
- * - 이름은 공고명, 상태는 묶음이 `REVENUE` 인 첫 상태, 기간은 계약 상품 기간의 가장 이른 시작일~가장 늦은 종료일이다.
- * - 붙일 행(`salesLeadId`)은 회사명이 같은 행이 하나뿐일 때만 채우고, 아니면 `null` 로 둔다. 실제 서버는 계약 회원과 연결된
- *   행을 먼저 본다. 비어 있는 기록은 PATCH `salesLeadId` 로 붙인다.
- * - 자동으로 만든 기록을 지우면 그 계약으로 다시 만들지 않는다.
+ * 광고상품(`AD_PRODUCT`, 지우지 못하는 고정 종류)은 승인된 광고 계약이다(2026-12-09 사용자: 승인 계약은 리드·회원 연결과
+ * 상관없이 매출이다). 서버는 계약이 승인될 때 만들고, 목은 매출 목록을 읽을 때 승인 계약마다 하나씩 맞춘다
+ * (`syncApprovedContracts`). 사람이 만들거나 지우거나 종류를 바꾸지 않는다.
+ * - 계약에서 읽는 칸(저장하지 않음): 금액은 `paymentAmount`(없으면 `null`), 상태는 묶음이 `REVENUE` 인 첫 상태, 기간은 계약
+ *   상품 기간의 가장 이른 시작일~가장 늦은 종료일(상품에 시작일이 없으면 시작일은 계약 수정일), 회원(`member`)은 계약 회원,
+ *   붙는 행(`salesLeadId`)은 그 회원을 연결 회원으로 둔 리드·고객사 행이다(여럿이면 id 가 작은 행, 없으면 `null`). 회사명으로
+ *   추측해 붙이지 않는다.
+ * - 이름·메모·사용자 속성은 저장값이고 고칠 수 있다. 처음 이름은 공고명이다.
+ * - 계약이 승인이 아니게 되면 그 행은 목록에서 빠진다(저장은 남아 다시 승인되면 그대로 보인다).
+ * - 기타 종류(`OTHER` 와 운영자가 더한 종류)는 리드·고객사 행(`salesLeadId`) 하나에 붙은 결제 한 건이고 금액을 직접 적는다.
+ *   옛 딜 id 는 `legacyId` 에 둔다. 계약을 붙이지 않는다.
  *
  * 경로
- * - `GET /api/v1/admin/sales-revenues` → `{ revenues }` 전부. 지운 리드·고객사에 붙은 기록은 빠진다. 거르기는 화면이 한다.
- * - `POST /api/v1/admin/sales-revenues` → 만든 행. `kind`·`salesLeadId`·`name` 필수.
- * - `PATCH /api/v1/admin/sales-revenues/{id}` → 바꾼 행. 보낸 고정 칸만 바꾼다. `kind` 는 받지 않고, `AD_PRODUCT` 의 `amount` 는
- *   400 이다.
+ * - `GET /api/v1/admin/sales-revenues` → `{ revenues }` 전부. 지운 리드·고객사에 붙은 기타 기록과 승인이 아닌 계약의 광고상품
+ *   기록은 빠진다. 거르기는 화면이 한다.
+ * - `POST /api/v1/admin/sales-revenues` → 만든 행. `kind`·`salesLeadId`·`name` 필수. `AD_PRODUCT` 는 400 이다.
+ * - `PATCH /api/v1/admin/sales-revenues/{id}` → 바꾼 행. 보낸 고정 칸만 바꾼다. 종류는 광고상품이 아닌 종류끼리만 바꾼다.
+ *   광고상품 행에 `kind`·`amount`·`status`·`periodStartDate`·`periodEndDate`·`salesLeadId`·`advertisementContractId` 를
+ *   보내면 400 이다.
  * - `PATCH /api/v1/admin/sales-revenues/{id}/custom-fields` `{ values }` → `{ salesRevenueId, customFields }`. 리드와 같은 합치기
  *   규칙이다(키는 매출 표 문서의 속성 id, `null` 은 지우기, 하나라도 틀리면 아무것도 바꾸지 않음).
- * - `POST /api/v1/admin/sales-revenues/deletions` `{ salesRevenueIds }` → `{ deletedCount, skippedCount }`. 500건까지.
- * - `DELETE /api/v1/admin/sales-revenues/{id}` → `null`.
+ * - `POST /api/v1/admin/sales-revenues/deletions` `{ salesRevenueIds }` → `{ deletedCount, skippedCount }`. 500건까지. 없는 id 와
+ *   광고상품 행은 건너뛴다.
+ * - `DELETE /api/v1/admin/sales-revenues/{id}` → `null`. 광고상품 행은 400 이다.
  * - `GET·PUT /api/v1/admin/sales-revenues/table` → 매출 표 문서. 리드 표 문서(`./salesTable.ts`)와 모양·검사가 같다.
  * - `GET·PUT /api/v1/admin/sales-revenues/options` → `{ kinds, statuses }`. PUT 은 목록 전체를 받아 바꾼다. 순서가 곧 보이는
  *   순서다. id 는 화면이 만들고(1~40자), 이름은 앞뒤 공백을 지운 1~30자로 목록 안에서 겹치지 않는다.
@@ -52,8 +57,7 @@ import {
  *   만들기와 같은 규칙으로 검사한다. 종류는 모두 기타(`OTHER`)다. 2,000행까지. 한 행이라도 틀리면 아무것도 만들지 않고 400 의
  *   message 에 어긴 칸을 모두 한 줄씩(`[rows[3].amount] ...`) 준다. 옛 딜 id 가 이미 있거나 앞 행과 겹치는 행은 건너뛴다.
  *
- * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 매출 기록·리드·계약은 404 다. 같은 계약을 두 번 붙이면 400
- * `SALES_REVENUE_CONTRACT_TAKEN` 이다.
+ * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 매출 기록·리드는 404 다.
  */
 
 /** 광고상품 종류의 id. 지우지 못하는 고정 선택지다. */
@@ -81,12 +85,12 @@ export interface AdminSalesRevenueOptionsResponse {
 export interface AdminSalesRevenueResponse {
   id: number;
   kind: string;
+  /** 광고상품은 계약 회원을 연결 회원으로 둔 행이고, 없으면 `null` 이다. */
   salesLeadId: number | null;
   /**
    * 붙은 리드·고객사 행의 요약. 매출 표의 리드 칸(기본으로 숨김)이 읽는다. 단계·카테고리는 세일즈 옵션 이름, 담당자는 이름,
-   * `customFields` 는 세일즈 보드 목록 표의 사용자 정의 값이다.
+   * `customFields` 는 세일즈 보드 목록 표의 사용자 정의 값이다. 붙은 행이 없으면 `null`.
    */
-  /** 붙일 행을 아직 못 찾은 자동 매출(승인 계약)이면 `null` 이다. */
   salesLead: {
     id: number;
     kind: 'LEAD' | 'CUSTOMER';
@@ -107,6 +111,11 @@ export interface AdminSalesRevenueResponse {
     status: string;
     paymentAmount: number | null;
   } | null;
+  /**
+   * 광고상품 행의 계약 회원. `displayName` 은 기관명, 없으면 이름, 없으면 이메일이다. 계약에 회원이 없거나 기타 행이면 `null`
+   * (화면은 광고상품 행이면 `비회원` 으로 적는다).
+   */
+  member: { userId: number; displayName: string } | null;
   name: string;
   /** `OTHER` 는 적은 값, `AD_PRODUCT` 는 계약의 결제 금액(없으면 `null`). */
   amount: number | null;
@@ -122,11 +131,11 @@ export interface AdminSalesRevenueResponse {
 interface Stored {
   id: number;
   kind: string;
-  /** 자동 매출이 붙일 행을 못 찾았으면 `null`. */
+  /** 기타만 쓴다. 광고상품은 응답할 때 계약 회원으로 찾는다. */
   salesLeadId: number | null;
   advertisementContractId: number | null;
   name: string;
-  /** `OTHER` 만 쓴다. */
+  /** 기타만 쓴다. 광고상품의 금액·상태·기간은 응답할 때 계약에서 읽는다. */
   amount: number | null;
   status: string;
   periodStartDate: string | null;
@@ -398,18 +407,13 @@ const OTHER_SEED: SeedRow[] = [
   ],
 ];
 
-/** 광고상품 결제. 광고 계약 목(`../fixtures/advertisement-contracts.ts`)의 id 를 가리킨다. 금액은 계약에서 읽는다. */
-const AD_PRODUCT_SEED: [
-  salesLeadId: number,
-  contractId: number,
-  name: string,
-  status: string,
-  period: [string, string],
-  paid: boolean,
-][] = [
-  [1, 1, '공고 상세 배너 11월', 'AD_DONE', ['2026-11-05', '2026-11-18'], true],
-  [1, 4, '비즈니스 공고 등록', 'DONE', ['2026-11-03', '2026-11-30'], true],
-  [3, 2, '부트캠프 배너와 인스타 광고', 'DISCUSSING', ['2026-12-01', '2026-12-31'], false],
+/**
+ * 운영자가 이름·사용자 속성을 고쳐 둔 광고상품 행. 광고 계약 목(`../fixtures/advertisement-contracts.ts`)의 승인 계약 id 를
+ * 가리킨다. 나머지 칸은 계약에서 읽는다.
+ */
+const AD_PRODUCT_SEED: [contractId: number, name: string, paid: boolean][] = [
+  [1, '공고 상세 배너 11월', true],
+  [4, '비즈니스 공고 등록', true],
 ];
 
 function seed(): Stored[] {
@@ -448,19 +452,9 @@ function seed(): Stored[] {
       createdAt: createdAt(rows.length),
     });
   }
-  for (const [salesLeadId, contractId, name, status, period, paid] of AD_PRODUCT_SEED) {
+  for (const [contractId, name, paid] of AD_PRODUCT_SEED) {
     rows.push({
-      id: rows.length + 1,
-      kind: AD_PRODUCT_KIND,
-      salesLeadId,
-      advertisementContractId: contractId,
-      name,
-      amount: null,
-      status,
-      periodStartDate: period[0],
-      periodEndDate: period[1],
-      memo: null,
-      legacyId: null,
+      ...adProductRow(rows.length + 1, contractId, name),
       customFields: { [TYPE]: 'o_ad_job', [SEGMENT]: 'o_b2b', [PAID]: paid },
       createdAt: createdAt(rows.length),
     });
@@ -468,13 +462,26 @@ function seed(): Stored[] {
   return rows;
 }
 
-const initialState = () => ({
-  table: seedTable(),
-  options: seedOptions(),
-  rows: seed(),
-  /** 자동으로 만든 기록을 지운 계약. 다시 만들지 않는다. */
-  declinedContracts: new Set<number>(),
-});
+/** 승인 계약 하나의 광고상품 행. 저장하는 칸만 채운다(금액·상태·기간·붙는 행은 응답할 때 계약에서 읽는다). */
+function adProductRow(id: number, contractId: number, name: string): Stored {
+  return {
+    id,
+    kind: AD_PRODUCT_KIND,
+    salesLeadId: null,
+    advertisementContractId: contractId,
+    name,
+    amount: null,
+    status: '',
+    periodStartDate: null,
+    periodEndDate: null,
+    memo: null,
+    legacyId: null,
+    customFields: {},
+    createdAt: kstNow(),
+  };
+}
+
+const initialState = () => ({ table: seedTable(), options: seedOptions(), rows: seed() });
 
 let state = initialState();
 
@@ -483,10 +490,6 @@ const error = (status: number, code: string, message: string) =>
 const revenueNotFound = () =>
   error(404, 'SALES_REVENUE_NOT_FOUND', '매출 기록을 찾을 수 없습니다.');
 const leadNotFound = () => error(404, 'SALES_LEAD_NOT_FOUND', '리드·고객사를 찾을 수 없습니다.');
-const contractNotFound = () =>
-  error(404, 'ADVERTISEMENT_CONTRACT_NOT_FOUND', '광고 계약을 찾을 수 없습니다.');
-const contractTaken = () =>
-  error(400, 'SALES_REVENUE_CONTRACT_TAKEN', '이미 다른 매출 기록에 붙은 광고 계약입니다.');
 const optionInUse = (name: string, count: number) =>
   error(
     400,
@@ -502,61 +505,90 @@ const leadsById = () => new Map(salesBoardRows().map((row) => [row.id, row]));
 const ref = (option: { id: number; name: string } | undefined) =>
   option ? { id: option.id, name: option.name } : null;
 
-/** 회사명이 같은 행이 하나뿐이면 그 행 id, 아니면 `null`. */
-function leadOfCompany(companyName: string): number | null {
-  const matches = salesBoardRows().filter(
-    (row) => normalizeCompany(row.companyName) === normalizeCompany(companyName),
-  );
-  return matches.length === 1 ? matches[0]!.id : null;
+const isAdProduct = (row: Stored) => row.kind === AD_PRODUCT_KIND;
+
+/** 광고상품 행의 상태. 묶음이 `REVENUE` 인 첫 상태다(옵션 저장이 하나는 남게 막는다). */
+const adProductStatus = () =>
+  (state.options.statuses.find((option) => option.group === 'REVENUE') ?? state.options.statuses[0])
+    ?.id ?? '';
+
+/** 계약 회원의 표시 이름. 기관명, 없으면 이름, 없으면 이메일. 모르는 회원이면 `회원 {id}`. */
+function memberOf(userId: number | undefined): AdminSalesRevenueResponse['member'] {
+  if (userId === undefined) return null;
+  const company = COMPANY_MEMBER_FIXTURES.find((member) => member.id === userId);
+  const user = USER_MEMBER_FIXTURES.find((member) => member.id === userId);
+  const displayName = company
+    ? company.companyName || company.managerName || company.managerEmail
+    : user
+      ? generalMemberName(user.id) || user.email
+      : undefined;
+  return { userId, displayName: displayName || `회원 ${userId}` };
 }
 
-/** 승인 계약 중 매출 기록이 없고 지운 적도 없는 것을 광고상품 매출 기록으로 만든다. */
+/** 계약 회원을 연결 회원으로 둔 행. 여럿이면 id 가 작은 행이다. */
+const leadOfMember = (userId: number | undefined, rows: ReturnType<typeof salesBoardRows>) =>
+  userId === undefined
+    ? undefined
+    : rows.filter((row) => row.linkedUserId === userId).sort((a, b) => a.id - b.id)[0];
+
+/** 승인 계약 중 광고상품 행이 없는 것에 행을 만든다. 이름은 공고명이다. */
 function syncApprovedContracts(): void {
-  const status =
-    state.options.statuses.find((option) => option.group === 'REVENUE') ??
-    state.options.statuses[0];
   for (const contract of advertisementStore.contracts) {
-    if (contract.status !== 'APPROVED' || state.declinedContracts.has(contract.id)) continue;
+    if (contract.status !== 'APPROVED') continue;
     if (state.rows.some((row) => row.advertisementContractId === contract.id)) continue;
-    const starts = contract.products.flatMap((product) => product.startDate ?? []).sort();
-    const ends = contract.products.flatMap((product) => product.endDate ?? []).sort();
-    state.rows.push({
-      id: Math.max(0, ...state.rows.map((row) => row.id)) + 1,
-      kind: AD_PRODUCT_KIND,
-      salesLeadId: leadOfCompany(contract.companyName),
-      advertisementContractId: contract.id,
-      name: contract.recruitmentTitle,
-      amount: null,
-      status: status?.id ?? '',
-      periodStartDate: starts[0] ?? null,
-      periodEndDate: ends.at(-1) ?? null,
-      memo: null,
-      legacyId: null,
-      customFields: {},
-      createdAt: kstNow(),
-    });
+    const id = Math.max(0, ...state.rows.map((row) => row.id)) + 1;
+    state.rows.push(adProductRow(id, contract.id, contract.recruitmentTitle));
   }
 }
-
-/** 지우는 기록이 계약에 붙어 있으면 그 계약으로 다시 만들지 않게 적어 둔다. */
-const decline = (row: Stored) => {
-  if (row.advertisementContractId !== null)
-    state.declinedContracts.add(row.advertisementContractId);
-};
 
 function toResponse(
   row: Stored,
   leads: ReturnType<typeof leadsById>,
 ): AdminSalesRevenueResponse | null {
-  const lead = row.salesLeadId === null ? undefined : leads.get(row.salesLeadId);
-  // 지운 리드·고객사에 붙은 기록은 빠진다. 아직 붙이지 않은 기록(`null`)은 보인다.
-  if (row.salesLeadId !== null && !lead) return null;
   const contract = contractOf(row.advertisementContractId);
-  const paymentAmount = contract?.paymentAmount ?? null;
+  if (isAdProduct(row)) {
+    // 승인이 아닌 계약의 행은 빠진다.
+    if (contract?.status !== 'APPROVED') return null;
+    const starts = contract.products.flatMap((product) => product.startDate ?? []).sort();
+    const ends = contract.products.flatMap((product) => product.endDate ?? []).sort();
+    const lead = leadOfMember(contract.userId, [...leads.values()]);
+    return responseOf(row, lead, contract, {
+      salesLeadId: lead?.id ?? null,
+      amount: contract.paymentAmount ?? null,
+      status: adProductStatus(),
+      periodStartDate: starts[0] ?? contract.updatedAt.slice(0, 10),
+      periodEndDate: ends.at(-1) ?? null,
+      member: memberOf(contract.userId),
+    });
+  }
+  const lead = row.salesLeadId === null ? undefined : leads.get(row.salesLeadId);
+  // 지운 리드·고객사에 붙은 기록은 빠진다.
+  if (!lead) return null;
+  return responseOf(row, lead, contract, {
+    salesLeadId: row.salesLeadId,
+    amount: row.amount,
+    status: row.status,
+    periodStartDate: row.periodStartDate,
+    periodEndDate: row.periodEndDate,
+    member: null,
+  });
+}
+
+type Derived = Pick<
+  AdminSalesRevenueResponse,
+  'salesLeadId' | 'amount' | 'status' | 'periodStartDate' | 'periodEndDate' | 'member'
+>;
+
+function responseOf(
+  row: Stored,
+  lead: ReturnType<typeof salesBoardRows>[number] | undefined,
+  contract: ReturnType<typeof contractOf>,
+  derived: Derived,
+): AdminSalesRevenueResponse {
   return {
     id: row.id,
     kind: row.kind,
-    salesLeadId: row.salesLeadId,
+    salesLeadId: derived.salesLeadId,
     salesLead: lead
       ? {
           id: lead.id,
@@ -580,14 +612,15 @@ function toResponse(
           companyName: contract.companyName,
           recruitmentTitle: contract.recruitmentTitle,
           status: contract.status,
-          paymentAmount,
+          paymentAmount: contract.paymentAmount ?? null,
         }
       : null,
+    member: derived.member,
     name: row.name,
-    amount: row.kind === AD_PRODUCT_KIND ? paymentAmount : row.amount,
-    status: row.status,
-    periodStartDate: row.periodStartDate,
-    periodEndDate: row.periodEndDate,
+    amount: derived.amount,
+    status: derived.status,
+    periodStartDate: derived.periodStartDate,
+    periodEndDate: derived.periodEndDate,
     memo: row.memo,
     legacyId: row.legacyId,
     customFields: { ...row.customFields },
@@ -596,6 +629,19 @@ function toResponse(
 }
 
 const respond = (row: Stored) => HttpResponse.json(ok(toResponse(row, leadsById())));
+
+/** 광고상품 행이 계약에서 읽는 칸. PATCH 로 보내면 400 이다. */
+const AD_PRODUCT_DERIVED = [
+  'kind',
+  'amount',
+  'status',
+  'periodStartDate',
+  'periodEndDate',
+  'salesLeadId',
+  'advertisementContractId',
+] as const;
+const adProductOnly = () =>
+  badRequest('kind', '광고상품은 승인된 광고 계약으로만 생깁니다. 기타 종류만 만들고 지웁니다.');
 
 const findRow = (raw: unknown) => state.rows.find((row) => row.id === Number(raw));
 
@@ -784,10 +830,6 @@ function readImportRow(
   return problems.length > 0 ? problems : row;
 }
 
-/** 이 계약을 다른 매출 기록이 이미 쓰는지. */
-const takenBy = (contractId: number, exceptId?: number) =>
-  state.rows.some((row) => row.advertisementContractId === contractId && row.id !== exceptId);
-
 const readJson = async (request: Request): Promise<unknown> => request.json().catch(() => null);
 
 export const salesRevenueHandlers: HttpHandler[] = [
@@ -812,9 +854,15 @@ export const salesRevenueHandlers: HttpHandler[] = [
     if (!kinds.value.some((option) => option.id === AD_PRODUCT_KIND)) {
       return badRequest('kinds', '광고상품 종류는 지울 수 없습니다.');
     }
+    if (!statuses.value.some((option) => option.group === 'REVENUE')) {
+      return badRequest('statuses', '매출로 세는 상태가 하나는 있어야 합니다(광고상품의 상태).');
+    }
+    // 광고상품 행의 상태는 계약에서 읽어 저장하지 않으므로 세지 않는다.
     const inUse =
       removedInUse(state.options.kinds, kinds.value, (row) => row.kind) ??
-      removedInUse(state.options.statuses, statuses.value, (row) => row.status);
+      removedInUse(state.options.statuses, statuses.value, (row) =>
+        isAdProduct(row) ? '' : row.status,
+      );
     if (inUse) return inUse;
     state.options = { kinds: kinds.value, statuses: statuses.value };
     return HttpResponse.json(ok(state.options));
@@ -878,8 +926,8 @@ export const salesRevenueHandlers: HttpHandler[] = [
     let skippedCount = 0;
     for (const id of new Set(ids)) {
       const row = findRow(id);
-      if (row) {
-        decline(row);
+      // 광고상품 행은 계약에서 생기므로 지우지 않고 건너뛴다.
+      if (row && !isAdProduct(row)) {
         state.rows = state.rows.filter((item) => item !== row);
         deletedCount += 1;
       } else skippedCount += 1;
@@ -901,23 +949,13 @@ export const salesRevenueHandlers: HttpHandler[] = [
     if (typeof kind !== 'string' || !hasKind(kind)) {
       return badRequest('kind', `${String(kind)}는 고를 수 없는 값입니다.`);
     }
+    if (kind === AD_PRODUCT_KIND) return adProductOnly();
     if (!('name' in body)) return badRequest('name', '비울 수 없습니다.');
     if (typeof salesLeadId !== 'number') return badRequest('salesLeadId', '비울 수 없습니다.');
     if (!leadsById().has(salesLeadId)) return leadNotFound();
     const fields = readFields(body);
     if (fields instanceof Response) return fields;
-    let contractId: number | null = null;
-    if (kind === AD_PRODUCT_KIND) {
-      if (typeof advertisementContractId !== 'number') {
-        return badRequest('advertisementContractId', '광고상품 결제는 광고 계약이 있어야 합니다.');
-      }
-      if (fields.amount != null) {
-        return badRequest('amount', '광고상품 결제의 금액은 계약의 결제 금액을 읽습니다.');
-      }
-      if (!contractOf(advertisementContractId)) return contractNotFound();
-      if (takenBy(advertisementContractId)) return contractTaken();
-      contractId = advertisementContractId;
-    } else if (advertisementContractId != null) {
+    if (advertisementContractId != null) {
       return badRequest(
         'advertisementContractId',
         '광고상품이 아니면 광고 계약을 붙이지 않습니다.',
@@ -931,9 +969,9 @@ export const salesRevenueHandlers: HttpHandler[] = [
       id: Math.max(0, ...state.rows.map((item) => item.id)) + 1,
       kind,
       salesLeadId,
-      advertisementContractId: contractId,
+      advertisementContractId: null,
       name: fields.name ?? '',
-      amount: kind === AD_PRODUCT_KIND ? null : (fields.amount ?? null),
+      amount: fields.amount ?? null,
       status: fields.status ?? state.options.statuses[0]?.id ?? '',
       periodStartDate: fields.periodStartDate ?? null,
       periodEndDate: fields.periodEndDate ?? null,
@@ -971,51 +1009,32 @@ export const salesRevenueHandlers: HttpHandler[] = [
     if (!row) return revenueNotFound();
     const body = await readJson(request);
     if (!isRecord(body)) return badRequest('body', 'JSON 객체여야 합니다.');
-    if ('kind' in body && !hasKind(body.kind)) {
-      return badRequest('kind', `${String(body.kind)}는 고를 수 없는 값입니다.`);
+    if (isAdProduct(row)) {
+      const derived = AD_PRODUCT_DERIVED.find((key) => key in body);
+      if (derived) {
+        return badRequest(derived, '광고상품의 이 칸은 광고 계약에서 읽어 고칠 수 없습니다.');
+      }
+    } else if ('kind' in body) {
+      if (body.kind === AD_PRODUCT_KIND) return adProductOnly();
+      if (!hasKind(body.kind)) {
+        return badRequest('kind', `${String(body.kind)}는 고를 수 없는 값입니다.`);
+      }
     }
-    const kind = 'kind' in body ? (body.kind as string) : row.kind;
-    const toAd = kind === AD_PRODUCT_KIND && row.kind !== AD_PRODUCT_KIND;
-    const fromAd = row.kind === AD_PRODUCT_KIND && kind !== AD_PRODUCT_KIND;
-    if ('amount' in body && kind === AD_PRODUCT_KIND) {
-      return badRequest('amount', '광고상품 결제의 금액은 계약의 결제 금액을 읽습니다.');
-    }
-    if (toAd && !('advertisementContractId' in body)) {
-      return badRequest('advertisementContractId', '광고상품 결제는 광고 계약이 있어야 합니다.');
+    if ('advertisementContractId' in body) {
+      return badRequest(
+        'advertisementContractId',
+        '광고상품이 아니면 광고 계약을 붙이지 않습니다.',
+      );
     }
     const fields = readFields(body);
     if (fields instanceof Response) return fields;
+    if ('kind' in body) fields.kind = body.kind as string;
     if ('salesLeadId' in body) {
       if (typeof body.salesLeadId !== 'number')
         return badRequest('salesLeadId', '비울 수 없습니다.');
       if (!leadsById().has(body.salesLeadId)) return leadNotFound();
       fields.salesLeadId = body.salesLeadId;
     }
-    if ('advertisementContractId' in body) {
-      const contractId = body.advertisementContractId;
-      if (kind !== AD_PRODUCT_KIND) {
-        return badRequest(
-          'advertisementContractId',
-          '광고상품이 아니면 광고 계약을 붙이지 않습니다.',
-        );
-      }
-      if (typeof contractId !== 'number') {
-        return badRequest('advertisementContractId', '광고상품 결제는 광고 계약이 있어야 합니다.');
-      }
-      if (!contractOf(contractId)) return contractNotFound();
-      if (takenBy(contractId, row.id)) return contractTaken();
-      fields.advertisementContractId = contractId;
-    }
-    if (toAd) fields.amount = null;
-    if (fromAd) {
-      // 계약을 떼도 그 결제 금액은 행에 남긴다. 뗀 계약으로 자동 매출을 다시 만들지 않는다.
-      decline(row);
-      fields.advertisementContractId = null;
-      if (!('amount' in body)) {
-        fields.amount = contractOf(row.advertisementContractId)?.paymentAmount ?? null;
-      }
-    }
-    fields.kind = kind;
     const period = invalidPeriod({ ...row, ...fields });
     if (period) return period;
     Object.assign(row, fields);
@@ -1025,7 +1044,7 @@ export const salesRevenueHandlers: HttpHandler[] = [
   http.delete('*/api/v1/admin/sales-revenues/:id', ({ params }) => {
     const row = findRow(params.id);
     if (!row) return revenueNotFound();
-    decline(row);
+    if (isAdProduct(row)) return adProductOnly();
     state.rows = state.rows.filter((item) => item !== row);
     return HttpResponse.json(ok(null));
   }),

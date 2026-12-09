@@ -106,7 +106,7 @@ const CONTRACT_SEED: StoredContract[] = [
     source: 'COMPANY_POSTING',
     status: 'APPROVED',
     promotionTarget: 'JOB',
-    userId: 3,
+    userId: 101,
     targetId: 2,
     companyName: '새싹컴퍼니',
     recruitmentTitle: '사업개발 매니저(경력 3년 이상)',
