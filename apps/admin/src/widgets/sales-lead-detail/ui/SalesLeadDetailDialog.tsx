@@ -407,13 +407,8 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                 ]}
               />
 
-              {/* 세일즈 보드 목록 표의 사용자 컬럼. 상세 응답의 `customFields` 는 아직 백엔드에 없어 생성 타입에 없다. */}
-              <CustomPropertiesSection
-                salesLeadId={lead.id}
-                customFields={
-                  (lead as { customFields?: Record<string, unknown> | null }).customFields
-                }
-              />
+              {/* 세일즈 보드 목록 표의 사용자 컬럼. */}
+              <CustomPropertiesSection salesLeadId={lead.id} customFields={lead.customFields} />
 
               <div ref={memberLinkRef} className="scroll-mt-4">
                 <MemberLinkSection lead={lead} />

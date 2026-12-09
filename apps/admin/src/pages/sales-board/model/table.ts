@@ -54,15 +54,15 @@ export function builtInColumns(choices: {
     options?: PropertyOption[],
   ): TableColumn => ({ key, name, type, builtIn: true, editable, value, options });
   return [
-    column(TITLE_KEY, '회사명', 'text', true, (row) => row.companyName),
-    column('name', '이름', 'text', true, (row) => text(row.name)),
-    column('title', '직함', 'text', true, (row) => text(row.title)),
-    column('kind', '구분', 'select', true, (row) => row.kind, choices.kinds),
-    column('stage', '단계', 'select', true, (row) => String(row.stage.id), choices.stages),
+    column(TITLE_KEY, '회사명', 'TEXT', true, (row) => row.companyName),
+    column('name', '이름', 'TEXT', true, (row) => text(row.name)),
+    column('title', '직함', 'TEXT', true, (row) => text(row.title)),
+    column('kind', '구분', 'SELECT', true, (row) => row.kind, choices.kinds),
+    column('stage', '단계', 'SELECT', true, (row) => String(row.stage.id), choices.stages),
     column(
       'category',
       '카테고리',
-      'select',
+      'SELECT',
       true,
       (row) => (row.category ? String(row.category.id) : null),
       choices.categories,
@@ -70,25 +70,25 @@ export function builtInColumns(choices: {
     column(
       'manager',
       '담당자',
-      'select',
+      'SELECT',
       true,
       (row) => (row.manager ? String(row.manager.userId) : null),
       choices.managers,
     ),
     // 타임라인 메모에서 계산되는 칸이지만 누르면 타임라인 모달이 떠서 고칠 수 있다(2026-12-08 사용자).
     {
-      ...column('latestNote', '최근 상황', 'text', true, (row) => text(row.latestNote?.content)),
+      ...column('latestNote', '최근 상황', 'TEXT', true, (row) => text(row.latestNote?.content)),
       opensNotes: true,
     },
     {
-      ...column('scheduledNote', '다음 예정', 'date', true, (row) => text(row.scheduledNote?.date)),
+      ...column('scheduledNote', '다음 예정', 'DATE', true, (row) => text(row.scheduledNote?.date)),
       opensNotes: true,
     },
-    column('recordCount', '컨택 기록', 'number', false, (row) => row.recordCount),
-    column('lastContactedDate', '마지막 컨택', 'date', false, (row) => text(row.lastContactedDate)),
-    column('contract', '대표 계약', 'text', false, (row) => text(row.contract?.recruitmentTitle)),
-    column('memberLinked', '오공고 가입', 'checkbox', false, (row) => row.memberLinked),
-    column('registeredAt', '등록일', 'date', false, (row) => row.registeredAt.slice(0, 10)),
+    column('recordCount', '컨택 기록', 'NUMBER', false, (row) => row.recordCount),
+    column('lastContactedDate', '마지막 컨택', 'DATE', false, (row) => text(row.lastContactedDate)),
+    column('contract', '대표 계약', 'TEXT', false, (row) => text(row.contract?.recruitmentTitle)),
+    column('memberLinked', '오공고 가입', 'CHECKBOX', false, (row) => row.memberLinked),
+    column('registeredAt', '등록일', 'DATE', false, (row) => row.registeredAt.slice(0, 10)),
   ];
 }
 
@@ -96,7 +96,7 @@ export function customColumns(properties: SalesTableProperty[]): TableColumn[] {
   return properties.map((property) => ({
     ...propertyColumn(property),
     builtIn: false,
-    value: (row) => customValue(property, row.customFields?.[property.id]),
+    value: (row) => customValue(property, row.customFields[property.id]),
   }));
 }
 
@@ -132,18 +132,18 @@ export const operatorLabel = (operator: FilterOperator) => OPERATOR_LABELS[opera
 /** 타입마다 고를 수 있는 연산자. 첫 번째가 새 필터의 기본값이다. */
 export function operatorsOf(type: PropertyType): [FilterOperator, ...FilterOperator[]] {
   switch (type) {
-    case 'text':
-    case 'url':
+    case 'TEXT':
+    case 'URL':
       return ['contains', 'notContains', 'is', 'isNot', 'isEmpty', 'isNotEmpty'];
-    case 'number':
+    case 'NUMBER':
       return ['is', 'isNot', 'gt', 'lt', 'isEmpty', 'isNotEmpty'];
-    case 'date':
+    case 'DATE':
       return ['is', 'before', 'after', 'isEmpty', 'isNotEmpty'];
-    case 'select':
+    case 'SELECT':
       return ['is', 'isNot', 'isEmpty', 'isNotEmpty'];
-    case 'multiSelect':
+    case 'MULTI_SELECT':
       return ['contains', 'notContains', 'isEmpty', 'isNotEmpty'];
-    case 'checkbox':
+    case 'CHECKBOX':
       return ['checked', 'unchecked'];
   }
 }
@@ -162,11 +162,11 @@ export function matches(column: TableColumn, filter: SalesTableFilter, row: Boar
   if (operator === 'unchecked') return value !== true;
   const target = filter.value?.trim() ?? '';
   if (!target) return true;
-  if (column.type === 'multiSelect') {
+  if (column.type === 'MULTI_SELECT') {
     const has = Array.isArray(value) && value.includes(target);
     return operator === 'contains' ? has : !has;
   }
-  if (column.type === 'number') {
+  if (column.type === 'NUMBER') {
     const number = Number(target);
     if (!Number.isFinite(number)) return true;
     if (typeof value !== 'number') return operator === 'isNot';
@@ -195,7 +195,7 @@ export function matches(column: TableColumn, filter: SalesTableFilter, row: Boar
 
 /** 두 값 비교(오름차순). 빈 값은 방향과 상관없이 늘 뒤에 두려고 부르는 쪽이 따로 다룬다. */
 function compareValues(column: TableColumn, a: CellValue, b: CellValue): number {
-  if (column.type === 'select' || column.type === 'multiSelect') {
+  if (column.type === 'SELECT' || column.type === 'MULTI_SELECT') {
     const rank = (value: CellValue) => {
       const id = Array.isArray(value) ? value[0] : value;
       return column.options?.findIndex((option) => option.id === id) ?? -1;

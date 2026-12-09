@@ -94,8 +94,8 @@ function PropertyEditor({
     if (trimmed && trimmed !== property.name) onChange({ ...property, name: trimmed });
     else setName(property.name);
   };
-  const hasOptions = property.type === 'select' || property.type === 'multiSelect';
-  const options = property.options ?? [];
+  const hasOptions = property.type === 'SELECT' || property.type === 'MULTI_SELECT';
+  const options = property.options;
   const addOption = () => {
     const trimmed = optionName.trim();
     if (!trimmed || options.some((option) => option.name === trimmed)) return;
@@ -124,7 +124,6 @@ function PropertyEditor({
           onChange({
             ...property,
             type: event.target.value as PropertyType,
-            options: property.options ?? [],
           })
         }
         className="h-8 px-2 text-[13px]"

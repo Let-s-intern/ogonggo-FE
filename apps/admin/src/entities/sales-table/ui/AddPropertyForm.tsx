@@ -5,7 +5,7 @@ import { PROPERTY_TYPES, type PropertyType } from '../model/types';
 /** 새 컬럼(속성)의 이름과 타입. 목록 표의 `+` 와 상세의 `+ 속성 추가` 가 함께 쓴다. */
 export function AddPropertyForm({ onAdd }: { onAdd: (name: string, type: PropertyType) => void }) {
   const [name, setName] = useState('');
-  const [type, setType] = useState<PropertyType>('text');
+  const [type, setType] = useState<PropertyType>('TEXT');
   return (
     <form
       className="flex w-60 flex-col gap-2"

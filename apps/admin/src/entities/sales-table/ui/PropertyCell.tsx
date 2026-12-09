@@ -48,8 +48,8 @@ const selectedOptions = (column: PropertyColumn, value: CellValue) => {
 export function CellDisplay({ column, value }: { column: PropertyColumn; value: CellValue }) {
   if (value === null || value === '') return null;
   switch (column.type) {
-    case 'select':
-    case 'multiSelect':
+    case 'SELECT':
+    case 'MULTI_SELECT':
       return (
         <span className="flex flex-wrap gap-1">
           {selectedOptions(column, value).map((option) => (
@@ -57,7 +57,7 @@ export function CellDisplay({ column, value }: { column: PropertyColumn; value: 
           ))}
         </span>
       );
-    case 'checkbox':
+    case 'CHECKBOX':
       return (
         <input
           type="checkbox"
@@ -67,7 +67,7 @@ export function CellDisplay({ column, value }: { column: PropertyColumn; value: 
           className="pointer-events-none size-4 accent-blue-600"
         />
       );
-    case 'url':
+    case 'URL':
       return (
         <a
           href={String(value)}
@@ -79,7 +79,7 @@ export function CellDisplay({ column, value }: { column: PropertyColumn; value: 
           {String(value)}
         </a>
       );
-    case 'number':
+    case 'NUMBER':
       return (
         <span className="block text-right [font-variant-numeric:tabular-nums]">
           {Number(value).toLocaleString('ko-KR')}
@@ -131,7 +131,7 @@ export function PropertyCell({
     );
   }
 
-  if (column.type === 'checkbox') {
+  if (column.type === 'CHECKBOX') {
     return (
       <label className={cn(CELL_BOX, 'cursor-pointer')}>
         <input
@@ -150,7 +150,7 @@ export function PropertyCell({
     if (JSON.stringify(next) !== JSON.stringify(value)) onSave(next);
   };
 
-  if (editing && column.type !== 'select' && column.type !== 'multiSelect') {
+  if (editing && column.type !== 'SELECT' && column.type !== 'MULTI_SELECT') {
     return (
       <TextEditor column={column} value={value} onSave={save} onCancel={() => setEditing(false)} />
     );
@@ -204,7 +204,7 @@ function TextEditor({
   const parse = (text: string): CellValue => {
     const trimmed = text.trim();
     if (!trimmed) return null;
-    if (column.type === 'number') {
+    if (column.type === 'NUMBER') {
       const number = Number(trimmed);
       return Number.isFinite(number) ? number : value;
     }
@@ -225,11 +225,11 @@ function TextEditor({
     <input
       autoFocus
       aria-label={column.name}
-      type={column.type === 'number' ? 'number' : column.type === 'date' ? 'date' : 'text'}
+      type={column.type === 'NUMBER' ? 'number' : column.type === 'DATE' ? 'date' : 'text'}
       value={draft}
       onChange={(event) => {
         setDraft(event.target.value);
-        if (column.type === 'date') onSave(event.target.value || null);
+        if (column.type === 'DATE') onSave(event.target.value || null);
       }}
       onBlur={() => onSave(parse(draft))}
       onKeyDown={onKeyDown}
@@ -263,7 +263,7 @@ function OptionPicker({
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const multi = column.type === 'multiSelect';
+  const multi = column.type === 'MULTI_SELECT';
   const [selected, setSelected] = useState<string[]>(
     Array.isArray(value) ? value : typeof value === 'string' ? [value] : [],
   );

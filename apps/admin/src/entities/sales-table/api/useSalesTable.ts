@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminSalesBoardResponse } from '@ogonggo/api/src/admin';
-import { httpClient } from '@ogonggo/api/src/lib/http-client';
+import {
+  type AdminSalesBoardCardResponse,
+  type AdminSalesBoardResponse,
+  type AdminSalesBoardTableRequestView,
+  type AdminSalesBoardTableResponse,
+  type AdminSalesLeadCustomFieldsRequestValues,
+  type AdminSalesLeadDetailResponse,
+  getSalesBoardTable,
+  replaceSalesBoardTable,
+  updateSalesLeadCustomFields,
+} from '@ogonggo/api/src/admin';
+import { unwrapData } from '@/shared/api/unwrapData';
 import {
   type CustomFields,
   EMPTY_TABLE,
@@ -10,11 +20,15 @@ import {
   type SalesTableProperty,
   type SalesTableView,
   newId,
+  parseView,
 } from '../model/types';
 
 /**
- * 목록 표 문서와 행별 사용자 정의 값. 백엔드가 아직 없어 생성 함수가 없다. 목 핸들러(`mocks/admin/salesTable.ts`)가 계약이고,
- * 같은 `httpClient` 로 불러 인증·오류 처리는 생성 함수와 같다. 백엔드가 생기면 생성 함수로 바꾼다.
+ * 목록 표 문서(`GET·PUT /api/v1/admin/sales-board/table`)와 행별 사용자 정의 값(`PATCH .../custom-fields`).
+ *
+ * 생성 타입은 `view`·`customFields` 의 값을 객체로 적는다(스펙이 `additionalProperties: {type: object}`). 실제 값은 뷰
+ * 설정과 글자·숫자·참거짓·배열이라, 보내거나 캐시에 넣을 때 생성 타입으로 맞추는 일을 `toWire` 한 곳에 둔다. 읽을 때는
+ * `parseView`·`customValue` 가 모양을 다시 본다.
  */
 
 const TABLE_KEY = ['admin', 'sales-table'] as const;
@@ -22,33 +36,30 @@ const TABLE_KEY = ['admin', 'sales-table'] as const;
 const BOARD_CARDS_KEY = ['admin', 'sales-leads', 'board-cards'] as const;
 /** 리드 상세 쿼리(`entities/sales-lead`). 상세의 속성 줄도 같은 값을 보여 함께 고친다. */
 const detailKey = (salesLeadId: number) => ['admin', 'sales-leads', 'detail', salesLeadId] as const;
-const TABLE_PATH = '/api/v1/admin/sales-board/table';
 
-type Envelope<T> = { data: T };
+const toWire = <T>(value: SalesTableView | CustomFields) => value as unknown as T;
 
-const getTable = async () =>
-  (await httpClient<Envelope<SalesTable | null>>(TABLE_PATH)).data ?? EMPTY_TABLE;
+const fromResponse = (table: AdminSalesBoardTableResponse | undefined): SalesTable =>
+  table ? { properties: table.properties, view: parseView(table.view) } : EMPTY_TABLE;
 
-const putTable = async (table: SalesTable) =>
-  (
-    await httpClient<Envelope<SalesTable>>(TABLE_PATH, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(table),
-    })
-  ).data;
+const getTable = async () => fromResponse(await unwrapData(getSalesBoardTable()));
 
-const patchCustomFields = async (salesLeadId: number, values: CustomFields) =>
-  (
-    await httpClient<Envelope<{ salesLeadId: number; customFields: CustomFields }>>(
-      `/api/v1/admin/sales-leads/${salesLeadId}/custom-fields`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ values }),
-      },
-    )
-  ).data;
+const putTable = async ({ properties, view }: SalesTable) =>
+  fromResponse(
+    await unwrapData(
+      replaceSalesBoardTable({
+        properties,
+        view: toWire<AdminSalesBoardTableRequestView>(view),
+      }),
+    ),
+  );
+
+const patchCustomFields = (salesLeadId: number, values: CustomFields) =>
+  unwrapData(
+    updateSalesLeadCustomFields(salesLeadId, {
+      values: toWire<AdminSalesLeadCustomFieldsRequestValues>(values),
+    }),
+  );
 
 export function useSalesTable() {
   return useQuery({ queryKey: TABLE_KEY, queryFn: getTable });
@@ -74,12 +85,6 @@ export function useSaveSalesTable() {
   });
 }
 
-type BoardWithCustomFields = Omit<AdminSalesBoardResponse, 'cards'> & {
-  cards: (Omit<AdminSalesBoardResponse['cards'][number], 'customFields'> & {
-    customFields?: CustomFields | null;
-  })[];
-};
-
 /**
  * 표 문서를 고치는 일들. 목록 표와 상세가 같은 규칙으로 컬럼을 더하고 고치고 지운다. 컬럼을 지우면 뷰의 순서·숨김·정렬·
  * 필터·폭에서도 그 컬럼을 뺀다. 행에 남은 값은 지우지 않는다(정의에 없는 키는 읽지 않는다).
@@ -99,7 +104,7 @@ export function useSalesTableEditor(onError: (error: unknown) => void) {
       id: newId('c'),
       name,
       type,
-      ...(type === 'select' || type === 'multiSelect' ? { options: [] } : {}),
+      options: [],
     };
     commit({ ...current, properties: [...current.properties, property] });
     return property;
@@ -128,7 +133,7 @@ export function useSalesTableEditor(onError: (error: unknown) => void) {
   const createOption = (propertyId: string, name: string): PropertyOption => {
     const option = { id: newId('o'), name };
     const property = latest().properties.find((item) => item.id === propertyId);
-    if (property) changeProperty({ ...property, options: [...(property.options ?? []), option] });
+    if (property) changeProperty({ ...property, options: [...property.options, option] });
     return option;
   };
 
@@ -146,27 +151,37 @@ export function useUpdateCustomFields() {
       patchCustomFields(salesLeadId, values),
     onMutate: async ({ salesLeadId, values }) => {
       await queryClient.cancelQueries({ queryKey: BOARD_CARDS_KEY });
-      const snapshot = queryClient.getQueriesData<BoardWithCustomFields>({
+      const snapshot = queryClient.getQueriesData<AdminSalesBoardResponse>({
         queryKey: BOARD_CARDS_KEY,
       });
-      queryClient.setQueriesData<BoardWithCustomFields>({ queryKey: BOARD_CARDS_KEY }, (board) =>
+      queryClient.setQueriesData<AdminSalesBoardResponse>({ queryKey: BOARD_CARDS_KEY }, (board) =>
         board
           ? {
               ...board,
               cards: board.cards.map((card) =>
                 card.id === salesLeadId
-                  ? { ...card, customFields: merge(card.customFields ?? {}, values) }
+                  ? {
+                      ...card,
+                      customFields: toWire<AdminSalesBoardCardResponse['customFields']>(
+                        merge(card.customFields, values),
+                      ),
+                    }
                   : card,
               ),
             }
           : board,
       );
       const detail = queryClient.getQueryData(detailKey(salesLeadId));
-      queryClient.setQueryData<{ customFields?: CustomFields | null } | undefined>(
+      queryClient.setQueryData<AdminSalesLeadDetailResponse | undefined>(
         detailKey(salesLeadId),
         (current) =>
           current
-            ? { ...current, customFields: merge(current.customFields ?? {}, values) }
+            ? {
+                ...current,
+                customFields: toWire<AdminSalesLeadDetailResponse['customFields']>(
+                  merge(current.customFields, values),
+                ),
+              }
             : current,
       );
       return { snapshot, detail };
@@ -180,6 +195,7 @@ export function useUpdateCustomFields() {
   });
 }
 
+/** 보낸 키만 합치고 `null` 은 지운다(서버와 같다). */
 function merge(current: CustomFields, values: CustomFields): CustomFields {
   const next = { ...current };
   for (const [key, value] of Object.entries(values)) {

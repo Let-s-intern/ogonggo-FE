@@ -17,22 +17,22 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 사용자 컬럼 값. JSON 이라 아무 모양이나 올 수 있어 타입에 맞지 않으면 빈 값으로 본다. 지운 선택지도 빈 값이다. */
 export function customValue(property: SalesTableProperty, raw: unknown): CellValue {
-  const optionIds = new Set(property.options?.map((option) => option.id));
+  const optionIds = new Set(property.options.map((option) => option.id));
   switch (property.type) {
-    case 'text':
-    case 'url':
+    case 'TEXT':
+    case 'URL':
       return typeof raw === 'string' && raw ? raw : null;
-    case 'number':
+    case 'NUMBER':
       return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-    case 'date':
+    case 'DATE':
       return typeof raw === 'string' && DATE_PATTERN.test(raw) ? raw : null;
-    case 'select':
+    case 'SELECT':
       return typeof raw === 'string' && optionIds.has(raw) ? raw : null;
-    case 'multiSelect': {
+    case 'MULTI_SELECT': {
       const ids = Array.isArray(raw) ? raw.filter((id) => optionIds.has(id)) : [];
       return ids.length > 0 ? ids : null;
     }
-    case 'checkbox':
+    case 'CHECKBOX':
       return raw === true;
   }
 }
@@ -46,5 +46,5 @@ export const propertyColumn = (property: SalesTableProperty): PropertyColumn => 
   name: property.name,
   type: property.type,
   editable: true,
-  options: property.options ?? [],
+  options: property.options,
 });

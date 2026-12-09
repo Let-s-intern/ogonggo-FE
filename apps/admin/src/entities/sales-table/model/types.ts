@@ -1,37 +1,30 @@
+import {
+  type AdminSalesBoardTablePropertyOptionResponse,
+  type AdminSalesBoardTablePropertyResponse,
+  type AdminSalesBoardTablePropertyResponseType,
+  enumLabel,
+  enumOptions,
+} from '@ogonggo/api/src/admin';
+
 /**
- * 세일즈 보드 목록 표(노션식)의 표 문서. 사용자가 만든 컬럼 정의와 팀이 함께 보는 뷰 설정을 JSON 한 덩어리로 읽고 저장한다
- * (`GET·PUT /api/v1/admin/sales-board/table`). 백엔드가 아직 없어 목(`packages/api/src/mocks/admin/salesTable.ts`)이
- * 계약이다. 생성 타입이 없어 여기서 손으로 적는다 — 백엔드가 생기면 생성 타입으로 바꾼다.
+ * 세일즈 보드 목록 표(노션식)의 표 문서. 사용자가 만든 컬럼 정의와 팀이 함께 보는 뷰 설정을 한 덩어리로 읽고 저장한다
+ * (`GET·PUT /api/v1/admin/sales-board/table`). 컬럼 정의는 생성 타입이고, 뷰는 서버가 모양을 정하지 않는 객체라
+ * (`view: object`) 화면이 여기 `SalesTableView` 로 정하고 읽을 때 `parseView` 로 해석한다.
  */
 
-export const PROPERTY_TYPES = [
-  { value: 'text', label: '텍스트' },
-  { value: 'number', label: '숫자' },
-  { value: 'date', label: '날짜' },
-  { value: 'select', label: '선택' },
-  { value: 'multiSelect', label: '다중 선택' },
-  { value: 'checkbox', label: '체크박스' },
-  { value: 'url', label: 'URL' },
-] as const;
+/** 컬럼 타입(`SalesBoardTablePropertyType`). 선언 순서가 타입 고르기 순서다. */
+export const PROPERTY_TYPES = enumOptions('SalesBoardTablePropertyType');
 
-export type PropertyType = (typeof PROPERTY_TYPES)[number]['value'];
+export type PropertyType = AdminSalesBoardTablePropertyResponseType;
 
 export const propertyTypeLabel = (type: PropertyType) =>
-  PROPERTY_TYPES.find((item) => item.value === type)?.label ?? type;
+  enumLabel('SalesBoardTablePropertyType', type);
 
 /** 선택·다중 선택의 선택지. id 는 화면이 만들고, 행에는 이름이 아니라 id 가 저장된다(이름을 바꿔도 값이 남는다). */
-export interface PropertyOption {
-  id: string;
-  name: string;
-}
+export type PropertyOption = AdminSalesBoardTablePropertyOptionResponse;
 
 /** 사용자가 만든 컬럼. id 는 `c_` 로 시작해 기본 컬럼 키와 겹치지 않는다. */
-export interface SalesTableProperty {
-  id: string;
-  name: string;
-  type: PropertyType;
-  options?: PropertyOption[];
-}
+export type SalesTableProperty = AdminSalesBoardTablePropertyResponse;
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -80,13 +73,78 @@ export interface SalesTable {
   view: SalesTableView;
 }
 
-/** 리드 한 행의 사용자 정의 값(`sales_lead.custom_fields`). 키는 컬럼 id 다. */
+/** 리드 한 행의 사용자 정의 값(`customFields`). 키는 컬럼 id 다. */
 export type CustomFields = Record<string, unknown>;
 
-export const EMPTY_TABLE: SalesTable = {
-  properties: [],
-  view: { order: [], hidden: [], sorts: [], filters: [] },
-};
+const EMPTY_VIEW: SalesTableView = { order: [], hidden: [], sorts: [], filters: [] };
 
-/** 컬럼·선택지·필터 줄의 새 id. 서버가 아니라 화면이 정한다. */
+export const EMPTY_TABLE: SalesTable = { properties: [], view: EMPTY_VIEW };
+
+const FILTER_OPERATORS = new Set<string>([
+  'contains',
+  'notContains',
+  'is',
+  'isNot',
+  'isEmpty',
+  'isNotEmpty',
+  'gt',
+  'lt',
+  'before',
+  'after',
+  'checked',
+  'unchecked',
+] satisfies FilterOperator[]);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const arrayOf = (value: unknown) => (Array.isArray(value) ? (value as unknown[]) : []);
+
+const strings = (value: unknown) =>
+  arrayOf(value).filter((item): item is string => typeof item === 'string');
+
+/**
+ * 서버의 뷰(저장한 적이 없으면 `{}`)를 화면의 뷰로. 서버는 모양을 보지 않으므로 없는 키는 기본값, 모양이 틀린 칸은 버린다.
+ */
+export function parseView(raw: unknown): SalesTableView {
+  if (!isRecord(raw)) return EMPTY_VIEW;
+  const sorts = arrayOf(raw.sorts).flatMap((sort): SalesTableSort[] =>
+    isRecord(sort) &&
+    typeof sort.key === 'string' &&
+    (sort.direction === 'asc' || sort.direction === 'desc')
+      ? [{ key: sort.key, direction: sort.direction }]
+      : [],
+  );
+  const filters = arrayOf(raw.filters).flatMap((filter): SalesTableFilter[] =>
+    isRecord(filter) &&
+    typeof filter.id === 'string' &&
+    typeof filter.key === 'string' &&
+    typeof filter.operator === 'string' &&
+    FILTER_OPERATORS.has(filter.operator)
+      ? [
+          {
+            id: filter.id,
+            key: filter.key,
+            operator: filter.operator as FilterOperator,
+            ...(typeof filter.value === 'string' ? { value: filter.value } : {}),
+          },
+        ]
+      : [],
+  );
+  const widths = Object.fromEntries(
+    Object.entries(isRecord(raw.widths) ? raw.widths : {}).filter(
+      (entry): entry is [string, number] =>
+        typeof entry[1] === 'number' && Number.isFinite(entry[1]),
+    ),
+  );
+  return {
+    order: strings(raw.order),
+    hidden: strings(raw.hidden),
+    sorts,
+    filters,
+    ...(Object.keys(widths).length > 0 ? { widths } : {}),
+  };
+}
+
+/** 컬럼·선택지·필터 줄의 새 id. 서버가 아니라 화면이 정한다. 서버는 `c_`·`o_` 뒤 40자까지의 영문·숫자·`_`·`-` 만 받는다. */
 export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;

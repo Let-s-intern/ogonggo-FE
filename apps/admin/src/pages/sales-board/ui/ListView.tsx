@@ -65,12 +65,12 @@ function defaultWidth(column: TableColumn): number {
   if (column.key === TITLE_KEY) return 240;
   if (['latestNote', 'scheduledNote', 'contract'].includes(column.key)) return 240;
   switch (column.type) {
-    case 'checkbox':
+    case 'CHECKBOX':
       return 96;
-    case 'number':
-    case 'date':
+    case 'NUMBER':
+    case 'DATE':
       return 120;
-    case 'select':
+    case 'SELECT':
       return 150;
     default:
       return 200;

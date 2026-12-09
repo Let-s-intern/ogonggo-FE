@@ -88,7 +88,7 @@ function FilterEditor({
 }) {
   const column = columns.find((item) => item.key === filter.key);
   if (!column) return null;
-  const choice = column.type === 'select' || column.type === 'multiSelect';
+  const choice = column.type === 'SELECT' || column.type === 'MULTI_SELECT';
   return (
     <div className="flex items-center gap-1.5">
       <Select
@@ -127,7 +127,7 @@ function FilterEditor({
       ) : (
         <input
           aria-label="값"
-          type={column.type === 'number' ? 'number' : column.type === 'date' ? 'date' : 'text'}
+          type={column.type === 'NUMBER' ? 'number' : column.type === 'DATE' ? 'date' : 'text'}
           value={filter.value ?? ''}
           onChange={(event) => onChange({ value: event.target.value })}
           placeholder="값 입력"
