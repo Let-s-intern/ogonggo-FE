@@ -115,7 +115,7 @@ export function SalesRevenuePanel() {
       {isImporting ? (
         <DealCsvImportModal
           editor={editor}
-          statuses={options.statuses}
+          stages={options.stages}
           onClose={() => setIsImporting(false)}
         />
       ) : null}

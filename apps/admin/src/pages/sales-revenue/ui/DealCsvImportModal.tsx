@@ -7,7 +7,7 @@ import {
 } from '@/entities/sales-deal/api/useSalesDeals';
 import type {
   ImportSalesDealsResult,
-  SalesDealStatusOption,
+  SalesDealStageOption,
 } from '@/entities/sales-deal/model/types';
 import type { TableDocumentEditor } from '@/entities/sales-table/api/useSalesTable';
 import {
@@ -77,11 +77,11 @@ const readFile = async (file: File) => parseCsv(decodeCsv(await file.arrayBuffer
  */
 export function DealCsvImportModal({
   editor,
-  statuses,
+  stages,
   onClose,
 }: {
   editor: TableDocumentEditor;
-  statuses: readonly SalesDealStatusOption[];
+  stages: readonly SalesDealStageOption[];
   onClose: () => void;
 }) {
   const [deals, setDeals] = useState<Loaded | null>(null);
@@ -107,7 +107,7 @@ export function DealCsvImportModal({
   }, [deals, clients]);
 
   const applyMapping = (parsed: ParsedCsv, next: DealCsvMapping) =>
-    setMapping({ ...next, values: syncDealValues(parsed, next, table, statuses) });
+    setMapping({ ...next, values: syncDealValues(parsed, next, table, stages) });
 
   const start = (parsed: ParsedCsv) =>
     applyMapping(parsed, guessDealMapping(parsed.headers, table));
@@ -157,8 +157,8 @@ export function DealCsvImportModal({
   const plan = useMemo(() => planTable(table, mapping), [table, mapping]);
   const converted = useMemo(
     () =>
-      merged ? convertDealRows(merged.parsed, plan.mapping, plan.table, statuses, thisYear) : [],
-    [merged, plan, statuses, thisYear],
+      merged ? convertDealRows(merged.parsed, plan.mapping, plan.table, stages, thisYear) : [],
+    [merged, plan, stages, thisYear],
   );
   const candidates: LeadCandidate[] = useMemo(() => leads.data ?? [], [leads.data]);
   const suggestions = useMemo(
@@ -181,7 +181,7 @@ export function DealCsvImportModal({
       const next = planTable(table, mapping);
       if (next.changed) await editor.saveTable(next.table);
       setMapping(next.mapping);
-      const rows = convertDealRows(merged.parsed, next.mapping, next.table, statuses, thisYear);
+      const rows = convertDealRows(merged.parsed, next.mapping, next.table, stages, thisYear);
       const groups = newCustomerGroups(rows, links);
       const created = new Map<string, number>();
       for (const [position, group] of groups.entries()) {
@@ -265,7 +265,7 @@ export function DealCsvImportModal({
           <ValueStep
             mapping={mapping}
             table={table}
-            statuses={statuses}
+            stages={stages}
             onChange={(header, rawValue, option) =>
               setMapping({
                 ...mapping,
@@ -282,7 +282,7 @@ export function DealCsvImportModal({
             links={links}
             leads={candidates}
             leadsPending={leads.isPending}
-            statuses={statuses}
+            stages={stages}
             onChoose={(index, choice) =>
               setChoices((current) => {
                 const next = { ...current };
@@ -323,7 +323,7 @@ export function DealCsvImportModal({
             type="file"
             accept=".csv,text/csv"
             aria-label="딜 CSV 파일"
-            disabled={statuses.length === 0}
+            disabled={stages.length === 0}
             onChange={(event) => void pickDeals(event.target.files?.[0] ?? null)}
             className="text-sm text-gray-700 file:mr-3 file:rounded-md file:border file:border-gray-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold"
           />
@@ -506,12 +506,12 @@ function ColumnStep({
 function ValueStep({
   mapping,
   table,
-  statuses,
+  stages,
   onChange,
 }: {
   mapping: DealCsvMapping;
   table: SalesTable;
-  statuses: readonly SalesDealStatusOption[];
+  stages: readonly SalesDealStageOption[];
   onChange: (header: string, rawValue: string, option: string | null) => void;
 }) {
   const entries = Object.entries(mapping.values).filter(([, map]) => Object.keys(map).length > 0);
@@ -525,14 +525,14 @@ function ValueStep({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {entries.map(([header, map]) => {
           const target = mapping.columns[header];
-          const isStatus = target === fieldTarget('status');
+          const isStage = target === fieldTarget('stage');
           const property = target?.startsWith('prop:')
             ? table.properties.find((item) => propertyTarget(item.id) === target)
             : undefined;
-          const options = isStatus
+          const options = isStage
             ? [
                 { value: NONE, label: '고르지 않음 (그 행은 뺌)' },
-                ...statuses.map((option) => ({ value: option.id, label: option.name })),
+                ...stages.map((option) => ({ value: option.id, label: option.name })),
               ]
             : [
                 { value: NEW_OPTION, label: '새 선택지로 만들기' },
@@ -541,8 +541,8 @@ function ValueStep({
                   label: option.name,
                 })),
               ];
-          const title = isStatus
-            ? '상태'
+          const title = isStage
+            ? '단계'
             : (property?.name ?? mapping.newProperties[header]?.name ?? header);
           return (
             <div key={header} className="rounded-lg border border-gray-200 p-3">
@@ -584,7 +584,7 @@ function PreviewStep({
   links,
   leads,
   leadsPending,
-  statuses,
+  stages,
   onChoose,
 }: {
   rows: ConvertedDealRow[];
@@ -592,7 +592,7 @@ function PreviewStep({
   links: LinkChoice[];
   leads: readonly LeadCandidate[];
   leadsPending: boolean;
-  statuses: readonly SalesDealStatusOption[];
+  stages: readonly SalesDealStageOption[];
   onChoose: (index: number, choice: LinkChoice | null) => void;
 }) {
   const [onlyProblems, setOnlyProblems] = useState(false);
@@ -662,7 +662,7 @@ function PreviewStep({
                 '딜 이름',
                 '금액',
                 '결제 완료',
-                '상태',
+                '단계',
                 '기간',
                 '확인할 것',
               ].map((label) => (
@@ -705,8 +705,7 @@ function PreviewStep({
                   {row.row.payment.paid ? '결제 완료' : '-'}
                 </td>
                 <td className="px-2.5 py-1.5 whitespace-nowrap">
-                  {statuses.find((option) => option.id === row.row.statusId)?.name ??
-                    row.row.statusId}
+                  {stages.find((option) => option.id === row.row.stageId)?.name ?? row.row.stageId}
                 </td>
                 <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-500">
                   {row.row.periodStartDate ?? '-'} ~ {row.row.periodEndDate ?? '-'}

@@ -1,4 +1,4 @@
-import type { ImportSalesDealRow, SalesDealStatusOption } from '@/entities/sales-deal/model/types';
+import type { ImportSalesDealRow, SalesDealStageOption } from '@/entities/sales-deal/model/types';
 import {
   type CustomFields,
   type PropertyType,
@@ -15,13 +15,13 @@ import { cleanCell, splitNameTitle } from '@/shared/lib/csvCleanup';
  * 표 문서 계획 → 변환 → 리드 연결 → 요청 행이다.
  *
  * 열 매핑의 값(가져올 곳)은 글자 하나로 적는다.
- * - `field:<칸>` 고정 칸(딜 이름·금액·결제 완료·결제일·상태·기간·메모·옛 딜 id). 한 칸에 원본 열 하나.
+ * - `field:<칸>` 고정 칸(딜 이름·금액·결제 완료·결제일·단계·기간·메모·옛 딜 id). 한 칸에 원본 열 하나.
  * - `link:<칸>` 연결용(회사명·담당자 이름·이메일). 기존 리드·고객사 행을 찾거나 새 고객사를 만들 때만 쓰고 딜에는 들지 않는다.
  * - `prop:<속성 id>` 딜 표 문서의 기존 사용자 속성. `new` 는 새 속성이고 이름·타입은 `newProperties` 에 둔다.
  * - `memo+` 메모 끝에 `열 이름: 값` 한 줄로 덧붙이기. 여러 열이 같이 고른다.
  * - `null` 가져오지 않음.
  *
- * 값 매핑은 상태 열과 선택·다중 선택 속성 열에만 있다. 상태는 딜 상태 선택지 id(못 정하면 `null`, 그 행은 오류), 속성은 선택지
+ * 값 매핑은 단계 열과 선택·다중 선택 속성 열에만 있다. 단계는 딜 단계 선택지 id(못 정하면 `null`, 그 행은 오류), 속성은 선택지
  * id 이거나 `NEW_OPTION`(가져올 때 그 이름으로 선택지를 만든다)이다.
  *
  * 새 속성·선택지는 가져오기 직전에 표 문서에 먼저 저장한다(`planTable`). 계획한 표와 바뀐 매핑으로 변환하므로 미리보기와 보내는
@@ -38,7 +38,7 @@ export type FixedField =
   | 'amount'
   | 'paid'
   | 'paidDate'
-  | 'status'
+  | 'stage'
   | 'periodStartDate'
   | 'periodEndDate'
   | 'memo'
@@ -50,7 +50,7 @@ export const FIXED_FIELDS: readonly { key: FixedField; label: string; aliases: s
   { key: 'amount', label: '금액', aliases: ['amount', '매출액', '결제 금액'] },
   { key: 'paid', label: '결제 완료', aliases: ['paid', '결제 여부'] },
   { key: 'paidDate', label: '결제일', aliases: ['paid_date', 'paid_at'] },
-  { key: 'status', label: '상태', aliases: ['status'] },
+  { key: 'stage', label: '단계', aliases: ['status', '상태'] },
   { key: 'periodStartDate', label: '기간 시작일', aliases: ['period_start', '시작일'] },
   { key: 'periodEndDate', label: '기간 종료일', aliases: ['period_end', '종료일'] },
   { key: 'memo', label: '메모', aliases: ['memo', '비고', 'comm_notes'] },
@@ -66,14 +66,14 @@ export const LINK_FIELDS: readonly { key: LinkField; label: string; aliases: str
 export const fieldTarget = (key: FixedField) => `field:${key}`;
 export const linkTarget = (key: LinkField) => `link:${key}`;
 export const propertyTarget = (id: string) => `prop:${id}`;
-const STATUS_TARGET = fieldTarget('status');
+const STAGE_TARGET = fieldTarget('stage');
 
 export interface DealCsvMapping {
   /** 원본 헤더 → 가져올 곳. */
   columns: Record<string, string | null>;
   /** 가져올 곳이 `new` 인 헤더의 새 속성 이름·타입. */
   newProperties: Record<string, { name: string; type: PropertyType }>;
-  /** 원본 헤더 → (원본 값 → 선택지 id 또는 `NEW_OPTION`, 상태는 못 정하면 `null`). */
+  /** 원본 헤더 → (원본 값 → 선택지 id 또는 `NEW_OPTION`, 단계는 못 정하면 `null`). */
   values: Record<string, Record<string, string | null>>;
   /** 이름이 빈 행을 채울 원본 열. 첫 열(유형)이 비면 `이름 없음` 이다. */
   nameFallback: string[];
@@ -100,9 +100,9 @@ function choiceKind(
   table: SalesTable,
   mapping: DealCsvMapping,
   header: string,
-): 'status' | 'property' | null {
+): 'stage' | 'property' | null {
   const target = mapping.columns[header];
-  if (target === STATUS_TARGET) return 'status';
+  if (target === STAGE_TARGET) return 'stage';
   if (target === NEW_PROPERTY) {
     const type = mapping.newProperties[header]?.type;
     return type && isChoiceType(type) ? 'property' : null;
@@ -133,10 +133,10 @@ const isMulti = (table: SalesTable, mapping: DealCsvMapping, header: string) => 
 };
 
 /**
- * 옛 대시보드 딜 상태 라벨 → 딜 상태 id. 딜 상태의 처음 값이 옛 상태 8개라 이름으로 바로 맞고, 이름을 바꿔도 이 표로 옛 파일을
+ * 옛 대시보드 딜 단계 라벨 → 딜 단계 id. 딜 단계의 처음 값이 옛 단계 8개라 이름으로 바로 맞고, 이름을 바꿔도 이 표로 옛 파일을
  * 읽는다.
  */
-const LEGACY_STATUS: Record<string, string> = {
+const LEGACY_STAGE: Record<string, string> = {
   '시작 전': 'NOT_STARTED',
   '논의 진행 중': 'DISCUSSING',
   '사업 진행 중': 'IN_PROGRESS',
@@ -147,23 +147,23 @@ const LEGACY_STATUS: Record<string, string> = {
   Fail: 'FAIL',
 };
 
-function directStatus(statuses: readonly SalesDealStatusOption[], raw: string): string | null {
+function directStage(stages: readonly SalesDealStageOption[], raw: string): string | null {
   const key = normalize(raw);
-  const byName = statuses.find((option) => normalize(option.name) === key);
+  const byName = stages.find((option) => normalize(option.name) === key);
   if (byName) return byName.id;
-  const legacy = Object.entries(LEGACY_STATUS).find(([label]) => normalize(label) === key)?.[1];
-  return legacy && statuses.some((option) => option.id === legacy) ? legacy : null;
+  const legacy = Object.entries(LEGACY_STAGE).find(([label]) => normalize(label) === key)?.[1];
+  return legacy && stages.some((option) => option.id === legacy) ? legacy : null;
 }
 
 /**
  * 값 매핑을 지금 열 매핑에 맞춘다. 원본 값마다 이미 고른 것은 두고, 없으면 이름이 같은 선택지(대소문자·공백 무시)를 고른다.
- * 상태가 맞는 선택지가 없으면 `null`, 속성은 `NEW_OPTION` 이다. 열 매핑을 고칠 때마다 부른다.
+ * 단계가 맞는 선택지가 없으면 `null`, 속성은 `NEW_OPTION` 이다. 열 매핑을 고칠 때마다 부른다.
  */
 export function syncDealValues(
   parsed: ParsedCsv,
   mapping: DealCsvMapping,
   table: SalesTable,
-  statuses: readonly SalesDealStatusOption[],
+  stages: readonly SalesDealStageOption[],
 ): DealCsvMapping['values'] {
   const values: DealCsvMapping['values'] = {};
   parsed.headers.forEach((header, index) => {
@@ -178,8 +178,8 @@ export function syncDealValues(
         const kept = mapping.values[header]?.[raw];
         if (kept !== undefined && kept !== null) {
           map[raw] = kept;
-        } else if (kind === 'status') {
-          map[raw] = directStatus(statuses, raw);
+        } else if (kind === 'stage') {
+          map[raw] = directStage(stages, raw);
         } else {
           map[raw] =
             property?.options.find((option) => normalize(option.name) === normalize(raw))?.id ??
@@ -240,7 +240,7 @@ const LEGACY_PROPERTIES: Record<string, { name: string; type: PropertyType }> = 
 const LEGACY_FIELDS: Record<string, string> = {
   id: fieldTarget('legacyId'),
   name: fieldTarget('name'),
-  status: fieldTarget('status'),
+  status: fieldTarget('stage'),
   amount: fieldTarget('amount'),
   paid: fieldTarget('paid'),
   period_start: fieldTarget('periodStartDate'),
@@ -497,14 +497,14 @@ function propertyValue(
  * - 딜 이름이 비면 `nameFallback` 열 값을 띄어 잇는다(`광고 대행 2026-4Q`). 첫 열도 비면 `이름 없음`.
  * - 금액은 쉼표·`원` 을 뗀 0 이상의 정수다. 0 은 0 이고 빈 칸은 `null`.
  * - 결제 완료는 참·거짓 글자(`true`, `예` 등)이고 빈 칸은 거짓이다. 결제일은 날짜다.
- * - 상태가 빈 칸이면 첫 딜 상태, 열이 없어도 첫 상태다.
+ * - 단계가 빈 칸이면 첫 딜 단계, 열이 없어도 첫 단계다.
  * - 메모는 메모 칸 아래에 덧붙이기 열을 한 줄씩 잇는다.
  */
 export function convertDealRows(
   parsed: ParsedCsv,
   mapping: DealCsvMapping,
   table: SalesTable,
-  statuses: readonly SalesDealStatusOption[],
+  stages: readonly SalesDealStageOption[],
   thisYear: number,
 ): ConvertedDealRow[] {
   const at = (target: string) =>
@@ -515,7 +515,7 @@ export function convertDealRows(
   const links = Object.fromEntries(
     LINK_FIELDS.map((field) => [field.key, at(linkTarget(field.key))]),
   ) as Record<LinkField, number>;
-  const statusHeader = fixed.status >= 0 ? parsed.headers[fixed.status]! : '';
+  const stageHeader = fixed.stage >= 0 ? parsed.headers[fixed.stage]! : '';
   const appended = parsed.headers
     .map((header, index) => ({ header, index }))
     .filter(({ header }) => mapping.columns[header] === MEMO_APPEND);
@@ -546,12 +546,12 @@ export function convertDealRows(
     const paid = rawPaid ? readBoolean(rawPaid) : false;
     if (paid === null) errors.push('결제 완료 참·거짓 아님');
 
-    const rawStatus = cell(fixed.status);
-    let status = statuses[0]?.id ?? '';
-    if (rawStatus) {
-      const id = mapping.values[statusHeader]?.[rawStatus] ?? null;
-      if (id && statuses.some((option) => option.id === id)) status = id;
-      else errors.push('상태 값을 고르지 못함');
+    const rawStage = cell(fixed.stage);
+    let stage = stages[0]?.id ?? '';
+    if (rawStage) {
+      const id = mapping.values[stageHeader]?.[rawStage] ?? null;
+      if (id && stages.some((option) => option.id === id)) stage = id;
+      else errors.push('단계 값을 고르지 못함');
     }
 
     const date = (column: number, label: string) => {
@@ -599,7 +599,7 @@ export function convertDealRows(
       },
       row: {
         name,
-        statusId: status,
+        stageId: stage,
         periodStartDate,
         periodEndDate,
         memo: memo || null,

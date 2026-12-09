@@ -19,21 +19,21 @@ import {
  * 여럿 붙고, 딜 하나에 결제(`payment`) 하나가 있다. 결제는 광고 계약과 잇지 않는다. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도
  * 하다(옛 딜 id 는 `legacyId`).
  *
- * 상태(`statusId`)는 운영자가 더하고 이름을 바꾸고 지우는 선택지다(`/options`). 선택지마다 `excludeFromUnpaid`(미결제 금액에서
- * 뺌)가 있다. 시작 값은 옛 대시보드의 딜 상태 8개이고 Drop·Fail 만 뺀다. 매출·미결제 집계는 화면이 한다. 쓰는 딜이 있는 상태는
- * 지울 수 없다(400 `SALES_DEAL_OPTION_IN_USE`).
+ * 단계(`stageId`)는 운영자가 더하고 이름을 바꾸고 지우는 선택지다(`/options`). 선택지마다 `excludeFromUnpaid`(미결제 금액에서
+ * 뺌)가 있다. 시작 값은 옛 대시보드의 딜 단계 8개이고 Drop·Fail 만 뺀다. 매출·미결제 집계는 화면이 한다. 쓰는 딜이 있는 단계는
+ * 지울 수 없다(400 `SALES_DEAL_STAGE_IN_USE`).
  *
  * 경로(모두 `/api/v1/admin/sales-deals` 아래)
  * - `GET` → `{ deals }` 전부. 지운 리드·고객사에 붙은 딜은 빠진다. 거르기는 화면이 한다.
- * - `POST` → 만든 딜. `salesLeadId`(없거나 숫자가 아니면 400, 없는 행이면 404)·`name` 필수. 선택: `statusId`(없으면 첫 상태),
+ * - `POST` → 만든 딜. `salesLeadId`(없거나 숫자가 아니면 400, 없는 행이면 404)·`name` 필수. 선택: `stageId`(없으면 첫 단계),
  *   `periodStartDate`·`periodEndDate`, `managerUserId`(관리자 회원), `memo`, `legacyId`, `payment`
  *   `{ amount, paid, paidDate }`, `customFields`.
- * - `PATCH /{id}` → 바꾼 딜. 보낸 칸만 바꾸고 `null` 은 비운다(이름·리드·상태는 비울 수 없음). `payment` 는 보낸 칸만 합친다.
+ * - `PATCH /{id}` → 바꾼 딜. 보낸 칸만 바꾸고 `null` 은 비운다(이름·리드·단계는 비울 수 없음). `payment` 는 보낸 칸만 합친다.
  * - `DELETE /{id}` → `null`.
  * - `POST /deletions` `{ salesDealIds }` → `{ deletedCount, skippedCount }`. 500건까지.
  * - `PATCH /{id}/custom-fields` `{ values }` → `{ salesDealId, customFields }`. 리드와 같은 합치기 규칙이다(키는 딜 표 문서의
  *   속성 id, `null` 은 지우기, 하나라도 틀리면 아무것도 바꾸지 않음).
- * - `GET·PUT /options` → `{ statuses }`. PUT 은 목록 전체를 받아 바꾼다. 순서가 곧 보이는 순서다. id 는 화면이 만들고(1~40자),
+ * - `GET·PUT /options` → `{ stages }`. PUT 은 목록 전체를 받아 바꾼다. 순서가 곧 보이는 순서다. id 는 화면이 만들고(1~40자),
  *   이름은 앞뒤 공백을 지운 1~30자로 겹치지 않는다. 비울 수 없다.
  * - `GET·PUT /table` → 딜 표 문서. 리드 표 문서(`./salesTable.ts`)와 모양·검사가 같다.
  * - `POST /imports` `{ rows }` → `{ createdCount, skippedCount, skippedLegacyIds }`. CSV 가져오기다. 행은 `POST` 본문과 같고
@@ -43,12 +43,12 @@ import {
  * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 딜·리드는 404 다.
  *
  * 딜 변경 기록: 만들기·고치기(고정 칸, 사용자 속성)·지우기(한 건, 여러 건)는 그 딜의 리드 타임라인에 오늘 날짜의 딜 변경
- * (`DEAL_CHANGE`) 메모를 하나 남긴다(`./salesTimeline.ts`). 내용은 딜 이름과 바뀐 칸을 한 줄씩(`상태: 시작 전 → 완료`)이고,
+ * (`DEAL_CHANGE`) 메모를 하나 남긴다(`./salesTimeline.ts`). 내용은 딜 이름과 바뀐 칸을 한 줄씩(`단계: 시작 전 → 완료`)이고,
  * 바뀐 것이 없는 저장은 남기지 않는다. 리드를 바꾸면 옛 리드와 새 리드 둘 다에 남긴다. CSV 가져오기는 옛 데이터 이전이라
  * 남기지 않는다.
  */
 
-export interface SalesDealStatusOption {
+export interface SalesDealStageOption {
   id: string;
   name: string;
   /** 미결제 금액에서 뺄지(Drop·Fail 처럼 매출이 되지 않을 딜). */
@@ -56,7 +56,7 @@ export interface SalesDealStatusOption {
 }
 
 export interface AdminSalesDealOptionsResponse {
-  statuses: SalesDealStatusOption[];
+  stages: SalesDealStageOption[];
 }
 
 export interface SalesDealPayment {
@@ -88,7 +88,7 @@ export interface AdminSalesDealResponse {
     customFields: Record<string, unknown>;
   };
   name: string;
-  statusId: string;
+  stageId: string;
   periodStartDate: string | null;
   periodEndDate: string | null;
   /** 딜 담당자(관리자 회원). */
@@ -104,7 +104,7 @@ interface Stored {
   id: number;
   salesLeadId: number;
   name: string;
-  statusId: string;
+  stageId: string;
   periodStartDate: string | null;
   periodEndDate: string | null;
   managerUserId: number | null;
@@ -118,7 +118,7 @@ interface Stored {
 /** 고정 칸(결제 빼고). 만들기·고치기·가져오기가 같은 검사를 쓴다. */
 type Fields = Pick<
   Stored,
-  'name' | 'statusId' | 'periodStartDate' | 'periodEndDate' | 'managerUserId' | 'memo' | 'legacyId'
+  'name' | 'stageId' | 'periodStartDate' | 'periodEndDate' | 'managerUserId' | 'memo' | 'legacyId'
 >;
 
 const NAME_MAX = 200;
@@ -175,10 +175,10 @@ function seedTable(): AdminSalesBoardTableResponse {
   };
 }
 
-/** 시작 상태. 옛 대시보드 `DEAL_STATUS` 의 순서와 이름이고, id 도 옛 값에서 왔다. Drop·Fail 만 미결제에서 뺀다. */
+/** 시작 단계. 옛 대시보드 `DEAL_STATUS` 의 순서와 이름이고, id 도 옛 값에서 왔다. Drop·Fail 만 미결제에서 뺀다. */
 function seedOptions(): AdminSalesDealOptionsResponse {
   return {
-    statuses: [
+    stages: [
       { id: 'NOT_STARTED', name: '시작 전', excludeFromUnpaid: false },
       { id: 'DISCUSSING', name: '논의 진행 중', excludeFromUnpaid: false },
       { id: 'IN_PROGRESS', name: '사업 진행 중', excludeFromUnpaid: false },
@@ -195,7 +195,7 @@ type SeedRow = [
   salesLeadId: number,
   name: string,
   amount: number | null,
-  statusId: string,
+  stageId: string,
   period: [string, string] | null,
   type: string,
   segment: string,
@@ -390,11 +390,11 @@ const SEED_MANAGER_ID = 1;
 
 function seed(): Stored[] {
   return SEED.map(
-    ([salesLeadId, name, amount, statusId, period, type, segment, paidDate, invoice], index) => ({
+    ([salesLeadId, name, amount, stageId, period, type, segment, paidDate, invoice], index) => ({
       id: index + 1,
       salesLeadId,
       name,
-      statusId,
+      stageId,
       periodStartDate: period?.[0] ?? null,
       periodEndDate: period?.[1] ?? null,
       managerUserId: index % 3 === 2 ? null : SEED_MANAGER_ID,
@@ -417,11 +417,11 @@ const error = (status: number, code: string, message: string) =>
   HttpResponse.json({ status, code, message }, { status });
 const dealNotFound = () => error(404, 'SALES_DEAL_NOT_FOUND', '딜을 찾을 수 없습니다.');
 const leadNotFound = () => error(404, 'SALES_LEAD_NOT_FOUND', '리드·고객사를 찾을 수 없습니다.');
-const optionInUse = (name: string, count: number) =>
+const stageInUse = (name: string, count: number) =>
   error(
     400,
-    'SALES_DEAL_OPTION_IN_USE',
-    `'${name}'을(를) 쓰는 딜이 ${count}건 있어 지울 수 없습니다. 그 딜의 상태를 먼저 바꿔 주세요.`,
+    'SALES_DEAL_STAGE_IN_USE',
+    `'${name}'을(를) 쓰는 딜이 ${count}건 있어 지울 수 없습니다. 그 딜의 단계를 먼저 바꿔 주세요.`,
   );
 
 type Lead = ReturnType<typeof salesBoardRows>[number];
@@ -450,7 +450,7 @@ function toResponse(row: Stored, leads: Map<number, Lead>): AdminSalesDealRespon
       customFields: { ...customFieldsOf(lead.id) },
     },
     name: row.name,
-    statusId: row.statusId,
+    stageId: row.stageId,
     periodStartDate: row.periodStartDate,
     periodEndDate: row.periodEndDate,
     manager: personOf(managerOf(row.managerUserId ?? undefined)),
@@ -493,9 +493,9 @@ function readDate(field: string, raw: unknown): Read<string | null> {
   return { value: raw };
 }
 
-function readStatus(raw: unknown): Read<string> {
-  if (typeof raw !== 'string' || !state.options.statuses.some((option) => option.id === raw)) {
-    return { field: 'statusId', reason: `${String(raw)}는 고를 수 없는 값입니다.` };
+function readStage(raw: unknown): Read<string> {
+  if (typeof raw !== 'string' || !state.options.stages.some((option) => option.id === raw)) {
+    return { field: 'stageId', reason: `${String(raw)}는 고를 수 없는 값입니다.` };
   }
   return { value: raw };
 }
@@ -552,7 +552,7 @@ function checkFields(
   const invalid: Invalid[] = [];
   const checks: [keyof Fields, () => Read<unknown>][] = [
     ['name', () => readText('name', input.name, NAME_MAX, true)],
-    ['statusId', () => readStatus(input.statusId)],
+    ['stageId', () => readStage(input.stageId)],
     ['periodStartDate', () => readDate('periodStartDate', input.periodStartDate)],
     ['periodEndDate', () => readDate('periodEndDate', input.periodEndDate)],
     ['managerUserId', () => readManager(input.managerUserId)],
@@ -617,7 +617,7 @@ function readNew(
   return {
     salesLeadId: salesLeadId as number,
     name: fields.name ?? '',
-    statusId: fields.statusId ?? state.options.statuses[0]?.id ?? '',
+    stageId: fields.stageId ?? state.options.stages[0]?.id ?? '',
     periodStartDate: fields.periodStartDate ?? null,
     periodEndDate: fields.periodEndDate ?? null,
     managerUserId: fields.managerUserId ?? null,
@@ -628,13 +628,13 @@ function readNew(
   };
 }
 
-/** 상태 선택지 목록 검사. */
-function readStatuses(raw: unknown): Read<SalesDealStatusOption[]> {
-  const field = 'statuses';
+/** 단계 선택지 목록 검사. */
+function readStages(raw: unknown): Read<SalesDealStageOption[]> {
+  const field = 'stages';
   if (!Array.isArray(raw) || raw.length === 0) return { field, reason: '비울 수 없습니다.' };
   const ids = new Set<string>();
   const names = new Set<string>();
-  const options: SalesDealStatusOption[] = [];
+  const options: SalesDealStageOption[] = [];
   for (const [index, item] of raw.entries()) {
     const at = `${field}[${index}]`;
     if (!isRecord(item)) return { field: at, reason: 'JSON 객체여야 합니다.' };
@@ -675,8 +675,8 @@ const shown = (value: string | null | undefined) => {
 };
 const wonText = (amount: number | null) =>
   amount === null ? '없음' : `${amount.toLocaleString('ko-KR')}원`;
-const statusText = (statusId: string) =>
-  state.options.statuses.find((option) => option.id === statusId)?.name ?? statusId;
+const stageText = (stageId: string) =>
+  state.options.stages.find((option) => option.id === stageId)?.name ?? stageId;
 const managerText = (userId: number | null) =>
   userId === null ? '없음' : (managerOf(userId)?.name ?? `회원 ${userId}`);
 const leadText = (salesLeadId: number) => {
@@ -706,7 +706,7 @@ function changeLines(before: Stored, after: Stored): string[] {
   if (before.salesLeadId !== after.salesLeadId) {
     line('리드', leadText(before.salesLeadId), leadText(after.salesLeadId));
   }
-  line('상태', statusText(before.statusId), statusText(after.statusId));
+  line('단계', stageText(before.stageId), stageText(after.stageId));
   line('기간 시작일', shown(before.periodStartDate), shown(after.periodStartDate));
   line('기간 종료일', shown(before.periodEndDate), shown(after.periodEndDate));
   line('담당자', managerText(before.managerUserId), managerText(after.managerUserId));
@@ -760,14 +760,14 @@ export const salesDealHandlers: HttpHandler[] = [
   http.put(`${BASE}/options`, async ({ request }) => {
     const body = await readJson(request);
     if (!isRecord(body)) return badRequest('body', 'JSON 객체여야 합니다.');
-    const statuses = readStatuses(body.statuses);
-    if ('field' in statuses) return badRequest(statuses.field, statuses.reason);
-    for (const option of state.options.statuses) {
-      if (statuses.value.some((item) => item.id === option.id)) continue;
-      const count = state.rows.filter((row) => row.statusId === option.id).length;
-      if (count > 0) return optionInUse(option.name, count);
+    const stages = readStages(body.stages);
+    if ('field' in stages) return badRequest(stages.field, stages.reason);
+    for (const option of state.options.stages) {
+      if (stages.value.some((item) => item.id === option.id)) continue;
+      const count = state.rows.filter((row) => row.stageId === option.id).length;
+      if (count > 0) return stageInUse(option.name, count);
     }
-    state.options = { statuses: statuses.value };
+    state.options = { stages: stages.value };
     return HttpResponse.json(ok(state.options));
   }),
 

@@ -3,15 +3,15 @@ import { Link } from 'react-router';
 import { Badge, Button, Callout } from '@ogonggo/ui';
 import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
 import { summarize } from '@/entities/sales-deal/model/aggregate';
-import { statusName } from '@/entities/sales-deal/model/types';
+import { stageName } from '@/entities/sales-deal/model/types';
 import { NewDealForm } from '@/features/sales-deal-create';
 import { formatCount } from '@/shared/lib/format';
 
 /**
- * 상세의 딜 칸(PRD `prd-sales-deal.md` 3장). 이 리드·고객사 행에 붙은 딜(이름, 상태, 금액, 결제 완료)과 매출·미결제 합계를 보이고,
+ * 상세의 딜 칸(PRD `prd-sales-deal.md` 3장). 이 리드·고객사 행에 붙은 딜(이름, 단계, 금액, 결제 완료)과 매출·미결제 합계를 보이고,
  * 작은 폼으로 이 행에 딜을 더한다. 칸을 고치는 일은 세일즈 보드의 `매출` 탭에서 한다 — 줄을 누르면 그 탭이 새 탭으로 열린다.
  *
- * 매출 탭과 같은 목록을 읽어 이 행의 것만 고른다. 매출은 결제 완료 딜, 미결제는 결제 완료가 아니고 미결제에서 빼는 상태도 아닌
+ * 매출 탭과 같은 목록을 읽어 이 행의 것만 고른다. 매출은 결제 완료 딜, 미결제는 결제 완료가 아니고 미결제에서 빼는 단계도 아닌
  * 딜의 합이다.
  */
 export function DealSection({ lead }: { lead: { id: number } }) {
@@ -63,7 +63,7 @@ export function DealSection({ lead }: { lead: { id: number } }) {
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="truncate text-sm font-semibold text-gray-900">{deal.name}</span>
                   <span className="flex items-center gap-1.5 text-xs text-gray-500">
-                    <Badge tone="neutral">{statusName(options, deal.statusId)}</Badge>
+                    <Badge tone="neutral">{stageName(options, deal.stageId)}</Badge>
                     {deal.periodStartDate || deal.periodEndDate ? (
                       <span>
                         {deal.periodStartDate ?? ''} ~ {deal.periodEndDate ?? ''}

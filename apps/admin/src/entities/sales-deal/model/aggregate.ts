@@ -6,31 +6,29 @@ import {
   type SalesDealOptions,
   isExcludedFromUnpaid,
   revenueMonth,
-  statusName,
+  stageName,
 } from './types';
 
 /**
  * 딜 매출 집계(PRD `prd-sales-deal.md` 2장).
  *
- * - 매출은 `결제 완료` 가 체크된 딜의 결제 금액이다. 상태는 보지 않는다.
- * - 미결제 금액은 체크되지 않은 딜의 결제 금액이다. 미결제에서 빼는 상태(처음에는 Drop·Fail)의 딜은 넣지 않는다.
+ * - 매출은 `결제 완료` 가 체크된 딜의 결제 금액이다. 단계는 보지 않는다.
+ * - 미결제 금액은 체크되지 않은 딜의 결제 금액이다. 미결제에서 빼는 단계(처음에는 Drop·Fail)의 딜은 넣지 않는다.
  * - 매출 월은 결제일, 없으면 딜 기간 시작일의 달이다(`revenueMonth`).
  * - 금액이 없으면 0원으로 센다. 건수에는 든다.
- * - 월별·상태별·속성별·회사별 합계는 매출(결제 완료)만 센다.
+ * - 월별·단계별·속성별·회사별 합계는 매출(결제 완료)만 센다.
  */
 
 export const isRevenue = (deal: Pick<SalesDeal, 'payment'>) => deal.payment.paid;
 
-/** 미결제 금액에 드는 딜인지(결제 완료가 아니고, 빼는 상태가 아님). */
-export const isUnpaid = (
-  options: SalesDealOptions,
-  deal: Pick<SalesDeal, 'payment' | 'statusId'>,
-) => !deal.payment.paid && !isExcludedFromUnpaid(options, deal.statusId);
+/** 미결제 금액에 드는 딜인지(결제 완료가 아니고, 빼는 단계가 아님). */
+export const isUnpaid = (options: SalesDealOptions, deal: Pick<SalesDeal, 'payment' | 'stageId'>) =>
+  !deal.payment.paid && !isExcludedFromUnpaid(options, deal.stageId);
 
 const amountOf = (deal: SalesDeal) => deal.payment.amount ?? 0;
 const sum = (deals: SalesDeal[]) => deals.reduce((total, deal) => total + amountOf(deal), 0);
 
-/** 막대 하나. `key` 는 묶은 값(월 `YYYY-MM`, 상태 id, 선택지 id, 회사명)이고 빈 값 묶음은 `''` 이다. */
+/** 막대 하나. `key` 는 묶은 값(월 `YYYY-MM`, 단계 id, 선택지 id, 회사명)이고 빈 값 묶음은 `''` 이다. */
 export interface RevenueBucket {
   key: string;
   label: string;
@@ -42,7 +40,7 @@ export interface RevenueSummary {
   /** 결제 완료 딜의 합계. */
   revenue: number;
   revenueCount: number;
-  /** 미결제 금액(빼는 상태 제외). */
+  /** 미결제 금액(빼는 단계 제외). */
   unpaid: number;
   unpaidCount: number;
   /** 모든 딜 수. */
@@ -137,16 +135,16 @@ export function monthlyTotals(deals: SalesDeal[], months: string[]): RevenueBuck
   );
 }
 
-/** 상태별 매출. 상태 선택지 순서대로 나오고 매출이 없는 상태는 빠진다. 지운 상태는 맨 뒤다. */
-export function totalsByStatus(deals: SalesDeal[], options: SalesDealOptions): RevenueBucket[] {
+/** 단계별 매출. 단계 선택지 순서대로 나오고 매출이 없는 단계는 빠진다. 지운 단계는 맨 뒤다. */
+export function totalsByStage(deals: SalesDeal[], options: SalesDealOptions): RevenueBucket[] {
   const found = group(
     deals,
-    (deal) => [deal.statusId],
-    (statusId) => statusName(options, statusId),
+    (deal) => [deal.stageId],
+    (stageId) => stageName(options, stageId),
   );
   const rank = (key: string) => {
-    const index = options.statuses.findIndex((option) => option.id === key);
-    return index === -1 ? options.statuses.length : index;
+    const index = options.stages.findIndex((option) => option.id === key);
+    return index === -1 ? options.stages.length : index;
   };
   return found.sort((a, b) => rank(a.key) - rank(b.key));
 }

@@ -18,15 +18,15 @@ import { NewDealForm } from '@/features/sales-deal-create';
 import { formatCount } from '@/shared/lib/format';
 import { PropertyTable } from '@/widgets/property-table';
 import { LEAD_KEY, TITLE_KEY, type DealColumn } from '../model/columns';
-import { DealStatusEditor, newDealStatus } from './DealStatusEditor';
+import { DealStageEditor, newDealStage } from './DealStageEditor';
 import { LeadLinkCell } from './LeadLinkCell';
 
 /**
  * 딜 표(노션식). 리드 표와 같은 범용 표(`widgets/property-table`)에 딜 칸을 얹는다(PRD `prd-sales-deal.md` 3장).
  *
  * - 고정 칸 저장은 딜 PATCH 로 그 칸만 보낸다. 결제 금액·결제 완료·결제일은 `payment` 의 그 칸만 보낸다. 딜 이름은 비울 수 없고
- *   상태는 비우지 않는다.
- * - 상태 선택지는 컬럼 메뉴에서 고치고, 선택 창에서 새 상태를 바로 만든다(`/sales-deals/options`).
+ *   단계는 비우지 않는다.
+ * - 단계 선택지는 컬럼 메뉴에서 고치고, 선택 창에서 새 단계를 바로 만든다(`/sales-deals/options`).
  * - 리드 칸은 누르면 그 리드·고객사 상세가 뜨고 `바꾸기` 로 다른 행을 고른다(`LeadLinkCell`). 딜은 리드 없이 두지 않는다.
  * - 사용자 칸은 `customFields` 합치기로 저장하고, 선택 창에서 새 선택지를 바로 만든다.
  * - 새 행은 `+ 새로 만들기` 의 작은 폼에서 리드를 먼저 고르고 만든다(`NewDealForm`).
@@ -62,9 +62,9 @@ export function DealTable({
     onError(null);
     saveOptions.mutate(next, handlers);
   };
-  const createStatus = async (name: string) => {
-    const option = newDealStatus(name);
-    await saveOptions.mutateAsync({ ...options, statuses: [...options.statuses, option] });
+  const createStage = async (name: string) => {
+    const option = newDealStage(name);
+    await saveOptions.mutateAsync({ ...options, stages: [...options.stages, option] });
     return { id: option.id, name: option.name };
   };
 
@@ -84,9 +84,9 @@ export function DealTable({
         }
         save({ name: text.trim() });
         return;
-      case 'status':
-        // 상태는 늘 하나다. 선택 창의 `비우기` 는 받지 않는다.
-        if (text) save({ statusId: text });
+      case 'stage':
+        // 단계는 늘 하나다. 선택 창의 `비우기` 는 받지 않는다.
+        if (text) save({ stageId: text });
         return;
       case 'manager':
         save({ managerUserId: text ? Number(text) : null });
@@ -138,11 +138,11 @@ export function DealTable({
       onSaveCell={saveCell}
       optionCreator={(column) => {
         if (!column.builtIn) return (name) => editor.createOption(column.key, name);
-        return column.key === 'status' ? createStatus : undefined;
+        return column.key === 'stage' ? createStage : undefined;
       }}
       columnSettings={(column) =>
-        column.key === 'status' ? (
-          <DealStatusEditor options={options} onSave={replaceOptions} />
+        column.key === 'stage' ? (
+          <DealStageEditor options={options} onSave={replaceOptions} />
         ) : undefined
       }
       deletion={{

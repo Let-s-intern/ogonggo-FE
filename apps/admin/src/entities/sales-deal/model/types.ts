@@ -6,28 +6,28 @@ import type { CustomFields } from '@/entities/sales-table/model/types';
  */
 
 /**
- * 딜 상태 선택지. 운영자가 더하고 이름을 바꾸고 지운다(`GET·PUT /sales-deals/options`). 딜에는 id 가 저장된다. 시작 값은 옛
- * 세일즈 대시보드의 딜 상태 8개이고, `excludeFromUnpaid` 는 미결제 금액에서 뺄지다(처음에는 Drop·Fail 만).
+ * 딜 단계 선택지. 운영자가 더하고 이름을 바꾸고 지운다(`GET·PUT /sales-deals/options`). 딜에는 id 가 저장된다. 시작 값은 옛
+ * 세일즈 대시보드의 딜 단계 8개이고, `excludeFromUnpaid` 는 미결제 금액에서 뺄지다(처음에는 Drop·Fail 만).
  */
-export interface SalesDealStatusOption {
+export interface SalesDealStageOption {
   id: string;
   name: string;
   excludeFromUnpaid: boolean;
 }
 
 export interface SalesDealOptions {
-  statuses: SalesDealStatusOption[];
+  stages: SalesDealStageOption[];
 }
 
-export const EMPTY_DEAL_OPTIONS: SalesDealOptions = { statuses: [] };
+export const EMPTY_DEAL_OPTIONS: SalesDealOptions = { stages: [] };
 
-/** 상태 이름. 지운 상태를 가리키면 id 를 그대로 보인다. */
-export const statusName = (options: SalesDealOptions, statusId: string) =>
-  options.statuses.find((option) => option.id === statusId)?.name ?? statusId;
+/** 단계 이름. 지운 단계를 가리키면 id 를 그대로 보인다. */
+export const stageName = (options: SalesDealOptions, stageId: string) =>
+  options.stages.find((option) => option.id === stageId)?.name ?? stageId;
 
-/** 미결제 금액에서 빼는 상태인지. 모르는 상태는 빼지 않는다. */
-export const isExcludedFromUnpaid = (options: SalesDealOptions, statusId: string) =>
-  options.statuses.find((option) => option.id === statusId)?.excludeFromUnpaid ?? false;
+/** 미결제 금액에서 빼는 단계인지. 모르는 단계는 빼지 않는다. */
+export const isExcludedFromUnpaid = (options: SalesDealOptions, stageId: string) =>
+  options.stages.find((option) => option.id === stageId)?.excludeFromUnpaid ?? false;
 
 export interface SalesDealPayment {
   /** 원. 없으면 `null` 이고 합계에는 0원으로 든다. */
@@ -61,7 +61,7 @@ export interface SalesDeal {
     customFields: CustomFields;
   };
   name: string;
-  statusId: string;
+  stageId: string;
   periodStartDate: string | null;
   periodEndDate: string | null;
   /** 딜 담당자(관리자 회원). */
@@ -75,13 +75,13 @@ export interface SalesDeal {
 }
 
 /**
- * 고정 칸 고치기(`PATCH /{id}`). 보낸 칸만 바뀌고 `null` 은 비운다(이름·리드·상태는 비울 수 없다). `payment` 도 보낸 칸만
+ * 고정 칸 고치기(`PATCH /{id}`). 보낸 칸만 바뀌고 `null` 은 비운다(이름·리드·단계는 비울 수 없다). `payment` 도 보낸 칸만
  * 합친다.
  */
 export interface SalesDealFields {
   name?: string;
   salesLeadId?: number;
-  statusId?: string;
+  stageId?: string;
   periodStartDate?: string | null;
   periodEndDate?: string | null;
   managerUserId?: number | null;
@@ -90,7 +90,7 @@ export interface SalesDealFields {
   payment?: Partial<SalesDealPayment>;
 }
 
-/** 만들기(`POST`). 리드·이름이 필수이고 상태가 없으면 첫 상태다. */
+/** 만들기(`POST`). 리드·이름이 필수이고 단계가 없으면 첫 단계다. */
 export interface CreateSalesDealRequest extends Omit<SalesDealFields, 'name' | 'salesLeadId'> {
   salesLeadId: number;
   name: string;
@@ -101,7 +101,7 @@ export interface CreateSalesDealRequest extends Omit<SalesDealFields, 'name' | '
 export interface ImportSalesDealRow {
   salesLeadId: number;
   name: string;
-  statusId: string;
+  stageId: string;
   periodStartDate: string | null;
   periodEndDate: string | null;
   memo: string | null;

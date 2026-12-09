@@ -19,7 +19,7 @@ import {
 } from '../model/types';
 
 /**
- * 딜 목록·만들기·고치기·지우기, 상태 선택지, 딜 표 문서. 백엔드가 아직 없어 생성 함수가 없다. 목 핸들러
+ * 딜 목록·만들기·고치기·지우기, 단계 선택지, 딜 표 문서. 백엔드가 아직 없어 생성 함수가 없다. 목 핸들러
  * (`mocks/admin/salesDeals.ts`)가 계약이고, 생성 함수와 같은 `httpClient` 로 불러 인증·오류 처리는 같다. 백엔드가 생기면 생성
  * 함수로 바꾼다.
  *
@@ -193,7 +193,7 @@ export function useSalesDealTableEditor(onError: (error: unknown) => void) {
   return useTableDocumentEditor({ queryKey: TABLE_KEY, table, put: putTable }, onError);
 }
 
-/** 상태 선택지. 매출 탭·리드 상세·새 딜 폼·목록 표 매출 칸이 함께 본다. */
+/** 단계 선택지. 매출 탭·리드 상세·새 딜 폼·목록 표 매출 칸이 함께 본다. */
 export function useSalesDealOptions() {
   const query = useQuery({
     queryKey: OPTIONS_KEY,
@@ -203,8 +203,8 @@ export function useSalesDealOptions() {
 }
 
 /**
- * 상태 선택지 목록 전체를 바꾼다. 바로 바뀌어 보이도록 낙관적으로 고치고, 실패하면(쓰는 딜이 있는 상태를 지울 때 등) 되돌린다.
- * 딜에는 상태 id 가 있어 이름을 바꿔도 목록을 다시 읽을 필요가 없다.
+ * 단계 선택지 목록 전체를 바꾼다. 바로 바뀌어 보이도록 낙관적으로 고치고, 실패하면(쓰는 딜이 있는 단계를 지울 때 등) 되돌린다.
+ * 딜에는 단계 id 가 있어 이름을 바꿔도 목록을 다시 읽을 필요가 없다.
  */
 export function useSaveSalesDealOptions() {
   const queryClient = useQueryClient();

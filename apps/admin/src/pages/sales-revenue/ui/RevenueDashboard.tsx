@@ -10,7 +10,7 @@ import {
   summarize,
   totalsByCompany,
   totalsByOption,
-  totalsByStatus,
+  totalsByStage,
 } from '@/entities/sales-deal/model/aggregate';
 import type { SalesDeal, SalesDealOptions } from '@/entities/sales-deal/model/types';
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
@@ -28,11 +28,11 @@ const shortWon = (amount: number) =>
 const DEFAULT_BREAKDOWN = '유형';
 
 /**
- * 매출 대시보드. 옛 세일즈 대시보드의 월별 매출 막대를 옮기고 요약·상태별·속성별·회사별 합계를 더했다. 차트 라이브러리 없이
+ * 매출 대시보드. 옛 세일즈 대시보드의 월별 매출 막대를 옮기고 요약·단계별·속성별·회사별 합계를 더했다. 차트 라이브러리 없이
  * div 막대로 그린다.
  *
  * 숫자는 아래 딜 표의 필터 결과(`rows`)에 이 위의 기간을 더 건 것이다. 노션처럼 표에 필터를 걸면 대시보드도 바뀐다. 매출은
- * 결제 완료 딜의 결제 금액이고, 미결제 금액은 결제 완료가 아닌 딜 중 미결제에서 빼는 상태(처음에는 Drop·Fail)가 아닌 딜의
+ * 결제 완료 딜의 결제 금액이고, 미결제 금액은 결제 완료가 아닌 딜 중 미결제에서 빼는 단계(처음에는 Drop·Fail)가 아닌 딜의
  * 합이다(PRD `prd-sales-deal.md` 2장). 기간과 월별은 매출 월(결제일, 없으면 기간 시작일)을 따른다.
  *
  * 배경은 흰색이다(2026-12-09 사용자, 회색 칸이 마음에 들지 않음). 요약 칸과 기간 탭은 옅은 테두리로 가른다.
@@ -109,17 +109,17 @@ export function RevenueDashboard({
         <SummaryTile
           label="미결제 금액"
           value={won(summary.unpaid)}
-          note={`${summary.unpaidCount}건 · 결제 완료 전, 빼는 상태 제외`}
+          note={`${summary.unpaidCount}건 · 결제 완료 전, 빼는 단계 제외`}
         />
-        <SummaryTile label="전체 딜" value={`${formatCount(summary.count)}건`} note="모든 상태" />
+        <SummaryTile label="전체 딜" value={`${formatCount(summary.count)}건`} note="모든 단계" />
       </div>
 
       <MonthlyBars buckets={monthly} />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="flex flex-col gap-3">
-          <h3 className="flex h-8 items-center text-sm font-bold text-gray-900">상태별 매출</h3>
-          <HorizontalBars buckets={totalsByStatus(scoped, options)} total={summary.revenue} />
+          <h3 className="flex h-8 items-center text-sm font-bold text-gray-900">단계별 매출</h3>
+          <HorizontalBars buckets={totalsByStage(scoped, options)} total={summary.revenue} />
         </div>
         <div className="flex flex-col gap-3">
           <div className="flex h-8 items-center gap-2">
@@ -221,7 +221,7 @@ function MonthlyBars({ buckets }: { buckets: RevenueBucket[] }) {
 }
 
 /**
- * 이름 · 막대 · 금액 한 줄씩. 상태별·속성별·회사별이 같은 모양이다. 금액 아래에 건수와 매출 합계 대비 비율을 적는다(다중
+ * 이름 · 막대 · 금액 한 줄씩. 단계별·속성별·회사별이 같은 모양이다. 금액 아래에 건수와 매출 합계 대비 비율을 적는다(다중
  * 선택 속성은 선택지마다 세어 비율의 합이 100% 를 넘을 수 있다).
  */
 function HorizontalBars({ buckets, total }: { buckets: RevenueBucket[]; total: number }) {

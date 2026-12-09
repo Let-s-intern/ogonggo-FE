@@ -15,8 +15,8 @@ import type {
  * 딜 표의 컬럼. 필터·정렬·순서 규칙은 리드 표와 같은 `entities/sales-table/model/table` 이고, 여기는 딜의 고정 칸과 기본 순서만
  * 정한다(PRD `prd-sales-deal.md` 3장).
  *
- * 고정 칸(딜 이름, 리드, 상태, 기간, 담당자, 결제 금액·결제 완료·결제일, 메모, 옛 딜 id)은 지우거나 타입을 바꿀 수 없고 숨기기만
- * 된다. 상태 선택지는 컬럼 메뉴와 선택 창에서 더하고 고친다(`/sales-deals/options`). 옛 딜 id 는 가져오기용이라 기본으로 숨기고
+ * 고정 칸(딜 이름, 리드, 단계, 기간, 담당자, 결제 금액·결제 완료·결제일, 메모, 옛 딜 id)은 지우거나 타입을 바꿀 수 없고 숨기기만
+ * 된다. 단계 선택지는 컬럼 메뉴와 선택 창에서 더하고 고친다(`/sales-deals/options`). 옛 딜 id 는 가져오기용이라 기본으로 숨기고
  * 읽기만 한다.
  */
 
@@ -49,7 +49,7 @@ export function dealColumns(
     column(LEAD_KEY, '리드', 'TEXT', true, (row) =>
       [row.salesLead.companyName, row.salesLead.name].filter(Boolean).join(' '),
     ),
-    column('status', '상태', 'SELECT', true, (row) => row.statusId, choices(options.statuses)),
+    column('stage', '단계', 'SELECT', true, (row) => row.stageId, choices(options.stages)),
     column('periodStartDate', '기간 시작일', 'DATE', true, (row) => row.periodStartDate),
     column('periodEndDate', '기간 종료일', 'DATE', true, (row) => row.periodEndDate),
     column(

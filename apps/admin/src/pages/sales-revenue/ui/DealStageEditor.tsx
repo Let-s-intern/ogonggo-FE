@@ -1,23 +1,23 @@
 import { useState } from 'react';
-import type { SalesDealOptions, SalesDealStatusOption } from '@/entities/sales-deal/model/types';
+import type { SalesDealOptions, SalesDealStageOption } from '@/entities/sales-deal/model/types';
 import { newId } from '@/entities/sales-table/model/types';
 
 const INPUT =
   'h-7 min-w-0 flex-1 rounded border border-gray-200 px-2 text-[13px] outline-none focus:border-blue-500';
 
-/** 새 상태. 미결제 금액에 드는 상태로 시작한다 — 뺌 여부는 옆에서 바로 바꾼다. */
-export const newDealStatus = (name: string): SalesDealStatusOption => ({
+/** 새 단계. 미결제 금액에 드는 단계로 시작한다 — 뺌 여부는 옆에서 바로 바꾼다. */
+export const newDealStage = (name: string): SalesDealStageOption => ({
   id: newId('s'),
   name,
   excludeFromUnpaid: false,
 });
 
 /**
- * 상태 컬럼 메뉴의 선택지 편집(노션 선택 속성처럼). 이름을 바꾸고(칸을 벗어나면 저장), 더하고(Enter), 지운다. 상태마다 `미결제에서
- * 뺌` 을 고른다 — 대시보드의 미결제 금액이 이것을 따른다(PRD `prd-sales-deal.md` 2장). 쓰는 딜이 있는 상태를 지우면 서버가
+ * 단계 컬럼 메뉴의 선택지 편집(노션 선택 속성처럼). 이름을 바꾸고(칸을 벗어나면 저장), 더하고(Enter), 지운다. 단계마다 `미결제에서
+ * 뺌` 을 고른다 — 대시보드의 미결제 금액이 이것을 따른다(PRD `prd-sales-deal.md` 2장). 쓰는 딜이 있는 단계를 지우면 서버가
  * 거절하고 표 위에 이유가 뜬다.
  */
-export function DealStatusEditor({
+export function DealStageEditor({
   options,
   onSave,
 }: {
@@ -25,12 +25,12 @@ export function DealStatusEditor({
   onSave: (options: SalesDealOptions) => void;
 }) {
   const [draft, setDraft] = useState('');
-  const list = options.statuses;
-  const replace = (statuses: SalesDealStatusOption[]) => onSave({ ...options, statuses });
+  const list = options.stages;
+  const replace = (stages: SalesDealStageOption[]) => onSave({ ...options, stages });
   const add = () => {
     const name = draft.trim();
     if (!name || list.some((option) => option.name === name)) return;
-    replace([...list, newDealStatus(name)]);
+    replace([...list, newDealStage(name)]);
     setDraft('');
   };
 
@@ -98,8 +98,8 @@ export function DealStatusEditor({
         className="h-7 rounded border border-dashed border-gray-300 px-2 text-[13px] outline-none focus:border-blue-500"
       />
       <p className="text-[11px] leading-4 text-gray-400">
-        미결제에서 뺌을 고른 상태의 딜은 결제 완료가 아니어도 미결제 금액에 들지 않아요. 매출은
-        상태와 상관없이 결제 완료만 세요. 쓰는 딜이 있는 상태는 지울 수 없어요.
+        미결제에서 뺌을 고른 단계의 딜은 결제 완료가 아니어도 미결제 금액에 들지 않아요. 매출은
+        단계와 상관없이 결제 완료만 세요. 쓰는 딜이 있는 단계는 지울 수 없어요.
       </p>
     </div>
   );
