@@ -27,6 +27,24 @@ export function formatPeriod(start: string | null, end: string | null): string {
   return `${from} ~ ${to}`;
 }
 
+/**
+ * 01 성과 표의 각 열이 센 기간. 공고 전체는 리포트 기간 전체, 광고 구좌는 그중 상품 기간 안의 날이다(BE LC-3719). 리포트
+ * 기간이 상품 기간과 겹치지 않으면 광고 구좌는 `광고 기간 밖`이다.
+ */
+export function countedPeriods(
+  from: string,
+  to: string,
+  productStart: string,
+  productEnd: string,
+): { total: string; slot: string } {
+  const slotStart = productStart > from ? productStart : from;
+  const slotEnd = productEnd < to ? productEnd : to;
+  return {
+    total: formatPeriod(from, to),
+    slot: slotStart > slotEnd ? '광고 기간 밖' : formatPeriod(slotStart, slotEnd),
+  };
+}
+
 export const formatCount = (value: number) => value.toLocaleString('ko-KR');
 
 /** 0~1 비율을 `2.4%` 로. 분모가 0 이라 null 이면 `-`. */

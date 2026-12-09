@@ -1,6 +1,6 @@
 import type { ContractProductReport } from '@/entities/advertisement-contract/api/useContractReport';
 import { comparisonRowsOf, totalColumnOf, type ComparisonRow } from '../lib/reportComparison';
-import { isBannerReport, showsDetail } from '../lib/reportFormat';
+import { countedRanges, isBannerReport, showsDetail } from '../lib/reportFormat';
 
 const VERSUS_TONE: Record<ComparisonRow['tone'], string> = {
   plain: 'text-gray-500',
@@ -18,6 +18,7 @@ export function ReportComparison({ report }: { report: ContractProductReport }) 
   const total = totalColumnOf(report);
   const ownLabel = banner ? '배너' : '광고 카드';
   const totalEmpty = report.targets.length > 0 && total.impressions === null;
+  const ranges = countedRanges(report);
 
   return (
     <>
@@ -36,6 +37,7 @@ export function ReportComparison({ report }: { report: ContractProductReport }) 
                 <span className="mt-0.5 block text-xs font-normal text-gray-500">
                   모든 경로 합계
                 </span>
+                <span className="block text-xs font-normal text-gray-500">{ranges.total}</span>
               </th>
               <th
                 scope="col"
@@ -45,6 +47,7 @@ export function ReportComparison({ report }: { report: ContractProductReport }) 
                 <span className="mt-0.5 block text-xs font-normal text-gray-500">
                   {ownLabel}로 들어온 것만
                 </span>
+                <span className="block text-xs font-normal text-gray-500">{ranges.ad}</span>
               </th>
               <th scope="col" className="px-4 py-3 text-right align-bottom font-medium">
                 공고 전체 대비

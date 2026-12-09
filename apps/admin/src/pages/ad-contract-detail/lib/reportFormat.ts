@@ -30,6 +30,19 @@ export const formatDate = (date: string) => date.slice(0, 10).replaceAll('-', '.
 export const formatDateRange = (start?: string | null, end?: string | null) =>
   start && end ? `${formatDate(start)} ~ ${formatDate(end)}` : '기간 미정';
 
+/**
+ * 01 성과 표의 각 열이 센 기간. 공고 전체는 리포트 기간 전체, 광고 구좌는 그중 상품 기간 안의 날이다(BE LC-3719). 리포트
+ * 기간이 상품 기간과 겹치지 않으면 광고 구좌는 `광고 기간 밖`이다.
+ */
+export function countedRanges(report: ContractProductReport): { total: string; ad: string } {
+  const adStart = report.product.startDate > report.from ? report.product.startDate : report.from;
+  const adEnd = report.product.endDate < report.to ? report.product.endDate : report.to;
+  return {
+    total: formatDateRange(report.from, report.to),
+    ad: adStart > adEnd ? '광고 기간 밖' : formatDateRange(adStart, adEnd),
+  };
+}
+
 export const formatPercent = (value: number | null | undefined) =>
   value == null ? '-' : `${value.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}%`;
 
