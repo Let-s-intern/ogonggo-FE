@@ -30,7 +30,46 @@ export interface TableColumn<Row> extends PropertyColumn {
   readOnly?: (row: Row) => boolean;
   /** 기본 폭(px). 없으면 타입별 기본 폭이다. */
   width?: number;
+  /** 다른 표에서 가져온 칸(세일즈 보드의 매출 칸, 매출 표의 리드 칸). 기본으로 숨기고 뷰의 `shown` 에 있을 때만 보인다. */
+  defaultHidden?: boolean;
 }
+
+type HideableColumn = { key: string; defaultHidden?: boolean };
+
+/** 이 뷰에서 숨긴 칸인지. 기본으로 숨긴 칸은 켠 목록(`shown`)으로, 나머지는 숨긴 목록(`hidden`)으로 본다. */
+export const isHidden = (view: SalesTableView, column: HideableColumn) =>
+  column.defaultHidden
+    ? !(view.shown ?? []).includes(column.key)
+    : view.hidden.includes(column.key);
+
+/** 칸 하나를 숨기거나 보인다. */
+export function setHidden(
+  view: SalesTableView,
+  column: HideableColumn,
+  hide: boolean,
+): SalesTableView {
+  if (column.defaultHidden) {
+    const shown = (view.shown ?? []).filter((key) => key !== column.key);
+    return { ...view, shown: hide ? shown : [...shown, column.key] };
+  }
+  const hidden = view.hidden.filter((key) => key !== column.key);
+  return { ...view, hidden: hide ? [...hidden, column.key] : hidden };
+}
+
+/**
+ * 기본 보기. 순서·숨김·정렬·필터·폭을 모두 비운 뷰이고, 교차 칸은 `defaultHidden` 이라 이 뷰에서 숨는다. 보기 초기화는 뷰만
+ * 이것으로 바꾸고 속성 정의와 행의 값은 건드리지 않는다.
+ */
+export const DEFAULT_VIEW: SalesTableView = { order: [], hidden: [], sorts: [], filters: [] };
+
+/** 기본 보기와 다른지. 초기화 버튼을 켤지 정한다. */
+export const isCustomizedView = (view: SalesTableView) =>
+  view.order.length > 0 ||
+  view.hidden.length > 0 ||
+  (view.shown ?? []).length > 0 ||
+  view.sorts.length > 0 ||
+  view.filters.length > 0 ||
+  Object.keys(view.widths ?? {}).length > 0;
 
 /** 사용자 컬럼. 행의 사용자 정의 값을 어디서 읽는지만 부르는 쪽이 정한다. */
 export function customColumns<Row>(

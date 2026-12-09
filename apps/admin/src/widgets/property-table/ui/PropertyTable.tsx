@@ -7,7 +7,12 @@ import {
 } from 'react';
 import { Callout, ConfirmDelete, cn } from '@ogonggo/ui';
 import type { TableDocumentEditor } from '@/entities/sales-table/api/useSalesTable';
-import { operatorsOf, type TableColumn } from '@/entities/sales-table/model/table';
+import {
+  isHidden,
+  operatorsOf,
+  setHidden,
+  type TableColumn,
+} from '@/entities/sales-table/model/table';
 import {
   newId,
   type PropertyOption,
@@ -140,7 +145,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
   // 끄는 동안의 폭. 놓을 때 뷰에 저장한다.
   const [dragWidth, setDragWidth] = useState<{ key: string; width: number } | null>(null);
 
-  const shownColumns = columns.filter((column) => !view.hidden.includes(column.key));
+  const shownColumns = columns.filter((column) => !isHidden(view, column));
   const widthOf = (column: Column) =>
     dragWidth?.key === column.key
       ? dragWidth.width
@@ -304,7 +309,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
                         ],
                       })
                     }
-                    onHide={() => saveView({ ...view, hidden: [...view.hidden, column.key] })}
+                    onHide={() => saveView(setHidden(view, column, true))}
                     onChangeProperty={editor.changeProperty}
                     onDeleteProperty={() =>
                       setDeletingProperty(properties.find((item) => item.id === column.key) ?? null)

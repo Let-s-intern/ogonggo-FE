@@ -7,7 +7,15 @@ import {
   type SalesTableView,
   newId,
 } from '@/entities/sales-table/model/types';
-import { operatorLabel, operatorNeedsValue, operatorsOf } from '@/entities/sales-table/model/table';
+import {
+  DEFAULT_VIEW,
+  isCustomizedView,
+  isHidden,
+  operatorLabel,
+  operatorNeedsValue,
+  operatorsOf,
+  setHidden,
+} from '@/entities/sales-table/model/table';
 import type { PropertyColumn } from '@/entities/sales-table/model/value';
 import { MenuButton, Popover } from '@/shared/ui/Popover';
 
@@ -164,7 +172,7 @@ export function ViewControls({
   summary,
 }: {
   /** 뷰 순서대로 놓인 모든 컬럼(숨긴 것 포함). */
-  columns: PropertyColumn[];
+  columns: (PropertyColumn & { defaultHidden?: boolean })[];
   /** 늘 맨 앞에 고정되는 행 이름 칸. 새 필터·정렬의 기본 컬럼이다. */
   titleKey: string;
   /** 정렬이 없을 때 표의 순서. 정렬 창에 적는다. */
@@ -177,7 +185,7 @@ export function ViewControls({
   const byKey = new Map(columns.map((column) => [column.key, column]));
   const filters = view.filters.filter((filter) => byKey.has(filter.key));
   const sorts = view.sorts.filter((sort) => byKey.has(sort.key));
-  const hiddenCount = view.hidden.filter((key) => byKey.has(key)).length;
+  const hiddenCount = columns.filter((column) => isHidden(view, column)).length;
   const firstSort = sorts[0];
 
   const setFilter = (id: string, patch: Partial<SalesTableFilter>) =>
@@ -206,13 +214,8 @@ export function ViewControls({
     next.splice(to, 0, key);
     onViewChange({ ...view, order: next });
   };
-  const toggleHidden = (key: string) =>
-    onViewChange({
-      ...view,
-      hidden: view.hidden.includes(key)
-        ? view.hidden.filter((item) => item !== key)
-        : [...view.hidden, key],
-    });
+  const toggleHidden = (column: (typeof columns)[number]) =>
+    onViewChange(setHidden(view, column, !isHidden(view, column)));
 
   const filterPanel = () => (
     <div className="flex flex-col gap-2">
@@ -322,15 +325,18 @@ export function ViewControls({
                     <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
                       <input
                         type="checkbox"
-                        checked={!view.hidden.includes(column.key)}
+                        checked={!isHidden(view, column)}
                         disabled={fixed}
-                        onChange={() => toggleHidden(column.key)}
+                        onChange={() => toggleHidden(column)}
                         className="size-4 accent-blue-600"
                       />
                       <span className={cn('truncate', !column.editable && 'text-gray-400')}>
                         {column.name}
                       </span>
                       {fixed ? <span className="text-xs text-gray-400">고정</span> : null}
+                      {column.defaultHidden ? (
+                        <span className="shrink-0 text-xs text-gray-400">다른 표</span>
+                      ) : null}
                     </label>
                     {fixed ? null : (
                       <span className="flex shrink-0 gap-0.5">
@@ -360,6 +366,31 @@ export function ViewControls({
             </ul>
           )}
         </WithPopover>
+        {isCustomizedView(view) ? (
+          <WithPopover
+            panelClassName="w-72"
+            trigger={(toggle) => <TextButton label="초기화" onClick={toggle} />}
+          >
+            {(close) => (
+              <div className="flex flex-col gap-2 p-1">
+                <p className="text-[13px] text-gray-700">
+                  보기(순서·숨김·정렬·필터·폭)를 기본값으로 되돌려요. 팀 모두의 보기가 바뀌어요.
+                </p>
+                <p className="text-xs text-gray-500">
+                  만든 속성과 적은 값은 지우지 않아요. 다른 표에서 가져온 칸은 다시 숨겨져요.
+                </p>
+                <MenuButton
+                  onClick={() => {
+                    onViewChange(DEFAULT_VIEW);
+                    close();
+                  }}
+                >
+                  <span className="text-blue-600">기본 보기로 되돌리기</span>
+                </MenuButton>
+              </div>
+            )}
+          </WithPopover>
+        ) : null}
       </div>
 
       {filters.length > 0 || firstSort ? (
