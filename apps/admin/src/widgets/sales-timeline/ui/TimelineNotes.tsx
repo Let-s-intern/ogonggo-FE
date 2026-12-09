@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Badge, Button, Callout, Input, Textarea, type BadgeProps } from '@ogonggo/ui';
+import { Badge, Button, Callout, Input, Select, Textarea, type BadgeProps } from '@ogonggo/ui';
 import type { AdminSalesTimelineNoteResponse } from '@ogonggo/api/src/admin';
 import {
   useCreateTimelineNote,
@@ -14,6 +14,9 @@ import {
   salesStageNameLabel,
   salesTimelineNoteTypeLabel,
 } from '@/entities/sales-timeline/model/labels';
+import { useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
+import type { SalesDeal } from '@/entities/sales-deal/model/types';
+import { noteSalesDealId } from '@/entities/sales-timeline/model/deal';
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
@@ -40,6 +43,8 @@ const TYPE_TONES: Record<string, BadgeProps['tone']> = {
  *   열리지 않는다. 내용(딜 이름과 바뀐 칸)을 줄마다 그대로 보인다.
  * - 상태변경 메모의 앞뒤 단계는 바꿀 때 이름이 글자로 저장돼 있어 단계 이름을 나중에 바꿔도 그때 이름으로 보인다.
  * - 리드와 고객사는 한 행이라 구분을 바꿔도 메모는 그대로 이어진다.
+ * - 기록·예정 메모에 이 리드의 딜 하나를 붙일 수 있다(선택, PRD `prd-sales-deal-board.md` 5장). 딜이 붙은 예정은 세일즈 보드
+ *   캘린더에 딜 이름으로 보인다. 이 리드에 딜이 없으면 고르는 칸을 감춘다.
  */
 export function TimelineNotes({
   salesLeadId,
@@ -50,6 +55,8 @@ export function TimelineNotes({
 }) {
   const create = useCreateTimelineNote(salesLeadId);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const { data: allDeals = [] } = useSalesDeals();
+  const deals = allDeals.filter((deal) => deal.salesLeadId === salesLeadId);
 
   return (
     <section className="flex flex-col gap-3">
@@ -57,7 +64,14 @@ export function TimelineNotes({
       <NoteForm
         // 추가가 끝나면 새 메모가 늘어나 폼이 처음 상태로 돌아간다.
         key={`new-${notes.length}`}
-        initial={{ type: 'RECORD', date: todayInSeoul(), channelOptionIds: [], content: '' }}
+        initial={{
+          type: 'RECORD',
+          date: todayInSeoul(),
+          channelOptionIds: [],
+          content: '',
+          salesDealId: null,
+        }}
+        deals={deals}
         submitLabel="메모 추가"
         pending={create.isPending}
         error={create.error}
@@ -70,7 +84,12 @@ export function TimelineNotes({
           {notes.map((note) =>
             editingId === note.id ? (
               <li key={note.id} className="border-l-2 border-blue-200 py-2 pl-4">
-                <EditNote salesLeadId={salesLeadId} note={note} onDone={() => setEditingId(null)} />
+                <EditNote
+                  salesLeadId={salesLeadId}
+                  note={note}
+                  deals={deals}
+                  onDone={() => setEditingId(null)}
+                />
               </li>
             ) : (
               <NoteItem
@@ -159,10 +178,12 @@ function NoteItem({
 function EditNote({
   salesLeadId,
   note,
+  deals,
   onDone,
 }: {
   salesLeadId: number;
   note: AdminSalesTimelineNoteResponse;
+  deals: SalesDeal[];
   onDone: () => void;
 }) {
   const replace = useReplaceTimelineNote(salesLeadId);
@@ -173,7 +194,9 @@ function EditNote({
         date: note.date,
         channelOptionIds: note.channels.map((channel) => channel.id),
         content: note.content ?? '',
+        salesDealId: noteSalesDealId(note),
       }}
+      deals={deals}
       lockType
       submitLabel="저장"
       pending={replace.isPending}
@@ -189,6 +212,7 @@ interface NoteFormValues {
   date: string;
   channelOptionIds: number[];
   content: string;
+  salesDealId: number | null;
 }
 
 /**
@@ -200,6 +224,7 @@ interface NoteFormValues {
  */
 function NoteForm({
   initial,
+  deals,
   lockType = false,
   submitLabel,
   pending,
@@ -208,6 +233,8 @@ function NoteForm({
   onCancel,
 }: {
   initial: NoteFormValues;
+  /** 이 리드의 딜. 붙일 딜을 고른다. */
+  deals: SalesDeal[];
   lockType?: boolean;
   submitLabel: string;
   pending: boolean;
@@ -220,6 +247,17 @@ function NoteForm({
   const { data: channelOptions } = useSalesOptions('NOTE_CHANNEL');
   const [channelOptionIds, setChannelOptionIds] = useState(initial.channelOptionIds);
   const [content, setContent] = useState(initial.content);
+  const [salesDealId, setSalesDealId] = useState(initial.salesDealId);
+  // 상태변경 메모는 딜을 붙이지 않는다. 붙은 딜이 지워졌으면 그 값도 선택지에 남겨 저장해도 떨어지지 않게 한다.
+  const canAttachDeal =
+    type !== 'STAGE_CHANGE' && (deals.length > 0 || initial.salesDealId != null);
+  const dealChoices = [
+    { value: '', label: '딜 없음' },
+    ...deals.map((deal) => ({ value: String(deal.id), label: deal.name })),
+    ...(initial.salesDealId != null && !deals.some((deal) => deal.id === initial.salesDealId)
+      ? [{ value: String(initial.salesDealId), label: '지운 딜' }]
+      : []),
+  ];
   const contentOptional = type === 'STAGE_CHANGE';
   const canSubmit =
     !pending &&
@@ -243,6 +281,7 @@ function NoteForm({
         ? channelOptionIds.filter((id) => channelOptions.some((option) => option.id === id))
         : channelOptionIds,
       content: content.trim() || undefined,
+      ...(canAttachDeal ? { salesDealId } : {}),
     });
   };
 
@@ -272,6 +311,17 @@ function NoteForm({
           value={channelOptionIds}
           onToggle={toggleChannel}
         />
+        {canAttachDeal ? (
+          <Select
+            aria-label="붙일 딜"
+            options={dealChoices}
+            value={salesDealId == null ? '' : String(salesDealId)}
+            onChange={(event) =>
+              setSalesDealId(event.target.value ? Number(event.target.value) : null)
+            }
+            className="h-9 max-w-56 text-sm"
+          />
+        ) : null}
         <span className="flex-1" />
         {onCancel ? (
           <Button type="button" size="sm" variant="secondary" onClick={onCancel}>

@@ -22,6 +22,9 @@ import { optionRefsInOrder, optionUnavailable, selectableOption } from './salesO
  * - 수정은 날짜·채널·내용을 통째로 바꾸고 구분은 원래 값 그대로 보낸다. 구분을 바꾸려 하면 400 이다.
  * - 삭제는 소프트 삭제이고 반복해도 200 이다. 행을 지워도 메모는 지우지 않는다(메모 채널 쓰는 수에 남는다).
  * - 마지막 컨택일은 구분을 가리지 않고 가장 늦은 메모 날짜, 다음 일정은 오늘 이후(당일 포함) 가장 이른 예정 메모다.
+ * - 기록·예정 메모에 그 리드의 딜 하나를 붙일 수 있다(`salesDealId`, 선택, PRD `prd-sales-deal-board.md` 5장). BE 스펙에 아직
+ *   없는 손 필드라 요청·응답 모두 생성 타입 밖에 둔다. 없는 딜이나 다른 리드의 딜이면 400 `[salesDealId]` 다. 수정에서 키를
+ *   빼거나 붙어 있던 딜을 그대로 보내면 그대로 두고, `null` 이면 뗀다. 딜을 지워도 메모의 `salesDealId` 는 남는다.
  */
 
 /** 딜 변경 메모의 구분. 생성 enum 에 없는 손 값이라 응답 타입에는 넣지 않고 저장소에서만 넓힌다. */
@@ -33,6 +36,7 @@ type NoteType = AdminSalesTimelineNoteResponse['type'] | typeof DEAL_CHANGE;
 interface StoredNote extends Omit<AdminSalesTimelineNoteResponse, 'channels' | 'type'> {
   type: NoteType;
   salesLeadId: number;
+  salesDealId: number | null;
   channelOptionIds: number[];
   deleted: boolean;
 }
@@ -43,6 +47,15 @@ interface Store {
 }
 
 let store: Store = { notes: [], nextNoteId: 1 };
+
+/** 딜 id → 그 딜의 리드 id(지운 딜이면 `undefined`). 딜 목이 등록한다. 딜 목이 이 파일을 가져오므로 거꾸로 가져오지 않는다. */
+let dealOwnerOf: (salesDealId: number) => number | undefined = () => undefined;
+export function registerDealOwnerLookup(lookup: (salesDealId: number) => number | undefined) {
+  dealOwnerOf = lookup;
+}
+
+/** 요청의 손 필드. 생성 요청 타입에 아직 없다. */
+type NoteRequest = AdminSalesTimelineNoteRequest & { salesDealId?: number | null };
 
 /** 한국 시간 기준 날짜. `offset` 일 뒤(음수는 앞)다. */
 export const kstDay = (offset: number): string => {
@@ -95,6 +108,7 @@ type NoteSeed = Pick<AdminSalesTimelineNoteResponse, 'date'> & { type: NoteType 
     Pick<AdminSalesTimelineNoteResponse, 'content' | 'fromStage' | 'toStage'>
   > & {
     channelOptionIds?: number[];
+    salesDealId?: number | null;
   };
 
 /** 메모 하나를 저장소에 둔다. 시드와 서버가 직접 만드는 상태변경·구분 바꾸기 메모가 쓴다. */
@@ -103,6 +117,7 @@ export function appendNote(salesLeadId: number, seed: NoteSeed): AdminSalesTimel
   const note: StoredNote = {
     id: store.nextNoteId++,
     salesLeadId,
+    salesDealId: seed.salesDealId ?? null,
     type: seed.type,
     date: seed.date,
     channelOptionIds: seed.channelOptionIds ?? [],
@@ -143,6 +158,12 @@ const badRequest = (message: string) =>
   HttpResponse.json({ status: 400, code: 'BAD_REQUEST', message }, { status: 400 });
 
 const REQUEST_TYPES = new Set(['RECORD', 'SCHEDULED', 'STAGE_CHANGE']);
+
+/** 붙일 딜이 이 리드의 지우지 않은 딜인지. 비우면(없음·`null`) 맞다. */
+function invalidDeal(salesLeadId: number, salesDealId: number | null | undefined): boolean {
+  return salesDealId != null && dealOwnerOf(Number(salesDealId)) !== salesLeadId;
+}
+const DEAL_MESSAGE = '[salesDealId] 이 리드의 딜이 아닙니다.';
 
 function validateCreate(body: AdminSalesTimelineNoteRequest): string | undefined {
   if (!REQUEST_TYPES.has(body.type)) return '[type] 고를 수 없는 값입니다.';
@@ -189,9 +210,10 @@ export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
       '*/api/v1/admin/sales-leads/:salesLeadId/timeline-notes',
       async ({ params, request }) => {
         if (!salesLeadExists(salesLeadId(params))) return leadNotFound();
-        const body = (await request.json()) as AdminSalesTimelineNoteRequest;
+        const body = (await request.json()) as NoteRequest;
         const error = validateCreate(body);
         if (error) return badRequest(error);
+        if (invalidDeal(salesLeadId(params), body.salesDealId)) return badRequest(DEAL_MESSAGE);
         const channelOptionIds = channelIdsOf(body);
         if (!channelOptionIds) return optionUnavailable();
         const note = appendNote(salesLeadId(params), {
@@ -199,6 +221,7 @@ export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
           date: body.date || kstDay(0),
           channelOptionIds,
           content: body.content?.trim(),
+          salesDealId: body.salesDealId ?? null,
         });
         return HttpResponse.json(ok(note), { status: 201 });
       },
@@ -211,7 +234,7 @@ export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
         const note = find(params);
         if (!note || note.deleted) return noteNotFound();
         if (note.type === DEAL_CHANGE) return badRequest('[type] 딜 변경 메모는 고칠 수 없습니다.');
-        const body = (await request.json()) as AdminSalesTimelineNoteRequest;
+        const body = (await request.json()) as NoteRequest;
         if (body.type !== note.type) return badRequest('[type] 구분은 바꿀 수 없습니다.');
         if (note.type !== 'STAGE_CHANGE') {
           if (note.type === 'SCHEDULED' && !body.date) {
@@ -219,9 +242,18 @@ export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
           }
           if (!body.content?.trim()) return badRequest('[content] 내용을 적어 주세요.');
         }
+        // 지운 딜이 붙은 메모도 다른 칸을 고칠 수 있게, 붙어 있던 딜을 그대로 보내면 받는다.
+        if (
+          'salesDealId' in body &&
+          body.salesDealId !== note.salesDealId &&
+          invalidDeal(note.salesLeadId, body.salesDealId)
+        ) {
+          return badRequest(DEAL_MESSAGE);
+        }
         const channelOptionIds = channelIdsOf(body);
         if (!channelOptionIds) return optionUnavailable();
         Object.assign(note, {
+          ...('salesDealId' in body ? { salesDealId: body.salesDealId ?? null } : {}),
           date: body.date || note.date,
           channelOptionIds,
           content: body.content?.trim() || undefined,

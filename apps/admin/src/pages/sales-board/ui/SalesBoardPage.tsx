@@ -75,12 +75,6 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
     managerUserId: searchParams.get('managerUserId') ?? '',
     quarter: searchParams.get('quarter') ?? '',
   };
-  // 캘린더는 아직 리드 기준 보드 캘린더 API 를 그대로 쓴다.
-  const calendarFilters: SalesBoardFilters = {
-    ...filters,
-    stageOptionId: '',
-    sourceOptionId: '',
-  };
   const view: View = VIEWS.some((item) => item.value === searchParams.get('view'))
     ? (searchParams.get('view') as View)
     : 'kanban';
@@ -144,6 +138,8 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const leadCards = leads.filter(
     (card) => matchesLeadCard(card, filters) && (!followUpOnly || dueLeadIds.has(card.id)),
   );
+  // 캘린더의 딜 없는 예정 메모도 같은 리드만 보인다.
+  const leadCardIds = new Set(leadCards.map((card) => card.id));
   const openDeal = (deal: SalesDeal) => open(deal.salesLeadId, deal.id);
   /** 드롭다운 하나. 고르지 않았을 때는 첫 선택지(빈 값)가 칸 이름이다. */
   const filterSelect = (
@@ -230,8 +226,9 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
         <DealListView deals={visible} onOpenLead={open} onOpenDeal={openDeal} />
       ) : view === 'calendar' ? (
         <CalendarView
-          filters={calendarFilters}
-          cardIds={followUpOnly ? dueLeadIds : undefined}
+          deals={visible}
+          allDeals={deals}
+          showLead={(salesLeadId) => leadCardIds.has(salesLeadId)}
           today={today}
           scale={calendarScale}
           onScaleChange={(scale) => setParam('calendar', scale === 'week' ? scale : '')}

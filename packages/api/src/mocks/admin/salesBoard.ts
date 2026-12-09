@@ -291,6 +291,8 @@ export const salesBoardHandlers: HttpHandler[] = [
             toStage: note.toStage,
             overdue: note.type === 'SCHEDULED' && note.date < today,
             card: refOf(row),
+            // 붙은 딜(손 필드, `./salesTimeline.ts`). 생성 응답 타입에 아직 없다.
+            salesDealId: (note as { salesDealId?: number | null }).salesDealId ?? null,
           })),
       )
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);

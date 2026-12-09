@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { Button, Callout, cn } from '@ogonggo/ui';
-import type {
-  AdminSalesBoardAdvertisementPeriodResponse,
-  AdminSalesBoardCalendarNoteResponse,
-} from '@ogonggo/api/src/admin';
 import {
   type SalesBoardFilters,
   useSalesBoardCalendar,
 } from '@/entities/sales-board/api/useSalesBoard';
+import {
+  type CalendarNote,
+  type CalendarNoteInput,
+  type DealPeriod,
+  calendarNotes,
+  dealPeriods,
+} from '@/entities/sales-deal/model/calendar';
+import type { SalesDeal } from '@/entities/sales-deal/model/types';
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
@@ -27,40 +31,54 @@ export type CalendarScale = (typeof CALENDAR_SCALES)[number]['value'];
  */
 const MAX_PER_DAY = 4;
 
-/** 한 주 안에 놓은 광고 기간 막대. `start`·`end` 는 그 주 안의 요일 칸(0~6)이다. */
+/** 캘린더 API 에는 필터를 걸지 않는다. 딜이 붙은 메모는 딜 필터로, 아닌 메모는 리드 필터로 화면이 거른다. */
+const NO_FILTERS: SalesBoardFilters = {
+  kind: '',
+  stageOptionId: '',
+  sourceOptionId: '',
+  categoryOptionId: '',
+  managerUserId: '',
+  quarter: '',
+  keyword: '',
+};
+
+/** 한 주 안에 놓은 딜 기간 막대. `start`·`end` 는 그 주 안의 요일 칸(0~6)이다. */
 interface Bar {
-  period: AdminSalesBoardAdvertisementPeriodResponse;
+  period: DealPeriod;
   lane: number;
   start: number;
   end: number;
 }
 
 /**
- * 캘린더 보기(시안 ⑤, 월간·주간). 보이는 칸 기간으로 보드 캘린더 API 를 부르고, 보드와 같은 필터를 넘긴다. 월간은 보이는 달의
- * 칸(앞뒤 달 날짜 포함), 주간은 일요일부터 7일이다. 주간은 한 주를 높은 한 줄로 그리고 메모를 접지 않으며 긴 글도 줄을 바꿔 다
- * 보인다. 막대 규칙은 둘이 같다.
- * - 예정 메모: 파란 점. 날짜가 지났으면(`overdue`) 빨강.
- * - 상태변경 메모: 회색 점과 옮긴 단계 이름.
- * - 광고 기간: 계약 상품의 게시 기간을 날짜 칸을 가로지르는 막대로 그린다. 막대는 접지 않는다 — 접은 `+N` 은 누를 수
- *   없어 가려진 광고를 열 길이 없다. 막대가 많은 주는 그만큼 높아진다.
+ * 캘린더 보기(시안 ⑤, 월간·주간, 딜 중심 PRD `prd-sales-deal-board.md` 5장). 월간은 보이는 달의 칸(앞뒤 달 날짜 포함), 주간은
+ * 일요일부터 7일이다. 주간은 한 주를 높은 한 줄로 그리고 메모를 접지 않으며 긴 글도 줄을 바꿔 다 보인다. 막대 규칙은 둘이 같다.
+ * - 딜 기간: 보드 필터를 건 딜(`deals`)의 시작일~종료일을 날짜 칸을 가로지르는 막대로 그린다(계산은 `dealPeriods`). 막대는
+ *   접지 않는다 — 접은 `+N` 은 누를 수 없어 가려진 딜을 열 길이 없다. 막대가 많은 주는 그만큼 높아진다.
+ * - 예정 메모: 파란 점, 날짜가 지났으면(`overdue`) 빨강. 딜이 붙은 메모는 딜 이름으로, 아니면 리드 이름으로 보인다.
+ *   메모는 보이는 칸 기간으로 보드 캘린더 API 에서 받고 화면이 거른다(`calendarNotes`). 리드 단계 변경 메모는 그리지 않는다.
  *
- * 팔로업 보기에서는 `cardIds` 의 카드(목록·칸반에 보이는 카드)만 남긴다. 일정이나 막대를 누르면 그 카드의 상세 모달이 열린다.
+ * 막대나 딜이 붙은 메모를 누르면 그 딜을 펼친 리드 상세가, 딜이 없는 메모는 리드 상세가 열린다.
  */
 export function CalendarView({
-  filters,
-  cardIds,
+  deals,
+  allDeals,
+  showLead,
   today,
   scale,
   onScaleChange,
   onOpen,
 }: {
-  filters: SalesBoardFilters;
-  /** 넘기면 이 카드들의 일정만 그린다. 서버 필터에 없는 `오늘 팔로업` 을 화면에서 걸 때 쓴다. */
-  cardIds?: ReadonlySet<number>;
+  /** 보드 필터(`오늘 팔로업` 포함)를 건 딜. 막대와 딜이 붙은 메모를 이것으로 거른다. */
+  deals: SalesDeal[];
+  /** 모든 딜. 메모에 붙은 딜을 찾는다. */
+  allDeals: SalesDeal[];
+  /** 딜이 없는 메모를 보일 리드인지. */
+  showLead: (salesLeadId: number) => boolean;
   today: string;
   scale: CalendarScale;
   onScaleChange: (scale: CalendarScale) => void;
-  onOpen: (salesLeadId: number) => void;
+  onOpen: (salesLeadId: number, salesDealId?: number) => void;
 }) {
   // 보는 기간을 정하는 날짜 하나. 월간은 이 날짜가 든 달, 주간은 이 날짜가 든 주(일요일 시작)를 그린다.
   const [anchor, setAnchor] = useState(today);
@@ -71,17 +89,20 @@ export function CalendarView({
     cells.slice(index * 7, index * 7 + 7),
   );
 
-  const { data, isPending, isError, error } = useSalesBoardCalendar({
-    ...filters,
-    from: cells[0]!.date,
-    to: cells[cells.length - 1]!.date,
-  });
-  const shown = (card: { id: number }) => !cardIds || cardIds.has(card.id);
-  const periods = (data?.advertisementPeriods ?? []).filter((period) => shown(period.card));
+  const from = cells[0]!.date;
+  const to = cells[cells.length - 1]!.date;
+  const { data, isPending, isError, error } = useSalesBoardCalendar({ ...NO_FILTERS, from, to });
+  const periods = dealPeriods(deals, from, to);
 
-  const notesByDate = new Map<string, AdminSalesBoardCalendarNoteResponse[]>();
-  for (const note of data?.notes ?? []) {
-    if (!shown(note.card)) continue;
+  const notesByDate = new Map<string, CalendarNote[]>();
+  // 응답의 `salesDealId` 는 생성 타입에 아직 없는 손 필드라 넓혀 읽는다.
+  const notes = calendarNotes(
+    (data?.notes ?? []) as CalendarNoteInput[],
+    allDeals,
+    deals,
+    showLead,
+  );
+  for (const note of notes) {
     notesByDate.set(note.date, [...(notesByDate.get(note.date) ?? []), note]);
   }
 
@@ -140,8 +161,7 @@ export function CalendarView({
         <span className="ml-auto flex items-center gap-3 text-xs text-gray-500">
           <Legend markClass="size-2 rounded-full bg-blue-500">예정</Legend>
           <Legend markClass="size-2 rounded-full bg-red-500">기한 지남</Legend>
-          <Legend markClass="size-2 rounded-full bg-gray-300">단계 변경</Legend>
-          <Legend markClass="h-2 w-4 rounded-sm bg-emerald-200">광고 기간</Legend>
+          <Legend markClass="h-2 w-4 rounded-sm bg-emerald-200">딜 기간</Legend>
         </span>
       </div>
 
@@ -167,7 +187,7 @@ export function CalendarView({
         return (
           <div
             key={week[0]!.date}
-            // 첫 줄은 날짜, 그다음 줄들은 광고 기간 막대, 마지막 줄은 그날의 메모다. 칸 배경은 모든 줄을 덮는다.
+            // 첫 줄은 날짜, 그다음 줄들은 딜 기간 막대, 마지막 줄은 그날의 메모다. 칸 배경은 모든 줄을 덮는다.
             className={cn(
               'grid grid-cols-7 border-b border-gray-100 last:border-b-0',
               isWeek ? 'min-h-96' : 'min-h-28',
@@ -200,13 +220,13 @@ export function CalendarView({
             ))}
             {bars.map((bar) => {
               const { period } = bar;
-              const label = `${salesLeadDisplayName(period.card)} · ${period.productName}`;
+              const { deal } = period;
               return (
                 <button
-                  key={`bar-${period.contractProductId}`}
+                  key={`bar-${deal.id}`}
                   type="button"
-                  onClick={() => onOpen(period.card.id)}
-                  title={`${label} (${period.startDate} ~ ${period.endDate}) · ${period.recruitmentTitle}`}
+                  onClick={() => onOpen(deal.salesLeadId, deal.id)}
+                  title={`${deal.name} · ${salesLeadDisplayName(deal.salesLead)} (${period.startDate} ~ ${period.endDate})`}
                   style={{
                     gridColumn: `${bar.start + 1} / ${bar.end + 2}`,
                     gridRow: bar.lane + 2,
@@ -218,12 +238,12 @@ export function CalendarView({
                     period.endDate > week[6]!.date && 'mr-0 rounded-r-none',
                   )}
                 >
-                  {label}
+                  {deal.name}
                 </button>
               );
             })}
             {week.map(({ date }, column) => {
-              const notes = sortNotes(notesByDate.get(date) ?? []);
+              const notes = notesByDate.get(date) ?? [];
               const hidden = isWeek ? 0 : notes.length - MAX_PER_DAY;
               return (
                 <div
@@ -232,19 +252,18 @@ export function CalendarView({
                   className="flex min-w-0 flex-col gap-0.5 p-1.5 pt-0.5"
                 >
                   {(isWeek ? notes : notes.slice(0, MAX_PER_DAY)).map((note) => {
-                    const label = noteLabel(note);
+                    const text = `${note.deal ? note.deal.name : salesLeadDisplayName(note.card)} · ${note.content}`;
                     return (
                       <button
                         key={note.id}
                         type="button"
-                        onClick={() => onOpen(note.card.id)}
-                        title={`${salesLeadDisplayName(note.card)} · ${label}`}
+                        data-note-id={note.id}
+                        onClick={() => onOpen(note.salesLeadId, note.deal?.id)}
+                        title={note.deal ? `${salesLeadDisplayName(note.card)} · ${text}` : text}
                         className={cn(
                           'flex gap-1 rounded px-1 text-left text-[11px] leading-5 hover:bg-gray-100',
                           isWeek ? 'items-start' : 'items-center truncate',
-                          note.type === 'STAGE_CHANGE' && 'text-gray-500',
-                          note.type === 'SCHEDULED' && note.overdue && 'font-semibold text-red-700',
-                          note.type === 'SCHEDULED' && !note.overdue && 'text-gray-800',
+                          note.overdue ? 'font-semibold text-red-700' : 'text-gray-800',
                         )}
                       >
                         <span
@@ -252,16 +271,10 @@ export function CalendarView({
                           className={cn(
                             'size-1.5 shrink-0 rounded-full',
                             isWeek && 'mt-[7px]',
-                            note.type === 'STAGE_CHANGE'
-                              ? 'bg-gray-300'
-                              : note.overdue
-                                ? 'bg-red-500'
-                                : 'bg-blue-500',
+                            note.overdue ? 'bg-red-500' : 'bg-blue-500',
                           )}
                         />
-                        <span className={isWeek ? 'min-w-0 break-words' : 'truncate'}>
-                          {salesLeadDisplayName(note.card)} · {label}
-                        </span>
+                        <span className={isWeek ? 'min-w-0 break-words' : 'truncate'}>{text}</span>
                       </button>
                     );
                   })}
@@ -287,34 +300,15 @@ function Legend({ markClass, children }: { markClass: string; children: string }
   );
 }
 
-/** 일정 한 줄의 글. 예정은 할 일, 상태변경은 옮긴 단계 이름이다. */
-function noteLabel(note: AdminSalesBoardCalendarNoteResponse): string {
-  if (note.type === 'STAGE_CHANGE') return `단계 변경: ${note.toStage ?? '-'}`;
-  return note.content || '예정';
-}
-
-/** 예정을 위에, 단계 변경을 아래에 둔다. 앞으로 할 일이 먼저 보여야 한다. */
-function sortNotes(notes: AdminSalesBoardCalendarNoteResponse[]) {
-  return [...notes].sort((a, b) =>
-    a.type === b.type ? 0 : a.type === 'SCHEDULED' ? -1 : b.type === 'SCHEDULED' ? 1 : 0,
-  );
-}
-
 /**
- * 한 주(`weekStart`~`weekEnd`)와 겹치는 광고 기간을 막대로 놓는다. 이른 시작부터 차례로, 겹치지 않는 가장 위 줄에 둔다.
+ * 한 주(`weekStart`~`weekEnd`)와 겹치는 딜 기간을 막대로 놓는다. 이른 시작부터 차례로, 겹치지 않는 가장 위 줄에 둔다.
  * 줄은 주마다 새로 정해서 같은 막대가 주가 바뀌면 다른 줄에 올 수 있다.
  */
-function weekBars(
-  periods: AdminSalesBoardAdvertisementPeriodResponse[],
-  weekStart: string,
-  weekEnd: string,
-): Bar[] {
+function weekBars(periods: DealPeriod[], weekStart: string, weekEnd: string): Bar[] {
   const laneEnds: number[] = [];
   return periods
     .filter((period) => period.startDate <= weekEnd && period.endDate >= weekStart)
-    .sort(
-      (a, b) => a.startDate.localeCompare(b.startDate) || a.contractProductId - b.contractProductId,
-    )
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.deal.id - b.deal.id)
     .map((period) => {
       const start = period.startDate < weekStart ? 0 : daysBetween(weekStart, period.startDate);
       const end = period.endDate > weekEnd ? 6 : daysBetween(weekStart, period.endDate);

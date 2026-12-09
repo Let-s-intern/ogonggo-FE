@@ -2,7 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { AdminSalesBoardTableResponse } from '../../generated/admin/models';
 import { ok } from './paging';
 import { managerOf, salesBoardRows } from './salesLeads';
-import { appendDealChange } from './salesTimeline';
+import { appendDealChange, registerDealOwnerLookup } from './salesTimeline';
 import { optionRef } from './salesOptions';
 import {
   badRequest,
@@ -412,6 +412,9 @@ function seed(): Stored[] {
 }
 
 let state = { table: seedTable(), options: seedOptions(), rows: seed() };
+
+// 타임라인 메모에 붙일 딜이 그 리드의 것인지 메모 목이 묻는다(`salesDealId`).
+registerDealOwnerLookup((id) => state.rows.find((row) => row.id === id)?.salesLeadId);
 
 const error = (status: number, code: string, message: string) =>
   HttpResponse.json({ status, code, message }, { status });

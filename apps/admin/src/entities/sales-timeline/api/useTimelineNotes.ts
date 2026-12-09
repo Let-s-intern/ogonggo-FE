@@ -15,7 +15,8 @@ import { unwrapData } from '@/shared/api/unwrapData';
  */
 const INVALIDATE_KEY = ['admin', 'sales-leads'] as const;
 
-export type TimelineNoteInput = AdminSalesTimelineNoteRequest;
+/** `salesDealId` 는 붙일 딜(선택)이다. BE 스펙에 아직 없는 손 필드라 생성 요청 타입에 더해 둔다. `null` 이면 뗀다. */
+export type TimelineNoteInput = AdminSalesTimelineNoteRequest & { salesDealId?: number | null };
 
 function useTimelineMutation<V, R>(mutationFn: (variables: V) => Promise<R>) {
   const queryClient = useQueryClient();
