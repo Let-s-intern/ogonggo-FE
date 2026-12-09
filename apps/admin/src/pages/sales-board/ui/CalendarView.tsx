@@ -11,7 +11,7 @@ import {
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
-import { daysBetween } from '../model/board';
+import { daysBetween } from '@/entities/sales-board/model/board';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 

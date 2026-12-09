@@ -10,13 +10,15 @@ import {
   customColumns as tableCustomColumns,
   orderColumns as orderTableColumns,
 } from '@/entities/sales-table/model/table';
-import { type BoardLead, sortByNextAction } from './board';
+import { type BoardLead, sortByNextAction } from '@/entities/sales-board/model/board';
 
 /**
  * 목록 표(노션식)의 리드 컬럼. 필터·정렬·순서 규칙은 딜 표와 함께 쓰는 `entities/sales-table/model/table` 에 있고, 여기는
  * 리드 행의 기본 컬럼과 표의 기본 순서(다음 액션일이 가까운 순)만 정한다.
  *
  * 기본 컬럼 중 메모·계약에서 계산되는 칸(최근 상황, 다음 예정, 컨택 기록 등)은 노션의 롤업처럼 읽기만 한다.
+ *
+ * 구분(리드·고객사)도 기본 컬럼에 두지 않는다. 회원·리드·고객사 페이지의 탭이 구분을 정한다(2026-12-09 사용자).
  *
  * 첫 연락 수단은 기본 컬럼에 두지 않는다(2026-12-08 사용자 요청으로 세일즈 화면에서 숨김). 값은 서버에 그대로 남아 있다.
  */
@@ -33,7 +35,6 @@ const text = (value: string | null | undefined) => (value ? value : null);
 
 /** 기본 컬럼. 선택 칸의 선택지는 서버 옵션이라 화면이 넘긴다. */
 export function builtInColumns(choices: {
-  kinds: PropertyOption[];
   stages: PropertyOption[];
   categories: PropertyOption[];
   managers: PropertyOption[];
@@ -50,7 +51,6 @@ export function builtInColumns(choices: {
     column(TITLE_KEY, '회사명', 'TEXT', true, (row) => row.companyName),
     column('name', '이름', 'TEXT', true, (row) => text(row.name)),
     column('title', '직함', 'TEXT', true, (row) => text(row.title)),
-    column('kind', '구분', 'SELECT', true, (row) => row.kind, choices.kinds),
     column('stage', '단계', 'SELECT', true, (row) => String(row.stage.id), choices.stages),
     column(
       'category',

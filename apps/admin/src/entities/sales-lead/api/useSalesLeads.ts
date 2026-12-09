@@ -8,7 +8,6 @@ import {
   deleteSalesLeads,
   dismissSalesLeadMemberCandidate,
   getSalesLead,
-  getSalesLeadFilterCounts,
   getSalesLeadStageCounts,
   importCompanyMembersAsSalesLeads,
   importSalesLeadCsv,
@@ -24,10 +23,8 @@ import {
   type AdminSalesLeadMemberImportResponse,
   type AdminSalesLeadStageRequest,
   type CreateAdminSalesLeadRequest,
-  type GetSalesLeadFilterCountsParams,
   type GetSalesLeadStageCountsParams,
   type ImportSalesLeadCsvDuplicatePolicy,
-  type ListSalesLeadsParams,
   type AdminSalesLeadSummaryResponse,
   type ReplaceAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
@@ -69,14 +66,6 @@ export type SalesLeadListFilters = {
 const toParams = <P>(filters: Record<string, string | number>) =>
   omitEmpty(filters) as unknown as P;
 
-export function useSalesLeadList(filters: SalesLeadListFilters) {
-  return useQuery({
-    placeholderData: keepPreviousData,
-    queryKey: [...ALL_KEY, 'list', filters],
-    queryFn: () => unwrapData(listSalesLeads(toParams<ListSalesLeadsParams>(filters))),
-  });
-}
-
 /** 단계 탭 숫자. 목록 조건에서 단계만 뺀 조건으로 센다. 서버가 지우지 않은 단계 전부를 옵션 순서대로 준다. */
 export function useSalesLeadStageCounts(
   filters: Omit<SalesLeadListFilters, 'page' | 'stageOptionId'>,
@@ -86,21 +75,6 @@ export function useSalesLeadStageCounts(
     queryKey: [...ALL_KEY, 'stage-counts', filters],
     queryFn: () =>
       unwrapData(getSalesLeadStageCounts(toParams<GetSalesLeadStageCountsParams>(filters))),
-  });
-}
-
-/**
- * 필터 칩 숫자(전체, 가입, 미가입, 진행 중 딜, 회원 후보, 회사 후보). 구분·단계·검색어·담당자 조건에 맞는 행만 센다(서버
- * 규칙). 칩으로 고르는 가입·딜·회원 조건은 받지 않는다 — 칩 숫자가 고른 칩에 따라 바뀌지 않게 하기 위해서다.
- */
-export function useSalesLeadFilterCounts(
-  filters: Pick<SalesLeadListFilters, 'kind' | 'stageOptionId' | 'keyword' | 'managerUserId'>,
-) {
-  return useQuery({
-    placeholderData: keepPreviousData,
-    queryKey: [...ALL_KEY, 'filter-counts', filters],
-    queryFn: () =>
-      unwrapData(getSalesLeadFilterCounts(toParams<GetSalesLeadFilterCountsParams>(filters))),
   });
 }
 
@@ -214,14 +188,6 @@ export function useChangeSalesLeadStage(salesLeadId: number) {
 export function useChangeSalesLeadKind(salesLeadId: number) {
   return useSalesLeadMutation((body: AdminSalesLeadKindRequest) =>
     unwrapData(changeSalesLeadKind(salesLeadId, body)),
-  );
-}
-
-/** 구분 바꾸기를 행 id 를 부를 때 받아서 한다. 목록 표처럼 훅 하나로 여러 행을 고칠 때 쓴다. */
-export function useChangeSalesLeadKindById() {
-  return useSalesLeadMutation(
-    ({ salesLeadId, ...body }: AdminSalesLeadKindRequest & { salesLeadId: number }) =>
-      unwrapData(changeSalesLeadKind(salesLeadId, body)),
   );
 }
 

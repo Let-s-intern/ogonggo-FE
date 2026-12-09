@@ -6,7 +6,7 @@ import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { type SalesOption, salesOptionChoices } from '@/entities/sales-option/model/options';
 import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
 import { requestSalesNote } from '@/shared/api/salesNote';
-import type { BoardLead } from '../model/board';
+import type { BoardLead } from '@/entities/sales-board/model/board';
 
 /** AI 정리 결과를 운영자가 고치는 초안. 체크를 끄면 그 부분은 저장하지 않는다. */
 interface Draft {

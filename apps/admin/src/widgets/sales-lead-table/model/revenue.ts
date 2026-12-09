@@ -5,7 +5,7 @@ import {
   revenueDate,
 } from '@/entities/sales-deal/model/types';
 import { normalizeCompanyName } from '@/shared/lib/companyName';
-import type { BoardLead } from './board';
+import type { BoardLead } from '@/entities/sales-board/model/board';
 import type { LeadColumn } from './table';
 
 /**

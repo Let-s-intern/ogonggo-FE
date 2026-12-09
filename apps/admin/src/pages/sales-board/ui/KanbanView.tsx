@@ -14,7 +14,7 @@ import {
   nextActionState,
   shortDate,
   sortByNextAction,
-} from '../model/board';
+} from '@/entities/sales-board/model/board';
 
 /** 끌어 놓을 때 옮기는 값의 종류. 다른 곳에서 끌어온 글자·파일을 카드로 받지 않으려고 따로 둔다. */
 const DRAG_TYPE = 'application/x-ogonggo-sales-lead';

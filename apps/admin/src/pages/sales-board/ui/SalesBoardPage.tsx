@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { Navigate, useSearchParams } from 'react-router';
 import { Button, Callout, Select, cn } from '@ogonggo/ui';
 import { type SalesBoardFilters, useSalesBoard } from '@/entities/sales-board/api/useSalesBoard';
 import { useSalesManagerOptions } from '@/entities/sales-lead/api/useSalesLeads';
@@ -13,12 +13,10 @@ import { SearchBox } from '@/widgets/list-toolbar';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
 import { CalendarView, type CalendarScale } from './CalendarView';
 import { KanbanView } from './KanbanView';
-import { ListView } from './ListView';
-import { recentQuarters } from '../model/board';
+import { recentQuarters } from '@/entities/sales-board/model/board';
 import { NoteBar } from './NoteBar';
 
 const VIEWS = [
-  { value: 'list', label: '목록' },
   { value: 'kanban', label: '칸반' },
   { value: 'calendar', label: '캘린더' },
   { value: 'revenue', label: '매출' },
@@ -30,13 +28,16 @@ const SELECT_UNSET = 'text-gray-500';
 const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
 
 /**
- * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 리드와 고객사 카드를 목록·칸반·캘린더로 본다(보드 API, `entities/sales-board`).
+ * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 리드와 고객사 카드를 칸반·캘린더로 본다(보드 API, `entities/sales-board`).
  * 세 보기가 필터(구분·단계·카테고리·담당자·분기·검색어)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 필터는 서버가 걸고 팔로업은
- * 받은 카드에서 고른다. 목록·칸반은 카드 목록을, 캘린더는 같은 필터로 보이는 달(주간이면 주)의 캘린더 API 를 읽는다. 보기·필터·열린 카드는 주소(`?view=`·`?kind=`·`?stageOptionId=`·`?categoryOptionId=`·`?managerUserId=`·
+ * 받은 카드에서 고른다. 칸반은 카드 목록을, 캘린더는 같은 필터로 보이는 달(주간이면 주)의 캘린더 API 를 읽는다. 보기·필터·열린 카드는 주소(`?view=`·`?kind=`·`?stageOptionId=`·`?categoryOptionId=`·`?managerUserId=`·
  * `?quarter=`·`?keyword=`·`?lead=`)에 둬서 새로고침해도 남는다. 캘린더의 월간·주간도 `?calendar=week` 로 남는다. 기본 보기는 칸반, 캘린더는 월간이다.
  *
  * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 맨 위 입력줄(②③④)은 메모를 AI 로 정리해 기록·단계·다음 액션을 한 번에
  * 저장한다(`NoteBar`).
+ *
+ * 노션식 목록 표는 회원·리드·고객사 페이지의 리드·고객사 탭으로 옮겼다(2026-12-09 사용자). 예전 목록 주소(`?view=list`)는
+ * 리드 탭으로 보낸다.
  *
  * `매출` 탭(`?view=revenue`, 2026-12-09 사용자)은 딜 기준 매출 대시보드·표다. 페이지가 페이지를 가져오지 않도록 라우트가
  * 패널을 넘긴다(`revenuePanel`). 그 탭에서는 리드 필터 막대와 리드 건수를 감추고, 보드 카드를 기다리지 않고 그린다. 메모
@@ -44,6 +45,7 @@ const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
  */
 export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const listRedirect = searchParams.get('view') === 'list';
   const filters: SalesBoardFilters = {
     kind: searchParams.get('kind') ?? '',
     stageOptionId: searchParams.get('stageOptionId') ?? '',
@@ -103,6 +105,8 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
       className={cn('h-9 text-sm', width, filters[key] ? SELECT_SET : SELECT_UNSET)}
     />
   );
+
+  if (listRedirect) return <Navigate to="/sales/accounts?tab=leads" replace />;
 
   return (
     <>
@@ -170,8 +174,6 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
         <Callout tone="error">세일즈 보드를 불러오지 못했습니다.</Callout>
       ) : isPending ? (
         <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
-      ) : view === 'list' ? (
-        <ListView leads={visible} today={today} onOpen={open} />
       ) : view === 'calendar' ? (
         <CalendarView
           filters={filters}

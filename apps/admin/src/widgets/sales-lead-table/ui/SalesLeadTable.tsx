@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Button, cn } from '@ogonggo/ui';
 import {
-  useChangeSalesLeadKindById,
   useCreateSalesLead,
   useDeleteSalesLead,
   useDeleteSalesLeads,
@@ -9,12 +8,7 @@ import {
   useReplaceSalesLeadFromDetail,
   useSalesManagerOptions,
 } from '@/entities/sales-lead/api/useSalesLeads';
-import {
-  SALES_LEAD_KIND_OPTIONS,
-  salesLeadDealStatusLabel,
-  salesLeadDisplayName,
-  salesLeadKindLabel,
-} from '@/entities/sales-lead/model/labels';
+import { salesLeadDealStatusLabel, salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { useMoveSalesBoardCard } from '@/entities/sales-board/api/useSalesBoard';
 import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
 import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
@@ -31,7 +25,12 @@ import { toReplaceRequest, valuesFrom, type SalesLeadFormValues } from '@/featur
 import { formatCount } from '@/shared/lib/format';
 import { ClampText } from '@/shared/ui/ClampText';
 import { PropertyTable } from '@/widgets/property-table';
-import { type BoardLead, daysBetween, nextActionState, shortDate } from '../model/board';
+import {
+  type BoardLead,
+  daysBetween,
+  nextActionState,
+  shortDate,
+} from '@/entities/sales-board/model/board';
 import {
   TITLE_KEY,
   applyView,
@@ -46,15 +45,17 @@ import {
   REVENUE_MONEY_KEYS,
   revenueColumns,
 } from '../model/revenue';
-import { NotesModal } from './table/NotesModal';
+import { NotesModal } from './NotesModal';
 
 /**
- * 목록 보기(노션식 표, 2026-12-08 사용자 요청). 칸반과 같은 보드 카드를 표로 보고 그 자리에서 고친다. 표 자체(칸 편집, 폭,
+ * 리드·고객사 노션식 표(2026-12-08 사용자 요청). 회원·리드·고객사 페이지의 리드 탭과 고객사 탭이 쓴다(2026-12-09 사용자, 세일즈
+ * 보드의 목록 보기에서 옮김). `kind` 가 탭의 구분이라 그 구분의 보드 카드만 받고, 새 행도 그 구분으로 만든다. 구분 칸은 없다.
+ * 사용자 컬럼과 뷰 설정은 두 탭이 같은 표 문서를 쓴다. 칸반과 같은 보드 카드를 표로 보고 그 자리에서 고친다. 표 자체(칸 편집, 폭,
  * 고르기 삭제, 뷰 막대)는 딜 표와 함께 쓰는 `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
  *
  * - 회사명 칸의 `열기` 는 상세 모달을 띄운다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
- * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈), 단계는 보드의 칸 옮기기,
- *   구분은 구분 바꾸기로 저장한다. 단계·카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·
+ * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈), 단계는 보드의 칸 옮기기로
+ *   저장한다. 구분은 상세 모달에서 바꾼다. 단계·카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·
  *   다음 예정은 누르면 타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
@@ -62,18 +63,20 @@ import { NotesModal } from './table/NotesModal';
  * - 매출 칸(매출 합계, 미결제 금액, 딜 수, 회사 매출 합계, 마지막 매출일)은 그 행에 붙은 딜에서 온 읽기 전용 칸이라
  *   기본으로 숨기고 숨기기 메뉴에서 켠다(`model/revenue`).
  *
- * 표 문서와 사용자 정의 값 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-table`). 위의 필터(구분·단계·검색어 등)는
- * 서버가 걸고, 이 표의 필터·정렬은 받은 카드에 화면에서 건다.
+ * 표 문서와 사용자 정의 값 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-table`). 필터·정렬은 받은 카드에 화면에서 건다.
  */
-export function ListView({
+export function SalesLeadTable({
+  kind,
   leads,
   today,
   onOpen,
 }: {
+  kind: 'LEAD' | 'CUSTOMER';
   leads: BoardLead[];
   today: string;
   onOpen: (salesLeadId: number) => void;
 }) {
+  const kindLabel = kind === 'CUSTOMER' ? '고객사' : '리드';
   const [error, setError] = useState<unknown>(null);
   const editor = useSalesTableEditor(setError);
   const { table } = editor;
@@ -85,7 +88,6 @@ export function ListView({
   const { options: dealOptions } = useSalesDealOptions();
   const replace = useReplaceSalesLeadFromDetail();
   const move = useMoveSalesBoardCard();
-  const changeKind = useChangeSalesLeadKindById();
   const createLead = useCreateSalesLead();
   const createOption = useCreateSalesOption();
   const remove = useDeleteSalesLead();
@@ -98,7 +100,6 @@ export function ListView({
   const columns = orderColumns<LeadColumn>(
     [
       ...builtInColumns({
-        kinds: SALES_LEAD_KIND_OPTIONS.map((option) => ({ id: option.value, name: option.label })),
         stages: stages.map((option) => ({ id: String(option.id), name: option.name })),
         categories: categories.map((option) => ({ id: String(option.id), name: option.name })),
         managers: (managers ?? []).map((option) => ({ id: option.value, name: option.label })),
@@ -110,11 +111,7 @@ export function ListView({
   );
   const rows = applyView(leads, columns, view);
   const saving =
-    replace.isPending ||
-    move.isPending ||
-    changeKind.isPending ||
-    updateCustom.isPending ||
-    createOption.isPending;
+    replace.isPending || move.isPending || updateCustom.isPending || createOption.isPending;
   const onError = { onError: (cause: unknown) => setError(cause) };
 
   const replaceField = (row: BoardLead, field: keyof SalesLeadFormValues, value: string) =>
@@ -159,15 +156,11 @@ export function ListView({
           move.mutate({ salesLeadId: row.id, stage: { id: Number(textValue), name } }, onError);
         return;
       }
-      case 'kind':
-        if (textValue === 'LEAD' || textValue === 'CUSTOMER') {
-          changeKind.mutate({ salesLeadId: row.id, kind: textValue }, onError);
-        }
     }
   };
 
   /**
-   * 선택 창의 `만들기`. 사용자 컬럼은 표 문서에 선택지를 더하고, 단계·카테고리는 세일즈 옵션을 서버에 만든다. 구분·담당자는
+   * 선택 창의 `만들기`. 사용자 컬럼은 표 문서에 선택지를 더하고, 단계·카테고리는 세일즈 옵션을 서버에 만든다. 담당자는
    * 정해진 값이라 만들지 않는다.
    */
   const optionCreator = (
@@ -188,19 +181,6 @@ export function ListView({
   /** 기본 컬럼 중 값만 보이면 부족한 칸의 모양. 나머지는 타입대로 그린다. */
   const displayOf = (row: BoardLead, column: LeadColumn): ReactNode => {
     switch (column.key) {
-      case 'kind':
-        return (
-          <span
-            className={cn(
-              'rounded-[3px] px-1.5 text-[13px] leading-5',
-              row.kind === 'CUSTOMER'
-                ? 'bg-blue-100 text-blue-800'
-                : 'bg-gray-200/70 text-gray-800',
-            )}
-          >
-            {salesLeadKindLabel(row.kind)}
-          </span>
-        );
       case 'stage': {
         const days = daysBetween(row.stageEnteredDate, today);
         return (
@@ -304,7 +284,7 @@ export function ListView({
         saving={saving}
         error={error}
         onClearError={() => setError(null)}
-        emptyText="조건에 맞는 리드·고객사가 없습니다."
+        emptyText={`조건에 맞는 ${kindLabel}가 없습니다.`}
         rowLabel={salesLeadDisplayName}
         display={displayOf}
         renderCell={(row, column) =>
@@ -323,7 +303,7 @@ export function ListView({
         optionCreator={optionCreator}
         onOpen={(row) => onOpen(row.id)}
         deletion={{
-          noun: '리드·고객사',
+          noun: kindLabel,
           note: '오공고 회원 연결도 함께 끊깁니다.',
           max: MAX_SALES_LEADS_PER_DELETE,
           one: (row) => remove.mutateAsync(row.id),
@@ -335,7 +315,7 @@ export function ListView({
             pending={createLead.isPending}
             onCreate={(companyName, name, done) =>
               createLead.mutate(
-                { companyName, name, kind: 'LEAD', additionalContacts: [] },
+                { companyName, name, kind, additionalContacts: [] },
                 { onSuccess: done, onError: (cause) => setError(cause) },
               )
             }
@@ -355,7 +335,7 @@ export function ListView({
 
 /**
  * 맨 아래 `+ 새로 만들기`. 서버가 회사명과 이름을 함께 받아야 행을 만들어서, 누르면 표 아래에 두 칸이 열린다. Enter 로 만들고
- * 칸은 열어 둬 이어서 더할 수 있다. 구분은 리드다.
+ * 칸은 열어 둬 이어서 더할 수 있다. 구분은 표의 구분(탭)이다.
  */
 function NewRow({
   width,
