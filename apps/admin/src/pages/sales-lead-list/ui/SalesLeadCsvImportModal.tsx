@@ -6,6 +6,7 @@ import { CSV_TEMPLATE_FIELDS } from '@/entities/sales-lead/model/csvTemplate';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { requestCsvMapping, type CsvMappingReply } from '@/shared/api/csvMapping';
+import { decodeCsv, parseCsv, type ParsedCsv } from '@/shared/lib/csv';
 import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import {
   MAX_BYTES,
@@ -14,11 +15,9 @@ import {
   MEMO_APPEND_LABEL,
   convertRows,
   csvChoices,
-  decodeCsv,
   enumValuesOf,
   guessColumns,
   mappedFields,
-  parseCsv,
   rowErrors,
   rowKinds,
   syncValues,
@@ -27,7 +26,6 @@ import {
   type CsvChoices,
   type CsvMapping,
   type ImportKind,
-  type ParsedCsv,
 } from '../model/csvMapping';
 import { duplicateMarks, type DuplicateMark } from '../model/csvDuplicates';
 

@@ -6,7 +6,8 @@ import {
   type CsvChoice,
   type CsvOptionKind,
 } from '@/entities/sales-lead/model/csvTemplate';
-import { cleanCell, normalizePhone, splitNameTitle } from './csvCleanup';
+import { normalizeDate, type ParsedCsv } from '@/shared/lib/csv';
+import { cleanCell, normalizePhone, splitNameTitle } from '@/shared/lib/csvCleanup';
 
 /**
  * 운영자가 가진 아무 CSV 를 백엔드 리드 양식으로 바꾸는 순수 함수들. 읽기 → 매핑 → 변환이다.
@@ -20,14 +21,9 @@ import { cleanCell, normalizePhone, splitNameTitle } from './csvCleanup';
  *
  * 변환한 CSV 의 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절, 행별 오류).
  *
- * 변환할 때 셀을 정리한다(`csvCleanup.ts`): 빈 JSON 값(`[]` 등)은 비우고, 이력 JSON 배열은 `날짜 내용` 줄로, 이메일은 소문자로,
+ * 변환할 때 셀을 정리한다(`shared/lib/csvCleanup.ts`): 빈 JSON 값(`[]` 등)은 비우고, 이력 JSON 배열은 `날짜 내용` 줄로, 이메일은 소문자로,
  * 전화는 하이픈 꼴로 맞추고, 이름 칸 끝의 직함은 직함 칸으로 뗀다(직함 칸이 빈 행만).
  */
-
-export interface ParsedCsv {
-  headers: string[];
-  rows: string[][];
-}
 
 export interface CsvMapping {
   columns: Record<string, string | null>;
@@ -62,71 +58,6 @@ export function csvChoices(
 /** 백엔드 한도(행 2,000·파일 1MB). 넘으면 보내기 전에 막는다. */
 export const MAX_ROWS = 2000;
 export const MAX_BYTES = 1024 * 1024;
-
-/**
- * 파일 글자를 읽는다. UTF-8(BOM 포함)이 아니면 엑셀 기본 저장(MS949=EUC-KR)으로 읽는다 — 백엔드가 받는 두 인코딩과 같다.
- */
-export function decodeCsv(buffer: ArrayBuffer): string {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^﻿/, '');
-  } catch {
-    return new TextDecoder('euc-kr').decode(buffer);
-  }
-}
-
-/** RFC 4180 CSV. 큰따옴표 안 쉼표·줄바꿈·`""` 를 다룬다. 끝의 빈 줄은 버린다. */
-export function parseCsv(textValue: string): ParsedCsv {
-  const records: string[][] = [];
-  let record: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let index = 0; index < textValue.length; index += 1) {
-    const char = textValue[index];
-    if (quoted) {
-      if (char === '"') {
-        if (textValue[index + 1] === '"') {
-          field += '"';
-          index += 1;
-        } else {
-          quoted = false;
-        }
-      } else {
-        field += char;
-      }
-    } else if (char === '"') {
-      quoted = true;
-    } else if (char === ',') {
-      record.push(field);
-      field = '';
-    } else if (char === '\n' || char === '\r') {
-      if (char === '\r' && textValue[index + 1] === '\n') index += 1;
-      record.push(field);
-      records.push(record);
-      record = [];
-      field = '';
-    } else {
-      field += char;
-    }
-  }
-  if (field !== '' || record.length > 0) {
-    record.push(field);
-    records.push(record);
-  }
-  const nonEmpty = records.filter((row) => row.some((cell) => cell.trim() !== ''));
-  const [headerRow = [], ...rows] = nonEmpty;
-  return { headers: uniqueHeaders(headerRow.map((header) => header.trim())), rows };
-}
-
-/** 같은 헤더가 둘이면 매핑 키가 겹친다. 뒤의 것에 ` (2)` 를 붙인다. 빈 헤더는 `열 N` 이다. */
-function uniqueHeaders(headers: string[]): string[] {
-  const seen = new Map<string, number>();
-  return headers.map((header, index) => {
-    const base = header || `열 ${index + 1}`;
-    const count = (seen.get(base) ?? 0) + 1;
-    seen.set(base, count);
-    return count === 1 ? base : `${base} (${count})`;
-  });
-}
 
 const normalize = (value: string) => value.toLowerCase().replace(/[\s_\-./()·]/g, '');
 
@@ -220,23 +151,6 @@ export function syncValues(
     }
   }
   return values;
-}
-
-/**
- * 날짜를 백엔드가 받는 `YYYY-MM-DD` 로 바꾼다. `2026.11.14`·`2026/11/14`·`2026. 11. 14.`·`2026-11-14 10:00`·`20261114`,
- * 해 없는 `11/14`·`11.14`(올해)를 받는다. 모르는 모양은 그대로 두어 백엔드가 그 행을 오류로 알려 주게 한다.
- */
-export function normalizeDate(rawValue: string, thisYear: number): string {
-  const value = rawValue.trim();
-  if (!value) return '';
-  const pad = (part: string) => part.padStart(2, '0');
-  let match = value.match(/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
-  if (match) return `${match[1]}-${pad(match[2]!)}-${pad(match[3]!)}`;
-  match = value.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if (match) return `${match[1]}-${match[2]}-${match[3]}`;
-  match = value.match(/^(\d{1,2})\s*[./월]\s*(\d{1,2})\s*일?$/);
-  if (match) return `${thisYear}-${pad(match[1]!)}-${pad(match[2]!)}`;
-  return value;
 }
 
 /** 리드·고객사 구분. 가져오기 화면의 `가져올 구분` 값이다. */
