@@ -1,8 +1,12 @@
 import type { CustomFields } from '@/entities/sales-table/model/types';
 
 /**
- * 세일즈 매출 기록. 리드·고객사 행 하나에 붙은 결제 한 건이다. 백엔드가 아직 없어 목(`mocks/admin/salesRevenues.ts`)이
- * 계약이고, 생성 타입이 없어 여기 손으로 적는다. 백엔드가 생기면 생성 타입으로 바꾼다.
+ * 세일즈 매출 기록. 백엔드가 아직 없어 목(`mocks/admin/salesRevenues.ts`)이 계약이고, 생성 타입이 없어 여기 손으로 적는다.
+ * 백엔드가 생기면 생성 타입으로 바꾼다.
+ *
+ * - 광고상품은 승인된 광고 계약 하나다(2026-12-09 사용자). 서버가 만들고 지우며, 금액·상태·기간·붙는 행은 계약에서 읽는다.
+ *   이름·메모·사용자 속성만 고친다.
+ * - 기타 종류는 리드·고객사 행 하나에 붙은 결제 한 건이고 사람이 만들고 고친다.
  */
 
 /**
@@ -12,7 +16,7 @@ import type { CustomFields } from '@/entities/sales-table/model/types';
 export type SalesRevenueKind = string;
 export type SalesRevenueStatus = string;
 
-/** 광고상품 종류의 id. 광고 계약 하나를 가리키고 금액은 계약에서 읽는 고정 선택지라 지우지 못한다(이름은 바꿀 수 있다). */
+/** 광고상품 종류의 id. 승인된 광고 계약에서 생기는 고정 선택지라 지우지 못한다(이름은 바꿀 수 있다). */
 export const AD_PRODUCT_KIND = 'AD_PRODUCT';
 
 /** 상태 묶음. 매출은 합계에 들고, 진행 중은 진행 중 금액에 들고, 제외는 어디에도 세지 않는다. */
@@ -51,7 +55,7 @@ export const statusGroupOf = (options: SalesRevenueOptions, status: SalesRevenue
 export interface SalesRevenue {
   id: number;
   kind: SalesRevenueKind;
-  /** 승인 계약으로 자동으로 만든 기록이 붙일 행을 못 찾았으면 `null` 이다. 회사 칸에서 붙인다. */
+  /** 광고상품은 계약 회원을 연결 회원으로 둔 행이고, 그런 행이 없으면 `null` 이다. */
   salesLeadId: number | null;
   /** 붙은 리드·고객사 행의 요약. 매출 표의 리드 칸(기본으로 숨김)이 읽는다. 붙지 않았으면 `null`. */
   salesLead: {
@@ -75,8 +79,10 @@ export interface SalesRevenue {
     status: string;
     paymentAmount: number | null;
   } | null;
+  /** 광고상품의 계약 회원. `displayName` 은 기관명, 없으면 이름, 없으면 이메일이다. 비회원 계약과 기타 행은 `null`. */
+  member: { userId: number; displayName: string } | null;
   name: string;
-  /** 기타는 적은 값, 광고상품은 계약의 결제 금액이다(읽기만 한다). */
+  /** 기타는 적은 값, 광고상품은 계약의 결제 금액이다(읽기만 한다, 없으면 `null` 이고 0원으로 센다). */
   amount: number | null;
   status: SalesRevenueStatus;
   periodStartDate: string | null;
@@ -89,8 +95,8 @@ export interface SalesRevenue {
 }
 
 /**
- * 고정 칸 수정(`PATCH`). 보낸 칸만 바뀌고 `null` 은 비운다. 종류를 광고상품으로 바꿀 때는 계약을 함께 보내고, 광고상품에서
- * 다른 종류로 바꾸면 서버가 계약을 떼고 계약의 결제 금액을 행의 금액으로 옮긴다.
+ * 고정 칸 수정(`PATCH`). 보낸 칸만 바뀌고 `null` 은 비운다. 종류는 광고상품이 아닌 종류끼리만 바꾼다. 광고상품 행은 이름·메모만
+ * 받는다(나머지는 400).
  */
 export type SalesRevenueFields = Partial<
   Pick<
@@ -104,15 +110,14 @@ export type SalesRevenueFields = Partial<
     | 'memo'
     | 'legacyId'
     | 'salesLeadId'
-    | 'advertisementContractId'
   >
 >;
 
-/** 매출 기록의 회사명. 붙은 행이 없으면 계약의 회사명이다. 둘 다 없으면 `null`. */
+/** 매출 기록의 회사명. 붙은 행이 없으면(회원이 연결된 행이 없는 광고상품) 계약의 회사명이다. 둘 다 없으면 `null`. */
 export const revenueCompanyName = (row: SalesRevenue) =>
   row.salesLead?.companyName ?? row.advertisementContract?.companyName ?? null;
 
-/** 만들기(`POST`). 종류·회사(리드·고객사 행)·이름이 필수이고, 광고상품은 계약을, 다른 종류는 금액을 적는다. */
+/** 만들기(`POST`). 기타 종류만 만든다(광고상품은 400). 종류·회사(리드·고객사 행)·이름이 필수다. */
 export interface CreateSalesRevenueRequest extends Omit<
   SalesRevenueFields,
   'name' | 'salesLeadId' | 'kind'

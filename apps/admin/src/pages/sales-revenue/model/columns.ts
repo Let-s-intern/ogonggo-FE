@@ -17,7 +17,8 @@ import type {
  * 기본 순서만 정한다.
  *
  * 고정 칸은 지우거나 타입을 바꿀 수 없고 숨기기만 된다. 종류·상태의 선택지는 컬럼 메뉴와 선택 창에서 더하고 고친다
- * (`/sales-revenues/options`). 광고상품 행의 금액은 계약의 결제 금액이라 그 행에서만 읽기만 한다. 등록일도 읽기만 한다.
+ * (`/sales-revenues/options`). 광고상품 행은 승인된 광고 계약에서 읽는 칸(종류·회사·금액·상태·기간)이 그 행에서만 읽기만
+ * 하는 회색 칸이다(`readOnly`). 등록일·회원도 읽기만 한다.
  */
 
 export type RevenueColumn = TableColumn<SalesRevenue>;
@@ -25,8 +26,19 @@ export type RevenueColumn = TableColumn<SalesRevenue>;
 /** 늘 맨 앞에 고정되는 행 이름 칸(딜 이름). */
 export const TITLE_KEY = 'name';
 
-/** 회사 칸(이 매출이 붙은 리드·고객사 행). 누르면 그 리드·고객사 상세가 뜬다. */
+/** 회사 칸(이 매출이 붙은 리드·고객사 행). 누르면 그 리드·고객사 상세가 뜬다. 붙은 행이 없으면 계약의 회사명이다. */
 export const LEAD_KEY = 'salesLead';
+
+/** 광고상품 행에서 계약에서 읽어 고칠 수 없는 칸. 회사 칸은 따로 정한다(붙은 행이 없을 때만 읽기만 한다). */
+const AD_PRODUCT_READ_ONLY = new Set([
+  'kind',
+  'amount',
+  'status',
+  'periodStartDate',
+  'periodEndDate',
+]);
+
+const isAdProduct = (row: SalesRevenue) => row.kind === AD_PRODUCT_KIND;
 
 const choices = (items: readonly { id: string; name: string }[]): PropertyOption[] =>
   items.map((item) => ({ id: item.id, name: item.name }));
@@ -42,21 +54,33 @@ export function revenueColumns(
     editable: boolean,
     value: RevenueColumn['value'],
     items?: PropertyOption[],
-  ): RevenueColumn => ({ key, name, type, builtIn: true, editable, value, options: items });
+  ): RevenueColumn => ({
+    key,
+    name,
+    type,
+    builtIn: true,
+    editable,
+    value,
+    options: items,
+    readOnly: AD_PRODUCT_READ_ONLY.has(key) ? isAdProduct : undefined,
+  });
   return [
     column(TITLE_KEY, '이름', 'TEXT', true, (row) => row.name),
     column('kind', '종류', 'SELECT', true, (row) => row.kind, choices(options.kinds)),
-    // 아직 리드·고객사에 붙지 않은 자동 매출(승인 계약)은 계약의 회사명을 보인다.
-    column(LEAD_KEY, '회사', 'TEXT', true, (row) =>
-      row.salesLead?.name
-        ? `${row.salesLead.companyName} ${row.salesLead.name}`
-        : revenueCompanyName(row),
-    ),
     {
-      ...column('amount', '금액', 'NUMBER', true, (row) => row.amount),
-      readOnly: (row) => row.kind === AD_PRODUCT_KIND,
-      width: 140,
+      ...column(LEAD_KEY, '회사', 'TEXT', true, (row) =>
+        row.salesLead?.name
+          ? `${row.salesLead.companyName} ${row.salesLead.name}`
+          : revenueCompanyName(row),
+      ),
+      // 붙은 행이 없으면 계약의 회사명만 보이고 누를 수 없다.
+      readOnly: (row) => row.salesLeadId === null,
     },
+    // 광고상품의 계약 회원(2026-12-09 사용자). 회원이 없으면 `비회원`, 기타 행은 비운다.
+    column('member', '회원', 'TEXT', false, (row) =>
+      isAdProduct(row) ? (row.member?.displayName ?? '비회원') : null,
+    ),
+    { ...column('amount', '금액', 'NUMBER', true, (row) => row.amount), width: 140 },
     column('status', '상태', 'SELECT', true, (row) => row.status, choices(options.statuses)),
     column('periodStartDate', '기간 시작일', 'DATE', true, (row) => row.periodStartDate),
     column('periodEndDate', '기간 종료일', 'DATE', true, (row) => row.periodEndDate),

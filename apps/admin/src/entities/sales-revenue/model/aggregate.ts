@@ -1,6 +1,8 @@
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
 import { customValue } from '@/entities/sales-table/model/value';
+import { normalizeCompanyName } from '@/shared/lib/companyName';
 import {
+  AD_PRODUCT_KIND,
   type SalesRevenue,
   type SalesRevenueOptions,
   revenueCompanyName,
@@ -168,23 +170,40 @@ export function totalsByOption(
 }
 
 /**
- * 회사별 매출 상위 `limit` 곳(금액이 큰 순). 같은 회사명의 여러 행(담당자)은 한 회사로 묶는다. 아직 리드·고객사에 붙지 않은
- * 자동 매출(승인 계약)은 계약의 회사명으로 묶는다.
+ * 회사별 매출 상위 `limit` 곳(금액이 큰 순). 회사명은 정규화한 값(`normalizeCompanyName`, 법인 표기·공백·대소문자 무시)으로
+ * 묶고 처음 본 표기로 적는다. 같은 회사의 여러 행(담당자)과 `(주)롯데컬처웍스`·`롯데 컬처웍스` 가 한 회사다. 붙은 행이 없는
+ * 광고상품은 계약의 회사명이다. 광고상품 행은 계약당 하나라 한 계약은 한 번만 센다.
  */
 export function totalsByCompany(
   rows: SalesRevenue[],
   options: SalesRevenueOptions,
   limit = 10,
 ): RevenueBucket[] {
+  const labels = new Map<string, string>();
   return group(
     rows,
     options,
-    (row) => [revenueCompanyName(row) ?? '회사 없음'],
-    (companyName) => companyName,
+    (row) => {
+      const name = revenueCompanyName(row) ?? '회사 없음';
+      const key = normalizeCompanyName(name);
+      if (!labels.has(key)) labels.set(key, name);
+      return [key];
+    },
+    (key) => labels.get(key) ?? key,
   )
     .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label, 'ko'))
     .slice(0, limit);
 }
+
+/** 승인됐지만 결제 금액이 비어 있는 계약 수(광고상품 행의 계약 id 로 센다). 이 계약들은 합계에 0원으로 든다. */
+export const missingPaymentCount = (rows: SalesRevenue[]) =>
+  new Set(
+    rows.flatMap((row) =>
+      row.kind === AD_PRODUCT_KIND && row.advertisementContract?.paymentAmount == null
+        ? (row.advertisementContractId ?? [])
+        : [],
+    ),
+  ).size;
 
 export type RevenuePeriod = 'year' | 'last12' | 'all';
 

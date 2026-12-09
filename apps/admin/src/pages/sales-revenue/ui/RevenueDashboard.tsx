@@ -5,6 +5,7 @@ import {
   type RevenueBucket,
   type RevenuePeriod,
   inPeriod,
+  missingPaymentCount,
   monthlyTotals,
   periodMonths,
   summarize,
@@ -36,6 +37,8 @@ const DEFAULT_BREAKDOWN = '유형';
  *
  * 배경은 흰색이다(2026-12-09 사용자, 회색 칸이 마음에 들지 않음). 요약 칸과 기간 탭은 옅은 테두리로 가른다.
  *
+ * 요약 칸 아래에 승인됐지만 결제 금액이 비어 있는 광고 계약 수를 한 줄로 적는다(0건이면 숨김). 같은 기간·필터 안의 수다.
+ *
  * 읽기 쉽게(2026-12-09 사용자): 월별은 기간의 달을 모두 칸으로 두어 막대가 화면 끝까지 흩어지지 않게 하고, 막대 폭은 24px 로
  * 묶는다. 가로 막대는 이름 칸을 넓히고 금액 옆에 매출 합계 대비 비율을 적는다.
  */
@@ -65,6 +68,7 @@ export function RevenueDashboard({
 
   const scoped = inPeriod(rows, period, today);
   const summary = summarize(scoped, options);
+  const missingPayments = missingPaymentCount(scoped);
   const monthly = monthlyTotals(scoped, options, periodMonths(scoped, period, today));
   const groupNames = (group: string) =>
     options.statuses
@@ -117,6 +121,12 @@ export function RevenueDashboard({
         />
         <SummaryTile label="전체 건수" value={`${formatCount(summary.count)}건`} note="모든 상태" />
       </div>
+      {missingPayments > 0 ? (
+        <p className="-mt-2 text-sm text-gray-600">
+          승인됐지만 결제 금액이 비어 있는 계약 {formatCount(missingPayments)}건 · 합계에 0원으로
+          들어가요
+        </p>
+      ) : null}
 
       <MonthlyBars buckets={monthly} />
 
