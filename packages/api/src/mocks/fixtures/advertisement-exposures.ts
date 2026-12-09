@@ -17,7 +17,10 @@ import { contractSeed, type StoredContract } from './advertisement-contracts';
  * `localStorage` 에 적어 새로고침해도 남긴다. 웹 목 서버(Node)는 다른 프로세스라 어드민에서 바꾼 것이 보이지 않는다.
  */
 
-const STORAGE_KEY = 'ogonggo.mock.admin.advertisements';
+/**
+ * `v2`: 직접 추가 계약 시드와 계약 6 을 더하며 바꿨다(2026-12-09). 옛 키에 남은 저장소는 새 시드를 덮으므로 읽지 않는다.
+ */
+const STORAGE_KEY = 'ogonggo.mock.admin.advertisements.v2';
 
 const SEED_TIME = '2026-11-06T09:00:00';
 

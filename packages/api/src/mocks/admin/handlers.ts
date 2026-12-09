@@ -1,4 +1,5 @@
 import type { HttpHandler } from 'msw';
+import { contractRevenueHandlers } from './advertisementContractRevenue';
 import { advertisementInquiryHandlers } from './advertisementInquiries';
 import { advertisementPostingHandlers } from './advertisementPostings';
 import { advertisementReportHandlers } from './advertisementReports';
@@ -22,7 +23,6 @@ import { rejectionHandlers } from './rejections';
 import { salesBoardHandlers } from './salesBoard';
 import { salesLeadExists, salesLeadHandlers, salesOptionUsageCount } from './salesLeads';
 import { salesOptionHandlers } from './salesOptions';
-import { salesRevenueHandlers } from './salesRevenues';
 import { salesTableHandlers } from './salesTable';
 import { timelineNoteHandlers } from './salesTimeline';
 import { reviewHandlers } from './review';
@@ -59,7 +59,6 @@ export const adminHandlers: HttpHandler[] = [
   ...timelineNoteHandlers(salesLeadExists),
   ...salesBoardHandlers,
   ...salesTableHandlers,
-  ...salesRevenueHandlers,
   // 어드민 서버리스 함수(`apps/admin/api/csv-mapping.ts`)의 목이다. 백엔드 API 가 아니다.
   ...csvMappingHandlers,
   ...proxyRegistrationHandlers,
@@ -70,6 +69,8 @@ export const adminHandlers: HttpHandler[] = [
   ...work24JobFieldHandlers,
   ...featureFlagHandlers,
   ...companyPriorityHandlers,
+  // 계약 매출 경로(`/revenue`, `/table`)가 계약 상세 `:contractId` 에 먹히지 않게 맨 앞에 둔다.
+  ...contractRevenueHandlers,
   // 계약 상세를 먼저 받아 리포트 칸을 얹으므로 `advertisementAdminHandlers` 보다 앞에 둔다.
   ...advertisementReportHandlers,
   // 노출 목록에 대상 칸을 얹고 광고 공고 대상 중복을 먼저 막는다. 역시 앞에 둔다.

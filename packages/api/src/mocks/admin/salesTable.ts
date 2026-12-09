@@ -133,7 +133,7 @@ function readOptions(field: string, raw: unknown): Property['options'] | Invalid
 
 /**
  * 저장할 표 문서를 검사한다. 맞으면 저장할 문서(이름 앞뒤 공백 지움), 틀리면 처음 어긴 칸과 이유를 준다. 매출 표 문서
- * (`./salesRevenues.ts`)도 같은 규칙이다.
+ * (`./advertisementContractRevenue.ts`)도 같은 규칙이다.
  */
 export function readTable(body: unknown): AdminSalesBoardTableResponse | Invalid {
   if (!isRecord(body) || !Array.isArray(body.properties)) {
@@ -210,7 +210,7 @@ function accepts(property: Property, value: unknown): boolean {
 }
 
 /**
- * 합칠 값을 그 표 문서의 속성 정의로 검사한다. `null` 은 지우기라 정의에 없는 키여도 받는다. 처음 어긴 값을 준다. 매출 기록의
+ * 합칠 값을 그 표 문서의 속성 정의로 검사한다. `null` 은 지우기라 정의에 없는 키여도 받는다. 처음 어긴 값을 준다. 계약의 매출 표
  * 사용자 정의 값도 같은 규칙이다.
  */
 export function invalidValues(
