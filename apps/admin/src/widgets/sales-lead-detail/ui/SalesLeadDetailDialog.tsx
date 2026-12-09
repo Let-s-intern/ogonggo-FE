@@ -7,7 +7,6 @@ import type {
 } from '@ogonggo/api/src/admin';
 import {
   useChangeSalesLeadKind,
-  useChangeSalesLeadStage,
   useDeleteSalesLead,
   useReplaceSalesLead,
   useSalesLeadDetail,
@@ -23,7 +22,6 @@ import {
 } from '@/entities/sales-lead/model/labels';
 import { CONTRACT_STATUS_TONE } from '@/entities/advertisement-contract/lib/contract';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
-import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
 import {
   SalesLeadFormModal,
   optionChoices,
@@ -34,7 +32,7 @@ import {
 } from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount, formatDate } from '@/shared/lib/format';
-import { StageControl, TimelineNotes } from '@/widgets/sales-timeline';
+import { TimelineNotes } from '@/widgets/sales-timeline';
 import {
   Editable,
   InlineContacts,
@@ -71,7 +69,8 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
 }
 
 /**
- * - 단계는 `StageControl` 로만 바꾼다(`PATCH .../stage`). 수정 폼(PUT)은 단계를 받지 않는다. 바꾸면 서버가 `상태변경` 메모를 남긴다.
+ * - 단계는 리드가 아니라 딜에 있다(PRD `prd-sales-deal-board.md`). 리드의 단계는 서버 모양에 남아 있지만 보이지도 바꾸지도
+ *   않는다. 딜 단계는 딜 칸에서 고친다(`DealSection`).
  * - 구분은 `고객사로 바꾸기`·`리드로 되돌리기` 로만 바꾼다(`PATCH .../kind`). id 가 그대로라 모달을 닫지 않고 그 자리에서
  *   구분 표시만 바뀐다. 서버가 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)를 남기고, 되돌릴 수 있어 확인 창을 띄우지 않는다.
  * - 광고 계약은 연결한 오공고 회원이 신청한 것만 붙는다(LC-3708). 연결이 없으면 0건이라 두 칸 위에 회원 연결을 안내한다.
@@ -82,12 +81,10 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
  */
 function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
-  const { data: stages = [] } = useSalesOptions('STAGE');
   const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   const { data: managerOptions } = useSalesManagerOptions();
   const remove = useDeleteSalesLead();
-  const changeStage = useChangeSalesLeadStage(salesLeadId);
   const changeKind = useChangeSalesLeadKind(salesLeadId);
   const replace = useReplaceSalesLead(salesLeadId);
   const [isEditing, setIsEditing] = useState(false);
@@ -220,7 +217,6 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
             <Badge tone={lead.kind === 'CUSTOMER' ? 'main' : 'neutral'}>
               {salesLeadKindLabel(lead.kind)}
             </Badge>
-            <SalesStageBadge stage={lead.stage} stages={stages} />
             <SalesLeadJoinedBadge joined={lead.joined} />
             {lead.category ? <Badge tone="neutral">{lead.category.name}</Badge> : null}
             <span className="flex-1" />
@@ -268,17 +264,6 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
               {serverErrorMessage(changeKind.error) ?? '구분을 바꾸지 못했습니다.'}
             </Callout>
           ) : null}
-          <div className="pb-5">
-            <StageControl
-              value={lead.stage}
-              pending={changeStage.isPending}
-              error={changeStage.error}
-              onChange={(stageOptionId, content, done) =>
-                changeStage.mutate({ stageOptionId, content }, { onSuccess: done })
-              }
-            />
-          </div>
-
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="flex flex-col gap-6">
               <DescriptionList

@@ -18,7 +18,7 @@ import { NewDealForm } from '@/features/sales-deal-create';
 import { formatCount } from '@/shared/lib/format';
 import { PropertyTable } from '@/widgets/property-table';
 import { LEAD_KEY, TITLE_KEY, type DealColumn } from '../model/columns';
-import { DealStageEditor, newDealStage } from './DealStageEditor';
+import { DealStageEditor, newDealStage } from '@/entities/sales-deal/ui/DealStageEditor';
 import { LeadLinkCell } from './LeadLinkCell';
 
 /**

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, cn } from '@ogonggo/ui';
 import {
   useCreateSalesLead,
@@ -9,11 +9,9 @@ import {
   useSalesManagerOptions,
 } from '@/entities/sales-lead/api/useSalesLeads';
 import { salesLeadDealStatusLabel, salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
-import { useMoveSalesBoardCard } from '@/entities/sales-board/api/useSalesBoard';
 import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
 import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
-import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
 import {
   useSalesTableEditor,
   useUpdateCustomFields,
@@ -25,12 +23,7 @@ import { toReplaceRequest, valuesFrom, type SalesLeadFormValues } from '@/featur
 import { formatCount } from '@/shared/lib/format';
 import { ClampText } from '@/shared/ui/ClampText';
 import { PropertyTable } from '@/widgets/property-table';
-import {
-  type BoardLead,
-  daysBetween,
-  nextActionState,
-  shortDate,
-} from '@/entities/sales-board/model/board';
+import { type BoardLead, nextActionState, shortDate } from '@/entities/sales-board/model/board';
 import {
   TITLE_KEY,
   applyView,
@@ -54,9 +47,10 @@ import { NotesModal } from './NotesModal';
  * 고르기 삭제, 뷰 막대)는 딜 표와 함께 쓰는 `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
  *
  * - 회사명 칸의 `열기` 는 상세 모달을 띄운다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
- * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈), 단계는 보드의 칸 옮기기로
- *   저장한다. 구분은 상세 모달에서 바꾼다. 단계·카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·
- *   다음 예정은 누르면 타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
+ * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈)으로 저장한다. 구분은
+ *   상세 모달에서 바꾼다. 카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·다음 예정은 누르면
+ *   타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
+ * - 단계 칸은 없다. 단계는 딜에 있다(PRD `prd-sales-deal-board.md`).
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
  *
@@ -80,27 +74,22 @@ export function SalesLeadTable({
   const [error, setError] = useState<unknown>(null);
   const editor = useSalesTableEditor(setError);
   const { table } = editor;
-  const stages = useSalesOptions('STAGE').data ?? [];
   const categories = useSalesOptions('CATEGORY').data ?? [];
   const { data: managers } = useSalesManagerOptions();
   const updateCustom = useUpdateCustomFields();
   const { data: deals = [] } = useSalesDeals();
   const { options: dealOptions } = useSalesDealOptions();
   const replace = useReplaceSalesLeadFromDetail();
-  const move = useMoveSalesBoardCard();
   const createLead = useCreateSalesLead();
   const createOption = useCreateSalesOption();
   const remove = useDeleteSalesLead();
   const removeMany = useDeleteSalesLeads();
   const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
-  // 선택 창에서 방금 만든 단계. 옵션 목록이 다시 읽히기 전에 고르면 이름을 여기서 찾는다.
-  const createdStages = useRef(new Map<string, string>());
 
   const { properties, view } = table;
   const columns = orderColumns<LeadColumn>(
     [
       ...builtInColumns({
-        stages: stages.map((option) => ({ id: String(option.id), name: option.name })),
         categories: categories.map((option) => ({ id: String(option.id), name: option.name })),
         managers: (managers ?? []).map((option) => ({ id: option.value, name: option.label })),
       }),
@@ -110,8 +99,7 @@ export function SalesLeadTable({
     view,
   );
   const rows = applyView(leads, columns, view);
-  const saving =
-    replace.isPending || move.isPending || updateCustom.isPending || createOption.isPending;
+  const saving = replace.isPending || updateCustom.isPending || createOption.isPending;
   const onError = { onError: (cause: unknown) => setError(cause) };
 
   const replaceField = (row: BoardLead, field: keyof SalesLeadFormValues, value: string) =>
@@ -148,50 +136,28 @@ export function SalesLeadTable({
       case 'manager':
         replaceField(row, 'managerUserId', textValue);
         return;
-      case 'stage': {
-        const name =
-          stages.find((option) => String(option.id) === textValue)?.name ??
-          createdStages.current.get(textValue);
-        if (name)
-          move.mutate({ salesLeadId: row.id, stage: { id: Number(textValue), name } }, onError);
-        return;
-      }
     }
   };
 
   /**
-   * 선택 창의 `만들기`. 사용자 컬럼은 표 문서에 선택지를 더하고, 단계·카테고리는 세일즈 옵션을 서버에 만든다. 담당자는
+   * 선택 창의 `만들기`. 사용자 컬럼은 표 문서에 선택지를 더하고, 카테고리는 세일즈 옵션을 서버에 만든다. 담당자는
    * 정해진 값이라 만들지 않는다.
    */
   const optionCreator = (
     column: LeadColumn,
   ): ((name: string) => Promise<PropertyOption> | PropertyOption) | undefined => {
     if (!column.builtIn) return (name) => editor.createOption(column.key, name);
-    if (column.key !== 'stage' && column.key !== 'category') return undefined;
-    const kind = column.key === 'stage' ? 'STAGE' : 'CATEGORY';
+    if (column.key !== 'category') return undefined;
     return async (name) => {
-      const created = await createOption.mutateAsync({ kind, name });
+      const created = await createOption.mutateAsync({ kind: 'CATEGORY', name });
       if (!created) throw new Error('옵션을 만들지 못했습니다.');
-      const id = String(created.id);
-      if (kind === 'STAGE') createdStages.current.set(id, created.name);
-      return { id, name: created.name };
+      return { id: String(created.id), name: created.name };
     };
   };
 
   /** 기본 컬럼 중 값만 보이면 부족한 칸의 모양. 나머지는 타입대로 그린다. */
   const displayOf = (row: BoardLead, column: LeadColumn): ReactNode => {
     switch (column.key) {
-      case 'stage': {
-        const days = daysBetween(row.stageEnteredDate, today);
-        return (
-          <span className="flex flex-wrap items-center gap-1.5">
-            <SalesStageBadge stage={row.stage} stages={stages} />
-            <span className="text-xs whitespace-nowrap text-gray-400">
-              {days > 0 ? `${days}일째` : '오늘부터'}
-            </span>
-          </span>
-        );
-      }
       case 'category':
         return row.category ? <ClampText text={row.category.name} /> : null;
       case 'manager':

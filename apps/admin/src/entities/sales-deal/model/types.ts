@@ -46,7 +46,10 @@ export interface SalesDealPerson {
 export interface SalesDeal {
   id: number;
   salesLeadId: number;
-  /** 붙은 리드·고객사 행의 요약. 딜 표의 리드 칸과 리드 롤업 칸(기본으로 숨김)이 읽는다. */
+  /**
+   * 붙은 리드·고객사 행의 요약. 딜 표의 리드 칸과 리드 롤업 칸(기본으로 숨김)이 읽는다. `stage` 는 서버 모양이라 남지만 화면은
+   * 쓰지 않는다(단계는 딜에 있다, PRD `prd-sales-deal-board.md`).
+   */
   salesLead: {
     id: number;
     kind: 'LEAD' | 'CUSTOMER';

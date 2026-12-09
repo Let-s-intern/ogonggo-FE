@@ -1,7 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   changeSalesLeadKind,
-  changeSalesLeadStage,
   createSalesLead,
   createSalesLeadTimelineNote,
   deleteSalesLead,
@@ -21,7 +20,6 @@ import {
   type AdminSalesLeadDetailResponse,
   type AdminSalesLeadKindRequest,
   type AdminSalesLeadMemberImportResponse,
-  type AdminSalesLeadStageRequest,
   type CreateAdminSalesLeadRequest,
   type GetSalesLeadStageCountsParams,
   type ImportSalesLeadCsvDuplicatePolicy,
@@ -103,8 +101,8 @@ export function useCreateSalesLead() {
 }
 
 /**
- * 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). 단계는 `useChangeSalesLeadStage`, 구분은
- * `useChangeSalesLeadKind` 로 바꾼다.
+ * 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). 구분은 `useChangeSalesLeadKind` 로 바꾼다. 리드
+ * 단계는 화면에서 바꾸지 않는다(딜로 옮김).
  */
 export function useReplaceSalesLead(salesLeadId: number) {
   return useSalesLeadMutation((body: ReplaceAdminSalesLeadRequest) =>
@@ -170,16 +168,6 @@ export function useDeleteSalesLeads() {
           !(query.queryKey[2] === 'detail' && salesLeadIds.includes(query.queryKey[3] as number)),
       }),
   });
-}
-
-/**
- * 단계 변경. 단계 옵션 id 를 보낸다. 서버가 `STAGE_CHANGE` 타임라인 메모를 함께 남기고, `content` 를 주면 그 메모의 내용이
- * 된다(비워도 된다). 행의 다른 칸은 건드리지 않는다.
- */
-export function useChangeSalesLeadStage(salesLeadId: number) {
-  return useSalesLeadMutation((body: AdminSalesLeadStageRequest) =>
-    unwrapData(changeSalesLeadStage(salesLeadId, body)),
-  );
 }
 
 /**
@@ -294,26 +282,24 @@ export function useSalesLeadMemberSearch(keyword: string) {
   });
 }
 
-/** 세일즈 보드 입력줄에서 확정한 메모 한 건. 비어 있는 부분은 바꾸지 않는다. 단계는 단계 옵션 id 다. */
+/** 세일즈 보드 입력줄에서 확정한 메모 한 건. 비어 있는 부분은 저장하지 않는다. */
 export interface SalesNoteSave {
   salesLeadId: number;
   activity: { contactedDate: string; content: string } | null;
-  stageOptionId: number | null;
   nextAction: { date: string | null; text: string } | null;
 }
 
 /**
- * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 단계 이동, 다음 일정 추가를 차례로 보낸다. 리드와 고객사는 한 행이라
- * 고객사 카드도 같은 리드 경로(`/sales-leads/{id}/...`)로 저장한다.
+ * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 다음 일정 추가를 차례로 보낸다. 리드 단계는 바꾸지 않는다(단계는 딜에 있다,
+ * PRD `prd-sales-deal-board.md`). 리드와 고객사는 한 행이라 고객사 카드도 같은 리드 경로(`/sales-leads/{id}/...`)로 저장한다.
  *
- * 서버에 셋을 한 번에 받는 경로가 없어 따로 부른다 — 기록(`RECORD`) 메모 `POST`, 단계 `PATCH`, 예정(`SCHEDULED`) 메모
- * `POST`. 앞의 것이 저장된 뒤 뒤의 것이 실패하면 앞의 것만 남는다. 그때는 오류에 그렇게 적어 운영자가 상세에서 직접
- * 고치게 한다. 예정 메모는 날짜가 필수라(서버 규칙) 날짜 없는 다음 액션은 보내지 않고 오류로 알린다.
+ * 서버에 둘을 한 번에 받는 경로가 없어 따로 부른다 — 기록(`RECORD`) 메모 `POST`, 예정(`SCHEDULED`) 메모 `POST`. 앞의
+ * 것이 저장된 뒤 뒤의 것이 실패하면 앞의 것만 남는다. 그때는 오류에 그렇게 적어 운영자가 상세에서 직접 고치게 한다. 예정 메모는 날짜가 필수라(서버 규칙) 날짜 없는 다음 액션은 보내지 않고 오류로 알린다.
  */
 export function useSaveSalesNote() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ salesLeadId, activity, stageOptionId, nextAction }: SalesNoteSave) => {
+    mutationFn: async ({ salesLeadId, activity, nextAction }: SalesNoteSave) => {
       if (nextAction && !nextAction.date) {
         throw new Error('다음 액션은 날짜를 정해야 저장할 수 있습니다.');
       }
@@ -330,10 +316,6 @@ export function useSaveSalesNote() {
           );
           saved += 1;
         }
-        if (stageOptionId !== null) {
-          await unwrapData(changeSalesLeadStage(salesLeadId, { stageOptionId }));
-          saved += 1;
-        }
         if (nextAction?.date) {
           await unwrapData(
             createSalesLeadTimelineNote(salesLeadId, {
@@ -347,7 +329,7 @@ export function useSaveSalesNote() {
       } catch (error) {
         if (saved === 0) throw error;
         throw new Error(
-          '일부만 저장했습니다. 상세에서 기록·단계·다음 일정을 확인하고 빠진 것을 직접 고쳐 주세요.',
+          '일부만 저장했습니다. 상세에서 기록·다음 일정을 확인하고 빠진 것을 직접 고쳐 주세요.',
           { cause: error },
         );
       }

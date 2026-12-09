@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Button, Callout, Input, Select, Textarea, cn } from '@ogonggo/ui';
+import { Button, Callout, Input, Textarea, cn } from '@ogonggo/ui';
 import { useSaveSalesNote } from '@/entities/sales-lead/api/useSalesLeads';
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
-import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
-import { type SalesOption, salesOptionChoices } from '@/entities/sales-option/model/options';
-import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
 import { requestSalesNote } from '@/shared/api/salesNote';
 import type { BoardLead } from '@/entities/sales-board/model/board';
 
@@ -15,8 +12,6 @@ interface Draft {
   activityOn: boolean;
   contactedDate: string;
   content: string;
-  /** 옮길 단계 옵션 id 글자(선택 칸 값). */
-  stage: string;
   nextOn: boolean;
   nextDate: string;
   nextText: string;
@@ -29,17 +24,17 @@ const MAX_SUGGESTIONS = 6;
 const squash = (value: string) => value.toLowerCase().replace(/\s/g, '');
 
 /**
- * 세일즈 보드 맨 위 입력줄(시안 v13 ②③④). 한 일을 적고 Enter 하면 AI 가 기록·단계·다음 액션으로 나눠 미리보기를 띄우고, 한 번
+ * 세일즈 보드 맨 위 입력줄(시안 v13 ②③④). 한 일을 적고 Enter 하면 AI 가 기록·다음 액션으로 나눠 미리보기를 띄우고, 한 번
  * 더 Enter(확정)하면 저장한다. Esc 는 취소. `/` 로 어디서든 입력줄로 온다.
  *
- * 대상은 보드 카드라 리드와 고객사를 함께 고른다. AI 에는 단계 선택지를 `{ value: 단계 옵션 id, label: 이름 }` 으로 보내고,
- * 돌아온 단계(옵션 id)를 그대로 단계 이동에 쓴다.
+ * 대상은 보드 카드라 리드와 고객사를 함께 고른다. 리드 단계는 바꾸지 않는다 — 단계는 딜에 있다(PRD `prd-sales-deal-board.md`).
+ * AI 에 단계 선택지를 보내지 않아(빈 목록) AI 가 단계를 고르지 않는다. 지금 단계는 AI 함수가 받는 칸이라 그대로 보낸다.
  *
  * 누구의 기록인지는 화면이 정한다 — AI 에 리드 목록을 보내지 않는다.
  * - `@` 를 치면 `회사 - 사람` 자동완성이 뜬다(②).
  * - `@` 없이 적으면 문장 속 회사명으로 찾는다. 그 회사 사람이 여럿이면 추측하지 않고 칩으로 묻는다(④, 숫자 키로 고름).
  *
- * AI 설정이 없거나 실패하면 메모를 그대로 오늘 기록으로 둔 초안을 띄워, 운영자가 단계·다음 액션을 직접 고르게 한다.
+ * AI 설정이 없거나 실패하면 메모를 그대로 오늘 기록으로 둔 초안을 띄워, 운영자가 다음 액션을 직접 고르게 한다.
  */
 export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string }) {
   const [text, setText] = useState('');
@@ -53,7 +48,6 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
   const [saved, setSaved] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const save = useSaveSalesNote();
-  const stages = useSalesOptions('STAGE').data ?? [];
 
   // `/` 로 입력줄에 온다(다른 입력칸에 있을 때는 그 칸의 글자다).
   useEffect(() => {
@@ -119,7 +113,6 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
       lead,
       note,
       contactedDate: today,
-      stage: String(lead.stage.id),
       nextDate: lead.scheduledNote?.date ?? '',
       nextText: lead.scheduledNote?.content ?? '',
     };
@@ -127,7 +120,7 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
       const reply = await requestSalesNote({
         note,
         today,
-        stages: salesOptionChoices(stages),
+        stages: [],
         current: {
           stage: String(lead.stage.id),
           nextActionDate: lead.scheduledNote?.date,
@@ -139,7 +132,6 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
         activityOn: reply.activity !== null,
         contactedDate: reply.activity?.contactedDate ?? today,
         content: reply.activity?.content ?? note,
-        stage: reply.stage ?? String(lead.stage.id),
         nextOn: reply.nextAction !== null,
         nextDate: reply.nextAction?.date ?? '',
         nextText: reply.nextAction?.text ?? '',
@@ -175,7 +167,6 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
 
   const confirm = () => {
     if (!draft || save.isPending) return;
-    const stageChanged = draft.stage !== String(draft.lead.stage.id);
     save.mutate(
       {
         salesLeadId: draft.lead.id,
@@ -183,7 +174,6 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
           draft.activityOn && draft.content.trim()
             ? { contactedDate: draft.contactedDate, content: draft.content.trim() }
             : null,
-        stageOptionId: stageChanged ? Number(draft.stage) : null,
         nextAction:
           draft.nextOn && draft.nextText.trim()
             ? { date: draft.nextDate || null, text: draft.nextText.trim() }
@@ -316,7 +306,6 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
                 )}
               >
                 <span className="truncate text-gray-900">{salesLeadDisplayName(lead)}</span>
-                <SalesStageBadge stage={lead.stage} stages={stages} />
               </button>
             </li>
           ))}
@@ -349,7 +338,6 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
         <DraftPanel
           draft={draft}
           today={today}
-          stages={stages}
           onChange={setDraft}
           onConfirm={confirm}
           onCancel={cancel}
@@ -364,7 +352,6 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
 function DraftPanel({
   draft,
   today,
-  stages,
   onChange,
   onConfirm,
   onCancel,
@@ -373,7 +360,6 @@ function DraftPanel({
 }: {
   draft: Draft;
   today: string;
-  stages: SalesOption[];
   onChange: (draft: Draft) => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -382,8 +368,7 @@ function DraftPanel({
 }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     onChange({ ...draft, [key]: value });
-  const stageChanged = draft.stage !== String(draft.lead.stage.id);
-  const nothing = !draft.activityOn && !stageChanged && !draft.nextOn;
+  const nothing = !draft.activityOn && !draft.nextOn;
   // 예정 메모는 날짜가 필수라(서버 규칙) 내용만 있고 날짜가 없으면 저장할 수 없다.
   const needsDate = draft.nextOn && draft.nextText.trim() !== '' && !draft.nextDate;
 
@@ -403,7 +388,7 @@ function DraftPanel({
       </div>
       {draft.fallback ? (
         <p className="text-xs text-orange-700">
-          {draft.fallback} 메모를 그대로 오늘 기록으로 두었어요. 단계·다음 액션은 직접 골라 주세요.
+          {draft.fallback} 메모를 그대로 오늘 기록으로 두었어요. 다음 액션은 직접 골라 주세요.
         </p>
       ) : null}
 
@@ -437,27 +422,6 @@ function DraftPanel({
           </span>
         </span>
       </label>
-
-      <div className="flex items-center gap-2 pl-6 text-sm">
-        <span className="w-24 text-xs font-semibold text-gray-600">단계</span>
-        <SalesStageBadge stage={draft.lead.stage} stages={stages} />
-        <span aria-hidden className="text-gray-400">
-          →
-        </span>
-        <Select
-          aria-label="옮길 단계"
-          className="h-9 w-40 text-sm"
-          value={draft.stage}
-          onChange={(event) => set('stage', event.target.value)}
-          options={salesOptionChoices(stages).map((option) => ({
-            value: option.value,
-            label:
-              option.value === String(draft.lead.stage.id)
-                ? `${option.label} (그대로)`
-                : option.label,
-          }))}
-        />
-      </div>
 
       <label className="flex items-center gap-2 text-sm">
         <input
