@@ -1,23 +1,47 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
-import { Badge, Button, Callout } from '@ogonggo/ui';
-import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
+import { useEffect, useRef, useState } from 'react';
+import { Badge, Button, Callout, cn } from '@ogonggo/ui';
+import {
+  useSalesDealOptions,
+  useSalesDealTableEditor,
+  useSalesDeals,
+} from '@/entities/sales-deal/api/useSalesDeals';
 import { summarize } from '@/entities/sales-deal/model/aggregate';
-import { stageName } from '@/entities/sales-deal/model/types';
+import {
+  type SalesDeal,
+  type SalesDealOptions,
+  stageName,
+} from '@/entities/sales-deal/model/types';
+import { useSalesManagerOptions } from '@/entities/sales-lead/api/useSalesLeads';
+import { PropertyCell } from '@/entities/sales-table/ui/PropertyCell';
 import { NewDealForm } from '@/features/sales-deal-create';
+import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount } from '@/shared/lib/format';
+import {
+  LEAD_KEY,
+  dealCellDisplay,
+  dealColumns,
+  useDealCellSaver,
+} from '@/widgets/sales-deal-table';
+
+/** 펼친 딜에서 고치지 않는 칸. 리드는 이 상세가 곧 그 리드이고, 옛 딜 id 는 가져오기용 읽기 칸이다. */
+const HIDDEN_KEYS = new Set([LEAD_KEY, 'legacyId']);
 
 /**
- * 상세의 딜 칸(PRD `prd-sales-deal.md` 3장). 이 리드·고객사 행에 붙은 딜(이름, 단계, 금액, 결제 완료)과 매출·미결제 합계를 보이고,
- * 작은 폼으로 이 행에 딜을 더한다. 칸을 고치는 일은 세일즈 보드의 `매출` 탭에서 한다 — 줄을 누르면 그 탭이 새 탭으로 열린다.
+ * 상세의 딜 칸(PRD `prd-sales-deal.md` 3장, `prd-sales-deal-board.md` 6장). 이 리드·고객사 행에 붙은 딜(이름, 단계, 금액, 결제
+ * 완료)과 매출·미결제 합계를 보이고, 작은 폼으로 이 행에 딜을 더한다.
+ *
+ * 딜 상세 페이지는 따로 없다. 줄을 누르면 그 자리에서 펼쳐지고 이름, 단계, 기간, 담당자, 금액, 결제 완료, 결제일, 메모, 사용자
+ * 속성을 노션 페이지 속성처럼 고친다. 저장 규칙은 딜 표와 같다(`useDealCellSaver`). 칸반 카드나 딜 표의 `열기` 로 들어오면
+ * (`openDealId`, 주소 `?deal=`) 그 딜이 펼쳐진 채 강조되고 보이는 곳으로 스크롤된다.
  *
  * 매출 탭과 같은 목록을 읽어 이 행의 것만 고른다. 매출은 결제 완료 딜, 미결제는 결제 완료가 아니고 미결제에서 빼는 단계도 아닌
  * 딜의 합이다.
  */
-export function DealSection({ lead }: { lead: { id: number } }) {
+export function DealSection({ lead, openDealId }: { lead: { id: number }; openDealId?: number }) {
   const { data: deals = [], isPending, isError } = useSalesDeals();
   const { options } = useSalesDealOptions();
   const [adding, setAdding] = useState(false);
+  const [expandedId, setExpandedId] = useState<number | null>(openDealId ?? null);
   const rows = deals.filter((deal) => deal.salesLeadId === lead.id);
   const summary = summarize(rows, options);
 
@@ -54,42 +78,128 @@ export function DealSection({ lead }: { lead: { id: number } }) {
       ) : (
         <ul className="flex flex-col divide-y divide-gray-200 rounded-md border border-gray-200">
           {rows.map((deal) => (
-            <li key={deal.id}>
-              <Link
-                to="/sales/board?view=revenue"
-                target="_blank"
-                className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-gray-50"
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate text-sm font-semibold text-gray-900">{deal.name}</span>
-                  <span className="flex items-center gap-1.5 text-xs text-gray-500">
-                    <Badge tone="neutral">{stageName(options, deal.stageId)}</Badge>
-                    {deal.periodStartDate || deal.periodEndDate ? (
-                      <span>
-                        {deal.periodStartDate ?? ''} ~ {deal.periodEndDate ?? ''}
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-0.5">
-                  <span className="text-sm text-gray-900">
-                    {deal.payment.amount == null
-                      ? '금액 없음'
-                      : `${formatCount(deal.payment.amount)}원`}
-                  </span>
-                  <span
-                    className={
-                      deal.payment.paid ? 'text-xs text-blue-600' : 'text-xs text-gray-400'
-                    }
-                  >
-                    {deal.payment.paid ? '결제 완료' : '결제 전'}
-                  </span>
-                </span>
-              </Link>
-            </li>
+            <DealItem
+              key={deal.id}
+              deal={deal}
+              options={options}
+              expanded={expandedId === deal.id}
+              highlighted={openDealId === deal.id}
+              onToggle={() => setExpandedId((current) => (current === deal.id ? null : deal.id))}
+            />
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function DealItem({
+  deal,
+  options,
+  expanded,
+  highlighted,
+  onToggle,
+}: {
+  deal: SalesDeal;
+  options: SalesDealOptions;
+  expanded: boolean;
+  highlighted: boolean;
+  onToggle: () => void;
+}) {
+  const ref = useRef<HTMLLIElement>(null);
+  // 카드·행에서 이 딜을 골라 열었으면 모달 안에서 이 줄이 보이게 내린다. 처음 그릴 때 한 번이다.
+  useEffect(() => {
+    if (highlighted) ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [highlighted]);
+
+  return (
+    <li
+      ref={ref}
+      data-deal-id={deal.id}
+      className={cn(highlighted && 'bg-blue-50/50 ring-2 ring-blue-300 ring-inset')}
+    >
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={onToggle}
+        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-gray-50"
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-sm font-semibold text-gray-900">{deal.name}</span>
+          <span className="flex items-center gap-1.5 text-xs text-gray-500">
+            <Badge tone="neutral">{stageName(options, deal.stageId)}</Badge>
+            {deal.periodStartDate || deal.periodEndDate ? (
+              <span>
+                {deal.periodStartDate ?? ''} ~ {deal.periodEndDate ?? ''}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-0.5">
+          <span className="text-sm text-gray-900">
+            {deal.payment.amount == null ? '금액 없음' : `${formatCount(deal.payment.amount)}원`}
+          </span>
+          <span className={deal.payment.paid ? 'text-xs text-blue-600' : 'text-xs text-gray-400'}>
+            {deal.payment.paid ? '결제 완료' : '결제 전'}
+          </span>
+        </span>
+      </button>
+      {expanded ? <DealProperties deal={deal} options={options} /> : null}
+    </li>
+  );
+}
+
+/** 펼친 딜의 칸들. 이름 · 값 줄이고 값 칸을 누르면 그 자리에서 고친다(딜 표와 같은 칸 편집기). */
+function DealProperties({ deal, options }: { deal: SalesDeal; options: SalesDealOptions }) {
+  const [error, setError] = useState<unknown>(null);
+  const { table, createOption } = useSalesDealTableEditor(setError);
+  const { data: managerOptions } = useSalesManagerOptions();
+  const { saveCell, createStage } = useDealCellSaver(options, setError);
+  // 담당자가 선택지(관리자 100명까지)에 없어도 현재 값을 잃지 않게 한 칸을 더한다(리드 상세와 같다).
+  const managers = (managerOptions ?? []).map((option) => ({
+    id: option.value,
+    name: option.label,
+  }));
+  const { manager } = deal;
+  if (manager && !managers.some((option) => option.id === String(manager.userId))) {
+    managers.push({ id: String(manager.userId), name: manager.name ?? `회원 ${manager.userId}` });
+  }
+  const columns = dealColumns(table.properties, options, managers).filter(
+    (column) => !HIDDEN_KEYS.has(column.key),
+  );
+
+  return (
+    <div className="border-t border-gray-100 px-1 pt-1 pb-2">
+      {error ? (
+        <Callout tone="error" className="mx-2 my-1">
+          {serverErrorMessage(error) ??
+            (error instanceof Error ? error.message : '저장하지 못했습니다.')}
+        </Callout>
+      ) : null}
+      <dl className="flex flex-col">
+        {columns.map((column) => (
+          <div key={column.key} className="grid grid-cols-[8rem_minmax(0,1fr)] items-start">
+            <dt className="truncate px-2 py-[7px] text-sm text-gray-500" title={column.name}>
+              {column.name}
+            </dt>
+            <dd className="rounded">
+              <PropertyCell
+                column={column}
+                value={column.value(deal)}
+                display={dealCellDisplay(deal, column)}
+                onSave={(value) => saveCell(deal, column, value)}
+                onCreateOption={
+                  column.builtIn
+                    ? column.key === 'stage'
+                      ? createStage
+                      : undefined
+                    : (name) => createOption(column.key, name)
+                }
+              />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

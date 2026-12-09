@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Navigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { Button, Callout, Select, cn } from '@ogonggo/ui';
 import { type SalesBoardFilters, useSalesBoard } from '@/entities/sales-board/api/useSalesBoard';
 import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
@@ -15,12 +15,14 @@ import { SalesOptionSettingsModal } from '@/features/sales-option-settings';
 import { SearchBox } from '@/widgets/list-toolbar';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
 import { CalendarView, type CalendarScale } from './CalendarView';
+import { DealListView } from './DealListView';
 import { KanbanView } from './KanbanView';
 import { recentQuarters } from '@/entities/sales-board/model/board';
 import { NoteBar } from './NoteBar';
 
 const VIEWS = [
   { value: 'kanban', label: '칸반' },
+  { value: 'list', label: '목록' },
   { value: 'calendar', label: '캘린더' },
   { value: 'revenue', label: '매출' },
 ] as const;
@@ -52,8 +54,8 @@ const ALL_LEADS: SalesBoardFilters = {
  * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 딜 카드는 그 딜의 리드 상세를 열고 딜을 펼친다(`?deal=`). 맨 위
  * 입력줄(②③④)은 메모를 AI 로 정리해 기록·다음 액션을 한 번에 저장한다(`NoteBar`). 대상은 리드다.
  *
- * 노션식 목록 표는 회원·리드·고객사 페이지의 리드·고객사 탭으로 옮겼다(2026-12-09 사용자). 예전 목록 주소(`?view=list`)는
- * 리드 탭으로 보낸다.
+ * `목록` 보기(`?view=list`)는 노션식 딜 표다(`DealListView`). 리드·고객사 노션 표는 회원·리드·고객사 페이지의 리드·고객사 탭에
+ * 있다(2026-12-09 사용자). 이 주소가 리드 탭으로 넘어가던 것은 없앴다(PRD `prd-sales-deal-board.md` 4장).
  *
  * `매출` 탭(`?view=revenue`, 2026-12-09 사용자)은 딜 기준 매출 대시보드·표다. 페이지가 페이지를 가져오지 않도록 라우트가
  * 패널을 넘긴다(`revenuePanel`). 그 탭에서는 보드 필터 막대와 딜 건수를 감추고, 보드 카드를 기다리지 않고 그린다. 메모
@@ -61,7 +63,6 @@ const ALL_LEADS: SalesBoardFilters = {
  */
 export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const listRedirect = searchParams.get('view') === 'list';
   // 예전 주소에 남은 단계·첫 연락 수단 값으로 몰래 거르지 않게 읽지 않는다.
   const filters: DealBoardFilters = {
     keyword: searchParams.get('keyword') ?? '',
@@ -81,6 +82,7 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
     : 'kanban';
   const calendarScale: CalendarScale = searchParams.get('calendar') === 'week' ? 'week' : 'month';
   const openLeadId = Number(searchParams.get('lead'));
+  const openDealId = Number(searchParams.get('deal'));
   // 팔로업 보기는 주소에 둔다. 리드 목록의 `오늘 팔로업` 칩이 이 보기로 바로 온다.
   const followUpOnly = searchParams.get('followUp') === '1';
   const [isAdding, setIsAdding] = useState(false);
@@ -151,8 +153,6 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
     />
   );
 
-  if (listRedirect) return <Navigate to="/sales/accounts?tab=leads" replace />;
-
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -218,6 +218,8 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
         <Callout tone="error">딜을 불러오지 못했습니다.</Callout>
       ) : isPending ? (
         <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
+      ) : view === 'list' ? (
+        <DealListView deals={visible} onOpenLead={open} onOpenDeal={openDeal} />
       ) : view === 'calendar' ? (
         <CalendarView
           filters={calendarFilters}
@@ -232,7 +234,12 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
       )}
 
       {Number.isInteger(openLeadId) && openLeadId > 0 ? (
-        <SalesLeadDetailDialog salesLeadId={openLeadId} onClose={close} onOpenLead={open} />
+        <SalesLeadDetailDialog
+          salesLeadId={openLeadId}
+          salesDealId={Number.isInteger(openDealId) && openDealId > 0 ? openDealId : undefined}
+          onClose={close}
+          onOpenLead={open}
+        />
       ) : null}
       {isAdding ? <SalesLeadFormModal onClose={() => setIsAdding(false)} onSaved={open} /> : null}
       {isSettingOptions ? (

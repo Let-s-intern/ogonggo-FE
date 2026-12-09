@@ -1,25 +1,10 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button, Callout } from '@ogonggo/ui';
-import {
-  useSalesDealOptions,
-  useSalesDealTable,
-  useSalesDealTableEditor,
-  useSalesDeals,
-} from '@/entities/sales-deal/api/useSalesDeals';
-import { useSalesManagerOptions } from '@/entities/sales-lead/api/useSalesLeads';
+import { useSalesDealTable, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
 import { todayInSeoul } from '@/entities/sales-lead/model/labels';
-import { useSalesTable } from '@/entities/sales-table/api/useSalesTable';
-import { applyView, orderColumns } from '@/entities/sales-table/model/table';
-import {
-  TITLE_KEY,
-  byRevenueDateDesc,
-  dealColumns,
-  leadColumns,
-  type DealColumn,
-} from '../model/columns';
+import { DealTable, useDealTableView } from '@/widgets/sales-deal-table';
 import { DealCsvImportModal } from './DealCsvImportModal';
-import { DealTable } from './DealTable';
 import { RevenueDashboard } from './RevenueDashboard';
 
 /**
@@ -31,7 +16,8 @@ import { RevenueDashboard } from './RevenueDashboard';
  *
  * 표의 필터·정렬·숨기기·폭과 사용자 속성은 딜 표 문서 하나로 저장되어 팀 모두에게 같게 보인다(리드 표와 따로다). 대시보드는
  * 표의 필터 결과를 그대로 받는다. 리드 롤업 칸(카테고리·담당자 등)은 세일즈 보드에서 온 읽기 전용 칸이라 기본으로 숨긴다. 리드 칸을
- * 누르면 그 리드·고객사 상세가 뜨고, 열린 상세는 주소(`?lead=`)에 남는다. 상세 모달은 보드가 그린다.
+ * 누르면 그 리드·고객사 상세가, 딜 이름 칸의 `열기` 는 그 딜을 펼친 리드 상세가 뜬다. 열린 상세는 주소(`?lead=`·`?deal=`)에
+ * 남는다. 상세 모달은 보드가 그린다. 표는 세일즈 보드의 `목록` 탭과 같은 딜 표(`widgets/sales-deal-table`)다.
  *
  * 표 위 `CSV 가져오기` 로 옛 대시보드 딜 파일이나 다른 CSV 를 딜로 옮겨 온다(`DealCsvImportModal`). 딜 표 문서를 받은 뒤에만
  * 열린다 — 프리셋이 기존 속성을 이름으로 찾기 때문이다.
@@ -40,34 +26,17 @@ import { RevenueDashboard } from './RevenueDashboard';
  */
 export function SalesRevenuePanel() {
   const [, setSearchParams] = useSearchParams();
-  const [error, setError] = useState<unknown>(null);
-  const editor = useSalesDealTableEditor(setError);
   const { data: deals = [], isPending, isError } = useSalesDeals();
-  const { options } = useSalesDealOptions();
-  const { data: managers } = useSalesManagerOptions();
   const tableReady = useSalesDealTable().isSuccess;
   const [isImporting, setIsImporting] = useState(false);
-  // 세일즈 보드 목록 표의 사용자 속성. 매출 표의 리드 칸이 그 값을 읽는다.
-  const leadProperties = useSalesTable().data?.properties ?? [];
-  const { properties, view } = editor.table;
-  const columns = orderColumns<DealColumn>(
-    [
-      ...dealColumns(
-        properties,
-        options,
-        (managers ?? []).map((option) => ({ id: option.value, name: option.label })),
-      ),
-      ...leadColumns(leadProperties),
-    ],
-    view,
-    TITLE_KEY,
-  );
-  const rows = applyView(deals, columns, view, byRevenueDateDesc);
+  const { editor, error, setError, options, properties, columns, rows } = useDealTableView(deals);
 
-  const setLead = (salesLeadId: number | null) => {
+  /** 리드 상세를 연다. 딜을 주면 그 딜을 펼친다. */
+  const open = (salesLeadId: number, salesDealId?: number) => {
     const next = new URLSearchParams(window.location.search);
-    if (salesLeadId) next.set('lead', String(salesLeadId));
-    else next.delete('lead');
+    next.set('lead', String(salesLeadId));
+    if (salesDealId) next.set('deal', String(salesDealId));
+    else next.delete('deal');
     setSearchParams(next);
   };
 
@@ -107,7 +76,8 @@ export function SalesRevenuePanel() {
             editor={editor}
             error={error}
             onError={setError}
-            onOpenLead={setLead}
+            onOpenLead={open}
+            onOpenDeal={(deal) => open(deal.salesLeadId, deal.id)}
           />
         </>
       )}

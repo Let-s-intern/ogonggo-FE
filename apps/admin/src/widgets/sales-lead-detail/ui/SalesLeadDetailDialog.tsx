@@ -52,6 +52,8 @@ const DIALOG_CLASS =
 
 interface SalesLeadDetailDialogProps {
   salesLeadId: number;
+  /** 펼쳐 강조할 딜(칸반 카드·딜 표의 `열기`, 주소 `?deal=`). 이 리드의 딜이 아니면 아무것도 펼치지 않는다. */
+  salesDealId?: number;
   onClose: () => void;
   /** 같은 회사 담당자나 방금 추가한 같은 회사 사람을 열 때 부른다. 부르는 쪽이 주소의 상세 id 를 바꾼다. */
   onOpenLead: (salesLeadId: number) => void;
@@ -79,7 +81,12 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
  * - 수정은 폼 모달을 같은 자리에 대신 띄운다. 칸 하나는 더블클릭해 그 자리에서도 고친다(`inline`). 서버에 칸 하나만
  *   바꾸는 경로가 없어(PUT 이 통째로 바꾼다) 둘 다 지금 상세 값 전체를 같은 규칙(`toReplaceRequest`)으로 보낸다.
  */
-function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialogProps) {
+function DetailDialog({
+  salesLeadId,
+  salesDealId,
+  onClose,
+  onOpenLead,
+}: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
   const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
@@ -407,7 +414,8 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                 }
               />
 
-              <DealSection lead={lead} />
+              {/* 다른 딜을 골라 다시 열면 펼친 딜을 그 딜로 새로 정한다. */}
+              <DealSection key={salesDealId ?? 0} lead={lead} openDealId={salesDealId} />
 
               <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
