@@ -1,1 +1,1 @@
-export { SalesRevenuePage } from './ui/SalesRevenuePage';
+export { SalesRevenuePanel } from './ui/SalesRevenuePanel';

@@ -32,7 +32,7 @@ import { RejectionsPage } from '@/pages/rejections';
 import { SalesAccountsPage } from '@/pages/sales-accounts';
 import { SalesBoardPage } from '@/pages/sales-board';
 import { SalesLeadListPage } from '@/pages/sales-lead-list';
-import { SalesRevenuePage } from '@/pages/sales-revenue';
+import { SalesRevenuePanel } from '@/pages/sales-revenue';
 import { ReviewQueuePage } from '@/pages/review-queue';
 import { ServerInstancesPage } from '@/pages/server-instances';
 import { ServiceFeedbackListPage } from '@/pages/service-feedback-list';
@@ -56,6 +56,15 @@ function SalesAccountsRedirect({ tab }: { tab: 'companies' | 'leads' | 'customer
   params.delete('tab');
   const rest = params.toString();
   return <Navigate to={`/sales/accounts?tab=${tab}${rest ? `&${rest}` : ''}`} replace />;
+}
+
+/**
+ * 옛 매출 주소(`/sales/revenue`)를 세일즈 보드의 `매출` 탭으로 보낸다(2026-12-09 사용자). 쿼리(`?lead=` 등)는 그대로 넘긴다.
+ */
+function SalesRevenueRedirect() {
+  const params = new URLSearchParams(useLocation().search);
+  params.set('view', 'revenue');
+  return <Navigate to={`/sales/board?${params.toString()}`} replace />;
 }
 
 /**
@@ -153,9 +162,10 @@ export const router = createBrowserRouter([
       { path: 'members/leads', element: <SalesAccountsRedirect tab="leads" /> },
       { path: 'members/customers', element: <SalesAccountsRedirect tab="customers" /> },
       // 세일즈 보드(칸반). 리드를 단계별 칸에 놓는다. 상세는 리드 목록과 같은 모달(`?lead=<id>`)이다.
-      { path: 'sales/board', element: <SalesBoardPage /> },
-      // 매출 기록 표와 매출 대시보드. 연결 행 상세는 보드와 같은 모달(`?lead=<id>`)이다.
-      { path: 'sales/revenue', element: <SalesRevenuePage /> },
+      // 매출(광고 계약 기준 대시보드·표)은 보드의 `매출` 탭이다. 페이지끼리 가져오지 않도록 여기서 넣는다.
+      { path: 'sales/board', element: <SalesBoardPage revenuePanel={<SalesRevenuePanel />} /> },
+      // 옛 매출 주소. 보드의 `매출` 탭으로 보낸다.
+      { path: 'sales/revenue', element: <SalesRevenueRedirect /> },
       // 비즈니스 회원, 리드, 고객사를 한 페이지의 탭(`?tab=`)으로 본다. 페이지가 다른 페이지를 가져오지 않도록 세 화면은
       // 여기서 넣는다.
       {

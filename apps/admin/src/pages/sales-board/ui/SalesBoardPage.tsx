@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button, Callout, Select, cn } from '@ogonggo/ui';
 import { type SalesBoardFilters, useSalesBoard } from '@/entities/sales-board/api/useSalesBoard';
@@ -21,6 +21,7 @@ const VIEWS = [
   { value: 'list', label: '목록' },
   { value: 'kanban', label: '칸반' },
   { value: 'calendar', label: '캘린더' },
+  { value: 'revenue', label: '매출' },
 ] as const;
 type View = (typeof VIEWS)[number]['value'];
 
@@ -36,8 +37,12 @@ const SELECT_SET = 'border-transparent bg-blue-50 font-semibold text-blue-500';
  *
  * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 맨 위 입력줄(②③④)은 메모를 AI 로 정리해 기록·단계·다음 액션을 한 번에
  * 저장한다(`NoteBar`).
+ *
+ * `매출` 탭(`?view=revenue`, 2026-12-09 사용자)은 광고 계약 기준 매출 대시보드·표다. 페이지가 페이지를 가져오지 않도록 라우트가
+ * 패널을 넘긴다(`revenuePanel`). 그 탭에서는 리드 필터 막대와 리드 건수를 감추고, 보드 카드를 기다리지 않고 그린다. 메모
+ * 입력줄과 리드 상세 모달(`?lead=`)은 그대로 쓴다.
  */
-export function SalesBoardPage() {
+export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters: SalesBoardFilters = {
     kind: searchParams.get('kind') ?? '',
@@ -103,7 +108,9 @@ export function SalesBoardPage() {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900">세일즈 보드</h1>
-        <span className="text-sm text-gray-500">{board ? `${board.total}건` : ''}</span>
+        <span className="text-sm text-gray-500">
+          {board && view !== 'revenue' ? `${board.total}건` : ''}
+        </span>
         <div className="ml-auto flex items-center gap-2">
           <div role="tablist" aria-label="보기" className="flex h-9 rounded-lg bg-gray-100 p-[3px]">
             {VIEWS.map((item) => (
@@ -136,7 +143,7 @@ export function SalesBoardPage() {
 
       <NoteBar leads={all} today={today} />
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className={cn('mb-3 flex flex-wrap items-center gap-2', view === 'revenue' && 'hidden')}>
         <div className="w-80">
           <SearchBox
             value={filters.keyword}
@@ -157,7 +164,9 @@ export function SalesBoardPage() {
         />
       </div>
 
-      {isError ? (
+      {view === 'revenue' ? (
+        revenuePanel
+      ) : isError ? (
         <Callout tone="error">세일즈 보드를 불러오지 못했습니다.</Callout>
       ) : isPending ? (
         <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
