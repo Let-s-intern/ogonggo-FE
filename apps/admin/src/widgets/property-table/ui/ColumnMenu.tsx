@@ -7,8 +7,8 @@ import {
   type PropertyType,
   type SalesTableProperty,
 } from '@/entities/sales-table/model/types';
+import type { PropertyColumn } from '@/entities/sales-table/model/value';
 import { MenuButton, Popover } from '@/shared/ui/Popover';
-import { TITLE_KEY, type TableColumn } from '../../model/table';
 
 /**
  * 컬럼 머리. 칸 전체가 버튼이고 누르면 노션처럼 그 컬럼의 메뉴가 뜬다 — 위에 이름·타입(사용자 컬럼만), 아래에 정렬·필터·
@@ -16,6 +16,7 @@ import { TITLE_KEY, type TableColumn } from '../../model/table';
  */
 export function ColumnMenu({
   column,
+  isTitle,
   property,
   onSort,
   onFilter,
@@ -23,7 +24,9 @@ export function ColumnMenu({
   onChangeProperty,
   onDeleteProperty,
 }: {
-  column: TableColumn;
+  column: PropertyColumn & { builtIn: boolean };
+  /** 행 이름 칸(노션의 제목 칸). 숨길 수 없다. */
+  isTitle: boolean;
   /** 사용자 컬럼일 때만 있다. */
   property?: SalesTableProperty;
   onSort: (direction: 'asc' | 'desc') => void;
@@ -50,7 +53,7 @@ export function ColumnMenu({
           'flex h-[34px] w-full items-center px-2 text-left text-[13px] font-normal hover:bg-gray-100',
           column.editable ? 'text-gray-500' : 'text-gray-400',
           // 행 이름 칸의 머리. 다른 속성 머리와 갈리게 진하게 둔다.
-          column.key === TITLE_KEY && 'font-semibold text-gray-800',
+          isTitle && 'font-semibold text-gray-800',
           open && 'bg-gray-100',
         )}
       >
@@ -67,7 +70,7 @@ export function ColumnMenu({
           <MenuButton onClick={run(() => onSort('asc'))}>오름차순 정렬</MenuButton>
           <MenuButton onClick={run(() => onSort('desc'))}>내림차순 정렬</MenuButton>
           <MenuButton onClick={run(onFilter)}>필터</MenuButton>
-          {column.key === TITLE_KEY ? null : <MenuButton onClick={run(onHide)}>숨기기</MenuButton>}
+          {isTitle ? null : <MenuButton onClick={run(onHide)}>숨기기</MenuButton>}
           {property ? (
             <MenuButton tone="danger" onClick={run(onDeleteProperty)}>
               속성 삭제

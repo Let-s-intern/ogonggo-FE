@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type AdminSalesBoardCardResponse,
   type AdminSalesBoardResponse,
@@ -65,36 +65,51 @@ export function useSalesTable() {
   return useQuery({ queryKey: TABLE_KEY, queryFn: getTable });
 }
 
-/**
- * 표 문서를 통째로 저장한다. 컬럼 추가·필터 변경이 바로 보여야 해서 낙관적으로 바꾸고, 실패하면 되돌린다. 저장은 마지막
- * 상태 전체를 보내므로 연달아 바꿔도 마지막 요청이 이긴다.
- */
-export function useSaveSalesTable() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: putTable,
-    onMutate: async (table) => {
-      await queryClient.cancelQueries({ queryKey: TABLE_KEY });
-      const previous = queryClient.getQueryData<SalesTable>(TABLE_KEY);
-      queryClient.setQueryData(TABLE_KEY, table);
-      return { previous };
-    },
-    onError: (_error, _table, context) => {
-      if (context?.previous) queryClient.setQueryData(TABLE_KEY, context.previous);
-    },
-  });
+/** 표 문서를 고치는 일들. 목록 표·상세·매출 표가 같은 모양으로 쓴다. */
+export interface TableDocumentEditor {
+  table: SalesTable;
+  saveView: (view: SalesTableView) => void;
+  addProperty: (name: string, type: PropertyType) => SalesTableProperty;
+  changeProperty: (property: SalesTableProperty) => void;
+  deleteProperty: (id: string) => void;
+  createOption: (propertyId: string, name: string) => PropertyOption;
 }
 
 /**
- * 표 문서를 고치는 일들. 목록 표와 상세가 같은 규칙으로 컬럼을 더하고 고치고 지운다. 컬럼을 지우면 뷰의 순서·숨김·정렬·
- * 필터·폭에서도 그 컬럼을 뺀다. 행에 남은 값은 지우지 않는다(정의에 없는 키는 읽지 않는다).
+ * 표 문서 하나를 고치는 일들. 컬럼을 더하고 고치고 지운다. 컬럼을 지우면 뷰의 순서·숨김·정렬·필터·폭에서도 그 컬럼을
+ * 뺀다. 행에 남은 값은 지우지 않는다(정의에 없는 키는 읽지 않는다). 세일즈 보드 목록 표와 매출 표(`entities/sales-revenue`)가
+ * 같은 규칙이라 쿼리 키와 저장 함수만 받는다.
+ *
+ * 저장은 통째로 한다. 컬럼 추가·필터 변경이 바로 보여야 해서 낙관적으로 바꾸고, 실패하면 되돌린다. 저장은 마지막 상태
+ * 전체를 보내므로 연달아 바꿔도 마지막 요청이 이긴다.
  */
-export function useSalesTableEditor(onError: (error: unknown) => void) {
-  const { data: table = EMPTY_TABLE } = useSalesTable();
-  const save = useSaveSalesTable();
+export function useTableDocumentEditor(
+  {
+    queryKey,
+    table,
+    put,
+  }: {
+    queryKey: QueryKey;
+    table: SalesTable;
+    put: (table: SalesTable) => Promise<SalesTable>;
+  },
+  onError: (error: unknown) => void,
+): TableDocumentEditor {
   const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: put,
+    onMutate: async (next: SalesTable) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<SalesTable>(queryKey);
+      queryClient.setQueryData(queryKey, next);
+      return { previous };
+    },
+    onError: (_error, _table, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
+    },
+  });
   // 연달아 고칠 때 앞의 낙관적 저장을 덮지 않게 늘 캐시의 최신 문서에서 시작한다.
-  const latest = () => queryClient.getQueryData<SalesTable>(TABLE_KEY) ?? table;
+  const latest = () => queryClient.getQueryData<SalesTable>(queryKey) ?? table;
   const commit = (next: SalesTable) => save.mutate(next, { onError });
 
   const saveView = (view: SalesTableView) => commit({ ...latest(), view });
@@ -138,6 +153,12 @@ export function useSalesTableEditor(onError: (error: unknown) => void) {
   };
 
   return { table, saveView, addProperty, changeProperty, deleteProperty, createOption };
+}
+
+/** 세일즈 보드 목록 표의 표 문서를 고치는 일들. 목록 표와 상세가 함께 쓴다. */
+export function useSalesTableEditor(onError: (error: unknown) => void) {
+  const { data: table = EMPTY_TABLE } = useSalesTable();
+  return useTableDocumentEditor({ queryKey: TABLE_KEY, table, put: putTable }, onError);
 }
 
 /**

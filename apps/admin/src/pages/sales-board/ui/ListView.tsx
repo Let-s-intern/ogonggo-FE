@@ -1,11 +1,5 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-} from 'react';
-import { Button, Callout, ConfirmDelete, cn } from '@ogonggo/ui';
+import { useRef, useState, type ReactNode } from 'react';
+import { Button, cn } from '@ogonggo/ui';
 import {
   useChangeSalesLeadKindById,
   useCreateSalesLead,
@@ -29,70 +23,29 @@ import {
   useSalesTableEditor,
   useUpdateCustomFields,
 } from '@/entities/sales-table/api/useSalesTable';
-import {
-  newId,
-  type PropertyOption,
-  type SalesTableProperty,
-} from '@/entities/sales-table/model/types';
+import type { PropertyOption } from '@/entities/sales-table/model/types';
 import type { CellValue } from '@/entities/sales-table/model/value';
-import { AddPropertyForm } from '@/entities/sales-table/ui/AddPropertyForm';
-import { PropertyCell } from '@/entities/sales-table/ui/PropertyCell';
 import { salesTimelineNoteTypeLabel } from '@/entities/sales-timeline/model/labels';
 import { toReplaceRequest, valuesFrom, type SalesLeadFormValues } from '@/features/sales-lead-form';
-import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount } from '@/shared/lib/format';
 import { ClampText } from '@/shared/ui/ClampText';
-import { MenuButton, Popover } from '@/shared/ui/Popover';
+import { PropertyTable } from '@/widgets/property-table';
 import { type BoardLead, daysBetween, nextActionState, shortDate } from '../model/board';
 import {
   TITLE_KEY,
   applyView,
   builtInColumns,
   customColumns,
-  operatorsOf,
   orderColumns,
-  type TableColumn,
+  type LeadColumn,
 } from '../model/table';
-import { ColumnMenu } from './table/ColumnMenu';
 import { NotesModal } from './table/NotesModal';
-import { ViewControls } from './table/ViewControls';
-
-/** 컬럼 폭(px)의 가장 작은 값. 끌어서 이보다 좁히지 않는다. */
-const MIN_WIDTH = 80;
-
-/** 타입별 기본 폭(px). 끌어서 바꾸면 뷰의 `widths` 에 남는다. */
-function defaultWidth(column: TableColumn): number {
-  if (column.key === TITLE_KEY) return 240;
-  if (['latestNote', 'scheduledNote', 'contract'].includes(column.key)) return 240;
-  switch (column.type) {
-    case 'CHECKBOX':
-      return 96;
-    case 'NUMBER':
-    case 'DATE':
-      return 120;
-    case 'SELECT':
-      return 150;
-    default:
-      return 200;
-  }
-}
 
 /**
- * 고정 첫 열(회사명). 뒤로 지나가는 칸이 비치지 않게 배경을 채우고, 옆으로 넘겨도 고정 칸인 것이 보이게 오른쪽에 굵은 선을
- * 긋는다(2026-12-08 사용자). 선은 그림자로 그린다 — 칸 테두리는 고정 칸을 따라 움직이지 않을 수 있다.
- */
-const STICKY = 'sticky left-9 z-10 shadow-[inset_-2px_0_0_var(--color-gray-400)]';
-/** 맨 왼쪽 고르기 칸. 회사명 열과 함께 고정한다. 폭은 `left-9`(36px)와 같아야 한다. */
-const SELECT_WIDTH = 36;
-const SELECT_CELL = 'sticky left-0 z-10 border-b border-gray-200 p-0 align-top';
-/** 칸 사이 세로선과 줄 아래 가로선(노션 표의 옅은 선). */
-const GRID = 'border-r border-b border-gray-200';
-
-/**
- * 목록 보기(노션식 표, 2026-12-08 사용자 요청). 칸반과 같은 보드 카드를 표로 보고 그 자리에서 고친다.
+ * 목록 보기(노션식 표, 2026-12-08 사용자 요청). 칸반과 같은 보드 카드를 표로 보고 그 자리에서 고친다. 표 자체(칸 편집, 폭,
+ * 고르기 삭제, 뷰 막대)는 매출 표와 함께 쓰는 `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
  *
- * - 노션처럼 칸 사이에 옅은 세로선을 긋고, 칸 어디를 눌러도 고친다. 머리 오른쪽 끝을 끌어 폭을 바꾸고, 머리 끝 `+` 로 속성
- *   (컬럼)을 더한다. 회사명 칸에 마우스를 올리면 `열기`(상세 모달)와 `⋯`(삭제)가 뜬다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
+ * - 회사명 칸의 `열기` 는 상세 모달을 띄운다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
  * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈), 단계는 보드의 칸 옮기기,
  *   구분은 구분 바꾸기로 저장한다. 단계·카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·
  *   다음 예정은 누르면 타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
@@ -125,19 +78,12 @@ export function ListView({
   const createOption = useCreateSalesOption();
   const remove = useDeleteSalesLead();
   const removeMany = useDeleteSalesLeads();
-  // 고른 행. 필터로 안 보이게 된 행은 고른 것으로 치지 않는다(`picked`).
-  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
-  const [confirmingBulk, setConfirmingBulk] = useState(false);
-  const [deletingRow, setDeletingRow] = useState<BoardLead | null>(null);
   const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
-  const [deletingProperty, setDeletingProperty] = useState<SalesTableProperty | null>(null);
-  // 끄는 동안의 폭. 놓을 때 뷰에 저장한다.
-  const [dragWidth, setDragWidth] = useState<{ key: string; width: number } | null>(null);
   // 선택 창에서 방금 만든 단계. 옵션 목록이 다시 읽히기 전에 고르면 이름을 여기서 찾는다.
   const createdStages = useRef(new Map<string, string>());
 
   const { properties, view } = table;
-  const columns = orderColumns(
+  const columns = orderColumns<LeadColumn>(
     [
       ...builtInColumns({
         kinds: SALES_LEAD_KIND_OPTIONS.map((option) => ({ id: option.value, name: option.label })),
@@ -149,7 +95,6 @@ export function ListView({
     ],
     view,
   );
-  const shownColumns = columns.filter((column) => !view.hidden.includes(column.key));
   const rows = applyView(leads, columns, view);
   const saving =
     replace.isPending ||
@@ -157,37 +102,7 @@ export function ListView({
     changeKind.isPending ||
     updateCustom.isPending ||
     createOption.isPending;
-  const widthOf = (column: TableColumn) =>
-    dragWidth?.key === column.key
-      ? dragWidth.width
-      : (view.widths?.[column.key] ?? defaultWidth(column));
-
   const onError = { onError: (cause: unknown) => setError(cause) };
-  const saveView = editor.saveView;
-
-  const startResize = (column: TableColumn, event: ReactMouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const startX = event.clientX;
-    const startWidth = widthOf(column);
-    let width = startWidth;
-    const onMove = (moveEvent: MouseEvent) => {
-      width = Math.max(MIN_WIDTH, Math.round(startWidth + moveEvent.clientX - startX));
-      setDragWidth({ key: column.key, width });
-    };
-    const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-      document.body.style.cursor = '';
-      setDragWidth(null);
-      if (width !== startWidth) {
-        saveView({ ...view, widths: { ...view.widths, [column.key]: width } });
-      }
-    };
-    document.body.style.cursor = 'col-resize';
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-  };
 
   const replaceField = (row: BoardLead, field: keyof SalesLeadFormValues, value: string) =>
     replace.mutate(
@@ -198,7 +113,7 @@ export function ListView({
       onError,
     );
 
-  const saveCell = (row: BoardLead, column: TableColumn, value: CellValue) => {
+  const saveCell = (row: BoardLead, column: LeadColumn, value: CellValue) => {
     setError(null);
     if (!column.builtIn) {
       updateCustom.mutate({ salesLeadId: row.id, values: { [column.key]: value } }, onError);
@@ -243,7 +158,7 @@ export function ListView({
    * 정해진 값이라 만들지 않는다.
    */
   const optionCreator = (
-    column: TableColumn,
+    column: LeadColumn,
   ): ((name: string) => Promise<PropertyOption> | PropertyOption) | undefined => {
     if (!column.builtIn) return (name) => editor.createOption(column.key, name);
     if (column.key !== 'stage' && column.key !== 'category') return undefined;
@@ -258,7 +173,7 @@ export function ListView({
   };
 
   /** 기본 컬럼 중 값만 보이면 부족한 칸의 모양. 나머지는 타입대로 그린다. */
-  const displayOf = (row: BoardLead, column: TableColumn): ReactNode => {
+  const displayOf = (row: BoardLead, column: LeadColumn): ReactNode => {
     switch (column.key) {
       case 'kind':
         return (
@@ -347,241 +262,56 @@ export function ListView({
     }
   };
 
-  const tableWidth =
-    shownColumns.reduce((sum, column) => sum + widthOf(column), 0) + 40 + SELECT_WIDTH;
-  const picked = rows.filter((row) => selected.has(row.id));
-  const allPicked = rows.length > 0 && picked.length === rows.length;
-  const toggle = (id: number) =>
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const togglePage = () => setSelected(allPicked ? new Set() : new Set(rows.map((row) => row.id)));
-
   return (
     <>
-      <ViewControls
+      <PropertyTable
+        rows={rows}
+        totalCount={leads.length}
         columns={columns}
-        view={view}
-        onViewChange={saveView}
-        summary={
-          <>
-            {rows.length === leads.length
-              ? `${rows.length}건`
-              : `${rows.length} / ${leads.length}건`}
-            {saving ? ' · 저장 중' : ''}
-          </>
-        }
-      />
-      {error ? (
-        <Callout tone="error" className="mb-2">
-          <span className="flex items-center gap-2">
-            {serverErrorMessage(error) ??
-              (error instanceof Error ? error.message : '저장하지 못했습니다.')}
+        editor={editor}
+        titleKey={TITLE_KEY}
+        defaultOrderHint="정렬이 없으면 다음 예정일이 가까운 순이에요."
+        saving={saving}
+        error={error}
+        onClearError={() => setError(null)}
+        emptyText="조건에 맞는 리드·고객사가 없습니다."
+        rowLabel={salesLeadDisplayName}
+        display={displayOf}
+        renderCell={(row, column) =>
+          column.opensNotes ? (
             <button
               type="button"
-              onClick={() => setError(null)}
-              className="ml-auto text-xs underline"
+              title="눌러서 타임라인 메모 고치기"
+              onClick={() => setNotesRow(row)}
+              className="block min-h-[34px] w-full px-2 py-[7px] text-left text-sm hover:bg-gray-100/70"
             >
-              닫기
+              {displayOf(row, column)}
             </button>
-          </span>
-        </Callout>
-      ) : null}
-
-      {picked.length > 0 ? (
-        <div className="mb-1 flex items-center gap-2 rounded-md bg-blue-50 px-3 py-1.5 text-sm">
-          <span className="font-semibold text-blue-700">{picked.length}개 선택됨</span>
-          <button
-            type="button"
-            onClick={() => setConfirmingBulk(true)}
-            disabled={picked.length > MAX_SALES_LEADS_PER_DELETE}
-            className="rounded px-2 py-0.5 text-red-600 hover:bg-red-50 disabled:opacity-40"
-          >
-            삭제
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelected(new Set())}
-            className="rounded px-2 py-0.5 text-gray-600 hover:bg-white"
-          >
-            선택 해제
-          </button>
-          {picked.length > MAX_SALES_LEADS_PER_DELETE ? (
-            <span className="text-xs text-gray-500">
-              한 번에 {MAX_SALES_LEADS_PER_DELETE}건까지 지울 수 있어요.
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="overflow-x-auto pb-2">
-        <table
-          className="table-fixed border-separate border-spacing-0 text-sm"
-          style={{ width: tableWidth }}
-        >
-          <colgroup>
-            <col style={{ width: SELECT_WIDTH }} />
-            {shownColumns.map((column) => (
-              <col key={column.key} style={{ width: widthOf(column) }} />
-            ))}
-            <col style={{ width: 40 }} />
-          </colgroup>
-          <thead>
-            <tr className="group">
-              <th scope="col" className={cn(SELECT_CELL, 'border-t bg-white')}>
-                <SelectBox
-                  label="보이는 행 모두 고르기"
-                  checked={allPicked}
-                  indeterminate={picked.length > 0 && !allPicked}
-                  onChange={togglePage}
-                />
-              </th>
-              {shownColumns.map((column, index) => (
-                <th
-                  key={column.key}
-                  scope="col"
-                  className={cn(
-                    'relative border-t border-gray-200 p-0 text-left',
-                    GRID,
-                    column.editable ? 'bg-white' : 'bg-gray-50',
-                    index === 0 && cn(STICKY, 'bg-white'),
-                  )}
-                >
-                  <ColumnMenu
-                    column={column}
-                    property={properties.find((item) => item.id === column.key)}
-                    onSort={(direction) =>
-                      saveView({ ...view, sorts: [{ key: column.key, direction }] })
-                    }
-                    onFilter={() =>
-                      saveView({
-                        ...view,
-                        filters: [
-                          ...view.filters,
-                          {
-                            id: newId('f'),
-                            key: column.key,
-                            operator: operatorsOf(column.type)[0],
-                          },
-                        ],
-                      })
-                    }
-                    onHide={() => saveView({ ...view, hidden: [...view.hidden, column.key] })}
-                    onChangeProperty={editor.changeProperty}
-                    onDeleteProperty={() =>
-                      setDeletingProperty(properties.find((item) => item.id === column.key) ?? null)
-                    }
-                  />
-                  <span
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label={`${column.name} 폭 바꾸기`}
-                    onMouseDown={(event) => startResize(column, event)}
-                    className="absolute top-0 -right-[3px] z-20 h-full w-[5px] cursor-col-resize hover:bg-blue-300"
-                  />
-                </th>
-              ))}
-              <th scope="col" className="border-t border-b border-gray-200 p-0">
-                <AddPropertyButton
-                  onAdd={(name, type) => {
-                    editor.addProperty(name, type);
-                  }}
-                />
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={shownColumns.length + 2}
-                  className="border-b border-gray-200 px-3 py-8 text-center text-gray-400"
-                >
-                  조건에 맞는 리드·고객사가 없습니다.
-                </td>
-              </tr>
-            ) : null}
-            {rows.map((row) => (
-              <tr key={row.id} className="group align-top">
-                <td
-                  className={cn(
-                    SELECT_CELL,
-                    selected.has(row.id) ? 'bg-blue-50' : 'bg-white group-hover:bg-gray-50',
-                  )}
-                >
-                  <SelectBox
-                    label={`${salesLeadDisplayName(row)} 고르기`}
-                    checked={selected.has(row.id)}
-                    onChange={() => toggle(row.id)}
-                  />
-                </td>
-                {shownColumns.map((column, index) => (
-                  <td
-                    key={column.key}
-                    className={cn(
-                      'p-0 text-gray-900',
-                      GRID,
-                      column.editable ? 'bg-white group-hover:bg-gray-50' : 'bg-gray-50',
-                      index === 0 && STICKY,
-                    )}
-                  >
-                    <div className={cn(index === 0 && 'relative')}>
-                      {column.opensNotes ? (
-                        <button
-                          type="button"
-                          title="눌러서 타임라인 메모 고치기"
-                          onClick={() => setNotesRow(row)}
-                          className="block min-h-[34px] w-full px-2 py-[7px] text-left text-sm hover:bg-gray-100/70"
-                        >
-                          {displayOf(row, column)}
-                        </button>
-                      ) : (
-                        <PropertyCell
-                          column={column}
-                          value={column.value(row)}
-                          display={
-                            column.key === TITLE_KEY ? (
-                              // 행 이름이라 값 칸과 갈리게 굵고 진하게 쓴다(2026-12-08 사용자).
-                              <span className="line-clamp-2 font-semibold break-words text-gray-900">
-                                {row.companyName}
-                              </span>
-                            ) : (
-                              displayOf(row, column)
-                            )
-                          }
-                          onSave={(value) => saveCell(row, column, value)}
-                          onCreateOption={optionCreator(column)}
-                        />
-                      )}
-                      {index === 0 ? (
-                        <RowActions
-                          onOpen={() => onOpen(row.id)}
-                          onDelete={() => setDeletingRow(row)}
-                        />
-                      ) : null}
-                    </div>
-                  </td>
-                ))}
-                <td className="border-b border-gray-200" />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <NewRow
-          width={tableWidth}
-          pending={createLead.isPending}
-          onCreate={(companyName, name, done) =>
-            createLead.mutate(
-              { companyName, name, kind: 'LEAD', additionalContacts: [] },
-              { onSuccess: done, onError: (cause) => setError(cause) },
-            )
-          }
-        />
-      </div>
-
+          ) : undefined
+        }
+        onSaveCell={saveCell}
+        optionCreator={optionCreator}
+        onOpen={(row) => onOpen(row.id)}
+        deletion={{
+          noun: '리드·고객사',
+          note: '오공고 회원 연결도 함께 끊깁니다.',
+          max: MAX_SALES_LEADS_PER_DELETE,
+          one: (row) => remove.mutateAsync(row.id),
+          many: (picked) => removeMany.mutateAsync(picked.map((row) => row.id)),
+        }}
+        footer={(width) => (
+          <NewRow
+            width={width}
+            pending={createLead.isPending}
+            onCreate={(companyName, name, done) =>
+              createLead.mutate(
+                { companyName, name, kind: 'LEAD', additionalContacts: [] },
+                { onSuccess: done, onError: (cause) => setError(cause) },
+              )
+            }
+          />
+        )}
+      />
       {notesRow ? (
         <NotesModal
           salesLeadId={notesRow.id}
@@ -589,179 +319,7 @@ export function ListView({
           onClose={() => setNotesRow(null)}
         />
       ) : null}
-      <ConfirmDelete
-        open={confirmingBulk}
-        targetName={`리드·고객사 ${picked.length}건`}
-        description={
-          <ul className="list-disc pl-5 text-sm text-gray-700">
-            {picked.slice(0, 10).map((row) => (
-              <li key={row.id}>{salesLeadDisplayName(row)}</li>
-            ))}
-            {picked.length > 10 ? <li>외 {picked.length - 10}건</li> : null}
-            <li>오공고 회원 연결도 함께 끊깁니다.</li>
-          </ul>
-        }
-        isDeleting={removeMany.isPending}
-        errorMessage={removeMany.isError ? serverErrorMessage(removeMany.error) : undefined}
-        onConfirm={() =>
-          removeMany.mutate(
-            picked.map((row) => row.id),
-            {
-              onSuccess: () => {
-                setSelected(new Set());
-                setConfirmingBulk(false);
-              },
-            },
-          )
-        }
-        onClose={() => {
-          removeMany.reset();
-          setConfirmingBulk(false);
-        }}
-      />
-      <ConfirmDelete
-        open={deletingRow !== null}
-        targetName={deletingRow ? salesLeadDisplayName(deletingRow) : ''}
-        description="오공고 회원 연결도 함께 끊깁니다."
-        isDeleting={remove.isPending}
-        errorMessage={remove.isError ? serverErrorMessage(remove.error) : undefined}
-        onConfirm={() =>
-          deletingRow && remove.mutate(deletingRow.id, { onSuccess: () => setDeletingRow(null) })
-        }
-        onClose={() => {
-          remove.reset();
-          setDeletingRow(null);
-        }}
-      />
-      <ConfirmDelete
-        open={deletingProperty !== null}
-        targetName={deletingProperty ? `${deletingProperty.name} 속성` : ''}
-        description="모든 행과 상세에서 이 속성의 값이 보이지 않게 됩니다."
-        onConfirm={() => {
-          if (deletingProperty) editor.deleteProperty(deletingProperty.id);
-          setDeletingProperty(null);
-        }}
-        onClose={() => setDeletingProperty(null)}
-      />
     </>
-  );
-}
-
-/**
- * 고르기 체크박스. 마우스를 올려야 보이면 찾기 어려워(2026-12-08 사용자) 늘 보인다. 머리 칸은 일부만 골랐을 때 가운데
- * 줄(indeterminate)로 보인다.
- */
-function SelectBox({
-  label,
-  checked,
-  indeterminate = false,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  indeterminate?: boolean;
-  onChange: () => void;
-}) {
-  const box = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (box.current) box.current.indeterminate = indeterminate;
-  }, [indeterminate]);
-  return (
-    <label className="flex h-[34px] w-full cursor-pointer items-center justify-center">
-      <input
-        ref={box}
-        type="checkbox"
-        aria-label={label}
-        checked={checked}
-        onChange={onChange}
-        className="size-4 cursor-pointer accent-blue-600"
-      />
-    </label>
-  );
-}
-
-/** 머리 끝의 `+`. 노션처럼 누르면 새 속성의 이름·타입 창이 뜬다. */
-function AddPropertyButton({
-  onAdd,
-}: {
-  onAdd: (name: string, type: SalesTableProperty['type']) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <button
-        ref={anchor}
-        type="button"
-        aria-label="속성 추가"
-        onClick={() => setOpen((current) => !current)}
-        className="flex h-[34px] w-full items-center justify-center text-base text-gray-400 hover:bg-gray-100"
-      >
-        +
-      </button>
-      {open ? (
-        <Popover anchor={anchor} onClose={() => setOpen(false)}>
-          <AddPropertyForm
-            onAdd={(name, type) => {
-              onAdd(name, type);
-              setOpen(false);
-            }}
-          />
-        </Popover>
-      ) : null}
-    </>
-  );
-}
-
-/** 회사명 칸에 마우스를 올리면 오른쪽에 뜨는 `열기`·`⋯`. 노션처럼 `열기` 는 상세(모달)를 띄운다. */
-function RowActions({ onOpen, onDelete }: { onOpen: () => void; onDelete: () => void }) {
-  const [menu, setMenu] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  return (
-    <span
-      className={cn(
-        'absolute top-1.5 right-1.5 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100',
-        menu && 'opacity-100',
-      )}
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        className="h-6 rounded border border-gray-200 bg-white px-1.5 text-[11px] font-medium text-gray-600 shadow-sm hover:bg-gray-100"
-      >
-        열기
-      </button>
-      <button
-        ref={anchor}
-        type="button"
-        aria-label="행 메뉴"
-        onClick={() => setMenu((current) => !current)}
-        className="h-6 rounded border border-gray-200 bg-white px-1.5 text-[11px] text-gray-600 shadow-sm hover:bg-gray-100"
-      >
-        ⋯
-      </button>
-      {menu ? (
-        <Popover anchor={anchor} onClose={() => setMenu(false)} className="w-36 p-1">
-          <MenuButton
-            onClick={() => {
-              setMenu(false);
-              onOpen();
-            }}
-          >
-            열기
-          </MenuButton>
-          <MenuButton
-            tone="danger"
-            onClick={() => {
-              setMenu(false);
-              onDelete();
-            }}
-          >
-            삭제
-          </MenuButton>
-        </Popover>
-      ) : null}
-    </span>
   );
 }
 

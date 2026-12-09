@@ -7,14 +7,9 @@ import {
   type SalesTableView,
   newId,
 } from '@/entities/sales-table/model/types';
+import { operatorLabel, operatorNeedsValue, operatorsOf } from '@/entities/sales-table/model/table';
+import type { PropertyColumn } from '@/entities/sales-table/model/value';
 import { MenuButton, Popover } from '@/shared/ui/Popover';
-import {
-  TITLE_KEY,
-  operatorLabel,
-  operatorNeedsValue,
-  operatorsOf,
-  type TableColumn,
-} from '../../model/table';
 
 const SMALL_SELECT = 'h-8 px-2 text-[13px]';
 const SMALL_INPUT =
@@ -82,7 +77,7 @@ function FilterEditor({
   onRemove,
 }: {
   filter: SalesTableFilter;
-  columns: TableColumn[];
+  columns: PropertyColumn[];
   onChange: (patch: Partial<SalesTableFilter>) => void;
   onRemove: () => void;
 }) {
@@ -146,7 +141,7 @@ function FilterEditor({
 }
 
 /** 칩에 적을 필터 요약. `우선순위: 높음`, `회사명: 포함 랩` 같은 모양이다. */
-function filterSummary(filter: SalesTableFilter, column: TableColumn): string {
+function filterSummary(filter: SalesTableFilter, column: PropertyColumn): string {
   if (!operatorNeedsValue(filter.operator)) {
     return `${column.name}: ${operatorLabel(filter.operator)}`;
   }
@@ -157,17 +152,23 @@ function filterSummary(filter: SalesTableFilter, column: TableColumn): string {
 }
 
 /**
- * 목록 표 위 뷰 막대(노션과 같은 배치). 오른쪽에 필터·정렬·숨기기 글자 버튼이 있고, 조건이 걸리면 아래 줄에 정렬·필터 칩이
+ * 노션식 표 위 뷰 막대(노션과 같은 배치). 오른쪽에 필터·정렬·숨기기 글자 버튼이 있고, 조건이 걸리면 아래 줄에 정렬·필터 칩이
  * 생긴다. 칩을 누르면 그 조건만 고치는 창이 뜬다. 바꾸는 즉시 표 문서에 저장되어 팀 모두에게 같은 뷰로 보인다.
  */
 export function ViewControls({
   columns,
+  titleKey,
+  defaultOrderHint,
   view,
   onViewChange,
   summary,
 }: {
   /** 뷰 순서대로 놓인 모든 컬럼(숨긴 것 포함). */
-  columns: TableColumn[];
+  columns: PropertyColumn[];
+  /** 늘 맨 앞에 고정되는 행 이름 칸. 새 필터·정렬의 기본 컬럼이다. */
+  titleKey: string;
+  /** 정렬이 없을 때 표의 순서. 정렬 창에 적는다. */
+  defaultOrderHint: string;
   view: SalesTableView;
   onViewChange: (view: SalesTableView) => void;
   /** 왼쪽에 둘 건수·저장 중 표시. */
@@ -189,7 +190,7 @@ export function ViewControls({
   const addFilter = () =>
     onViewChange({
       ...view,
-      filters: [...view.filters, { id: newId('f'), key: TITLE_KEY, operator: 'contains' }],
+      filters: [...view.filters, { id: newId('f'), key: titleKey, operator: 'contains' }],
     });
   const setSort = (index: number, patch: Partial<SalesTableSort>) =>
     onViewChange({
@@ -235,9 +236,7 @@ export function ViewControls({
 
   const sortPanel = () => (
     <div className="flex flex-col gap-2">
-      {sorts.length === 0 ? (
-        <p className="px-1 text-xs text-gray-500">정렬이 없으면 다음 예정일이 가까운 순이에요.</p>
-      ) : null}
+      {sorts.length === 0 ? <p className="px-1 text-xs text-gray-500">{defaultOrderHint}</p> : null}
       {sorts.map((sort, index) => (
         <div key={`${sort.key}-${index}`} className="flex items-center gap-1.5">
           <Select
@@ -270,7 +269,7 @@ export function ViewControls({
       ))}
       <MenuButton
         onClick={() =>
-          onViewChange({ ...view, sorts: [...sorts, { key: TITLE_KEY, direction: 'asc' }] })
+          onViewChange({ ...view, sorts: [...sorts, { key: titleKey, direction: 'asc' }] })
         }
       >
         <span className="text-gray-500">+ 정렬 추가</span>
@@ -314,7 +313,7 @@ export function ViewControls({
             <ul className="flex flex-col">
               <li className="px-1 pb-1 text-xs text-gray-500">표에 보일 속성과 순서</li>
               {columns.map((column, index) => {
-                const fixed = column.key === TITLE_KEY;
+                const fixed = column.key === titleKey;
                 return (
                   <li
                     key={column.key}
