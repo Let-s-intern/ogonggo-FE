@@ -73,6 +73,8 @@ export interface TableDocumentEditor {
   changeProperty: (property: SalesTableProperty) => void;
   deleteProperty: (id: string) => void;
   createOption: (propertyId: string, name: string) => PropertyOption;
+  /** 표 문서를 통째로 저장하고 끝날 때까지 기다린다. 여러 속성·선택지를 한 번에 더한 뒤 그 값을 쓰는 요청을 이어 보낼 때 쓴다. */
+  saveTable: (next: SalesTable) => Promise<SalesTable>;
 }
 
 /**
@@ -152,7 +154,9 @@ export function useTableDocumentEditor(
     return option;
   };
 
-  return { table, saveView, addProperty, changeProperty, deleteProperty, createOption };
+  const saveTable = (next: SalesTable) => save.mutateAsync(next);
+
+  return { table, saveView, addProperty, changeProperty, deleteProperty, createOption, saveTable };
 }
 
 /** 세일즈 보드 목록 표의 표 문서를 고치는 일들. 목록 표와 상세가 함께 쓴다. */
