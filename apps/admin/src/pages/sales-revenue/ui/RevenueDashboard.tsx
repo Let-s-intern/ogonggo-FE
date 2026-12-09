@@ -34,6 +34,8 @@ const DEFAULT_BREAKDOWN = '유형';
  * 숫자는 아래 표의 필터 결과(`rows`)에 이 위의 기간을 더 건 것이다. 노션처럼 표에 필터를 걸면 대시보드도 바뀐다. 합계는 묶음이
  * `매출로 셈` 인 상태만 세고, 진행 중 금액은 묶음이 `진행 중` 인 상태의 합이다(상태 컬럼 메뉴에서 고친다).
  *
+ * 배경은 흰색이다(2026-12-09 사용자, 회색 칸이 마음에 들지 않음). 요약 칸과 기간 탭은 옅은 테두리로 가른다.
+ *
  * 읽기 쉽게(2026-12-09 사용자): 월별은 기간의 달을 모두 칸으로 두어 막대가 화면 끝까지 흩어지지 않게 하고, 막대 폭은 24px 로
  * 묶는다. 가로 막대는 이름 칸을 넓히고 금액 옆에 매출 합계 대비 비율을 적는다.
  */
@@ -80,7 +82,7 @@ export function RevenueDashboard({
         <div
           role="tablist"
           aria-label="기간"
-          className="ml-auto flex h-8 rounded-lg bg-gray-100 p-[3px]"
+          className="ml-auto flex h-8 rounded-lg border border-gray-200 bg-white p-[3px]"
         >
           {REVENUE_PERIOD_OPTIONS.map((option) => (
             <button
@@ -92,7 +94,7 @@ export function RevenueDashboard({
               className={cn(
                 'h-full rounded-md px-3 text-[13px] transition-colors',
                 period === option.value
-                  ? 'bg-white font-bold text-gray-900 shadow-sm'
+                  ? 'bg-blue-50 font-bold text-blue-700'
                   : 'text-gray-600 hover:text-gray-900',
               )}
             >
@@ -160,7 +162,7 @@ export function RevenueDashboard({
 
 function SummaryTile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-md bg-gray-50 px-4 py-3">
+    <div className="flex flex-col gap-1 rounded-md border border-gray-200 bg-white px-4 py-3">
       <span className="text-sm font-semibold text-gray-700">{label}</span>
       <span className="text-2xl font-bold text-gray-900 [font-variant-numeric:tabular-nums]">
         {value}
