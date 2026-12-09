@@ -95,10 +95,6 @@ export interface PropertyTableProps<Row extends { id: number }, Column extends T
     note?: string;
     /** 한 번에 지울 수 있는 행 수(서버 한도). */
     max: number;
-    /** 지우지 않는 행(매출 표의 광고 신청 계약). 행 메뉴에 삭제가 없고 여러 행 지우기에서 빠진다. 없으면 모두 지운다. */
-    keep?: (row: Row) => boolean;
-    /** 여러 행 지우기에서 빠진 행이 있을 때 확인 창에 적을 문구. */
-    keptNote?: (count: number) => string;
     one: (row: Row) => Promise<unknown>;
     many: (rows: Row[]) => Promise<unknown>;
   };
@@ -107,11 +103,11 @@ export interface PropertyTableProps<Row extends { id: number }, Column extends T
 }
 
 /**
- * 노션식 편집 표(2026-12-08 사용자 요청으로 세일즈 보드 목록 보기에 처음 만들고, 매출 표가 함께 쓴다).
+ * 노션식 편집 표(2026-12-08 사용자 요청으로 세일즈 보드 목록 보기에 처음 만들고, 딜 표가 함께 쓴다).
  *
  * - 노션처럼 칸 사이에 옅은 세로선을 긋고, 칸 어디를 눌러도 고친다. 머리 오른쪽 끝을 끌어 폭을 바꾸고, 머리 끝 `+` 로 속성
  *   (컬럼)을 더한다. 제목 칸에 마우스를 올리면 `열기`·`⋯`(삭제)가 뜬다. 맨 왼쪽 체크박스로 여러 행을 골라 함께 지운다.
- * - 읽기만 하는 칸(계산되는 기본 컬럼, 행마다 읽기만 하는 칸)은 옅은 회색이다.
+ * - 읽기만 하는 칸(계산되는 기본 컬럼)은 옅은 회색이다.
  * - 사용자 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀 모두에게 같게 보인다(`editor`).
  *
  * 행이 무엇인지, 칸을 어떻게 저장하는지, 새 행을 어떻게 만드는지는 부르는 쪽이 정한다.
@@ -197,8 +193,6 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
     shownColumns.reduce((sum, column) => sum + widthOf(column), 0) + 40 + SELECT_WIDTH;
   const picked = rows.filter((row) => selected.has(row.id));
   const allPicked = rows.length > 0 && picked.length === rows.length;
-  const removable = picked.filter((row) => !deletion.keep?.(row));
-  const keptCount = picked.length - removable.length;
   const toggle = (id: number) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -241,7 +235,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
           <button
             type="button"
             onClick={() => setConfirmingBulk(true)}
-            disabled={removable.length === 0 || removable.length > deletion.max}
+            disabled={picked.length > deletion.max}
             className="rounded px-2 py-0.5 text-red-600 hover:bg-red-50 disabled:opacity-40"
           >
             삭제
@@ -253,7 +247,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
           >
             선택 해제
           </button>
-          {removable.length > deletion.max ? (
+          {picked.length > deletion.max ? (
             <span className="text-xs text-gray-500">
               한 번에 {deletion.max}건까지 지울 수 있어요.
             </span>
@@ -365,7 +359,6 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
                   />
                 </td>
                 {shownColumns.map((column, index) => {
-                  const editable = column.editable && !column.readOnly?.(row);
                   const custom = renderCell?.(row, column);
                   return (
                     <td
@@ -373,7 +366,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
                       className={cn(
                         'p-0 text-gray-900',
                         GRID,
-                        editable ? 'bg-white group-hover:bg-gray-50' : 'bg-gray-50',
+                        column.editable ? 'bg-white group-hover:bg-gray-50' : 'bg-gray-50',
                         index === 0 && STICKY,
                       )}
                     >
@@ -382,7 +375,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
                           custom
                         ) : (
                           <PropertyCell
-                            column={editable === column.editable ? column : { ...column, editable }}
+                            column={column}
                             value={column.value(row)}
                             display={
                               column.key === titleKey ? (
@@ -401,7 +394,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
                         {index === 0 ? (
                           <RowActions
                             onOpen={onOpen ? () => onOpen(row) : undefined}
-                            onDelete={deletion.keep?.(row) ? undefined : () => setDeletingRow(row)}
+                            onDelete={() => setDeletingRow(row)}
                           />
                         ) : null}
                       </div>
@@ -418,14 +411,13 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
 
       <ConfirmDelete
         open={confirmingBulk}
-        targetName={`${deletion.noun} ${removable.length}건`}
+        targetName={`${deletion.noun} ${picked.length}건`}
         description={
           <ul className="list-disc pl-5 text-sm text-gray-700">
-            {removable.slice(0, 10).map((row) => (
+            {picked.slice(0, 10).map((row) => (
               <li key={row.id}>{rowLabel(row)}</li>
             ))}
-            {removable.length > 10 ? <li>외 {removable.length - 10}건</li> : null}
-            {keptCount > 0 && deletion.keptNote ? <li>{deletion.keptNote(keptCount)}</li> : null}
+            {picked.length > 10 ? <li>외 {picked.length - 10}건</li> : null}
             {deletion.note ? <li>{deletion.note}</li> : null}
           </ul>
         }
@@ -433,7 +425,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
         errorMessage={deleteErrorMessage}
         onConfirm={() =>
           runDelete(
-            () => deletion.many(removable),
+            () => deletion.many(picked),
             () => {
               setSelected(new Set());
               setConfirmingBulk(false);
@@ -539,10 +531,9 @@ function AddPropertyButton({
 }
 
 /** 제목 칸에 마우스를 올리면 오른쪽에 뜨는 `열기`·`⋯`. 노션처럼 `열기` 는 상세(모달)를 띄운다. */
-function RowActions({ onOpen, onDelete }: { onOpen?: () => void; onDelete?: () => void }) {
+function RowActions({ onOpen, onDelete }: { onOpen?: () => void; onDelete: () => void }) {
   const [menu, setMenu] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  if (!onOpen && !onDelete) return null;
   return (
     <span
       className={cn(
@@ -580,17 +571,15 @@ function RowActions({ onOpen, onDelete }: { onOpen?: () => void; onDelete?: () =
               열기
             </MenuButton>
           ) : null}
-          {onDelete ? (
-            <MenuButton
-              tone="danger"
-              onClick={() => {
-                setMenu(false);
-                onDelete();
-              }}
-            >
-              삭제
-            </MenuButton>
-          ) : null}
+          <MenuButton
+            tone="danger"
+            onClick={() => {
+              setMenu(false);
+              onDelete();
+            }}
+          >
+            삭제
+          </MenuButton>
         </Popover>
       ) : null}
     </span>

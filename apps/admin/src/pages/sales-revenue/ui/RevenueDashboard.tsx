@@ -5,15 +5,14 @@ import {
   type RevenueBucket,
   type RevenuePeriod,
   inPeriod,
-  missingPaymentCount,
   monthlyTotals,
   periodMonths,
   summarize,
   totalsByCompany,
   totalsByOption,
-  totalsBySource,
-} from '@/entities/sales-revenue/model/revenueAggregate';
-import type { RevenueContract } from '@/entities/sales-revenue/model/revenueContract';
+  totalsByStatus,
+} from '@/entities/sales-deal/model/aggregate';
+import type { SalesDeal, SalesDealOptions } from '@/entities/sales-deal/model/types';
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
 import { formatCount } from '@/shared/lib/format';
 
@@ -29,16 +28,14 @@ const shortWon = (amount: number) =>
 const DEFAULT_BREAKDOWN = '유형';
 
 /**
- * 매출 대시보드. 옛 세일즈 대시보드의 월별 매출 막대를 옮기고 요약·결제 종류별·속성별·회사별 합계를 더했다. 차트 라이브러리
- * 없이 div 막대로 그린다.
+ * 매출 대시보드. 옛 세일즈 대시보드의 월별 매출 막대를 옮기고 요약·상태별·속성별·회사별 합계를 더했다. 차트 라이브러리 없이
+ * div 막대로 그린다.
  *
- * 숫자는 아래 표(계약 표)의 필터 결과(`rows`)에 이 위의 기간을 더 건 것이다. 노션처럼 표에 필터를 걸면 대시보드도 바뀐다. 매출은
- * 승인된 광고 신청·직접 추가 계약의 결제 금액이고, 진행 중 금액은 신청·협의 중의 합이다. 기간과 월별은 매출 월(직접 추가는 기간
- * 시작일, 광고 신청은 상품 시작일 또는 계약 수정일)을 따른다.
+ * 숫자는 아래 딜 표의 필터 결과(`rows`)에 이 위의 기간을 더 건 것이다. 노션처럼 표에 필터를 걸면 대시보드도 바뀐다. 매출은
+ * 결제 완료 딜의 결제 금액이고, 미결제 금액은 결제 완료가 아닌 딜 중 미결제에서 빼는 상태(처음에는 Drop·Fail)가 아닌 딜의
+ * 합이다(PRD `prd-sales-deal.md` 2장). 기간과 월별은 매출 월(결제일, 없으면 기간 시작일)을 따른다.
  *
  * 배경은 흰색이다(2026-12-09 사용자, 회색 칸이 마음에 들지 않음). 요약 칸과 기간 탭은 옅은 테두리로 가른다.
- *
- * 요약 칸 아래에 승인됐지만 결제 금액이 비어 있는 광고 계약 수를 한 줄로 적는다(0건이면 숨김). 같은 기간·필터 안의 수다.
  *
  * 읽기 쉽게(2026-12-09 사용자): 월별은 기간의 달을 모두 칸으로 두어 막대가 화면 끝까지 흩어지지 않게 하고, 막대 폭은 24px 로
  * 묶는다. 가로 막대는 이름 칸을 넓히고 금액 옆에 매출 합계 대비 비율을 적는다.
@@ -46,12 +43,14 @@ const DEFAULT_BREAKDOWN = '유형';
 export function RevenueDashboard({
   rows,
   filtered,
+  options,
   properties,
   today,
 }: {
-  rows: RevenueContract[];
+  rows: SalesDeal[];
   /** 표에 필터가 걸려 있는지. 걸려 있으면 그 사실을 적는다. */
   filtered: boolean;
+  options: SalesDealOptions;
   properties: SalesTableProperty[];
   today: string;
 }) {
@@ -66,8 +65,7 @@ export function RevenueDashboard({
     choices[0];
 
   const scoped = inPeriod(rows, period, today);
-  const summary = summarize(scoped);
-  const missingPayments = missingPaymentCount(scoped);
+  const summary = summarize(scoped, options);
   const monthly = monthlyTotals(scoped, periodMonths(scoped, period, today));
 
   return (
@@ -104,32 +102,24 @@ export function RevenueDashboard({
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <SummaryTile
-          label="매출 합계"
+          label="매출"
           value={won(summary.revenue)}
-          note={`${summary.revenueCount}건 · 승인`}
+          note={`${summary.revenueCount}건 · 결제 완료`}
         />
         <SummaryTile
-          label="진행 중 금액"
-          value={won(summary.pending)}
-          note={`${summary.pendingCount}건 · 신청·협의 중`}
+          label="미결제 금액"
+          value={won(summary.unpaid)}
+          note={`${summary.unpaidCount}건 · 결제 완료 전, 빼는 상태 제외`}
         />
-        <SummaryTile label="전체 계약" value={`${formatCount(summary.count)}건`} note="모든 상태" />
+        <SummaryTile label="전체 딜" value={`${formatCount(summary.count)}건`} note="모든 상태" />
       </div>
-      {missingPayments > 0 ? (
-        <p className="-mt-2 text-sm text-gray-600">
-          승인됐지만 결제 금액이 비어 있는 계약 {formatCount(missingPayments)}건 · 합계에 0원으로
-          들어가요
-        </p>
-      ) : null}
 
       <MonthlyBars buckets={monthly} />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="flex flex-col gap-3">
-          <h3 className="flex h-8 items-center text-sm font-bold text-gray-900">
-            결제 종류별 매출
-          </h3>
-          <HorizontalBars buckets={totalsBySource(scoped)} total={summary.revenue} />
+          <h3 className="flex h-8 items-center text-sm font-bold text-gray-900">상태별 매출</h3>
+          <HorizontalBars buckets={totalsByStatus(scoped, options)} total={summary.revenue} />
         </div>
         <div className="flex flex-col gap-3">
           <div className="flex h-8 items-center gap-2">
@@ -231,7 +221,7 @@ function MonthlyBars({ buckets }: { buckets: RevenueBucket[] }) {
 }
 
 /**
- * 이름 · 막대 · 금액 한 줄씩. 결제 종류별·속성별·회사별이 같은 모양이다. 금액 아래에 건수와 매출 합계 대비 비율을 적는다(다중
+ * 이름 · 막대 · 금액 한 줄씩. 상태별·속성별·회사별이 같은 모양이다. 금액 아래에 건수와 매출 합계 대비 비율을 적는다(다중
  * 선택 속성은 선택지마다 세어 비율의 합이 100% 를 넘을 수 있다).
  */
 function HorizontalBars({ buckets, total }: { buckets: RevenueBucket[]; total: number }) {

@@ -16,7 +16,7 @@ import {
   salesLeadKindLabel,
 } from '@/entities/sales-lead/model/labels';
 import { useMoveSalesBoardCard } from '@/entities/sales-board/api/useSalesBoard';
-import { useRevenueContracts } from '@/entities/sales-revenue/api/useRevenueContracts';
+import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
 import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
@@ -42,7 +42,7 @@ import {
 } from '../model/table';
 import {
   REVENUE_COUNT_KEY,
-  REVENUE_LAST_START_KEY,
+  REVENUE_LAST_DATE_KEY,
   REVENUE_MONEY_KEYS,
   revenueColumns,
 } from '../model/revenue';
@@ -50,7 +50,7 @@ import { NotesModal } from './table/NotesModal';
 
 /**
  * 목록 보기(노션식 표, 2026-12-08 사용자 요청). 칸반과 같은 보드 카드를 표로 보고 그 자리에서 고친다. 표 자체(칸 편집, 폭,
- * 고르기 삭제, 뷰 막대)는 매출 표와 함께 쓰는 `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
+ * 고르기 삭제, 뷰 막대)는 딜 표와 함께 쓰는 `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
  *
  * - 회사명 칸의 `열기` 는 상세 모달을 띄운다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
  * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈), 단계는 보드의 칸 옮기기,
@@ -59,8 +59,8 @@ import { NotesModal } from './table/NotesModal';
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
  *
- * - 매출 칸(매출 합계, 진행 중 금액, 계약 수, 회사 매출 합계, 마지막 매출일)은 그 행에 연결된 광고 계약에서 온 읽기 전용
- *   칸이라 기본으로 숨기고 숨기기 메뉴에서 켠다(`model/revenue`).
+ * - 매출 칸(매출 합계, 미결제 금액, 딜 수, 회사 매출 합계, 마지막 매출일)은 그 행에 붙은 딜에서 온 읽기 전용 칸이라
+ *   기본으로 숨기고 숨기기 메뉴에서 켠다(`model/revenue`).
  *
  * 표 문서와 사용자 정의 값 API 는 아직 백엔드에 없어 목으로만 돈다(`entities/sales-table`). 위의 필터(구분·단계·검색어 등)는
  * 서버가 걸고, 이 표의 필터·정렬은 받은 카드에 화면에서 건다.
@@ -81,7 +81,8 @@ export function ListView({
   const categories = useSalesOptions('CATEGORY').data ?? [];
   const { data: managers } = useSalesManagerOptions();
   const updateCustom = useUpdateCustomFields();
-  const { data: revenueContracts = [] } = useRevenueContracts();
+  const { data: deals = [] } = useSalesDeals();
+  const { options: dealOptions } = useSalesDealOptions();
   const replace = useReplaceSalesLeadFromDetail();
   const move = useMoveSalesBoardCard();
   const changeKind = useChangeSalesLeadKindById();
@@ -103,7 +104,7 @@ export function ListView({
         managers: (managers ?? []).map((option) => ({ id: option.value, name: option.label })),
       }),
       ...customColumns(properties),
-      ...revenueColumns(revenueContracts),
+      ...revenueColumns(deals, dealOptions),
     ],
     view,
   );
@@ -275,7 +276,7 @@ export function ListView({
           <span className="block text-right whitespace-nowrap">{formatCount(count)}건</span>
         ) : null;
       }
-      case REVENUE_LAST_START_KEY: {
+      case REVENUE_LAST_DATE_KEY: {
         const date = column.value(row);
         return typeof date === 'string' ? shortDate(date) : null;
       }

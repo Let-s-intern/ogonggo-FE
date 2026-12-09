@@ -13,7 +13,7 @@ import {
 import { type BoardLead, sortByNextAction } from './board';
 
 /**
- * 목록 표(노션식)의 리드 컬럼. 필터·정렬·순서 규칙은 매출 표와 함께 쓰는 `entities/sales-table/model/table` 에 있고, 여기는
+ * 목록 표(노션식)의 리드 컬럼. 필터·정렬·순서 규칙은 딜 표와 함께 쓰는 `entities/sales-table/model/table` 에 있고, 여기는
  * 리드 행의 기본 컬럼과 표의 기본 순서(다음 액션일이 가까운 순)만 정한다.
  *
  * 기본 컬럼 중 메모·계약에서 계산되는 칸(최근 상황, 다음 예정, 컨택 기록 등)은 노션의 롤업처럼 읽기만 한다.

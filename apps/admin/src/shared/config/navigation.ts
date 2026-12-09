@@ -162,7 +162,7 @@ export const NAV_SECTIONS: NavSection[] = [
     area: 'business',
     title: '세일즈',
     items: [
-      // 매출(광고 계약 기준)은 보드의 `매출` 탭이다(`?view=revenue`). 옛 `/sales/revenue` 는 그 탭으로 넘어간다.
+      // 매출(딜 기준)은 보드의 `매출` 탭이다(`?view=revenue`). 옛 `/sales/revenue` 는 그 탭으로 넘어간다.
       { path: '/sales/board', label: '세일즈 보드' },
       // 비즈니스 회원, 리드, 고객사 목록을 한 페이지의 탭으로 모았다(PRD prd-sales-editable-options.md). 비즈니스 구역의
       // `회원` 묶음에 따로 있던 세 항목이다. 회원 상세는 옛 주소 그대로라 이 항목에 묶는다.

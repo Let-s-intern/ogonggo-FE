@@ -162,7 +162,7 @@ export const router = createBrowserRouter([
       { path: 'members/leads', element: <SalesAccountsRedirect tab="leads" /> },
       { path: 'members/customers', element: <SalesAccountsRedirect tab="customers" /> },
       // 세일즈 보드(칸반). 리드를 단계별 칸에 놓는다. 상세는 리드 목록과 같은 모달(`?lead=<id>`)이다.
-      // 매출(광고 계약 기준 대시보드·표)은 보드의 `매출` 탭이다. 페이지끼리 가져오지 않도록 여기서 넣는다.
+      // 매출(딜 기준 대시보드·표)은 보드의 `매출` 탭이다. 페이지끼리 가져오지 않도록 여기서 넣는다.
       { path: 'sales/board', element: <SalesBoardPage revenuePanel={<SalesRevenuePanel />} /> },
       // 옛 매출 주소. 보드의 `매출` 탭으로 보낸다.
       { path: 'sales/revenue', element: <SalesRevenueRedirect /> },

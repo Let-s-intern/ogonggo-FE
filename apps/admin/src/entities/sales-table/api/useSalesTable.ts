@@ -65,7 +65,7 @@ export function useSalesTable() {
   return useQuery({ queryKey: TABLE_KEY, queryFn: getTable });
 }
 
-/** 표 문서를 고치는 일들. 목록 표·상세·매출 표가 같은 모양으로 쓴다. */
+/** 표 문서를 고치는 일들. 목록 표·상세·딜 표가 같은 모양으로 쓴다. */
 export interface TableDocumentEditor {
   table: SalesTable;
   saveView: (view: SalesTableView) => void;
@@ -79,7 +79,7 @@ export interface TableDocumentEditor {
 
 /**
  * 표 문서 하나를 고치는 일들. 컬럼을 더하고 고치고 지운다. 컬럼을 지우면 뷰의 순서·숨김·정렬·필터·폭에서도 그 컬럼을
- * 뺀다. 행에 남은 값은 지우지 않는다(정의에 없는 키는 읽지 않는다). 세일즈 보드 목록 표와 매출 표(`entities/sales-revenue`)가
+ * 뺀다. 행에 남은 값은 지우지 않는다(정의에 없는 키는 읽지 않는다). 세일즈 보드 목록 표와 딜 표(`entities/sales-deal`)가
  * 같은 규칙이라 쿼리 키와 저장 함수만 받는다.
  *
  * 저장은 통째로 한다. 컬럼 추가·필터 변경이 바로 보여야 해서 낙관적으로 바꾸고, 실패하면 되돌린다. 저장은 마지막 상태
