@@ -69,6 +69,7 @@ import { isReportEnabled } from '@/shared/config/reports';
 import { formatDateRange } from '../lib/reportFormat';
 import { ProductAddForm } from './ProductAddForm';
 import { ProductEndDateModal } from './ProductEndDateModal';
+import { ManualContractCard, type ManualContractDetail } from './ManualContractCard';
 
 type BannerProduct = AdvertisementProduct & { position: BannerPosition };
 
@@ -148,6 +149,9 @@ const backTo = (status?: string) =>
  *
  * 비즈니스 공고 계약(`COMPANY_POSTING`)은 상태가 공고 검수를 따라가 여기서 바꿀 수 없다(BE 409). 상태 변경 대신 공고로 가는
  * 링크를 둔다.
+ *
+ * 직접 추가 계약(`MANUAL`, 목 손 타입, PRD `prd-sales-contract-revenue.md`)은 신청서·상품·게시 대상·리포트·비즈니스 계정이 없어
+ * 그 카드를 감추고, 직접 추가 칸(회사명·계약 이름·기간·메모·리드 연결)과 지우기를 보인다. 상태·결제 금액 카드는 같다.
  */
 export function AdContractDetailPage() {
   const contractId = Number(useParams().contractId);
@@ -188,6 +192,25 @@ export function AdContractDetailPage() {
       <>
         <PageHeader title="광고 계약" backTo={backTo()} />
         <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
+      </>
+    );
+  }
+
+  // 생성 타입의 경로에는 아직 `MANUAL` 이 없다(BE 전). 목이 보내는 값을 문자열로 본다.
+  if ((contract.source as string) === 'MANUAL') {
+    return (
+      <>
+        <PageHeader
+          title={`${contract.companyName} · ${contract.recruitmentTitle}`}
+          backTo={{ to: '/business/advertisement-contracts', label: '광고 계약' }}
+        />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <ManualContractCard contract={contract as ManualContractDetail} />
+          <div className="flex flex-col gap-6">
+            <StatusCard contract={contract} />
+            <PaymentAmountCard key={contract.paymentAmount ?? 'none'} contract={contract} />
+          </div>
+        </div>
       </>
     );
   }

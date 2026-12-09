@@ -95,7 +95,7 @@ export interface PropertyTableProps<Row extends { id: number }, Column extends T
     note?: string;
     /** 한 번에 지울 수 있는 행 수(서버 한도). */
     max: number;
-    /** 지우지 않는 행(매출 표의 광고상품). 행 메뉴에 삭제가 없고 여러 행 지우기에서 빠진다. 없으면 모두 지운다. */
+    /** 지우지 않는 행(매출 표의 광고 신청 계약). 행 메뉴에 삭제가 없고 여러 행 지우기에서 빠진다. 없으면 모두 지운다. */
     keep?: (row: Row) => boolean;
     /** 여러 행 지우기에서 빠진 행이 있을 때 확인 창에 적을 문구. */
     keptNote?: (count: number) => string;
