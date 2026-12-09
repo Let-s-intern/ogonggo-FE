@@ -729,7 +729,9 @@ const memberOf = (userId: number): AdminSalesLeadMemberResponse | undefined => {
     : undefined;
 };
 
-const managerOf = (userId: number | undefined): AdminSalesLeadManagerResponse | undefined => {
+export const managerOf = (
+  userId: number | undefined,
+): AdminSalesLeadManagerResponse | undefined => {
   const user = USER_MEMBER_FIXTURES.find((fixture) => fixture.id === userId);
   return user ? { userId: user.id, name: generalMemberName(user.id) ?? user.nickname } : undefined;
 };
