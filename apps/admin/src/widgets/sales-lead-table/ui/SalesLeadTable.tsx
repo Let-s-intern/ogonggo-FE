@@ -19,7 +19,10 @@ import {
 } from '@/entities/sales-table/api/useSalesTable';
 import type { PropertyOption } from '@/entities/sales-table/model/types';
 import type { CellValue } from '@/entities/sales-table/model/value';
-import { salesTimelineNoteTypeLabel } from '@/entities/sales-timeline/model/labels';
+import {
+  isDealChangeNote,
+  salesTimelineNoteTypeLabel,
+} from '@/entities/sales-timeline/model/labels';
 import { toReplaceRequest, valuesFrom, type SalesLeadFormValues } from '@/features/sales-lead-form';
 import { formatCount } from '@/shared/lib/format';
 import { ClampText } from '@/shared/ui/ClampText';
@@ -173,7 +176,9 @@ export function SalesLeadTable({
         return row.latestNote ? (
           <span className="flex flex-col gap-0.5">
             <span className="text-xs text-gray-400">
-              {salesTimelineNoteTypeLabel(row.latestNote.type)} · {shortDate(row.latestNote.date)}
+              {isDealChangeNote(row.latestNote.type)
+                ? shortDate(row.latestNote.date)
+                : `${salesTimelineNoteTypeLabel(row.latestNote.type)} · ${shortDate(row.latestNote.date)}`}
             </span>
             {row.latestNote.content ? <ClampText text={row.latestNote.content} /> : null}
           </span>

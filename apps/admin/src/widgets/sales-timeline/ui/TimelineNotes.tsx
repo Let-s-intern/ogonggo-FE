@@ -181,9 +181,12 @@ function NoteItem({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="flex flex-wrap items-center gap-2">
-          <Badge tone={TYPE_TONES[note.type] ?? 'neutral'}>
-            {salesTimelineNoteTypeLabel(note.type)}
-          </Badge>
+          {/* 딜 변경 메모는 구분 배지를 달지 않는다. 딜 태그가 어떤 딜의 기록인지 대신 보인다(2026-12-09 사용자). */}
+          {isDealChangeNote(note.type) ? null : (
+            <Badge tone={TYPE_TONES[note.type] ?? 'neutral'}>
+              {salesTimelineNoteTypeLabel(note.type)}
+            </Badge>
+          )}
           <span className="text-xs font-semibold text-gray-500">{note.date}</span>
           {note.channels.map((channel) => (
             <span key={channel.id} className="text-xs text-gray-500">
