@@ -28,6 +28,12 @@ const LEAD_DRAG_TYPE = 'application/x-ogonggo-sales-lead';
 /** `시작 전` 칸에 한 번에 그리는 리드 카드 수. `더 보기` 로 이만큼씩 늘린다. */
 const LEAD_PAGE = 30;
 
+/** `시작 전` 칸에서 리드 카드를 나누는 묶음(2026-12-09 사용자). 묶음마다 건수와 `더 보기` 를 따로 둔다. */
+const LEAD_GROUPS = [
+  { kind: 'LEAD', label: '리드' },
+  { kind: 'CUSTOMER', label: '고객사' },
+] as const;
+
 /**
  * 칸반 보기(시안 v13 ①, 딜 중심 PRD `prd-sales-deal-board.md` 3장). 카드 하나가 딜 하나이고, 칸은 딜 단계를 선택지 순서대로
  * 놓는다. 단계는 옵션 설정의 `딜 단계` 탭이나 딜 표 단계 컬럼 메뉴에서 운영자가 바꾼다. 단계 수가 정해져 있지 않아 칸은 너비를
@@ -42,9 +48,9 @@ const LEAD_PAGE = 30;
  *   타임라인에 딜 변경 메모를 남긴다. 놓자마자 새 칸에 보이고(낙관적) 실패하면 되돌린다.
  * - 칸 맨 위 `+ 딜 추가` 는 그 칸의 단계로 시작하는 새 딜 폼을 띄운다. 리드를 먼저 고른다.
  * - 칸 안은 기간 시작일이 늦은 순이다. 칸 머리의 수는 지금 보이는 딜 카드로 센다. 칸 머리 금액은 두지 않는다(2026-12-08 사용자).
- * - 첫 칸(`시작 전`)에는 딜 카드 아래에 리드·고객사 카드도 둔다(2026-12-09 사용자). 리드 카드를 다른 단계 칸에 놓으면 딜 이름을
+ * - 첫 칸(`시작 전`)에는 딜 카드 아래에 리드 카드와 고객사 카드를 묶음을 나눠 둔다(2026-12-09 사용자). 리드 카드를 다른 단계 칸에 놓으면 딜 이름을
  *   적는 작은 창이 뜨고, 확인하면 그 리드에 놓은 칸 단계의 딜을 만든다. 리드 카드는 딜을 만든 뒤에도 남는다(리드 하나에 딜 여럿).
- *   누르면 리드 상세가 열린다. 마지막 컨택이 늦은 순으로 30장씩 그리고 `더 보기` 로 늘린다.
+ *   누르면 리드 상세가 열린다. 묶음마다 마지막 컨택이 늦은 순으로 30장씩 그리고 `더 보기` 로 늘린다.
  */
 export function KanbanView({
   deals,
@@ -69,7 +75,7 @@ export function KanbanView({
     lead: BoardLeadCard;
     stage: SalesDealStageOption;
   } | null>(null);
-  const [leadLimit, setLeadLimit] = useState(LEAD_PAGE);
+  const [leadLimits, setLeadLimits] = useState({ LEAD: LEAD_PAGE, CUSTOMER: LEAD_PAGE });
   const update = useUpdateSalesDeal();
   const properties = useSalesDealTable().data?.properties ?? [];
   const stages = options.stages;
@@ -167,35 +173,45 @@ export function KanbanView({
                     />
                   ))
                 )}
-                {stageLeads.length > 0 ? (
-                  <>
-                    <p className="px-0.5 pt-1 text-[11px] font-semibold text-gray-500">
-                      리드·고객사 {stageLeads.length}
-                    </p>
-                    {stageLeads.slice(0, leadLimit).map((lead) => (
-                      <LeadCard
-                        key={lead.id}
-                        lead={lead}
-                        dragging={draggingId === -lead.id}
-                        onDragStart={() => setDraggingId(-lead.id)}
-                        onDragEnd={() => {
-                          setDraggingId(null);
-                          setDragOver(null);
-                        }}
-                        onOpen={() => onOpenLead(lead.id)}
-                      />
-                    ))}
-                    {stageLeads.length > leadLimit ? (
-                      <button
-                        type="button"
-                        onClick={() => setLeadLimit((limit) => limit + LEAD_PAGE)}
-                        className="rounded-md px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-200"
-                      >
-                        더 보기 ({stageLeads.length - leadLimit}장 남음)
-                      </button>
-                    ) : null}
-                  </>
-                ) : null}
+                {LEAD_GROUPS.map(({ kind, label }) => {
+                  const group = stageLeads.filter((lead) => lead.kind === kind);
+                  if (group.length === 0) return null;
+                  const limit = leadLimits[kind];
+                  return (
+                    <div key={kind} className="flex flex-col gap-2">
+                      <p className="border-t border-gray-300 px-0.5 pt-2 text-[11px] font-semibold text-gray-500">
+                        {label} {group.length}
+                      </p>
+                      {group.slice(0, limit).map((lead) => (
+                        <LeadCard
+                          key={lead.id}
+                          lead={lead}
+                          dragging={draggingId === -lead.id}
+                          onDragStart={() => setDraggingId(-lead.id)}
+                          onDragEnd={() => {
+                            setDraggingId(null);
+                            setDragOver(null);
+                          }}
+                          onOpen={() => onOpenLead(lead.id)}
+                        />
+                      ))}
+                      {group.length > limit ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLeadLimits((current) => ({
+                              ...current,
+                              [kind]: current[kind] + LEAD_PAGE,
+                            }))
+                          }
+                          className="rounded-md px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-200"
+                        >
+                          더 보기 ({group.length - limit}장 남음)
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           );
