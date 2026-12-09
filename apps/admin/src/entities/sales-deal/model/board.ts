@@ -82,3 +82,50 @@ export function sortBoardDeals(deals: SalesDeal[]): SalesDeal[] {
     return b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
   });
 }
+
+/** `시작 전` 칸의 리드 카드에 쓰는 리드·고객사 값. 보드 카드(`/sales-board/cards`)의 일부다. */
+export interface BoardLeadCard {
+  id: number;
+  kind: string;
+  companyName: string;
+  name?: string | null;
+  category?: { id: number } | null;
+  lastContactedDate?: string | null;
+  registeredAt: string;
+}
+
+/**
+ * 리드 카드에 거는 보드 필터. 검색(회사·담당자 이름), 구분, 카테고리만 건다(2026-12-09 사용자). 담당자·분기는 딜의 담당자와
+ * 기간이라 리드 카드에는 걸지 않는다.
+ */
+export function matchesLeadCard(card: BoardLeadCard, filters: DealBoardFilters): boolean {
+  const keyword = filters.keyword.trim().toLowerCase();
+  if (
+    keyword &&
+    ![card.companyName, card.name].some((text) => text?.toLowerCase().includes(keyword))
+  ) {
+    return false;
+  }
+  if (filters.kind && card.kind !== filters.kind) return false;
+  if (filters.categoryOptionId && String(card.category?.id ?? '') !== filters.categoryOptionId) {
+    return false;
+  }
+  return true;
+}
+
+/** 리드 카드 순서. 마지막 컨택이 늦은 순(없으면 뒤), 같으면 최근 등록 순, 그다음 id 큰 순이다. */
+export function sortLeadCards<Card extends BoardLeadCard>(cards: Card[]): Card[] {
+  return [...cards].sort(
+    (a, b) =>
+      (b.lastContactedDate ?? '').localeCompare(a.lastContactedDate ?? '') ||
+      b.registeredAt.localeCompare(a.registeredAt) ||
+      b.id - a.id,
+  );
+}
+
+/** 리드 카드를 단계 칸에 놓을 때 딜 이름 기본값. `<회사명> 2026년 4분기` 처럼 오늘(`YYYY-MM-DD`)의 분기를 붙인다. */
+export function defaultDealName(companyName: string, today: string): string {
+  const year = today.slice(0, 4);
+  const quarter = Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1;
+  return `${companyName.trim()} ${year}년 ${quarter}분기`;
+}

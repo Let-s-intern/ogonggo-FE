@@ -1,18 +1,32 @@
 import { useState, type DragEvent } from 'react';
-import { Callout, Modal, Select, cn } from '@ogonggo/ui';
-import { useSalesDealTable, useUpdateSalesDeal } from '@/entities/sales-deal/api/useSalesDeals';
-import { dealProductName, sortBoardDeals } from '@/entities/sales-deal/model/board';
+import { Button, Callout, Input, Modal, Select, cn } from '@ogonggo/ui';
+import {
+  useCreateSalesDeal,
+  useSalesDealTable,
+  useUpdateSalesDeal,
+} from '@/entities/sales-deal/api/useSalesDeals';
+import {
+  type BoardLeadCard,
+  dealProductName,
+  defaultDealName,
+  sortBoardDeals,
+  sortLeadCards,
+} from '@/entities/sales-deal/model/board';
 import type {
   SalesDeal,
   SalesDealOptions,
   SalesDealStageOption,
 } from '@/entities/sales-deal/model/types';
+import { salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
 import { NewDealForm } from '@/features/sales-deal-create';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount } from '@/shared/lib/format';
 
 /** 끌어 놓을 때 옮기는 값의 종류. 다른 곳에서 끌어온 글자·파일을 카드로 받지 않으려고 따로 둔다. */
 const DRAG_TYPE = 'application/x-ogonggo-sales-deal';
+const LEAD_DRAG_TYPE = 'application/x-ogonggo-sales-lead';
+/** `시작 전` 칸에 한 번에 그리는 리드 카드 수. `더 보기` 로 이만큼씩 늘린다. */
+const LEAD_PAGE = 30;
 
 /**
  * 칸반 보기(시안 v13 ①, 딜 중심 PRD `prd-sales-deal-board.md` 3장). 카드 하나가 딜 하나이고, 칸은 딜 단계를 선택지 순서대로
@@ -27,35 +41,62 @@ const DRAG_TYPE = 'application/x-ogonggo-sales-deal';
  * - 옮기기: 카드를 다른 칸에 끌어 놓거나 카드 아래 단계 드롭다운으로 고르면 딜 PATCH(`stageId`)로 저장한다. 서버가 그 리드
  *   타임라인에 딜 변경 메모를 남긴다. 놓자마자 새 칸에 보이고(낙관적) 실패하면 되돌린다.
  * - 칸 맨 위 `+ 딜 추가` 는 그 칸의 단계로 시작하는 새 딜 폼을 띄운다. 리드를 먼저 고른다.
- * - 칸 안은 기간 시작일이 늦은 순이다. 칸 머리의 수는 지금 보이는 카드로 센다. 칸 머리 금액은 두지 않는다(2026-12-08 사용자).
+ * - 칸 안은 기간 시작일이 늦은 순이다. 칸 머리의 수는 지금 보이는 딜 카드로 센다. 칸 머리 금액은 두지 않는다(2026-12-08 사용자).
+ * - 첫 칸(`시작 전`)에는 딜 카드 아래에 리드·고객사 카드도 둔다(2026-12-09 사용자). 리드 카드를 다른 단계 칸에 놓으면 딜 이름을
+ *   적는 작은 창이 뜨고, 확인하면 그 리드에 놓은 칸 단계의 딜을 만든다. 리드 카드는 딜을 만든 뒤에도 남는다(리드 하나에 딜 여럿).
+ *   누르면 리드 상세가 열린다. 마지막 컨택이 늦은 순으로 30장씩 그리고 `더 보기` 로 늘린다.
  */
 export function KanbanView({
   deals,
+  leads,
   options,
+  today,
   onOpen,
+  onOpenLead,
 }: {
   deals: SalesDeal[];
+  /** `시작 전` 칸의 리드 카드. 보드 필터를 건 뒤다. */
+  leads: BoardLeadCard[];
   options: SalesDealOptions;
+  today: string;
   onOpen: (deal: SalesDeal) => void;
+  onOpenLead: (salesLeadId: number) => void;
 }) {
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [adding, setAdding] = useState<SalesDealStageOption | null>(null);
+  const [naming, setNaming] = useState<{
+    lead: BoardLeadCard;
+    stage: SalesDealStageOption;
+  } | null>(null);
+  const [leadLimit, setLeadLimit] = useState(LEAD_PAGE);
   const update = useUpdateSalesDeal();
   const properties = useSalesDealTable().data?.properties ?? [];
   const stages = options.stages;
+  const firstStageId = stages[0]?.id;
+  const leadCards = sortLeadCards(leads);
 
   const move = (deal: SalesDeal, stageId: string) => {
     if (deal.stageId !== stageId) update.mutate({ id: deal.id, fields: { stageId } });
   };
-  const drop = (event: DragEvent, stageId: string) => {
+  const drop = (event: DragEvent, stage: SalesDealStageOption) => {
     event.preventDefault();
     setDragOver(null);
     setDraggingId(null);
+    const leadId = Number(event.dataTransfer.getData(LEAD_DRAG_TYPE));
+    if (leadId) {
+      const lead = leads.find((card) => card.id === leadId);
+      if (lead && stage.id !== firstStageId) setNaming({ lead, stage });
+      return;
+    }
     const id = Number(event.dataTransfer.getData(DRAG_TYPE));
     const deal = deals.find((row) => row.id === id);
-    if (deal) move(deal, stageId);
+    if (deal) move(deal, stage.id);
   };
+  /** 이 칸이 끌고 있는 것을 받는지. 리드 카드는 자기 칸(`시작 전`)에 다시 놓아도 할 일이 없어 받지 않는다. */
+  const accepts = (event: DragEvent, stageId: string) =>
+    event.dataTransfer.types.includes(DRAG_TYPE) ||
+    (event.dataTransfer.types.includes(LEAD_DRAG_TYPE) && stageId !== firstStageId);
 
   return (
     <>
@@ -69,13 +110,14 @@ export function KanbanView({
       <div className="flex h-[calc(100vh-15rem)] min-h-96 gap-2 overflow-x-auto pb-4">
         {stages.map((stage) => {
           const cards = sortBoardDeals(deals.filter((deal) => deal.stageId === stage.id));
+          const stageLeads = stage.id === firstStageId ? leadCards : [];
           const isTarget = dragOver === stage.id;
           return (
             <section
               key={stage.id}
               aria-label={stage.name}
               onDragOver={(event) => {
-                if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+                if (!accepts(event, stage.id)) return;
                 event.preventDefault();
                 setDragOver(stage.id);
               }}
@@ -84,7 +126,7 @@ export function KanbanView({
                 if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
                 setDragOver((current) => (current === stage.id ? null : current));
               }}
-              onDrop={(event) => drop(event, stage.id)}
+              onDrop={(event) => drop(event, stage)}
               className={cn(
                 'flex w-56 shrink-0 flex-col gap-2 rounded-xl p-2 transition-colors',
                 isTarget ? 'bg-blue-50 outline-2 outline-blue-300' : 'bg-gray-100',
@@ -102,7 +144,7 @@ export function KanbanView({
                 + 딜 추가
               </button>
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-                {cards.length === 0 ? (
+                {cards.length === 0 && stageLeads.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-gray-300 px-2 py-6 text-center text-xs text-gray-400">
                     {isTarget ? '여기에 놓기' : '카드를 끌어 놓으면 이 단계로 옮겨요'}
                   </p>
@@ -125,6 +167,35 @@ export function KanbanView({
                     />
                   ))
                 )}
+                {stageLeads.length > 0 ? (
+                  <>
+                    <p className="px-0.5 pt-1 text-[11px] font-semibold text-gray-500">
+                      리드·고객사 {stageLeads.length}
+                    </p>
+                    {stageLeads.slice(0, leadLimit).map((lead) => (
+                      <LeadCard
+                        key={lead.id}
+                        lead={lead}
+                        dragging={draggingId === -lead.id}
+                        onDragStart={() => setDraggingId(-lead.id)}
+                        onDragEnd={() => {
+                          setDraggingId(null);
+                          setDragOver(null);
+                        }}
+                        onOpen={() => onOpenLead(lead.id)}
+                      />
+                    ))}
+                    {stageLeads.length > leadLimit ? (
+                      <button
+                        type="button"
+                        onClick={() => setLeadLimit((limit) => limit + LEAD_PAGE)}
+                        className="rounded-md px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-200"
+                      >
+                        더 보기 ({stageLeads.length - leadLimit}장 남음)
+                      </button>
+                    ) : null}
+                  </>
+                ) : null}
               </div>
             </section>
           );
@@ -141,7 +212,124 @@ export function KanbanView({
           <NewDealForm stageId={adding.id} onClose={() => setAdding(null)} />
         </Modal>
       ) : null}
+      {naming ? (
+        <NameDealModal
+          lead={naming.lead}
+          stage={naming.stage}
+          today={today}
+          onClose={() => setNaming(null)}
+        />
+      ) : null}
     </>
+  );
+}
+
+/**
+ * 리드 카드를 단계 칸에 놓았을 때 딜 이름을 적는 작은 창. 기본값은 `<회사명> <올해> <분기>` 라 비어 있지 않다. 확인하면 그
+ * 리드에 놓은 칸 단계의 딜을 만들고(서버가 딜 변경 메모 `만듦` 을 남긴다) 닫는다. 취소하면 아무것도 하지 않는다.
+ */
+function NameDealModal({
+  lead,
+  stage,
+  today,
+  onClose,
+}: {
+  lead: BoardLeadCard;
+  stage: SalesDealStageOption;
+  today: string;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(() => defaultDealName(lead.companyName, today));
+  const create = useCreateSalesDeal();
+  return (
+    <Modal
+      open
+      title={`새 딜 · ${stage.name}`}
+      description={`${lead.companyName}${lead.name ? ` - ${lead.name}` : ''} 에 딜을 만듭니다.`}
+      onClose={onClose}
+      className="w-[min(28rem,calc(100vw-2rem))]"
+    >
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!name.trim() || create.isPending) return;
+          create.mutate(
+            { salesLeadId: lead.id, name: name.trim(), stageId: stage.id },
+            { onSuccess: onClose },
+          );
+        }}
+      >
+        <Input
+          aria-label="딜 이름"
+          value={name}
+          autoFocus
+          onChange={(event) => setName(event.target.value)}
+        />
+        {create.isError ? (
+          <Callout tone="error">
+            {serverErrorMessage(create.error) ?? '딜을 만들지 못했습니다.'}
+          </Callout>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+            취소
+          </Button>
+          <Button type="submit" size="sm" disabled={!name.trim() || create.isPending}>
+            만들기
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** `시작 전` 칸의 리드·고객사 카드. `회사 - 이름` 과 구분을 보이고, 누르면 리드 상세가 열린다. 끌어 단계 칸에 놓으면 딜을 만든다. */
+function LeadCard({
+  lead,
+  dragging,
+  onDragStart,
+  onDragEnd,
+  onOpen,
+}: {
+  lead: BoardLeadCard;
+  dragging: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      draggable
+      data-lead-id={lead.id}
+      onDragStart={(event) => {
+        event.dataTransfer.setData(LEAD_DRAG_TYPE, String(lead.id));
+        event.dataTransfer.effectAllowed = 'copy';
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
+      onClick={onOpen}
+      className={cn(
+        'flex shrink-0 cursor-grab flex-col gap-1 rounded-lg border border-dashed border-gray-300 bg-white/70 p-2.5 text-left',
+        'transition-shadow hover:shadow-sm active:cursor-grabbing',
+        dragging && 'opacity-40',
+      )}
+    >
+      <p className="text-xs leading-snug text-gray-800">
+        {lead.companyName}
+        {lead.name ? ` - ${lead.name}` : ''}
+      </p>
+      <span className="flex">
+        <Chip
+          className={
+            lead.kind === 'CUSTOMER' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'
+          }
+        >
+          {salesLeadKindLabel(lead.kind)}
+        </Chip>
+      </span>
+    </button>
   );
 }
 
