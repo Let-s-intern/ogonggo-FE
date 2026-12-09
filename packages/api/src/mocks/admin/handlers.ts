@@ -1,5 +1,4 @@
 import type { HttpHandler } from 'msw';
-import { contractRevenueHandlers } from './advertisementContractRevenue';
 import { advertisementInquiryHandlers } from './advertisementInquiries';
 import { advertisementPostingHandlers } from './advertisementPostings';
 import { advertisementReportHandlers } from './advertisementReports';
@@ -69,8 +68,6 @@ export const adminHandlers: HttpHandler[] = [
   ...work24JobFieldHandlers,
   ...featureFlagHandlers,
   ...companyPriorityHandlers,
-  // 계약 매출 경로(`/revenue`, `/table`)가 계약 상세 `:contractId` 에 먹히지 않게 맨 앞에 둔다.
-  ...contractRevenueHandlers,
   // 계약 상세를 먼저 받아 리포트 칸을 얹으므로 `advertisementAdminHandlers` 보다 앞에 둔다.
   ...advertisementReportHandlers,
   // 노출 목록에 대상 칸을 얹고 광고 공고 대상 중복을 먼저 막는다. 역시 앞에 둔다.

@@ -535,14 +535,6 @@ const addContractProductHandler = http.post(
   async ({ params, request }) => {
     const contract = findContract(params.contractId);
     if (!contract) return contractNotFound();
-    // 직접 추가 계약은 상품·게시 대상을 갖지 않는다(PRD `prd-sales-contract-revenue.md` 3장).
-    if (contract.source === 'MANUAL') {
-      return error(
-        409,
-        'ADVERTISEMENT_CONTRACT_MANUAL',
-        '직접 추가한 계약에는 상품을 붙이지 않습니다.',
-      );
-    }
     const body = (await request.json().catch(() => null)) as {
       productId?: unknown;
       startDate?: unknown;

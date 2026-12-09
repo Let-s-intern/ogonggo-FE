@@ -5,12 +5,7 @@ import type {
   AdminAdvertisementReportSettingsResponse,
 } from '../../generated/admin/models';
 import { ADMIN_BOOTCAMP_FIXTURES, ADMIN_JOB_FIXTURES } from '../fixtures/admin-content';
-import type {
-  ContractRevenueFields,
-  ContractSource,
-  StoredContract,
-  StoredContractProduct,
-} from '../fixtures/advertisement-contracts';
+import type { StoredContract, StoredContractProduct } from '../fixtures/advertisement-contracts';
 import { advertisementStore, saveAdvertisementStore } from '../fixtures/advertisement-exposures';
 import { enumOptions } from '../../enums';
 import { ok } from './paging';
@@ -49,20 +44,11 @@ export type AdminContractProductWithReport = AdminAdvertisementContractProductRe
   reportUnavailableReason: ReportUnavailableReason | null;
 };
 
-/**
- * 계약 상세 응답에 이 목이 얹는 칸. 코드젠 뒤에는 생성 타입이 갖는다. 경로에는 직접 추가(`MANUAL`)가 더해지고 직접 추가 계약은
- * 홍보 대상이 없다(`./advertisementContractRevenue.ts`). 그 계약의 매출 칸(`ContractRevenueFields`)도 함께 온다.
- */
-export type AdminContractDetailWithTargets = Omit<
-  AdminAdvertisementContractDetailResponse,
-  'source' | 'promotionTarget'
-> &
-  Partial<ContractRevenueFields> & {
-    source: ContractSource;
-    promotionTarget: AdminAdvertisementContractDetailResponse['promotionTarget'] | null;
-    targets: AdminContractTarget[];
-    products: AdminContractProductWithReport[];
-  };
+/** 계약 상세 응답에 이 목이 얹는 칸. 코드젠 뒤에는 생성 타입이 갖는다. */
+export type AdminContractDetailWithTargets = AdminAdvertisementContractDetailResponse & {
+  targets: AdminContractTarget[];
+  products: AdminContractProductWithReport[];
+};
 
 type TargetKey = AddContractTargetRequest;
 

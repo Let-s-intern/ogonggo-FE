@@ -1758,8 +1758,6 @@ export interface SalesBoardRow {
   managerUserId?: number;
   manager?: AdminSalesLeadManagerResponse;
   memberLinked: boolean;
-  /** 연결한 회원의 id. 매출 목이 승인 계약의 회원으로 붙일 행을 찾는다. */
-  linkedUserId?: number;
   /** 등록 역순. 상태·경로 무관(반려 포함)이다. 회원을 연결하지 않은 행은 비어 있다. */
   contracts: AdminSalesLeadContractResponse[];
   registeredAt: string;
@@ -1780,7 +1778,6 @@ export const salesBoardRows = (): SalesBoardRow[] =>
     managerUserId: row.managerUserId,
     manager: managerOf(row.managerUserId),
     memberLinked: store.links.has(row.id),
-    linkedUserId: store.links.get(row.id),
     contracts: contractsOf(row.id),
     registeredAt: row.registeredAt,
   }));

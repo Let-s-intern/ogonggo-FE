@@ -17,7 +17,6 @@ import {
 } from '@/entities/sales-revenue/model/revenueContract';
 import type { TableDocumentEditor } from '@/entities/sales-table/api/useSalesTable';
 import type { CellValue } from '@/entities/sales-table/model/value';
-import { ManualContractForm } from '@/features/manual-contract-create';
 import { formatCount } from '@/shared/lib/format';
 import { PropertyTable } from '@/widgets/property-table';
 import { LEAD_KEY, TITLE_KEY, type RevenueColumn } from '../model/columns';
@@ -154,7 +153,10 @@ export function RevenueTable({
       footer={(width) =>
         adding ? (
           <div style={{ width }} className="border-b border-gray-200 px-2 py-1">
-            <ManualContractForm onClose={() => setAdding(false)} />
+            {/* 딜 만들기 폼으로 바꾸는 중(1.4). */}
+            <button type="button" onClick={() => setAdding(false)}>
+              닫기
+            </button>
           </div>
         ) : (
           <button

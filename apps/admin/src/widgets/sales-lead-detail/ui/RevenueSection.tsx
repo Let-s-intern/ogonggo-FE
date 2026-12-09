@@ -8,7 +8,6 @@ import {
   contractStatusName,
   revenueSourceName,
 } from '@/entities/sales-revenue/model/revenueContract';
-import { ManualContractForm } from '@/features/manual-contract-create';
 import { formatCount } from '@/shared/lib/format';
 
 /**
@@ -44,7 +43,10 @@ export function RevenueSection({ lead }: { lead: { id: number; companyName: stri
       </div>
       {adding ? (
         <div className="rounded-md border border-gray-200 p-2">
-          <ManualContractForm salesLead={lead} onClose={() => setAdding(false)} />
+          {/* 딜 만들기 폼으로 바꾸는 중(1.4). */}
+          <button type="button" onClick={() => setAdding(false)}>
+            닫기
+          </button>
         </div>
       ) : null}
       {isError ? (
