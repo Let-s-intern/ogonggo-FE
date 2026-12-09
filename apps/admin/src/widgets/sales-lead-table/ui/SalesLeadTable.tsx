@@ -10,7 +10,8 @@ import {
 } from '@/entities/sales-lead/api/useSalesLeads';
 import { salesLeadDealStatusLabel, salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
-import { stageName } from '@/entities/sales-deal/model/types';
+import { type SalesDeal, stageName } from '@/entities/sales-deal/model/types';
+import { noteSalesDealId, noteSalesDealName } from '@/entities/sales-timeline/model/deal';
 import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import {
@@ -180,6 +181,7 @@ export function SalesLeadTable({
                 ? shortDate(row.latestNote.date)
                 : `${salesTimelineNoteTypeLabel(row.latestNote.type)} · ${shortDate(row.latestNote.date)}`}
             </span>
+            <NoteDealTag note={row.latestNote} deals={deals} />
             {row.latestNote.content ? <ClampText text={row.latestNote.content} /> : null}
           </span>
         ) : null;
@@ -198,6 +200,7 @@ export function SalesLeadTable({
               {shortDate(row.scheduledNote.date)}
               {state === 'overdue' ? ' · 지남' : state === 'today' ? ' · 오늘' : ''}
             </span>
+            <NoteDealTag note={row.scheduledNote} deals={deals} />
             {row.scheduledNote.content ? <ClampText text={row.scheduledNote.content} /> : null}
           </span>
         );
@@ -326,6 +329,32 @@ export function SalesLeadTable({
         />
       ) : null}
     </>
+  );
+}
+
+/**
+ * 최근 상황·다음 예정 칸의 딜 태그(2026-12-09 사용자). 메모에 딜이 붙어 있으면 `딜 · 이름` 을, 지운 딜이면 메모에 남은 이름으로
+ * `지운 딜` 을 보인다. 딜 목록이 아직 없으면 지운 딜로 단정하지 않는다. 칸을 누르면 타임라인 창이 뜨므로 태그는 누르지 않는다.
+ */
+function NoteDealTag({ note, deals }: { note: object; deals: SalesDeal[] }) {
+  const salesDealId = noteSalesDealId(note);
+  if (salesDealId == null) return null;
+  const saved = noteSalesDealName(note);
+  const deal = deals.find((item) => item.id === salesDealId);
+  const label =
+    deal || deals.length === 0
+      ? `딜 · ${deal?.name ?? saved ?? salesDealId}`
+      : `지운 딜${saved ? ` · ${saved}` : ''}`;
+  return (
+    <span
+      title={label}
+      className={cn(
+        'max-w-full self-start truncate rounded px-1.5 py-0.5 text-[11px] font-medium',
+        deal ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500',
+      )}
+    >
+      {label}
+    </span>
   );
 }
 
