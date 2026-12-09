@@ -60,6 +60,20 @@ export function summarize(deals: SalesDeal[], options: SalesDealOptions): Revenu
   };
 }
 
+/**
+ * 딜이 속한 달(`YYYY-MM`). 매출 날짜(결제일, 없으면 기간 시작일), 둘 다 없으면 만든 날이다. 목록 탭의 이번 달 요약이 쓴다
+ * (2026-12-09 사용자).
+ */
+export const dealMonth = (deal: Pick<SalesDeal, 'payment' | 'periodStartDate' | 'createdAt'>) =>
+  revenueMonth(deal) ?? deal.createdAt.slice(0, 7);
+
+/** 그 달(`YYYY-MM`)에 속한 딜만 센 요약. */
+export const summarizeMonth = (deals: SalesDeal[], options: SalesDealOptions, month: string) =>
+  summarize(
+    deals.filter((deal) => dealMonth(deal) === month),
+    options,
+  );
+
 /** 매출 딜을 값으로 묶어 더한다. 한 딜이 여러 묶음에 들 수 있다(다중 선택). 처음 나온 순서를 지킨다. */
 function group(
   deals: SalesDeal[],
