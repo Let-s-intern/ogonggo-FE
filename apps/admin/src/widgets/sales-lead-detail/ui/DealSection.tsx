@@ -34,7 +34,7 @@ const HIDDEN_KEYS = new Set([LEAD_KEY, 'legacyId']);
  * 속성을 노션 페이지 속성처럼 고친다. 저장 규칙은 딜 표와 같다(`useDealCellSaver`). 칸반 카드나 딜 표의 `열기` 로 들어오면
  * (`openDealId`, 주소 `?deal=`) 그 딜이 펼쳐진 채 강조되고 보이는 곳으로 스크롤된다.
  *
- * 매출 탭과 같은 목록을 읽어 이 행의 것만 고른다. 매출은 결제 완료 딜, 미결제는 결제 완료가 아니고 미결제에서 빼는 단계도 아닌
+ * 딜 목록 전체를 읽어 이 행의 것만 고른다. 매출은 결제 완료 딜, 미결제는 결제 완료가 아니고 미결제에서 빼는 단계도 아닌
  * 딜의 합이다.
  */
 export function DealSection({ lead, openDealId }: { lead: { id: number }; openDealId?: number }) {

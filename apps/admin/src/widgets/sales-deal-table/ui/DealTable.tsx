@@ -26,7 +26,7 @@ export function dealCellDisplay(row: SalesDeal, column: DealColumn): ReactNode {
 
 /**
  * 딜 표(노션식). 리드 표와 같은 범용 표(`widgets/property-table`)에 딜 칸을 얹는다(PRD `prd-sales-deal.md` 3장). 세일즈 보드의
- * `목록` 탭과 `매출` 탭이 함께 쓴다(PRD `prd-sales-deal-board.md` 4장).
+ * `목록` 탭이 쓰고(PRD `prd-sales-deal-board.md` 4·10장), 리드 상세의 펼친 딜이 같은 칸·저장 규칙을 쓴다.
  *
  * - 칸 저장 규칙은 리드 상세의 펼친 딜과 같다(`useDealCellSaver`).
  * - 단계 선택지는 컬럼 메뉴에서 고치고, 선택 창에서 새 단계를 바로 만든다(`/sales-deals/options`).
