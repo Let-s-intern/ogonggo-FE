@@ -73,7 +73,7 @@ export function RevenueDashboard({
       .join('·');
 
   return (
-    <section className="mb-6 flex flex-col gap-5 rounded-lg border border-gray-200 p-5">
+    <section className="mb-6 flex flex-col gap-5 rounded-lg border border-gray-200 bg-white p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-bold text-gray-900">매출 대시보드</h2>
         <span className="text-xs text-gray-500">
