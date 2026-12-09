@@ -2,6 +2,7 @@ import {
   AD_PRODUCT_KIND,
   type SalesRevenue,
   type SalesRevenueOptions,
+  revenueCompanyName,
 } from '@/entities/sales-revenue/model/types';
 import { salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
 import { type TableColumn, customColumns } from '@/entities/sales-table/model/table';
@@ -45,10 +46,11 @@ export function revenueColumns(
   return [
     column(TITLE_KEY, '이름', 'TEXT', true, (row) => row.name),
     column('kind', '종류', 'SELECT', true, (row) => row.kind, choices(options.kinds)),
+    // 아직 리드·고객사에 붙지 않은 자동 매출(승인 계약)은 계약의 회사명을 보인다.
     column(LEAD_KEY, '회사', 'TEXT', true, (row) =>
-      row.salesLead.name
+      row.salesLead?.name
         ? `${row.salesLead.companyName} ${row.salesLead.name}`
-        : row.salesLead.companyName,
+        : revenueCompanyName(row),
     ),
     {
       ...column('amount', '금액', 'NUMBER', true, (row) => row.amount),
@@ -84,13 +86,15 @@ export function leadColumns(leadProperties: SalesTableProperty[]): RevenueColumn
     value,
   });
   return [
-    column('kind', '리드 구분', (row) => salesLeadKindLabel(row.salesLead.kind)),
-    column('stage', '리드 단계', (row) => row.salesLead.stage?.name ?? null),
-    column('category', '리드 카테고리', (row) => row.salesLead.category?.name ?? null),
-    column('manager', '리드 담당자', (row) => row.salesLead.manager?.name ?? null),
-    column('title', '리드 직함', (row) => row.salesLead.title),
-    column('email', '리드 이메일', (row) => row.salesLead.email),
-    ...customColumns<SalesRevenue>(leadProperties, (row) => row.salesLead.customFields).map(
+    column('kind', '리드 구분', (row) =>
+      row.salesLead ? salesLeadKindLabel(row.salesLead.kind) : null,
+    ),
+    column('stage', '리드 단계', (row) => row.salesLead?.stage?.name ?? null),
+    column('category', '리드 카테고리', (row) => row.salesLead?.category?.name ?? null),
+    column('manager', '리드 담당자', (row) => row.salesLead?.manager?.name ?? null),
+    column('title', '리드 직함', (row) => row.salesLead?.title ?? null),
+    column('email', '리드 이메일', (row) => row.salesLead?.email ?? null),
+    ...customColumns<SalesRevenue>(leadProperties, (row) => row.salesLead?.customFields ?? {}).map(
       (item): RevenueColumn => ({
         ...item,
         key: `lead.${item.key}`,

@@ -2,6 +2,7 @@ import { isRevenueStatus } from '@/entities/sales-revenue/model/aggregate';
 import {
   type SalesRevenue,
   type SalesRevenueOptions,
+  revenueCompanyName,
   statusGroupOf,
 } from '@/entities/sales-revenue/model/types';
 import type { BoardLead } from './board';
@@ -38,18 +39,22 @@ export function revenueColumns(
   const byLead = new Map<number, Rollup>();
   const byCompany = new Map<string, number>();
   for (const revenue of revenues) {
+    const amount = revenue.amount ?? 0;
+    const company = revenueCompanyName(revenue);
+    // 회사 합계는 아직 행에 붙지 않은 자동 매출(승인 계약)도 계약의 회사명으로 센다.
+    if (company && isRevenueStatus(options, revenue.status)) {
+      byCompany.set(company, (byCompany.get(company) ?? 0) + amount);
+    }
+    if (revenue.salesLeadId === null) continue;
     const rollup = byLead.get(revenue.salesLeadId) ?? {
       revenue: 0,
       pending: 0,
       count: 0,
       lastStart: null,
     };
-    const amount = revenue.amount ?? 0;
     rollup.count += 1;
     if (isRevenueStatus(options, revenue.status)) {
       rollup.revenue += amount;
-      const company = revenue.salesLead.companyName;
-      byCompany.set(company, (byCompany.get(company) ?? 0) + amount);
     } else if (statusGroupOf(options, revenue.status) === 'PENDING') {
       rollup.pending += amount;
     }

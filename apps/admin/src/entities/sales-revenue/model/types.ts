@@ -51,8 +51,9 @@ export const statusGroupOf = (options: SalesRevenueOptions, status: SalesRevenue
 export interface SalesRevenue {
   id: number;
   kind: SalesRevenueKind;
-  salesLeadId: number;
-  /** 붙은 리드·고객사 행의 요약. 매출 표의 리드 칸(기본으로 숨김)이 읽는다. */
+  /** 승인 계약으로 자동으로 만든 기록이 붙일 행을 못 찾았으면 `null` 이다. 회사 칸에서 붙인다. */
+  salesLeadId: number | null;
+  /** 붙은 리드·고객사 행의 요약. 매출 표의 리드 칸(기본으로 숨김)이 읽는다. 붙지 않았으면 `null`. */
   salesLead: {
     id: number;
     kind: 'LEAD' | 'CUSTOMER';
@@ -65,10 +66,11 @@ export interface SalesRevenue {
     manager: { userId: number; name: string | null } | null;
     /** 세일즈 보드 목록 표의 사용자 정의 값. 키는 그 표 문서의 속성 id 다. */
     customFields: CustomFields;
-  };
+  } | null;
   advertisementContractId: number | null;
   advertisementContract: {
     id: number;
+    companyName: string;
     recruitmentTitle: string;
     status: string;
     paymentAmount: number | null;
@@ -105,6 +107,10 @@ export type SalesRevenueFields = Partial<
     | 'advertisementContractId'
   >
 >;
+
+/** 매출 기록의 회사명. 붙은 행이 없으면 계약의 회사명이다. 둘 다 없으면 `null`. */
+export const revenueCompanyName = (row: SalesRevenue) =>
+  row.salesLead?.companyName ?? row.advertisementContract?.companyName ?? null;
 
 /** 만들기(`POST`). 종류·회사(리드·고객사 행)·이름이 필수이고, 광고상품은 계약을, 다른 종류는 금액을 적는다. */
 export interface CreateSalesRevenueRequest extends Omit<

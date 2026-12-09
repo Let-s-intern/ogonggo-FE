@@ -1,6 +1,11 @@
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
 import { customValue } from '@/entities/sales-table/model/value';
-import { type SalesRevenue, type SalesRevenueOptions, statusGroupOf } from './types';
+import {
+  type SalesRevenue,
+  type SalesRevenueOptions,
+  revenueCompanyName,
+  statusGroupOf,
+} from './types';
 
 /**
  * 매출 집계. 옛 세일즈 대시보드(`sales-dashboard/components/DealsView.tsx` 의 월별 매출)와 같은 규칙이다.
@@ -162,7 +167,10 @@ export function totalsByOption(
   return found.sort((a, b) => rank(a.key) - rank(b.key));
 }
 
-/** 회사별 매출 상위 `limit` 곳(금액이 큰 순). 같은 회사명의 여러 행(담당자)은 한 회사로 묶는다. */
+/**
+ * 회사별 매출 상위 `limit` 곳(금액이 큰 순). 같은 회사명의 여러 행(담당자)은 한 회사로 묶는다. 아직 리드·고객사에 붙지 않은
+ * 자동 매출(승인 계약)은 계약의 회사명으로 묶는다.
+ */
 export function totalsByCompany(
   rows: SalesRevenue[],
   options: SalesRevenueOptions,
@@ -171,7 +179,7 @@ export function totalsByCompany(
   return group(
     rows,
     options,
-    (row) => [row.salesLead.companyName],
+    (row) => [revenueCompanyName(row) ?? '회사 없음'],
     (companyName) => companyName,
   )
     .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label, 'ko'))

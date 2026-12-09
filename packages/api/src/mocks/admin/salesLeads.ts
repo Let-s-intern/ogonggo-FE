@@ -749,7 +749,7 @@ const FREE_MAIL_DOMAINS = new Set([
 const domainOf = (email: string | undefined) => email?.split('@')[1]?.toLowerCase();
 const digits = (value: string | undefined) => value?.replace(/\D/g, '') ?? '';
 const normalizeName = (value: string | undefined) => value?.replace(/\s/g, '') ?? '';
-const normalizeCompany = (value: string | undefined) =>
+export const normalizeCompany = (value: string | undefined) =>
   normalizeName(value).replace(/\(주\)|주식회사|㈜/g, '');
 
 function candidatesOf(row: Row) {

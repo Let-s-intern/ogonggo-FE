@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Modal, cn } from '@ogonggo/ui';
+import { Button, Modal, Select, cn } from '@ogonggo/ui';
+import { useSalesLeadSearch } from '@/entities/sales-lead/api/useSalesLeads';
+import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import {
   MAX_SALES_REVENUES_PER_DELETE,
   useDeleteSalesRevenue,
@@ -68,6 +70,8 @@ export function RevenueTable({
   const [adding, setAdding] = useState(false);
   // 광고상품으로 바꾸려는 행. 계약을 골라야 바뀐다.
   const [toAdRow, setToAdRow] = useState<SalesRevenue | null>(null);
+  // 회사가 비어 있는 자동 매출(승인 계약)을 붙일 리드·고객사를 고르는 창.
+  const [linkRow, setLinkRow] = useState<SalesRevenue | null>(null);
   const handlers = { onError: (cause: unknown) => onError(cause) };
 
   const replaceOptions = (next: SalesRevenueOptions) => {
@@ -170,16 +174,30 @@ export function RevenueTable({
         rowLabel={(row) => row.name}
         display={displayOf}
         renderCell={(row, column) =>
-          column.key === LEAD_KEY ? (
+          column.key === LEAD_KEY && row.salesLeadId === null ? (
+            <button
+              type="button"
+              title="눌러서 이 매출을 붙일 리드·고객사 고르기"
+              onClick={() => setLinkRow(row)}
+              className="flex min-h-[34px] w-full items-center gap-1.5 px-2 py-[7px] text-left text-sm hover:bg-gray-100/70"
+            >
+              <span className="truncate text-gray-500">
+                {row.advertisementContract?.companyName ?? '회사 없음'}
+              </span>
+              <span className="shrink-0 rounded border border-blue-200 px-1.5 text-xs text-blue-700">
+                회사 연결
+              </span>
+            </button>
+          ) : column.key === LEAD_KEY ? (
             <button
               type="button"
               title="눌러서 리드·고객사 상세 열기"
-              onClick={() => onOpenLead(row.salesLeadId)}
+              onClick={() => row.salesLeadId !== null && onOpenLead(row.salesLeadId)}
               className="block min-h-[34px] w-full px-2 py-[7px] text-left text-sm hover:bg-gray-100/70"
             >
               <span className="line-clamp-2 break-words">
-                {row.salesLead.companyName}
-                {row.salesLead.name ? (
+                {row.salesLead?.companyName}
+                {row.salesLead?.name ? (
                   <span className="text-gray-500"> {row.salesLead.name}</span>
                 ) : null}
               </span>
@@ -222,6 +240,7 @@ export function RevenueTable({
         }
       />
       {toAdRow ? <ToAdProductDialog row={toAdRow} onClose={() => setToAdRow(null)} /> : null}
+      {linkRow ? <LinkLeadDialog row={linkRow} onClose={() => setLinkRow(null)} /> : null}
     </>
   );
 }
@@ -272,6 +291,82 @@ function ToAdProductDialog({ row, onClose }: { row: SalesRevenue; onClose: () =>
             }
           >
             {update.isPending ? '바꾸는 중' : '바꾸기'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * 회사가 비어 있는 자동 매출(승인 계약)을 리드·고객사 행에 붙인다. 찾는 칸은 계약의 회사명으로 채워 두고, 고르면
+ * `salesLeadId` 를 고친다. 붙은 뒤에는 그 행의 상세·세일즈 보드 매출 칸에 이 매출이 함께 잡힌다.
+ */
+function LinkLeadDialog({ row, onClose }: { row: SalesRevenue; onClose: () => void }) {
+  const update = useUpdateSalesRevenue();
+  const [keyword, setKeyword] = useState(row.advertisementContract?.companyName ?? '');
+  const [leadId, setLeadId] = useState('');
+  const leads = useSalesLeadSearch(keyword);
+  return (
+    <Modal
+      open
+      title="회사 연결"
+      description={`'${row.name}' 매출을 붙일 리드·고객사를 고르세요. 같은 회사명의 행이 없거나 여럿이라 자동으로 붙이지 못했어요.`}
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            aria-label="리드·고객사 찾기"
+            placeholder="회사명·이름으로 찾기"
+            value={keyword}
+            onChange={(event) => {
+              setKeyword(event.target.value);
+              setLeadId('');
+            }}
+            className="h-[30px] w-40 rounded border border-gray-300 px-2 text-sm outline-none focus:border-blue-500"
+          />
+          <Select
+            aria-label="붙일 리드·고객사"
+            options={[
+              {
+                value: '',
+                label: keyword.trim()
+                  ? leads.isFetching
+                    ? '찾는 중'
+                    : `${leads.data?.items.length ?? 0}건 중 고르기`
+                  : '회사명·이름을 적어 찾기',
+              },
+              ...(leads.data?.items ?? []).map((lead) => ({
+                value: String(lead.id),
+                label: salesLeadDisplayName(lead),
+              })),
+            ]}
+            value={leadId}
+            onChange={(event) => setLeadId(event.target.value)}
+            className={cn('h-[30px] px-2 text-sm', 'w-56')}
+          />
+        </div>
+        {update.isError ? (
+          <p className="text-xs text-red-600">
+            {serverErrorMessage(update.error) ?? '회사를 연결하지 못했습니다.'}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            취소
+          </Button>
+          <Button
+            size="sm"
+            disabled={!leadId || update.isPending}
+            onClick={() =>
+              update.mutate(
+                { id: row.id, fields: { salesLeadId: Number(leadId) } },
+                { onSuccess: onClose },
+              )
+            }
+          >
+            {update.isPending ? '연결하는 중' : '연결'}
           </Button>
         </div>
       </div>
