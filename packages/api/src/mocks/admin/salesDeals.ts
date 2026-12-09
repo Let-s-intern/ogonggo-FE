@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { AdminSalesBoardTableResponse } from '../../generated/admin/models';
 import { ok } from './paging';
 import { managerOf, salesBoardRows } from './salesLeads';
+import { appendDealChange } from './salesTimeline';
 import { optionRef } from './salesOptions';
 import {
   badRequest,
@@ -40,6 +41,11 @@ import {
  *   ...`) 준다. 옛 딜 id 가 이미 있거나 앞 행과 겹치는 행은 건너뛴다.
  *
  * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 딜·리드는 404 다.
+ *
+ * 딜 변경 기록: 만들기·고치기(고정 칸, 사용자 속성)·지우기(한 건, 여러 건)는 그 딜의 리드 타임라인에 오늘 날짜의 딜 변경
+ * (`DEAL_CHANGE`) 메모를 하나 남긴다(`./salesTimeline.ts`). 내용은 딜 이름과 바뀐 칸을 한 줄씩(`상태: 시작 전 → 완료`)이고,
+ * 바뀐 것이 없는 저장은 남기지 않는다. 리드를 바꾸면 옛 리드와 새 리드 둘 다에 남긴다. CSV 가져오기는 옛 데이터 이전이라
+ * 남기지 않는다.
  */
 
 export interface SalesDealStatusOption {
@@ -661,6 +667,82 @@ const firstInvalid = (invalid: Invalid[]) => {
   return first ? badRequest(first.field, first.reason) : undefined;
 };
 
+/** 메모에 적는 값. 비면 `없음`, 긴 글은 50자에서 자른다. */
+const shown = (value: string | null | undefined) => {
+  const text = value?.trim();
+  if (!text) return '없음';
+  return text.length > 50 ? `${text.slice(0, 50)}…` : text;
+};
+const wonText = (amount: number | null) =>
+  amount === null ? '없음' : `${amount.toLocaleString('ko-KR')}원`;
+const statusText = (statusId: string) =>
+  state.options.statuses.find((option) => option.id === statusId)?.name ?? statusId;
+const managerText = (userId: number | null) =>
+  userId === null ? '없음' : (managerOf(userId)?.name ?? `회원 ${userId}`);
+const leadText = (salesLeadId: number) => {
+  const lead = leadsById().get(salesLeadId);
+  return lead ? [lead.companyName, lead.name].filter(Boolean).join(' ') : `리드 ${salesLeadId}`;
+};
+
+/** 사용자 속성 값 하나를 글로. 선택지는 이름, 체크박스는 체크·체크 해제다. */
+function customText(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') return '없음';
+  const property = state.table.properties.find((item) => item.id === key);
+  const optionName = (id: unknown) =>
+    property?.options.find((option) => option.id === id)?.name ?? String(id);
+  if (typeof value === 'boolean') return value ? '체크' : '체크 해제';
+  if (Array.isArray(value)) return value.length ? value.map(optionName).join(', ') : '없음';
+  if (property?.type === 'SELECT') return optionName(value);
+  return shown(String(value));
+}
+
+/** 바뀐 칸 한 줄씩. 결제 완료는 `체크`·`체크 해제` 로만 적는다. */
+function changeLines(before: Stored, after: Stored): string[] {
+  const lines: string[] = [];
+  const line = (label: string, from: string, to: string) => {
+    if (from !== to) lines.push(`${label}: ${from} → ${to}`);
+  };
+  line('이름', before.name, after.name);
+  if (before.salesLeadId !== after.salesLeadId) {
+    line('리드', leadText(before.salesLeadId), leadText(after.salesLeadId));
+  }
+  line('상태', statusText(before.statusId), statusText(after.statusId));
+  line('기간 시작일', shown(before.periodStartDate), shown(after.periodStartDate));
+  line('기간 종료일', shown(before.periodEndDate), shown(after.periodEndDate));
+  line('담당자', managerText(before.managerUserId), managerText(after.managerUserId));
+  line('금액', wonText(before.payment.amount), wonText(after.payment.amount));
+  if (before.payment.paid !== after.payment.paid) {
+    lines.push(`결제 완료: ${after.payment.paid ? '체크' : '체크 해제'}`);
+  }
+  line('결제일', shown(before.payment.paidDate), shown(after.payment.paidDate));
+  line('메모', shown(before.memo), shown(after.memo));
+  const keys = new Set([...Object.keys(before.customFields), ...Object.keys(after.customFields)]);
+  for (const key of keys) {
+    const name = state.table.properties.find((item) => item.id === key)?.name ?? key;
+    line(name, customText(key, before.customFields[key]), customText(key, after.customFields[key]));
+  }
+  return lines;
+}
+
+/** 딜 변경 메모 내용. 바뀐 칸이 하나면 한 줄, 여럿이면 이름 아래 줄마다. */
+const dealNote = (name: string, lines: string[]) =>
+  lines.length === 1 ? `딜 '${name}' ${lines[0]}` : [`딜 '${name}'`, ...lines].join('\n');
+
+/** 고치기 전후로 바뀐 것이 있으면 그 딜의 리드(리드를 바꿨으면 옛 리드와 새 리드)에 메모를 남긴다. */
+function recordChange(before: Stored, after: Stored): void {
+  const lines = changeLines(before, after);
+  if (lines.length === 0) return;
+  const content = dealNote(after.name, lines);
+  appendDealChange(before.salesLeadId, content);
+  if (after.salesLeadId !== before.salesLeadId) appendDealChange(after.salesLeadId, content);
+}
+
+const snapshot = (row: Stored): Stored => ({
+  ...row,
+  payment: { ...row.payment },
+  customFields: { ...row.customFields },
+});
+
 const BASE = '*/api/v1/admin/sales-deals';
 
 export const salesDealHandlers: HttpHandler[] = [
@@ -753,6 +835,7 @@ export const salesDealHandlers: HttpHandler[] = [
         continue;
       }
       state.rows = state.rows.filter((item) => item !== row);
+      appendDealChange(row.salesLeadId, dealNote(row.name, ['지움']));
       deletedCount += 1;
     }
     return HttpResponse.json(ok({ deletedCount, skippedCount }));
@@ -772,6 +855,7 @@ export const salesDealHandlers: HttpHandler[] = [
     }
     const row: Stored = { ...read, id: nextId(), createdAt: kstNow() };
     state.rows.push(row);
+    appendDealChange(row.salesLeadId, dealNote(row.name, ['만듦']));
     return respond(row);
   }),
 
@@ -784,12 +868,14 @@ export const salesDealHandlers: HttpHandler[] = [
     }
     const invalid = invalidValues(state.table.properties, body.values);
     if (invalid) return badRequest(invalid.field, invalid.reason);
+    const before = snapshot(row);
     const next = { ...row.customFields };
     for (const [key, value] of Object.entries(body.values)) {
       if (value === null) delete next[key];
       else next[key] = value;
     }
     row.customFields = next;
+    recordChange(before, row);
     return HttpResponse.json(ok({ salesDealId: row.id, customFields: { ...next } }));
   }),
 
@@ -809,7 +895,9 @@ export const salesDealHandlers: HttpHandler[] = [
       if (!leadsById().has(body.salesLeadId)) return leadNotFound();
       salesLeadId = body.salesLeadId;
     }
+    const before = snapshot(row);
     Object.assign(row, fields, { salesLeadId });
+    recordChange(before, row);
     return respond(row);
   }),
 
@@ -817,6 +905,7 @@ export const salesDealHandlers: HttpHandler[] = [
     const row = findRow(params.id);
     if (!row) return dealNotFound();
     state.rows = state.rows.filter((item) => item !== row);
+    appendDealChange(row.salesLeadId, dealNote(row.name, ['지움']));
     return HttpResponse.json(ok(null));
   }),
 ];

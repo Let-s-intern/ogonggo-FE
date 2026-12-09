@@ -15,6 +15,8 @@ import { optionRefsInOrder, optionUnavailable, selectableOption } from './salesO
  * - 메모는 날짜 늦은 순, 같은 날은 나중에 쓴 것부터 준다.
  * - 추가는 기록(`RECORD`)·예정(`SCHEDULED`)만 받는다. 예정은 날짜가 필수이고 기록은 비우면 오늘이다. 내용은 기록·예정에서 필수.
  * - 상태변경(`STAGE_CHANGE`) 메모는 단계를 바꿀 때 서버가 만든다(`appendStageChange`). 직접 추가하면 400 이다.
+ * - 딜 변경(`DEAL_CHANGE`, BE enum 에 아직 없는 손 값, PRD `prd-sales-deal.md` 3장) 메모는 딜을 만들고 고치고 지울 때 딜 목이
+ *   만든다(`appendDealChange`). 내용은 딜 이름과 바뀐 칸이다. 직접 추가·수정·삭제는 400 이다.
  * - 채널은 메모 채널 옵션 id 로 받고(`channelOptionIds`), 없거나 지웠거나 다른 종류면 400 `SALES_OPTION_UNAVAILABLE` 이다.
  *   응답 `channels` 는 `{ id, name }` 을 옵션 순서로 준다. 옵션 이름을 바꾸면 메모에도 바뀐 이름이 보인다.
  * - 수정은 날짜·채널·내용을 통째로 바꾸고 구분은 원래 값 그대로 보낸다. 구분을 바꾸려 하면 400 이다.
@@ -22,8 +24,14 @@ import { optionRefsInOrder, optionUnavailable, selectableOption } from './salesO
  * - 마지막 컨택일은 구분을 가리지 않고 가장 늦은 메모 날짜, 다음 일정은 오늘 이후(당일 포함) 가장 이른 예정 메모다.
  */
 
+/** 딜 변경 메모의 구분. 생성 enum 에 없는 손 값이라 응답 타입에는 넣지 않고 저장소에서만 넓힌다. */
+export const DEAL_CHANGE = 'DEAL_CHANGE';
+
+type NoteType = AdminSalesTimelineNoteResponse['type'] | typeof DEAL_CHANGE;
+
 /** 저장소의 메모. 채널은 옵션 id 로 두고 응답을 만들 때 이름을 붙인다. */
-interface StoredNote extends Omit<AdminSalesTimelineNoteResponse, 'channels'> {
+interface StoredNote extends Omit<AdminSalesTimelineNoteResponse, 'channels' | 'type'> {
+  type: NoteType;
   salesLeadId: number;
   channelOptionIds: number[];
   deleted: boolean;
@@ -51,6 +59,8 @@ const toResponse = ({
   ...note
 }: StoredNote): AdminSalesTimelineNoteResponse => ({
   ...note,
+  // 딜 변경은 생성 enum 밖의 값이지만 서버처럼 그대로 보낸다.
+  type: note.type as AdminSalesTimelineNoteResponse['type'],
   channels: optionRefsInOrder(channelOptionIds),
 });
 
@@ -81,8 +91,9 @@ export const noteChannelUsageCount = (channelOptionId: number): number =>
   store.notes.filter((note) => !note.deleted && note.channelOptionIds.includes(channelOptionId))
     .length;
 
-type NoteSeed = Pick<AdminSalesTimelineNoteResponse, 'type' | 'date'> &
-  Partial<Pick<AdminSalesTimelineNoteResponse, 'content' | 'fromStage' | 'toStage'>> & {
+type NoteSeed = Pick<AdminSalesTimelineNoteResponse, 'date'> & { type: NoteType } & Partial<
+    Pick<AdminSalesTimelineNoteResponse, 'content' | 'fromStage' | 'toStage'>
+  > & {
     channelOptionIds?: number[];
   };
 
@@ -121,6 +132,11 @@ export function appendStageChange(
     toStage,
     content: content?.trim() || undefined,
   });
+}
+
+/** 딜을 만들고 고치고 지울 때 딜 목이 남기는 오늘 날짜의 딜 변경 메모. 내용은 딜 이름과 바뀐 칸이다. */
+export function appendDealChange(salesLeadId: number, content: string): void {
+  appendNote(salesLeadId, { type: DEAL_CHANGE, date: kstDay(0), content });
 }
 
 const badRequest = (message: string) =>
@@ -194,6 +210,7 @@ export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
         if (!salesLeadExists(salesLeadId(params))) return leadNotFound();
         const note = find(params);
         if (!note || note.deleted) return noteNotFound();
+        if (note.type === DEAL_CHANGE) return badRequest('[type] 딜 변경 메모는 고칠 수 없습니다.');
         const body = (await request.json()) as AdminSalesTimelineNoteRequest;
         if (body.type !== note.type) return badRequest('[type] 구분은 바꿀 수 없습니다.');
         if (note.type !== 'STAGE_CHANGE') {
@@ -218,6 +235,7 @@ export function timelineNoteHandlers(salesLeadExists: Exists): HttpHandler[] {
       if (!salesLeadExists(salesLeadId(params))) return leadNotFound();
       const note = find(params);
       if (!note) return noteNotFound();
+      if (note.type === DEAL_CHANGE) return badRequest('[type] 딜 변경 메모는 지울 수 없습니다.');
       note.deleted = true;
       return HttpResponse.json(ok(null));
     }),

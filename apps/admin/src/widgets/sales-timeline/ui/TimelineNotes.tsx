@@ -8,7 +8,9 @@ import {
   type TimelineNoteInput,
 } from '@/entities/sales-timeline/api/useTimelineNotes';
 import {
+  DEAL_CHANGE_NOTE_TYPE,
   SALES_TIMELINE_NOTE_ADDABLE_TYPES,
+  isDealChangeNote,
   salesStageNameLabel,
   salesTimelineNoteTypeLabel,
 } from '@/entities/sales-timeline/model/labels';
@@ -23,6 +25,7 @@ const TYPE_TONES: Record<string, BadgeProps['tone']> = {
   RECORD: 'neutral',
   SCHEDULED: 'main',
   STAGE_CHANGE: 'success',
+  [DEAL_CHANGE_NOTE_TYPE]: 'success',
 };
 
 /**
@@ -33,6 +36,8 @@ const TYPE_TONES: Record<string, BadgeProps['tone']> = {
  * - 수정은 날짜·채널·내용을 통째로 바꾸고 구분은 원래 값 그대로 보낸다. 상태변경 메모는 내용만 고칠 수 있다(서버 규칙).
  *   수정 칸은 줄의 `수정` 버튼이나 줄 더블클릭으로 연다.
  * - 채널은 메모 채널 옵션에서 고르고 옵션 id 를 보낸다. 메모에는 채널 이름이 함께 와서 그대로 보인다.
+ * - 딜 변경 메모(`DEAL_CHANGE`)는 딜을 만들고 고치고 지우면 서버가 남기는 시스템 메모라 수정·삭제 버튼이 없고 더블클릭해도
+ *   열리지 않는다. 내용(딜 이름과 바뀐 칸)을 줄마다 그대로 보인다.
  * - 상태변경 메모의 앞뒤 단계는 바꿀 때 이름이 글자로 저장돼 있어 단계 이름을 나중에 바꿔도 그때 이름으로 보인다.
  * - 리드와 고객사는 한 행이라 구분을 바꿔도 메모는 그대로 이어진다.
  */
@@ -93,12 +98,13 @@ function NoteItem({
 }) {
   const remove = useDeleteTimelineNote(salesLeadId);
   const isStageChange = note.type === 'STAGE_CHANGE';
+  const isSystem = isDealChangeNote(note.type);
   return (
     <li
-      title="더블클릭해서 수정"
+      title={isSystem ? undefined : '더블클릭해서 수정'}
       // 줄 어디를 더블클릭해도 수정 칸이 열린다. 수정·삭제 버튼을 빠르게 두 번 누른 것은 버튼 동작만 한다.
       onDoubleClick={(event) => {
-        if (!(event.target as HTMLElement).closest('button')) onEdit();
+        if (!isSystem && !(event.target as HTMLElement).closest('button')) onEdit();
       }}
       className="group border-l-2 border-gray-200 py-2 pl-4 transition-colors hover:bg-gray-50"
     >
@@ -114,21 +120,23 @@ function NoteItem({
             </span>
           ))}
         </span>
-        <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-          <Button size="sm" variant="ghost" onClick={onEdit}>
-            수정
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm('이 메모를 지울까요?')) remove.mutate(note.id);
-            }}
-          >
-            삭제
-          </Button>
-        </span>
+        {isSystem ? null : (
+          <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            <Button size="sm" variant="ghost" onClick={onEdit}>
+              수정
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={remove.isPending}
+              onClick={() => {
+                if (window.confirm('이 메모를 지울까요?')) remove.mutate(note.id);
+              }}
+            >
+              삭제
+            </Button>
+          </span>
+        )}
       </div>
       {isStageChange ? (
         <p className="pt-1 text-sm font-semibold text-gray-900">
