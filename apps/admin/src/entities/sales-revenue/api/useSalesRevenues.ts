@@ -11,6 +11,8 @@ import {
 import {
   type CreateSalesRevenueRequest,
   EMPTY_REVENUE_OPTIONS,
+  type ImportSalesRevenueRow,
+  type ImportSalesRevenuesResult,
   type SalesRevenue,
   type SalesRevenueFields,
   type SalesRevenueOptions,
@@ -33,6 +35,9 @@ const OPTIONS_KEY = [...ALL_KEY, 'options'] as const;
 
 /** 여러 건 삭제 한 번에 보낼 수 있는 행 수(목 한도, 리드와 같다). */
 export const MAX_SALES_REVENUES_PER_DELETE = 500;
+
+/** 가져오기 한 번에 보낼 수 있는 행 수(목 한도). */
+export const MAX_SALES_REVENUES_PER_IMPORT = 2000;
 
 type Envelope<T> = { data: T };
 
@@ -155,6 +160,19 @@ export function useDeleteSalesRevenues() {
       send<{ deletedCount: number; skippedCount: number }>(`${BASE}/deletions`, 'POST', {
         salesRevenueIds,
       }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+  });
+}
+
+/**
+ * CSV 가져오기. 행을 한 번에 만든다. 한 행이라도 틀리면 아무것도 만들지 않고 400 의 message 에 어긴 칸을 한 줄씩 준다.
+ * 옛 딜 id 가 이미 있는 행은 건너뛴다.
+ */
+export function useImportSalesRevenues() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (rows: ImportSalesRevenueRow[]) =>
+      send<ImportSalesRevenuesResult>(`${BASE}/imports`, 'POST', { rows }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
   });
 }

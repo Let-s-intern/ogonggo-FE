@@ -116,3 +116,23 @@ export interface CreateSalesRevenueRequest extends Omit<
   name: string;
   customFields?: CustomFields;
 }
+
+/** 가져오기 한 행(`POST /sales-revenues/imports`). 종류는 서버가 기타로 정한다. 없는 값은 `null` 이다. */
+export interface ImportSalesRevenueRow {
+  salesLeadId: number;
+  name: string;
+  amount: number | null;
+  status: SalesRevenueStatus;
+  periodStartDate: string | null;
+  periodEndDate: string | null;
+  memo: string | null;
+  legacyId: string | null;
+  customFields: CustomFields;
+}
+
+/** 가져오기 결과. 옛 딜 id 가 이미 있거나 앞 행과 겹친 행은 건너뛴다. */
+export interface ImportSalesRevenuesResult {
+  createdCount: number;
+  skippedCount: number;
+  skippedLegacyIds: string[];
+}

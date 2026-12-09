@@ -11,6 +11,7 @@ import {
   isCalendarDate,
   isRecord,
   readTable,
+  type Invalid,
 } from './salesTable';
 
 /**
@@ -39,6 +40,10 @@ import {
  * - `GET·PUT /api/v1/admin/sales-revenues/table` → 매출 표 문서. 리드 표 문서(`./salesTable.ts`)와 모양·검사가 같다.
  * - `GET·PUT /api/v1/admin/sales-revenues/options` → `{ kinds, statuses }`. PUT 은 목록 전체를 받아 바꾼다. 순서가 곧 보이는
  *   순서다. id 는 화면이 만들고(1~40자), 이름은 앞뒤 공백을 지운 1~30자로 목록 안에서 겹치지 않는다.
+ * - `POST /api/v1/admin/sales-revenues/imports` `{ rows }` → `{ createdCount, skippedCount, skippedLegacyIds }`. CSV 가져오기다.
+ *   행마다 `salesLeadId`·`name`·`amount`·`status`·`periodStartDate`·`periodEndDate`·`memo`·`legacyId`·`customFields` 를 받고
+ *   만들기와 같은 규칙으로 검사한다. 종류는 모두 기타(`OTHER`)다. 2,000행까지. 한 행이라도 틀리면 아무것도 만들지 않고 400 의
+ *   message 에 어긴 칸을 모두 한 줄씩(`[rows[3].amount] ...`) 준다. 옛 딜 id 가 이미 있거나 앞 행과 겹치는 행은 건너뛴다.
  *
  * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 매출 기록·리드·계약은 404 다. 같은 계약을 두 번 붙이면 400
  * `SALES_REVENUE_CONTRACT_TAKEN` 이다.
@@ -126,6 +131,9 @@ const NAME_MAX = 200;
 const MEMO_MAX = 2000;
 const LEGACY_ID_MAX = 100;
 const MAX_PER_DELETE = 500;
+const MAX_PER_IMPORT = 2000;
+/** 가져온 기록의 종류. 옛 딜은 모두 기타 결제다. */
+const IMPORT_KIND = 'OTHER';
 const OPTION_ID_MAX = 40;
 const OPTION_NAME_MAX = 30;
 const STATUS_GROUPS: readonly string[] = ['PENDING', 'REVENUE', 'CLOSED'];
@@ -616,9 +624,13 @@ function removedInUse(
   return undefined;
 }
 
-/** 고정 칸 검사. 보낸 칸만 본다. 처음 어긴 칸의 응답, 또는 바꿀 칸들을 준다. */
-function readFields(body: Record<string, unknown>): Response | Partial<Stored> {
+/** 고정 칸 검사. 보낸 칸만 본다. 바꿀 칸들과 어긴 칸 모두를 검사 순서대로 준다. */
+function checkFields(body: Record<string, unknown>): {
+  fields: Partial<Stored>;
+  invalid: Invalid[];
+} {
   const fields: Partial<Stored> = {};
+  const invalid: Invalid[] = [];
   const checks: [keyof Stored, () => Read<unknown>][] = [
     ['name', () => readText('name', body.name, NAME_MAX, true)],
     ['amount', () => readAmount(body.amount)],
@@ -631,10 +643,17 @@ function readFields(body: Record<string, unknown>): Response | Partial<Stored> {
   for (const [key, check] of checks) {
     if (!(key in body)) continue;
     const read = check();
-    if ('field' in read) return badRequest(read.field, read.reason);
-    Object.assign(fields, { [key]: read.value });
+    if ('field' in read) invalid.push(read);
+    else Object.assign(fields, { [key]: read.value });
   }
-  return fields;
+  return { fields, invalid };
+}
+
+/** 고정 칸 검사. 처음 어긴 칸의 응답, 또는 바꿀 칸들을 준다. */
+function readFields(body: Record<string, unknown>): Response | Partial<Stored> {
+  const { fields, invalid } = checkFields(body);
+  const first = invalid[0];
+  return first ? badRequest(first.field, first.reason) : fields;
 }
 
 /** 기간 끝이 시작보다 앞이면 400. */
@@ -642,6 +661,63 @@ function invalidPeriod(row: Pick<Stored, 'periodStartDate' | 'periodEndDate'>) {
   return row.periodStartDate && row.periodEndDate && row.periodEndDate < row.periodStartDate
     ? badRequest('periodEndDate', '기간 종료일은 시작일보다 앞일 수 없습니다.')
     : undefined;
+}
+
+/**
+ * 가져오기 한 행의 검사. 맞으면 만들 행(id·만든 때 빼고), 틀리면 어긴 칸 모두(`rows[i].` 를 붙인 이름). 이름은 보내지 않아도
+ * 비운 것으로 본다.
+ */
+function readImportRow(
+  raw: unknown,
+  index: number,
+  leads: ReturnType<typeof leadsById>,
+): Omit<Stored, 'id' | 'createdAt'> | Invalid[] {
+  const at = `rows[${index}]`;
+  if (!isRecord(raw)) return [{ field: at, reason: 'JSON 객체여야 합니다.' }];
+  const { fields, invalid } = checkFields({ name: null, ...raw });
+  const problems = invalid.map((item) => ({ field: `${at}.${item.field}`, reason: item.reason }));
+  const { salesLeadId } = raw;
+  if (typeof salesLeadId !== 'number') {
+    problems.push({ field: `${at}.salesLeadId`, reason: '비울 수 없습니다.' });
+  } else if (!leads.has(salesLeadId)) {
+    problems.push({ field: `${at}.salesLeadId`, reason: '없는 리드·고객사입니다.' });
+  }
+  const customFields = raw.customFields ?? {};
+  if (!isRecord(customFields)) {
+    problems.push({ field: `${at}.customFields`, reason: 'JSON 객체여야 합니다.' });
+  } else {
+    const wrong = invalidValues(state.table.properties, customFields);
+    if (wrong) {
+      problems.push({
+        field: `${at}.customFields.${wrong.field.slice('values.'.length)}`,
+        reason: wrong.reason,
+      });
+    }
+  }
+  const row = {
+    kind: IMPORT_KIND,
+    salesLeadId: salesLeadId as number,
+    advertisementContractId: null,
+    name: fields.name ?? '',
+    amount: fields.amount ?? null,
+    status: fields.status ?? state.options.statuses[0]?.id ?? '',
+    periodStartDate: fields.periodStartDate ?? null,
+    periodEndDate: fields.periodEndDate ?? null,
+    memo: fields.memo ?? null,
+    legacyId: fields.legacyId ?? null,
+    customFields: Object.fromEntries(
+      Object.entries(isRecord(customFields) ? customFields : {}).filter(
+        ([, value]) => value !== null,
+      ),
+    ),
+  };
+  if (row.periodStartDate && row.periodEndDate && row.periodEndDate < row.periodStartDate) {
+    problems.push({
+      field: `${at}.periodEndDate`,
+      reason: '기간 종료일은 시작일보다 앞일 수 없습니다.',
+    });
+  }
+  return problems.length > 0 ? problems : row;
 }
 
 /** 이 계약을 다른 매출 기록이 이미 쓰는지. */
@@ -678,6 +754,51 @@ export const salesRevenueHandlers: HttpHandler[] = [
     if (inUse) return inUse;
     state.options = { kinds: kinds.value, statuses: statuses.value };
     return HttpResponse.json(ok(state.options));
+  }),
+
+  http.post('*/api/v1/admin/sales-revenues/imports', async ({ request }) => {
+    const body = await readJson(request);
+    const rows = isRecord(body) ? body.rows : undefined;
+    if (!Array.isArray(rows) || rows.length === 0) return badRequest('rows', '비울 수 없습니다.');
+    if (rows.length > MAX_PER_IMPORT) {
+      return badRequest('rows', `한 번에 ${MAX_PER_IMPORT}행까지입니다.`);
+    }
+    if (!hasKind(IMPORT_KIND)) {
+      return badRequest('kind', '기타 종류가 없어 가져올 수 없습니다.');
+    }
+    const leads = leadsById();
+    const read = rows.map((raw, index) => readImportRow(raw, index, leads));
+    const problems = read.flatMap((item) => (Array.isArray(item) ? item : []));
+    if (problems.length > 0) {
+      return HttpResponse.json(
+        {
+          status: 400,
+          code: 'BAD_REQUEST',
+          message: problems.map(({ field, reason }) => `[${field}] ${reason}`).join('\n'),
+        },
+        { status: 400 },
+      );
+    }
+    const legacyIds = new Set(state.rows.flatMap((row) => row.legacyId ?? []));
+    const skippedLegacyIds: string[] = [];
+    let createdCount = 0;
+    const createdAt = kstNow();
+    for (const row of read as Omit<Stored, 'id' | 'createdAt'>[]) {
+      if (row.legacyId && legacyIds.has(row.legacyId)) {
+        skippedLegacyIds.push(row.legacyId);
+        continue;
+      }
+      if (row.legacyId) legacyIds.add(row.legacyId);
+      state.rows.push({
+        ...row,
+        id: Math.max(0, ...state.rows.map((item) => item.id)) + 1,
+        createdAt,
+      });
+      createdCount += 1;
+    }
+    return HttpResponse.json(
+      ok({ createdCount, skippedCount: skippedLegacyIds.length, skippedLegacyIds }),
+    );
   }),
 
   http.post('*/api/v1/admin/sales-revenues/deletions', async ({ request }) => {
