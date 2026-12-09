@@ -912,13 +912,8 @@ function toDetail(row: Row): AdminSalesLeadDetailResponse {
   return withNull as unknown as AdminSalesLeadDetailResponse;
 }
 
-/**
- * `customFields` 는 세일즈 보드 목록 표의 사용자 정의 값(JSON)이다. 아직 백엔드에 없는 칸이라 생성 타입에 없다
- * (`salesTable.ts`). 상세의 속성 줄이 읽는다.
- */
-function toFullDetail(
-  row: Row,
-): AdminSalesLeadDetailResponse & { customFields: Record<string, unknown> } {
+/** `customFields` 는 세일즈 보드 목록 표의 사용자 정의 값이다(`salesTable.ts`). 상세의 속성 줄이 읽는다. */
+function toFullDetail(row: Row): AdminSalesLeadDetailResponse {
   const linkedUserId = store.links.get(row.id);
   const { person, company } = candidatesOf(row);
   return {
