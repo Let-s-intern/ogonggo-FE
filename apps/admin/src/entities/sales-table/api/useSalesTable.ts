@@ -75,7 +75,9 @@ export function useSaveSalesTable() {
 }
 
 type BoardWithCustomFields = Omit<AdminSalesBoardResponse, 'cards'> & {
-  cards: (AdminSalesBoardResponse['cards'][number] & { customFields?: CustomFields | null })[];
+  cards: (Omit<AdminSalesBoardResponse['cards'][number], 'customFields'> & {
+    customFields?: CustomFields | null;
+  })[];
 };
 
 /**

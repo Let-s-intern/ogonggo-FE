@@ -1,4 +1,5 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import type { AdminSalesBoardCardResponseCustomFields } from '../../generated/admin/models';
 import { ok } from './paging';
 import { salesLeadExists } from './salesLeads';
 
@@ -73,10 +74,12 @@ function seed(): { table: MockTable; values: Map<number, CustomFields> } {
 
 let state = seed();
 
-/** 보드 카드가 싣는 사용자 정의 값. 없으면 빈 객체다. */
-export const customFieldsOf = (salesLeadId: number): CustomFields => ({
-  ...state.values.get(salesLeadId),
-});
+/**
+ * 보드 카드가 싣는 사용자 정의 값. 없으면 빈 객체다. 생성 타입은 값을 객체로 적지만(스펙이 `additionalProperties: object`)
+ * 실제 값은 글자·숫자·참거짓·배열이라 여기서 맞춘다.
+ */
+export const customFieldsOf = (salesLeadId: number) =>
+  ({ ...state.values.get(salesLeadId) }) as AdminSalesBoardCardResponseCustomFields;
 
 const badRequest = (message: string) =>
   HttpResponse.json({ status: 400, code: 'BAD_REQUEST', message }, { status: 400 });
