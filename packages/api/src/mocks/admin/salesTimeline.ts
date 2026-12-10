@@ -5,7 +5,7 @@ import type {
   AdminSalesTimelineNoteResponse,
 } from '../../generated/admin/models';
 import { generalMemberName } from './members';
-import { ok } from './paging';
+import { ok, serverNull } from './paging';
 import { optionRefsInOrder, optionUnavailable, selectableOption } from './salesOptions';
 
 /**
@@ -35,7 +35,10 @@ export const DEAL_CHANGE = 'DEAL_CHANGE';
 type NoteType = AdminSalesTimelineNoteResponse['type'] | typeof DEAL_CHANGE;
 
 /** 저장소의 메모. 채널은 옵션 id 로 두고 응답을 만들 때 이름을 붙인다. */
-interface StoredNote extends Omit<AdminSalesTimelineNoteResponse, 'channels' | 'type'> {
+interface StoredNote extends Omit<
+  AdminSalesTimelineNoteResponse,
+  'channels' | 'type' | 'salesDealId' | 'salesDealName'
+> {
   type: NoteType;
   salesLeadId: number;
   salesDealId: number | null;
@@ -76,6 +79,8 @@ const toResponse = ({
   ...note
 }: StoredNote): AdminSalesTimelineNoteResponse => ({
   ...note,
+  salesDealId: serverNull(note.salesDealId),
+  salesDealName: serverNull(note.salesDealName),
   // 딜 변경은 생성 enum 밖의 값이지만 서버처럼 그대로 보낸다.
   type: note.type as AdminSalesTimelineNoteResponse['type'],
   channels: optionRefsInOrder(channelOptionIds),

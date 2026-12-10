@@ -28,6 +28,10 @@ import type {
   AddAdminAdvertisementContractTargetRequest,
   AdminSalesBoardStageRequest,
   AdminSalesBoardTableRequest,
+  AdminSalesDealBulkDeleteRequest,
+  AdminSalesDealCustomFieldsRequest,
+  AdminSalesDealImportRequest,
+  AdminSalesDealOptionsRequest,
   AdminSalesLeadBulkDeleteRequest,
   AdminSalesLeadCustomFieldsRequest,
   AdminSalesLeadKindRequest,
@@ -57,6 +61,7 @@ import type {
   CreateAdminAdvertisementExposureRequest,
   CreateAdminAdvertisementProductRequest,
   CreateAdminAnnouncementRequest,
+  CreateAdminSalesDealRequest,
   CreateAdminSalesLeadRequest,
   CreateAdminSalesOptionRequest,
   CreateNotificationBatchRequest,
@@ -132,6 +137,12 @@ import type {
   SuccessResponseAdminSalesBoardCardResponse,
   SuccessResponseAdminSalesBoardResponse,
   SuccessResponseAdminSalesBoardTableResponse,
+  SuccessResponseAdminSalesDealBulkDeleteResponse,
+  SuccessResponseAdminSalesDealCustomFieldsResponse,
+  SuccessResponseAdminSalesDealImportResponse,
+  SuccessResponseAdminSalesDealListResponse,
+  SuccessResponseAdminSalesDealOptionsResponse,
+  SuccessResponseAdminSalesDealResponse,
   SuccessResponseAdminSalesLeadBulkDeleteResponse,
   SuccessResponseAdminSalesLeadCsvImportResponse,
   SuccessResponseAdminSalesLeadCustomFieldsResponse,
@@ -183,6 +194,7 @@ import type {
   UpdateAdminAnnouncementRequest,
   UpdateAdminBootcampRequest,
   UpdateAdminJobRequest,
+  UpdateAdminSalesDealRequest,
   UpdateAdminSalesOptionRequest,
   UpdateFeatureFlagRequest,
   UpdateRejectionReasonRequest
@@ -1592,6 +1604,8 @@ export const getReplaceSalesLeadTimelineNoteUrl = (salesLeadId: number,
  *
  *     날짜·채널·내용을 통째로 바꾸고 고친 메모를 반환합니다. type은 원래 구분을 그대로 보내며 바꿀 수 없습니다(400 [type]).
  *     상태변경 메모는 내용을 비울 수 있고, 이전·이후 단계는 바뀌지 않습니다. 남이 쓴 메모도 고칠 수 있고 작성자는 그대로입니다.
+ *     salesDealId는 보내지 않거나 지금 붙은 값과 같으면(지운 딜이어도) 그대로 두고, null이면 떼며, 다른 값이면 이 리드의 지우지 않은 딜이어야 합니다.
+ *     딜 변경 메모는 고칠 수 없습니다(400 [type]).
  * @summary 리드·고객사 타임라인 메모 수정
  */
 export const replaceSalesLeadTimelineNote = async (salesLeadId: number,
@@ -1670,6 +1684,11 @@ export type deleteSalesLeadTimelineNoteResponse200 = {
   status: 200
 }
 
+export type deleteSalesLeadTimelineNoteResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
 export type deleteSalesLeadTimelineNoteResponse404 = {
   data: ErrorResponse
   status: 404
@@ -1678,7 +1697,7 @@ export type deleteSalesLeadTimelineNoteResponse404 = {
 export type deleteSalesLeadTimelineNoteResponseSuccess = (deleteSalesLeadTimelineNoteResponse200) & {
   headers: Headers;
 };
-export type deleteSalesLeadTimelineNoteResponseError = (deleteSalesLeadTimelineNoteResponse404) & {
+export type deleteSalesLeadTimelineNoteResponseError = (deleteSalesLeadTimelineNoteResponse400 | deleteSalesLeadTimelineNoteResponse404) & {
   headers: Headers;
 };
 
@@ -1694,7 +1713,7 @@ export const getDeleteSalesLeadTimelineNoteUrl = (salesLeadId: number,
 }
 
 /**
- * 소프트 삭제합니다. 다시 삭제해도 성공합니다. 상태변경 메모를 지워도 단계는 그대로입니다.
+ * 소프트 삭제합니다. 다시 삭제해도 성공합니다. 상태변경 메모를 지워도 단계는 그대로입니다. 딜 변경 메모는 지울 수 없습니다(400 [type]).
  * @summary 리드·고객사 타임라인 메모 삭제
  */
 export const deleteSalesLeadTimelineNote = async (salesLeadId: number,
@@ -1956,6 +1975,443 @@ export const useUnlinkSalesLeadMember = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getUnlinkSalesLeadMemberMutationOptions(options), queryClient);
+    }
+
+export type getSalesDealTableResponse200 = {
+  data: SuccessResponseAdminSalesBoardTableResponse
+  status: 200
+}
+
+export type getSalesDealTableResponseSuccess = (getSalesDealTableResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getSalesDealTableResponse = (getSalesDealTableResponseSuccess)
+
+export const getGetSalesDealTableUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/table`
+}
+
+/**
+ *
+ *             딜 표(노션식)의 팀 공용 표 문서입니다. 운영자가 만든 속성 정의와 뷰 설정을 반환합니다. 저장한 적이 없으면 빈 문서입니다.
+ *             모양과 규칙은 세일즈 보드 목록 표 문서(GET /sales-board/table)와 같고, 속성 값은 딜의 customFields에 있습니다.
+ * @summary 딜 표 문서 조회
+ */
+export const getSalesDealTable = async ( options?: Parameters<typeof httpClient>[1]): Promise<getSalesDealTableResponse> => {
+
+  return httpClient<getSalesDealTableResponse>(getGetSalesDealTableUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesDealTableQueryKey = () => {
+    return [
+    `/api/v1/admin/sales-deals/table`
+    ] as const;
+    }
+
+
+export const getGetSalesDealTableQueryOptions = <TData = Awaited<ReturnType<typeof getSalesDealTable>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealTable>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesDealTableQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesDealTable>>> = ({ signal }) => getSalesDealTable({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesDealTable>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesDealTableQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesDealTable>>>
+export type GetSalesDealTableQueryError = unknown
+
+
+export function useGetSalesDealTable<TData = Awaited<ReturnType<typeof getSalesDealTable>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealTable>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesDealTable>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesDealTable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDealTable<TData = Awaited<ReturnType<typeof getSalesDealTable>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealTable>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesDealTable>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesDealTable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDealTable<TData = Awaited<ReturnType<typeof getSalesDealTable>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealTable>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 딜 표 문서 조회
+ */
+
+export function useGetSalesDealTable<TData = Awaited<ReturnType<typeof getSalesDealTable>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealTable>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesDealTableQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type replaceSalesDealTableResponse200 = {
+  data: SuccessResponseAdminSalesBoardTableResponse
+  status: 200
+}
+
+export type replaceSalesDealTableResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type replaceSalesDealTableResponseSuccess = (replaceSalesDealTableResponse200) & {
+  headers: Headers;
+};
+export type replaceSalesDealTableResponseError = (replaceSalesDealTableResponse400) & {
+  headers: Headers;
+};
+
+export type replaceSalesDealTableResponse = (replaceSalesDealTableResponseSuccess | replaceSalesDealTableResponseError)
+
+export const getReplaceSalesDealTableUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/table`
+}
+
+/**
+ *
+ *             딜 표 문서를 통째로 바꾸고 저장한 문서를 반환합니다. 마지막 저장이 이깁니다. 규칙은 세일즈 보드 목록 표 문서와 같습니다.
+ *             속성을 지우거나 타입을 바꿔도 딜에 남은 값은 지우지 않습니다.
+ * @summary 딜 표 문서 저장
+ */
+export const replaceSalesDealTable = async (adminSalesBoardTableRequest: AdminSalesBoardTableRequest, options?: Parameters<typeof httpClient>[1]): Promise<replaceSalesDealTableResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<replaceSalesDealTableResponse>(getReplaceSalesDealTableUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesBoardTableRequest)
+  }
+);}
+
+
+
+
+
+export const getReplaceSalesDealTableMutationKey = () => ['replaceSalesDealTable'] as const;
+
+export const getReplaceSalesDealTableMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesDealTable>>, TError,ReplaceSalesDealTableMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceSalesDealTable>>, TError,ReplaceSalesDealTableMutationVariables, TContext> => {
+
+const mutationKey = getReplaceSalesDealTableMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceSalesDealTable>>, ReplaceSalesDealTableMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  replaceSalesDealTable(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceSalesDealTableMutationResult = NonNullable<Awaited<ReturnType<typeof replaceSalesDealTable>>>
+    export type ReplaceSalesDealTableMutationBody = AdminSalesBoardTableRequest
+    export type ReplaceSalesDealTableMutationError = ErrorResponse
+    export type ReplaceSalesDealTableMutationVariables = {data: AdminSalesBoardTableRequest}
+
+    /**
+ * @summary 딜 표 문서 저장
+ */
+export const useReplaceSalesDealTable = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesDealTable>>, TError,ReplaceSalesDealTableMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceSalesDealTable>>,
+        TError,
+        ReplaceSalesDealTableMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceSalesDealTableMutationOptions(options), queryClient);
+    }
+
+export type getSalesDealOptionsResponse200 = {
+  data: SuccessResponseAdminSalesDealOptionsResponse
+  status: 200
+}
+
+export type getSalesDealOptionsResponseSuccess = (getSalesDealOptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getSalesDealOptionsResponse = (getSalesDealOptionsResponseSuccess)
+
+export const getGetSalesDealOptionsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/options`
+}
+
+/**
+ *
+ *             딜 단계 선택지 목록을 보이는 순서로 반환합니다. 맨 앞 단계가 새 딜의 기본 단계입니다.
+ *             excludeFromUnpaid는 미결제 금액에서 뺄 단계(Drop·Fail처럼 매출이 되지 않을 딜)입니다. 저장한 적이 없으면 시작 값 8개입니다.
+ * @summary 딜 단계 선택지 조회
+ */
+export const getSalesDealOptions = async ( options?: Parameters<typeof httpClient>[1]): Promise<getSalesDealOptionsResponse> => {
+
+  return httpClient<getSalesDealOptionsResponse>(getGetSalesDealOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesDealOptionsQueryKey = () => {
+    return [
+    `/api/v1/admin/sales-deals/options`
+    ] as const;
+    }
+
+
+export const getGetSalesDealOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getSalesDealOptions>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealOptions>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesDealOptionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesDealOptions>>> = ({ signal }) => getSalesDealOptions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesDealOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSalesDealOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesDealOptions>>>
+export type GetSalesDealOptionsQueryError = unknown
+
+
+export function useGetSalesDealOptions<TData = Awaited<ReturnType<typeof getSalesDealOptions>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesDealOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesDealOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDealOptions<TData = Awaited<ReturnType<typeof getSalesDealOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSalesDealOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getSalesDealOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSalesDealOptions<TData = Awaited<ReturnType<typeof getSalesDealOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealOptions>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 딜 단계 선택지 조회
+ */
+
+export function useGetSalesDealOptions<TData = Awaited<ReturnType<typeof getSalesDealOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSalesDealOptions>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSalesDealOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type replaceSalesDealOptionsResponse200 = {
+  data: SuccessResponseAdminSalesDealOptionsResponse
+  status: 200
+}
+
+export type replaceSalesDealOptionsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type replaceSalesDealOptionsResponseSuccess = (replaceSalesDealOptionsResponse200) & {
+  headers: Headers;
+};
+export type replaceSalesDealOptionsResponseError = (replaceSalesDealOptionsResponse400) & {
+  headers: Headers;
+};
+
+export type replaceSalesDealOptionsResponse = (replaceSalesDealOptionsResponseSuccess | replaceSalesDealOptionsResponseError)
+
+export const getReplaceSalesDealOptionsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/options`
+}
+
+/**
+ *
+ *             단계 목록 전체를 받아 통째로 바꾸고 저장한 목록을 반환합니다. 순서가 곧 보이는 순서입니다.
+ *             id는 화면이 정하는 1~40자 글자이고 겹치지 않으며, 이름은 앞뒤 공백을 지운 1~30자로 겹치지 않습니다. 비울 수 없고 50개까지입니다.
+ *             지우지 않은 딜이 쓰는 단계를 빼면 아무것도 바꾸지 않고 400 SALES_DEAL_STAGE_IN_USE입니다. 이름을 바꿔도 딜은 그대로입니다.
+ * @summary 딜 단계 선택지 저장
+ */
+export const replaceSalesDealOptions = async (adminSalesDealOptionsRequest: AdminSalesDealOptionsRequest, options?: Parameters<typeof httpClient>[1]): Promise<replaceSalesDealOptionsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<replaceSalesDealOptionsResponse>(getReplaceSalesDealOptionsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesDealOptionsRequest)
+  }
+);}
+
+
+
+
+
+export const getReplaceSalesDealOptionsMutationKey = () => ['replaceSalesDealOptions'] as const;
+
+export const getReplaceSalesDealOptionsMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesDealOptions>>, TError,ReplaceSalesDealOptionsMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceSalesDealOptions>>, TError,ReplaceSalesDealOptionsMutationVariables, TContext> => {
+
+const mutationKey = getReplaceSalesDealOptionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceSalesDealOptions>>, ReplaceSalesDealOptionsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  replaceSalesDealOptions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceSalesDealOptionsMutationResult = NonNullable<Awaited<ReturnType<typeof replaceSalesDealOptions>>>
+    export type ReplaceSalesDealOptionsMutationBody = AdminSalesDealOptionsRequest
+    export type ReplaceSalesDealOptionsMutationError = ErrorResponse
+    export type ReplaceSalesDealOptionsMutationVariables = {data: AdminSalesDealOptionsRequest}
+
+    /**
+ * @summary 딜 단계 선택지 저장
+ */
+export const useReplaceSalesDealOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceSalesDealOptions>>, TError,ReplaceSalesDealOptionsMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceSalesDealOptions>>,
+        TError,
+        ReplaceSalesDealOptionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceSalesDealOptionsMutationOptions(options), queryClient);
     }
 
 export type getSalesBoardTableResponse200 = {
@@ -5622,6 +6078,8 @@ export const getCreateSalesLeadTimelineNoteUrl = (salesLeadId: number,) => {
  *
  *     기록(RECORD)·예정(SCHEDULED) 메모를 추가하고 만든 메모를 반환합니다. 작성자는 로그인한 관리자입니다.
  *     기록은 날짜를 비우면 오늘이고, 예정은 날짜가 필수입니다. 상태변경 메모는 단계를 바꾸면 만들어지므로 여기서 만들 수 없습니다(400 [type]).
+ *     딜 변경(DEAL_CHANGE) 메모는 딜 API가 만들고 여기서는 고를 수 없습니다(400 [type]).
+ *     salesDealId로 이 리드의 지우지 않은 딜 하나를 붙일 수 있고, 아니면 400 [salesDealId]입니다. 붙일 때의 딜 이름이 salesDealName에 남습니다.
  * @summary 리드·고객사 타임라인 메모 추가
  */
 export const createSalesLeadTimelineNote = async (salesLeadId: number,
@@ -6127,6 +6585,442 @@ export const useImportSalesLeadCsv = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getImportSalesLeadCsvMutationOptions(options), queryClient);
+    }
+
+export type listSalesDealsResponse200 = {
+  data: SuccessResponseAdminSalesDealListResponse
+  status: 200
+}
+
+export type listSalesDealsResponseSuccess = (listSalesDealsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listSalesDealsResponse = (listSalesDealsResponseSuccess)
+
+export const getListSalesDealsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-deals`
+}
+
+/**
+ *
+ *             지우지 않은 딜 전부를 등록 순으로 반환합니다. 쪽을 나누지 않고 거르기·정렬·매출 집계는 화면이 합니다.
+ *             지운 리드·고객사에 붙은 딜은 빠집니다. 딜마다 붙은 리드·고객사의 요약(salesLead)을 싣습니다.
+ * @summary 딜 목록 조회
+ */
+export const listSalesDeals = async ( options?: Parameters<typeof httpClient>[1]): Promise<listSalesDealsResponse> => {
+
+  return httpClient<listSalesDealsResponse>(getListSalesDealsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSalesDealsQueryKey = () => {
+    return [
+    `/api/v1/admin/sales-deals`
+    ] as const;
+    }
+
+
+export const getListSalesDealsQueryOptions = <TData = Awaited<ReturnType<typeof listSalesDeals>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesDeals>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSalesDealsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalesDeals>>> = ({ signal }) => listSalesDeals({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalesDeals>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSalesDealsQueryResult = NonNullable<Awaited<ReturnType<typeof listSalesDeals>>>
+export type ListSalesDealsQueryError = unknown
+
+
+export function useListSalesDeals<TData = Awaited<ReturnType<typeof listSalesDeals>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesDeals>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSalesDeals>>,
+          TError,
+          Awaited<ReturnType<typeof listSalesDeals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSalesDeals<TData = Awaited<ReturnType<typeof listSalesDeals>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesDeals>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSalesDeals>>,
+          TError,
+          Awaited<ReturnType<typeof listSalesDeals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSalesDeals<TData = Awaited<ReturnType<typeof listSalesDeals>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesDeals>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 딜 목록 조회
+ */
+
+export function useListSalesDeals<TData = Awaited<ReturnType<typeof listSalesDeals>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSalesDeals>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSalesDealsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type createSalesDealResponse201 = {
+  data: SuccessResponseAdminSalesDealResponse
+  status: 201
+}
+
+export type createSalesDealResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createSalesDealResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type createSalesDealResponseSuccess = (createSalesDealResponse201) & {
+  headers: Headers;
+};
+export type createSalesDealResponseError = (createSalesDealResponse400 | createSalesDealResponse404) & {
+  headers: Headers;
+};
+
+export type createSalesDealResponse = (createSalesDealResponseSuccess | createSalesDealResponseError)
+
+export const getCreateSalesDealUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-deals`
+}
+
+/**
+ *
+ *             리드·고객사 행에 딜을 만들고 만든 딜을 반환합니다. salesLeadId와 name이 필수입니다. stageId를 보내지 않으면 맨 앞 단계입니다.
+ *             payment를 보내지 않으면 금액 없음, 결제 완료 아님입니다. customFields는 딜 표 문서의 속성 정의에 맞아야 합니다([customFields.c_type]).
+ *
+ *     stageId는 딜 단계 선택지(GET /sales-deals/options)의 id여야 하고(아니면 [stageId]), managerUserId는 관리자 회원이어야 하며(아니면 [managerUserId]),
+ *     기간 종료일은 시작일보다 앞일 수 없습니다([periodEndDate]).
+ *
+ *             내용이 `딜 '<이름>' 만듦`인 메모를 남깁니다.
+ *     그 딜의 리드 타임라인에 오늘 날짜의 딜 변경 메모(DEAL_CHANGE)를 남깁니다. 작성자는 로그인한 관리자이고, 메모에는 그 딜(salesDealId)과 딜 이름(salesDealName)이 붙습니다.
+ * @summary 딜 만들기
+ */
+export const createSalesDeal = async (createAdminSalesDealRequest: CreateAdminSalesDealRequest, options?: Parameters<typeof httpClient>[1]): Promise<createSalesDealResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<createSalesDealResponse>(getCreateSalesDealUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createAdminSalesDealRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateSalesDealMutationKey = () => ['createSalesDeal'] as const;
+
+export const getCreateSalesDealMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesDeal>>, TError,CreateSalesDealMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSalesDeal>>, TError,CreateSalesDealMutationVariables, TContext> => {
+
+const mutationKey = getCreateSalesDealMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSalesDeal>>, CreateSalesDealMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSalesDeal(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSalesDealMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesDeal>>>
+    export type CreateSalesDealMutationBody = CreateAdminSalesDealRequest
+    export type CreateSalesDealMutationError = ErrorResponse
+    export type CreateSalesDealMutationVariables = {data: CreateAdminSalesDealRequest}
+
+    /**
+ * @summary 딜 만들기
+ */
+export const useCreateSalesDeal = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesDeal>>, TError,CreateSalesDealMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSalesDeal>>,
+        TError,
+        CreateSalesDealMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSalesDealMutationOptions(options), queryClient);
+    }
+
+export type importSalesDealsResponse200 = {
+  data: SuccessResponseAdminSalesDealImportResponse
+  status: 200
+}
+
+export type importSalesDealsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type importSalesDealsResponseSuccess = (importSalesDealsResponse200) & {
+  headers: Headers;
+};
+export type importSalesDealsResponseError = (importSalesDealsResponse400) & {
+  headers: Headers;
+};
+
+export type importSalesDealsResponse = (importSalesDealsResponseSuccess | importSalesDealsResponseError)
+
+export const getImportSalesDealsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/imports`
+}
+
+/**
+ *
+ *             옛 세일즈 대시보드의 딜을 한꺼번에 넣습니다. 화면이 CSV를 읽어 행마다 만들기 본문과 같은 모양으로 보냅니다. 2,000행까지입니다.
+ *             행마다 만들기와 같은 검사를 하고, 한 행이라도 틀리면 아무것도 만들지 않고 400으로 알립니다. 없거나 지운 리드도 그 행의 문제입니다.
+ *             단계·담당자·기간·리드·사용자 속성 문제는 message에 행 순서대로 [rows[3].stageId] 처럼 한 줄씩(줄바꿈) 모두 담습니다.
+ *             길이·필수 칸 같은 형식 문제는 다른 400처럼 칸 이름 순으로 쉼표로 잇습니다.
+ *             legacyId가 지우지 않은 딜에 이미 있거나 앞 행과 겹치는 행은 건너뛰고 skippedLegacyIds에 담습니다. 딜 변경 메모는 남기지 않습니다.
+ * @summary 딜 CSV 가져오기
+ */
+export const importSalesDeals = async (adminSalesDealImportRequest: AdminSalesDealImportRequest, options?: Parameters<typeof httpClient>[1]): Promise<importSalesDealsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<importSalesDealsResponse>(getImportSalesDealsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesDealImportRequest)
+  }
+);}
+
+
+
+
+
+export const getImportSalesDealsMutationKey = () => ['importSalesDeals'] as const;
+
+export const getImportSalesDealsMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSalesDeals>>, TError,ImportSalesDealsMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof importSalesDeals>>, TError,ImportSalesDealsMutationVariables, TContext> => {
+
+const mutationKey = getImportSalesDealsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importSalesDeals>>, ImportSalesDealsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importSalesDeals(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportSalesDealsMutationResult = NonNullable<Awaited<ReturnType<typeof importSalesDeals>>>
+    export type ImportSalesDealsMutationBody = AdminSalesDealImportRequest
+    export type ImportSalesDealsMutationError = ErrorResponse
+    export type ImportSalesDealsMutationVariables = {data: AdminSalesDealImportRequest}
+
+    /**
+ * @summary 딜 CSV 가져오기
+ */
+export const useImportSalesDeals = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSalesDeals>>, TError,ImportSalesDealsMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importSalesDeals>>,
+        TError,
+        ImportSalesDealsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportSalesDealsMutationOptions(options), queryClient);
+    }
+
+export type deleteSalesDealsResponse200 = {
+  data: SuccessResponseAdminSalesDealBulkDeleteResponse
+  status: 200
+}
+
+export type deleteSalesDealsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteSalesDealsResponseSuccess = (deleteSalesDealsResponse200) & {
+  headers: Headers;
+};
+export type deleteSalesDealsResponseError = (deleteSalesDealsResponse400) & {
+  headers: Headers;
+};
+
+export type deleteSalesDealsResponse = (deleteSalesDealsResponseSuccess | deleteSalesDealsResponseError)
+
+export const getDeleteSalesDealsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/deletions`
+}
+
+/**
+ *
+ *             고른 딜을 한 트랜잭션에서 한 건 지우기와 같이 지우고 딜마다 메모를 남깁니다.
+ *             없거나 이미 지운 식별자는 거절하지 않고 건너뛰어 skippedCount에 셉니다. 같은 식별자는 한 번만 셉니다.
+ * @summary 딜 여러 건 지우기
+ */
+export const deleteSalesDeals = async (adminSalesDealBulkDeleteRequest: AdminSalesDealBulkDeleteRequest, options?: Parameters<typeof httpClient>[1]): Promise<deleteSalesDealsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<deleteSalesDealsResponse>(getDeleteSalesDealsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesDealBulkDeleteRequest)
+  }
+);}
+
+
+
+
+
+export const getDeleteSalesDealsMutationKey = () => ['deleteSalesDeals'] as const;
+
+export const getDeleteSalesDealsMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesDeals>>, TError,DeleteSalesDealsMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSalesDeals>>, TError,DeleteSalesDealsMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSalesDealsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSalesDeals>>, DeleteSalesDealsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteSalesDeals(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSalesDealsMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSalesDeals>>>
+    export type DeleteSalesDealsMutationBody = AdminSalesDealBulkDeleteRequest
+    export type DeleteSalesDealsMutationError = ErrorResponse
+    export type DeleteSalesDealsMutationVariables = {data: AdminSalesDealBulkDeleteRequest}
+
+    /**
+ * @summary 딜 여러 건 지우기
+ */
+export const useDeleteSalesDeals = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesDeals>>, TError,DeleteSalesDealsMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSalesDeals>>,
+        TError,
+        DeleteSalesDealsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSalesDealsMutationOptions(options), queryClient);
     }
 
 export type createNotificationBatchResponse201 = {
@@ -8586,6 +9480,328 @@ export const useUpdateSalesLeadCustomFields = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getUpdateSalesLeadCustomFieldsMutationOptions(options), queryClient);
+    }
+
+export type deleteSalesDealResponse200 = {
+  data: SuccessResponseUnit
+  status: 200
+}
+
+export type deleteSalesDealResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteSalesDealResponseSuccess = (deleteSalesDealResponse200) & {
+  headers: Headers;
+};
+export type deleteSalesDealResponseError = (deleteSalesDealResponse404) & {
+  headers: Headers;
+};
+
+export type deleteSalesDealResponse = (deleteSalesDealResponseSuccess | deleteSalesDealResponseError)
+
+export const getDeleteSalesDealUrl = (salesDealId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/${salesDealId}`
+}
+
+/**
+ *
+ *             소프트 삭제하고 내용이 `딜 '<이름>' 지움`인 메모를 남깁니다.
+ *     그 딜의 리드 타임라인에 오늘 날짜의 딜 변경 메모(DEAL_CHANGE)를 남깁니다. 작성자는 로그인한 관리자이고, 메모에는 그 딜(salesDealId)과 딜 이름(salesDealName)이 붙습니다.
+ *
+ *             이미 지운 딜을 다시 지우면 메모 없이 성공합니다. 딜을 붙인 타임라인 메모는 지우지 않습니다.
+ * @summary 딜 지우기
+ */
+export const deleteSalesDeal = async (salesDealId: number, options?: Parameters<typeof httpClient>[1]): Promise<deleteSalesDealResponse> => {
+
+  return httpClient<deleteSalesDealResponse>(getDeleteSalesDealUrl(salesDealId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSalesDealMutationKey = () => ['deleteSalesDeal'] as const;
+
+export const getDeleteSalesDealMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesDeal>>, TError,DeleteSalesDealMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSalesDeal>>, TError,DeleteSalesDealMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSalesDealMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSalesDeal>>, DeleteSalesDealMutationVariables> = (props) => {
+          const {salesDealId} = props ?? {};
+
+          return  deleteSalesDeal(salesDealId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSalesDealMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSalesDeal>>>
+
+    export type DeleteSalesDealMutationError = ErrorResponse
+    export type DeleteSalesDealMutationVariables = {salesDealId: number}
+
+    /**
+ * @summary 딜 지우기
+ */
+export const useDeleteSalesDeal = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesDeal>>, TError,DeleteSalesDealMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSalesDeal>>,
+        TError,
+        DeleteSalesDealMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSalesDealMutationOptions(options), queryClient);
+    }
+
+export type updateSalesDealResponse200 = {
+  data: SuccessResponseAdminSalesDealResponse
+  status: 200
+}
+
+export type updateSalesDealResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateSalesDealResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateSalesDealResponseSuccess = (updateSalesDealResponse200) & {
+  headers: Headers;
+};
+export type updateSalesDealResponseError = (updateSalesDealResponse400 | updateSalesDealResponse404) & {
+  headers: Headers;
+};
+
+export type updateSalesDealResponse = (updateSalesDealResponseSuccess | updateSalesDealResponseError)
+
+export const getUpdateSalesDealUrl = (salesDealId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/${salesDealId}`
+}
+
+/**
+ *
+ *             보낸 칸만 바꾸고 바꾼 딜을 반환합니다. null을 보낸 칸은 비웁니다. salesLeadId·name·stageId는 비울 수 없습니다.
+ *             payment는 보낸 칸끼리 합칩니다(금액만 보내면 결제 완료·결제일은 그대로). payment.paid는 비울 수 없습니다.
+ *
+ *     stageId는 딜 단계 선택지(GET /sales-deals/options)의 id여야 하고(아니면 [stageId]), managerUserId는 관리자 회원이어야 하며(아니면 [managerUserId]),
+ *     기간 종료일은 시작일보다 앞일 수 없습니다([periodEndDate]).
+ *
+ *             바뀐 칸이 있으면 바뀐 칸을 한 줄씩(`단계: 시작 전 → 완료`) 적은 메모를 남기고, 리드를 바꿨으면 옛 리드와 새 리드 둘 다에 남깁니다.
+ *
+ *     그 딜의 리드 타임라인에 오늘 날짜의 딜 변경 메모(DEAL_CHANGE)를 남깁니다. 작성자는 로그인한 관리자이고, 메모에는 그 딜(salesDealId)과 딜 이름(salesDealName)이 붙습니다.
+ * @summary 딜 고치기
+ */
+export const updateSalesDeal = async (salesDealId: number,
+    updateAdminSalesDealRequest: UpdateAdminSalesDealRequest, options?: Parameters<typeof httpClient>[1]): Promise<updateSalesDealResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<updateSalesDealResponse>(getUpdateSalesDealUrl(salesDealId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateAdminSalesDealRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateSalesDealMutationKey = () => ['updateSalesDeal'] as const;
+
+export const getUpdateSalesDealMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSalesDeal>>, TError,UpdateSalesDealMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSalesDeal>>, TError,UpdateSalesDealMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSalesDealMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSalesDeal>>, UpdateSalesDealMutationVariables> = (props) => {
+          const {salesDealId,data} = props ?? {};
+
+          return  updateSalesDeal(salesDealId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSalesDealMutationResult = NonNullable<Awaited<ReturnType<typeof updateSalesDeal>>>
+    export type UpdateSalesDealMutationBody = UpdateAdminSalesDealRequest
+    export type UpdateSalesDealMutationError = ErrorResponse
+    export type UpdateSalesDealMutationVariables = {salesDealId: number;data: UpdateAdminSalesDealRequest}
+
+    /**
+ * @summary 딜 고치기
+ */
+export const useUpdateSalesDeal = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSalesDeal>>, TError,UpdateSalesDealMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSalesDeal>>,
+        TError,
+        UpdateSalesDealMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSalesDealMutationOptions(options), queryClient);
+    }
+
+export type updateSalesDealCustomFieldsResponse200 = {
+  data: SuccessResponseAdminSalesDealCustomFieldsResponse
+  status: 200
+}
+
+export type updateSalesDealCustomFieldsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateSalesDealCustomFieldsResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateSalesDealCustomFieldsResponseSuccess = (updateSalesDealCustomFieldsResponse200) & {
+  headers: Headers;
+};
+export type updateSalesDealCustomFieldsResponseError = (updateSalesDealCustomFieldsResponse400 | updateSalesDealCustomFieldsResponse404) & {
+  headers: Headers;
+};
+
+export type updateSalesDealCustomFieldsResponse = (updateSalesDealCustomFieldsResponseSuccess | updateSalesDealCustomFieldsResponseError)
+
+export const getUpdateSalesDealCustomFieldsUrl = (salesDealId: number,) => {
+
+
+
+
+  return `/api/v1/admin/sales-deals/${salesDealId}/custom-fields`
+}
+
+/**
+ *
+ *             딜 표에서 운영자가 만든 속성의 값을 바꿉니다. 보낸 키만 합치고, null은 그 키를 지우며, 보내지 않은 키는 그대로입니다.
+ *             값은 딜 표 문서(GET /sales-deals/table)의 속성 정의에 맞아야 합니다. 하나라도 맞지 않으면 아무것도 바꾸지 않습니다.
+ *             바뀐 값이 있으면 딜 변경 메모를 남깁니다. 합친 뒤의 값 전부를 반환합니다.
+ * @summary 딜 사용자 속성 값 합치기
+ */
+export const updateSalesDealCustomFields = async (salesDealId: number,
+    adminSalesDealCustomFieldsRequest: AdminSalesDealCustomFieldsRequest, options?: Parameters<typeof httpClient>[1]): Promise<updateSalesDealCustomFieldsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<updateSalesDealCustomFieldsResponse>(getUpdateSalesDealCustomFieldsUrl(salesDealId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSalesDealCustomFieldsRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateSalesDealCustomFieldsMutationKey = () => ['updateSalesDealCustomFields'] as const;
+
+export const getUpdateSalesDealCustomFieldsMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSalesDealCustomFields>>, TError,UpdateSalesDealCustomFieldsMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSalesDealCustomFields>>, TError,UpdateSalesDealCustomFieldsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSalesDealCustomFieldsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSalesDealCustomFields>>, UpdateSalesDealCustomFieldsMutationVariables> = (props) => {
+          const {salesDealId,data} = props ?? {};
+
+          return  updateSalesDealCustomFields(salesDealId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSalesDealCustomFieldsMutationResult = NonNullable<Awaited<ReturnType<typeof updateSalesDealCustomFields>>>
+    export type UpdateSalesDealCustomFieldsMutationBody = AdminSalesDealCustomFieldsRequest
+    export type UpdateSalesDealCustomFieldsMutationError = ErrorResponse
+    export type UpdateSalesDealCustomFieldsMutationVariables = {salesDealId: number;data: AdminSalesDealCustomFieldsRequest}
+
+    /**
+ * @summary 딜 사용자 속성 값 합치기
+ */
+export const useUpdateSalesDealCustomFields = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSalesDealCustomFields>>, TError,UpdateSalesDealCustomFieldsMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSalesDealCustomFields>>,
+        TError,
+        UpdateSalesDealCustomFieldsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSalesDealCustomFieldsMutationOptions(options), queryClient);
     }
 
 export type moveSalesBoardCardResponse200 = {
@@ -15926,7 +17142,7 @@ export const getGetAdvertisementContractProductReportUrl = (contractId: number,
  *
  *             계약에 붙은 상품 하나의 성과 리포트입니다. 기업 회원이 보는 리포트와 같은 숫자입니다.
  *             summary·daily·exposures는 이 상품의 노출로 들어온 이벤트만 센 상품 몫이고, targets는 계약 대상 공고의 전체 숫자입니다.
- *             from·to(yyyy-MM-dd, 포함)는 집계 기간 안으로 자르며 비우면 집계 기간 전체(오늘이 그 안이면 오늘까지)입니다. 집계 기간은 운영자가 정한 기간(settings.reportStartDate~reportEndDate)이고 없으면 상품 기간입니다. 배너 상품은 스크롤 깊이·체류 시간이 null입니다.
+ *             from·to(yyyy-MM-dd, 포함)는 집계 기간 안으로 자르며 비우면 집계 기간 전체(오늘이 그 안이면 오늘까지)입니다. 집계 기간은 운영자가 정한 기간(settings.reportStartDate~reportEndDate)이고 없으면 상품 기간입니다. 광고 구좌 숫자(summary, daily, exposures, audience, CSV)는 그중 상품 기간 안의 날만 세고, 공고 전체(targets)는 from~to 전체를 셉니다. 배너 상품은 스크롤 깊이·체류 시간이 null입니다.
  *             daily의 reach는 그날 광고를 본 서로 다른 사람 수이고 원본 보관 기간(365일)보다 앞날은 null입니다.
  * @summary 광고 상품 리포트 조회
  */
@@ -16341,23 +17557,35 @@ export const getReplaceSalesOptionOrderResponseMock = (overrideResponse: Partial
 
 export const getGetSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), additionalContacts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({channel: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, value: faker.string.alpha({length: {min: 10, max: 20}})})), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), customFields: {
         [faker.string.alphanumeric(5)]: {}
-      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getReplaceSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), additionalContacts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({channel: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, value: faker.string.alpha({length: {min: 10, max: 20}})})), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), customFields: {
         [faker.string.alphanumeric(5)]: {}
-      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getDeleteSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
-export const getReplaceSalesLeadTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesTimelineNoteResponse, object>> = {}): SuccessResponseAdminSalesTimelineNoteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getReplaceSalesLeadTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesTimelineNoteResponse, object>> = {}): SuccessResponseAdminSalesTimelineNoteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getDeleteSalesLeadTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
 export const getLinkSalesLeadMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), additionalContacts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({channel: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, value: faker.string.alpha({length: {min: 10, max: 20}})})), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), customFields: {
         [faker.string.alphanumeric(5)]: {}
-      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getUnlinkSalesLeadMemberResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
+
+export const getGetSalesDealTableResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardTableResponse, object>> = {}): SuccessResponseAdminSalesBoardTableResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{properties: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['TEXT','NUMBER','DATE','SELECT','MULTI_SELECT','CHECKBOX','URL'] as const), options: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}))})), view: {
+        [faker.string.alphanumeric(5)]: {}
+      }}, undefined]), ...overrideResponse})
+
+export const getReplaceSalesDealTableResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardTableResponse, object>> = {}): SuccessResponseAdminSalesBoardTableResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{properties: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['TEXT','NUMBER','DATE','SELECT','MULTI_SELECT','CHECKBOX','URL'] as const), options: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}))})), view: {
+        [faker.string.alphanumeric(5)]: {}
+      }}, undefined]), ...overrideResponse})
+
+export const getGetSalesDealOptionsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesDealOptionsResponse, object>> = {}): SuccessResponseAdminSalesDealOptionsResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{stages: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), excludeFromUnpaid: faker.datatype.boolean()}))}, undefined]), ...overrideResponse})
+
+export const getReplaceSalesDealOptionsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesDealOptionsResponse, object>> = {}): SuccessResponseAdminSalesDealOptionsResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{stages: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), excludeFromUnpaid: faker.datatype.boolean()}))}, undefined]), ...overrideResponse})
 
 export const getGetSalesBoardTableResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardTableResponse, object>> = {}): SuccessResponseAdminSalesBoardTableResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{properties: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['TEXT','NUMBER','DATE','SELECT','MULTI_SELECT','CHECKBOX','URL'] as const), options: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})}))})), view: {
         [faker.string.alphanumeric(5)]: {}
@@ -16427,19 +17655,35 @@ export const getListSalesLeadsResponseMock = (overrideResponse: Partial<Extract<
 
 export const getCreateSalesLeadResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), additionalContacts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({channel: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, value: faker.string.alpha({length: {min: 10, max: 20}})})), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), customFields: {
         [faker.string.alphanumeric(5)]: {}
-      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
-export const getCreateSalesLeadTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesTimelineNoteResponse, object>> = {}): SuccessResponseAdminSalesTimelineNoteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+export const getCreateSalesLeadTimelineNoteResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesTimelineNoteResponse, object>> = {}): SuccessResponseAdminSalesTimelineNoteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getDismissSalesLeadMemberCandidateResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), additionalContacts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({channel: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, value: faker.string.alpha({length: {min: 10, max: 20}})})), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), customFields: {
         [faker.string.alphanumeric(5)]: {}
-      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getImportCompanyMembersAsSalesLeadsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadMemberImportResponse, object>> = {}): SuccessResponseAdminSalesLeadMemberImportResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{createdCount: faker.number.int(), linkedCount: faker.number.int(), skippedCount: faker.number.int()}, undefined]), ...overrideResponse})
 
 export const getDeleteSalesLeadsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadBulkDeleteResponse, object>> = {}): SuccessResponseAdminSalesLeadBulkDeleteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{deletedCount: faker.number.int(), skippedCount: faker.number.int()}, undefined]), ...overrideResponse})
 
 export const getImportSalesLeadCsvResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadCsvImportResponse, object>> = {}): SuccessResponseAdminSalesLeadCsvImportResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{createdCount: faker.number.int(), overwrittenCount: faker.number.int(), skippedCount: faker.number.int(), skippedRowNumbers: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))}, undefined]), ...overrideResponse})
+
+export const getListSalesDealsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesDealListResponse, object>> = {}): SuccessResponseAdminSalesDealListResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{deals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), salesLeadId: faker.number.int(), salesLead: {id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), customFields: {
+        [faker.string.alphanumeric(5)]: {}
+      }}, name: faker.string.alpha({length: {min: 10, max: 20}}), stageId: faker.string.alpha({length: {min: 10, max: 20}}), periodStartDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), periodEndDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), legacyId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), payment: {amount: faker.helpers.arrayElement([faker.number.int(), undefined]), paid: faker.datatype.boolean(), paidDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined])}, customFields: {
+        [faker.string.alphanumeric(5)]: {}
+      }, createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}))}, undefined]), ...overrideResponse})
+
+export const getCreateSalesDealResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesDealResponse, object>> = {}): SuccessResponseAdminSalesDealResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), salesLeadId: faker.number.int(), salesLead: {id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), customFields: {
+        [faker.string.alphanumeric(5)]: {}
+      }}, name: faker.string.alpha({length: {min: 10, max: 20}}), stageId: faker.string.alpha({length: {min: 10, max: 20}}), periodStartDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), periodEndDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), legacyId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), payment: {amount: faker.helpers.arrayElement([faker.number.int(), undefined]), paid: faker.datatype.boolean(), paidDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined])}, customFields: {
+        [faker.string.alphanumeric(5)]: {}
+      }, createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getImportSalesDealsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesDealImportResponse, object>> = {}): SuccessResponseAdminSalesDealImportResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{createdCount: faker.number.int(), skippedCount: faker.number.int(), skippedLegacyIds: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, undefined]), ...overrideResponse})
+
+export const getDeleteSalesDealsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesDealBulkDeleteResponse, object>> = {}): SuccessResponseAdminSalesDealBulkDeleteResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{deletedCount: faker.number.int(), skippedCount: faker.number.int()}, undefined]), ...overrideResponse})
 
 export const getCreateNotificationBatchResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminNotificationBatchCreatedResponse, object>> = {}): SuccessResponseAdminNotificationBatchCreatedResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{batchId: faker.string.alpha({length: {min: 10, max: 20}}), targetUserCount: faker.number.int(), recipientUserCount: faker.number.int(), enqueuedCount: faker.number.int(), skippedNoTokenUserCount: faker.number.int(), skippedInactiveUserCount: faker.number.int(), deliveryTargetType: faker.helpers.arrayElement(['DIRECT','TOPIC'] as const), noTokenUserCount: faker.number.int(), advertisement: faker.datatype.boolean(), noMarketingConsentUserCount: faker.number.int(), imageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), imageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), ...overrideResponse})
 
@@ -16479,17 +17723,29 @@ export const getUpdateSalesOptionResponseMock = (overrideResponse: Partial<Extra
 
 export const getChangeSalesLeadStageResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), additionalContacts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({channel: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, value: faker.string.alpha({length: {min: 10, max: 20}})})), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), customFields: {
         [faker.string.alphanumeric(5)]: {}
-      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getChangeSalesLeadKindResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadDetailResponse, object>> = {}): SuccessResponseAdminSalesLeadDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), additionalContacts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({channel: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, value: faker.string.alpha({length: {min: 10, max: 20}})})), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), websiteUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberStatus: faker.helpers.arrayElement(['LINKED','CANDIDATE','COMPANY_CANDIDATE','NONE'] as const), joined: faker.datatype.boolean(), latestActiveDeal: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), activeDealCount: faker.number.int(), totalPaymentAmount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), nextScheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), customFields: {
         [faker.string.alphanumeric(5)]: {}
-      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+      }, timelineNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), channels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})})), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), author: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), advertisementContracts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), activeDeals: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), budgetAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), paymentAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), sameCompanyPeople: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), linkedMember: faker.helpers.arrayElement([{userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), companyCandidates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({member: {userId: faker.number.int(), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), organizationName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, reasons: faker.helpers.arrayElements(['EMAIL','NAME_AND_COMPANY','EMAIL_DOMAIN','BUSINESS_NUMBER'] as const)})), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', updatedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
 
 export const getUpdateSalesLeadCustomFieldsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadCustomFieldsResponse, object>> = {}): SuccessResponseAdminSalesLeadCustomFieldsResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{salesLeadId: faker.number.int(), customFields: {
         [faker.string.alphanumeric(5)]: {}
       }}, undefined]), ...overrideResponse})
 
-export const getMoveSalesBoardCardResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardCardResponse, object>> = {}): SuccessResponseAdminSalesBoardCardResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberLinked: faker.datatype.boolean(), latestNote: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), recordCount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), scheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean()}, undefined]), stageEnteredDate: faker.date.past().toISOString().slice(0, 10), contract: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), amount: faker.helpers.arrayElement([faker.number.int(), undefined]), amountConfirmed: faker.datatype.boolean(), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), endedProductCount: faker.number.int()}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', customFields: {
+export const getDeleteSalesDealResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
+
+export const getUpdateSalesDealResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesDealResponse, object>> = {}): SuccessResponseAdminSalesDealResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{id: faker.number.int(), salesLeadId: faker.number.int(), salesLead: {id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), customFields: {
+        [faker.string.alphanumeric(5)]: {}
+      }}, name: faker.string.alpha({length: {min: 10, max: 20}}), stageId: faker.string.alpha({length: {min: 10, max: 20}}), periodStartDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), periodEndDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), legacyId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), payment: {amount: faker.helpers.arrayElement([faker.number.int(), undefined]), paid: faker.datatype.boolean(), paidDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined])}, customFields: {
+        [faker.string.alphanumeric(5)]: {}
+      }, createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, undefined]), ...overrideResponse})
+
+export const getUpdateSalesDealCustomFieldsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesDealCustomFieldsResponse, object>> = {}): SuccessResponseAdminSalesDealCustomFieldsResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{salesDealId: faker.number.int(), customFields: {
+        [faker.string.alphanumeric(5)]: {}
+      }}, undefined]), ...overrideResponse})
+
+export const getMoveSalesBoardCardResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardCardResponse, object>> = {}): SuccessResponseAdminSalesBoardCardResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberLinked: faker.datatype.boolean(), latestNote: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), recordCount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), scheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean(), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), stageEnteredDate: faker.date.past().toISOString().slice(0, 10), contract: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), amount: faker.helpers.arrayElement([faker.number.int(), undefined]), amountConfirmed: faker.datatype.boolean(), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), endedProductCount: faker.number.int()}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', customFields: {
         [faker.string.alphanumeric(5)]: {}
       }}, undefined]), ...overrideResponse})
 
@@ -16557,11 +17813,11 @@ export const getGetSalesLeadStageCountsResponseMock = (overrideResponse: Partial
 
 export const getGetSalesLeadFilterCountsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesLeadFilterCountResponse, object>> = {}): SuccessResponseAdminSalesLeadFilterCountResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{total: faker.number.int(), joined: faker.number.int(), notJoined: faker.number.int(), activeDeal: faker.number.int(), candidate: faker.number.int(), companyCandidate: faker.number.int()}, undefined]), ...overrideResponse})
 
-export const getGetSalesBoardResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardResponse, object>> = {}): SuccessResponseAdminSalesBoardResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{total: faker.number.int(), columns: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({stageOptionId: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), fixedFirst: faker.datatype.boolean(), count: faker.number.int(), amount: faker.number.int()})), cards: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberLinked: faker.datatype.boolean(), latestNote: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), recordCount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), scheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean()}, undefined]), stageEnteredDate: faker.date.past().toISOString().slice(0, 10), contract: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), amount: faker.helpers.arrayElement([faker.number.int(), undefined]), amountConfirmed: faker.datatype.boolean(), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), endedProductCount: faker.number.int()}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', customFields: {
+export const getGetSalesBoardResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardResponse, object>> = {}): SuccessResponseAdminSalesBoardResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{total: faker.number.int(), columns: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({stageOptionId: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), fixedFirst: faker.datatype.boolean(), count: faker.number.int(), amount: faker.number.int()})), cards: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, source: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), category: faker.helpers.arrayElement([{id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined]), manager: faker.helpers.arrayElement([{userId: faker.number.int(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), memberLinked: faker.datatype.boolean(), latestNote: faker.helpers.arrayElement([{id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), recordCount: faker.number.int(), lastContactedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), scheduledNote: faker.helpers.arrayElement([{id: faker.number.int(), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean(), salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), stageEnteredDate: faker.date.past().toISOString().slice(0, 10), contract: faker.helpers.arrayElement([{contractId: faker.number.int(), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), source: faker.helpers.arrayElement(['APPLICATION_FORM','COMPANY_POSTING'] as const), amount: faker.helpers.arrayElement([faker.number.int(), undefined]), amountConfirmed: faker.datatype.boolean(), startDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), endDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), productCount: faker.number.int(), endedProductCount: faker.number.int()}, undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', customFields: {
         [faker.string.alphanumeric(5)]: {}
       }}))}, undefined]), ...overrideResponse})
 
-export const getGetSalesBoardCalendarResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardCalendarResponse, object>> = {}): SuccessResponseAdminSalesBoardCalendarResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{notes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean(), card: {id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}}})), advertisementPeriods: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), contractProductId: faker.number.int(), productName: faker.string.alpha({length: {min: 10, max: 20}}), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), contractStatus: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), startDate: faker.date.past().toISOString().slice(0, 10), endDate: faker.date.past().toISOString().slice(0, 10), card: {id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}}}))}, undefined]), ...overrideResponse})
+export const getGetSalesBoardCalendarResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesBoardCalendarResponse, object>> = {}): SuccessResponseAdminSalesBoardCalendarResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{notes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), type: faker.helpers.arrayElement(['RECORD','SCHEDULED','STAGE_CHANGE','DEAL_CHANGE'] as const), date: faker.date.past().toISOString().slice(0, 10), content: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), fromStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), toStage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), overdue: faker.datatype.boolean(), card: {id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}}, salesDealId: faker.helpers.arrayElement([faker.number.int(), undefined]), salesDealName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), advertisementPeriods: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contractId: faker.number.int(), contractProductId: faker.number.int(), productName: faker.string.alpha({length: {min: 10, max: 20}}), recruitmentTitle: faker.string.alpha({length: {min: 10, max: 20}}), contractStatus: faker.helpers.arrayElement(['REQUESTED','NEGOTIATING','APPROVED','REJECTED'] as const), startDate: faker.date.past().toISOString().slice(0, 10), endDate: faker.date.past().toISOString().slice(0, 10), card: {id: faker.number.int(), kind: faker.helpers.arrayElement(['LEAD','CUSTOMER'] as const), companyName: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), stage: {id: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}})}}}))}, undefined]), ...overrideResponse})
 
 export const getListRecruitmentPostsResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse, object>> = {}): SuccessResponsePageResponseAdminRecruitmentPostSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), title: faker.string.alpha({length: {min: 10, max: 20}}), recruitmentType: faker.helpers.arrayElement(['SIDE_PROJECT','STUDY'] as const), progressMethod: faker.helpers.arrayElement(['ONLINE','OFFLINE','HYBRID'] as const), capacity: faker.number.int(), activityDurationMonths: faker.number.int(), positions: faker.helpers.arrayElements(['BACKEND','FRONTEND','DESIGN','PM','MARKETING','ETC'] as const), technologyStacks: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), recruitmentStartDate: faker.date.past().toISOString().slice(0, 10), recruitmentEndDate: faker.date.past().toISOString().slice(0, 10), recruitmentStatus: faker.helpers.arrayElement(['RECRUITING','CLOSED'] as const), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), viewCount: faker.number.int(), bookmarkCount: faker.number.int(), commentCount: faker.number.int(), visibility: faker.helpers.arrayElement(['VISIBLE','HIDDEN'] as const), authorUserId: faker.number.int(), authorNickname: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), registeredAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
 
@@ -16805,6 +18061,54 @@ export const getUnlinkSalesLeadMemberMockHandler = (overrideResponse?: SuccessRe
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUnlinkSalesLeadMemberResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetSalesDealTableMockHandler = (overrideResponse?: SuccessResponseAdminSalesBoardTableResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminSalesBoardTableResponse> | SuccessResponseAdminSalesBoardTableResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-deals/table', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSalesDealTableResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReplaceSalesDealTableMockHandler = (overrideResponse?: SuccessResponseAdminSalesBoardTableResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesBoardTableResponse> | SuccessResponseAdminSalesBoardTableResponse), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v1/admin/sales-deals/table', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceSalesDealTableResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetSalesDealOptionsMockHandler = (overrideResponse?: SuccessResponseAdminSalesDealOptionsResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminSalesDealOptionsResponse> | SuccessResponseAdminSalesDealOptionsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-deals/options', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSalesDealOptionsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReplaceSalesDealOptionsMockHandler = (overrideResponse?: SuccessResponseAdminSalesDealOptionsResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminSalesDealOptionsResponse> | SuccessResponseAdminSalesDealOptionsResponse), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v1/admin/sales-deals/options', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceSalesDealOptionsResponseMock(),
       { status: 200
       })
   }, options)
@@ -17254,6 +18558,54 @@ export const getImportSalesLeadCsvMockHandler = (overrideResponse?: SuccessRespo
   }, options)
 }
 
+export const getListSalesDealsMockHandler = (overrideResponse?: SuccessResponseAdminSalesDealListResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminSalesDealListResponse> | SuccessResponseAdminSalesDealListResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/sales-deals', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListSalesDealsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateSalesDealMockHandler = (overrideResponse?: SuccessResponseAdminSalesDealResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesDealResponse> | SuccessResponseAdminSalesDealResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-deals', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateSalesDealResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getImportSalesDealsMockHandler = (overrideResponse?: SuccessResponseAdminSalesDealImportResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesDealImportResponse> | SuccessResponseAdminSalesDealImportResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-deals/imports', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportSalesDealsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteSalesDealsMockHandler = (overrideResponse?: SuccessResponseAdminSalesDealBulkDeleteResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminSalesDealBulkDeleteResponse> | SuccessResponseAdminSalesDealBulkDeleteResponse), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/admin/sales-deals/deletions', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteSalesDealsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getCreateNotificationBatchMockHandler = (overrideResponse?: SuccessResponseAdminNotificationBatchCreatedResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SuccessResponseAdminNotificationBatchCreatedResponse> | SuccessResponseAdminNotificationBatchCreatedResponse), options?: RequestHandlerOptions) => {
   return http.post('*/api/v1/admin/notification-batches', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
 
@@ -17501,6 +18853,42 @@ export const getUpdateSalesLeadCustomFieldsMockHandler = (overrideResponse?: Suc
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUpdateSalesLeadCustomFieldsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteSalesDealMockHandler = (overrideResponse?: SuccessResponseUnit | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<SuccessResponseUnit> | SuccessResponseUnit), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/admin/sales-deals/:salesDealId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteSalesDealResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateSalesDealMockHandler = (overrideResponse?: SuccessResponseAdminSalesDealResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<SuccessResponseAdminSalesDealResponse> | SuccessResponseAdminSalesDealResponse), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v1/admin/sales-deals/:salesDealId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateSalesDealResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateSalesDealCustomFieldsMockHandler = (overrideResponse?: SuccessResponseAdminSalesDealCustomFieldsResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<SuccessResponseAdminSalesDealCustomFieldsResponse> | SuccessResponseAdminSalesDealCustomFieldsResponse), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v1/admin/sales-deals/:salesDealId/custom-fields', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateSalesDealCustomFieldsResponseMock(),
       { status: 200
       })
   }, options)
@@ -18255,6 +19643,10 @@ export const getOgonggoAdminAPIMock = () => [
   getDeleteSalesLeadTimelineNoteMockHandler(),
   getLinkSalesLeadMemberMockHandler(),
   getUnlinkSalesLeadMemberMockHandler(),
+  getGetSalesDealTableMockHandler(),
+  getReplaceSalesDealTableMockHandler(),
+  getGetSalesDealOptionsMockHandler(),
+  getReplaceSalesDealOptionsMockHandler(),
   getGetSalesBoardTableMockHandler(),
   getReplaceSalesBoardTableMockHandler(),
   getGetLetsCareerContentRecommendWeightsMockHandler(),
@@ -18292,6 +19684,10 @@ export const getOgonggoAdminAPIMock = () => [
   getImportCompanyMembersAsSalesLeadsMockHandler(),
   getDeleteSalesLeadsMockHandler(),
   getImportSalesLeadCsvMockHandler(),
+  getListSalesDealsMockHandler(),
+  getCreateSalesDealMockHandler(),
+  getImportSalesDealsMockHandler(),
+  getDeleteSalesDealsMockHandler(),
   getCreateNotificationBatchMockHandler(),
   getCreateWelcomeEmailResendMockHandler(),
   getStopEc2InstanceMockHandler(),
@@ -18313,6 +19709,9 @@ export const getOgonggoAdminAPIMock = () => [
   getChangeSalesLeadStageMockHandler(),
   getChangeSalesLeadKindMockHandler(),
   getUpdateSalesLeadCustomFieldsMockHandler(),
+  getDeleteSalesDealMockHandler(),
+  getUpdateSalesDealMockHandler(),
+  getUpdateSalesDealCustomFieldsMockHandler(),
   getMoveSalesBoardCardMockHandler(),
   getUpdateRecruitmentPostVisibilitiesMockHandler(),
   getGetJobMockHandler(),

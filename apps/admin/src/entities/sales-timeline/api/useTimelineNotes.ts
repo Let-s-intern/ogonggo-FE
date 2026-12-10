@@ -15,8 +15,15 @@ import { unwrapData } from '@/shared/api/unwrapData';
  */
 const INVALIDATE_KEY = ['admin', 'sales-leads'] as const;
 
-/** `salesDealId` 는 붙일 딜(선택)이다. BE 스펙에 아직 없는 손 필드라 생성 요청 타입에 더해 둔다. `null` 이면 뗀다. */
-export type TimelineNoteInput = AdminSalesTimelineNoteRequest & { salesDealId?: number | null };
+/**
+ * `salesDealId` 는 붙일 딜(선택)이다. `null` 이면 뗀다. 생성 요청 타입은 선택 칸을 `null` 없이 적어(`?:`) 그 칸만 넓힌다.
+ */
+export type TimelineNoteInput = Omit<AdminSalesTimelineNoteRequest, 'salesDealId'> & {
+  salesDealId?: number | null;
+};
+
+/** 서버는 `null` 을 떼기로 받는다. 생성 요청 타입으로 맞추는 일을 여기 한 곳에 둔다. */
+const toRequest = (body: TimelineNoteInput) => body as AdminSalesTimelineNoteRequest;
 
 function useTimelineMutation<V, R>(mutationFn: (variables: V) => Promise<R>) {
   const queryClient = useQueryClient();
@@ -28,14 +35,14 @@ function useTimelineMutation<V, R>(mutationFn: (variables: V) => Promise<R>) {
 
 export function useCreateTimelineNote(salesLeadId: number) {
   return useTimelineMutation((body: TimelineNoteInput) =>
-    unwrapData(createSalesLeadTimelineNote(salesLeadId, body)),
+    unwrapData(createSalesLeadTimelineNote(salesLeadId, toRequest(body))),
   );
 }
 
 /** 수정은 날짜·채널·내용을 통째로 바꾼다. 구분(`type`)은 원래 값을 그대로 보낸다(서버 규칙). */
 export function useReplaceTimelineNote(salesLeadId: number) {
   return useTimelineMutation(({ noteId, ...body }: TimelineNoteInput & { noteId: number }) =>
-    unwrapData(replaceSalesLeadTimelineNote(salesLeadId, noteId, body)),
+    unwrapData(replaceSalesLeadTimelineNote(salesLeadId, noteId, toRequest(body))),
   );
 }
 

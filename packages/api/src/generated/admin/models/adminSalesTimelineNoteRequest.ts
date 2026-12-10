@@ -8,13 +8,14 @@ import type { AdminSalesTimelineNoteRequestType } from './adminSalesTimelineNote
 
 export interface AdminSalesTimelineNoteRequest {
   /**
-     * 추가는 RECORD(기록)·SCHEDULED(예정)만 받습니다. 상태변경(STAGE_CHANGE) 메모는 단계를 바꾸면 만들어지고, 고칠 때만 이 값을 보냅니다.
+     * 추가는 RECORD(기록)·SCHEDULED(예정)만 받습니다. 상태변경(STAGE_CHANGE) 메모는 단계를 바꾸면 만들어지고, 고칠 때만 이 값을 보냅니다. 딜 변경(DEAL_CHANGE) 메모는 딜 API가 만들고 추가·수정·삭제할 수 없습니다.
      *
      * | 값 | code | 설명 |
      * | --- | --- | --- |
      * | `RECORD` | 1 | 기록 |
      * | `SCHEDULED` | 2 | 예정 |
      * | `STAGE_CHANGE` | 3 | 상태변경 |
+     * | `DEAL_CHANGE` | 4 | 딜 변경 |
      */
   type: AdminSalesTimelineNoteRequestType;
   /** 메모 날짜. 기록은 비우면 오늘이고, 예정은 필수입니다. */
@@ -31,4 +32,6 @@ export interface AdminSalesTimelineNoteRequest {
      * @maxLength 10000
      */
   content?: string;
+  /** 붙일 딜(sales_deal.id). 이 리드의 지우지 않은 딜이어야 합니다. 추가에서 보내지 않거나 null이면 딜이 없습니다. 수정에서 보내지 않거나 지금 붙은 값과 같으면(지운 딜이어도) 그대로 두고, null이면 뗍니다. */
+  salesDealId?: number;
 }

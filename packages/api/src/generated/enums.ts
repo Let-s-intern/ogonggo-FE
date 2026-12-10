@@ -994,6 +994,7 @@ export const ENUM_CATALOG = {
     { name: 'RECORD', desc: '기록', parent: null },
     { name: 'SCHEDULED', desc: '예정', parent: null },
     { name: 'STAGE_CHANGE', desc: '상태변경', parent: null },
+    { name: 'DEAL_CHANGE', desc: '딜 변경', parent: null },
   ],
   SalesBoardTablePropertyType: [
     { name: 'TEXT', desc: '텍스트', parent: null },

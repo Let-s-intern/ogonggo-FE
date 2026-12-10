@@ -17,8 +17,13 @@ export interface AdminSalesBoardNoteResponse {
      * | `RECORD` | 1 | 기록 |
      * | `SCHEDULED` | 2 | 예정 |
      * | `STAGE_CHANGE` | 3 | 상태변경 |
+     * | `DEAL_CHANGE` | 4 | 딜 변경 |
      */
   type: AdminSalesBoardNoteResponseType;
   date: string;
   content?: string;
+  /** 붙은 딜(sales_deal.id). 없으면 null입니다. */
+  salesDealId?: number;
+  /** 붙일 때(딜 변경 메모는 남길 때)의 딜 이름. 딜이 없으면 null입니다. */
+  salesDealName?: string;
 }

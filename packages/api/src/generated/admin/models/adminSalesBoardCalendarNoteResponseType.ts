@@ -13,6 +13,7 @@
  * | `RECORD` | 1 | 기록 |
  * | `SCHEDULED` | 2 | 예정 |
  * | `STAGE_CHANGE` | 3 | 상태변경 |
+ * | `DEAL_CHANGE` | 4 | 딜 변경 |
  */
 export type AdminSalesBoardCalendarNoteResponseType = typeof AdminSalesBoardCalendarNoteResponseType[keyof typeof AdminSalesBoardCalendarNoteResponseType];
 
@@ -21,4 +22,5 @@ export const AdminSalesBoardCalendarNoteResponseType = {
   RECORD: 'RECORD',
   SCHEDULED: 'SCHEDULED',
   STAGE_CHANGE: 'STAGE_CHANGE',
+  DEAL_CHANGE: 'DEAL_CHANGE',
 } as const;

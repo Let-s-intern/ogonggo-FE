@@ -59,6 +59,12 @@ export function ok<T>(data: T) {
   return { status: 200, message: 'OK', data };
 }
 
+/**
+ * 없는 값. 서버는 `null` 로 주지만 생성 타입은 선택 칸을 `undefined` 로만 적는다(`?:`). 목이 서버처럼 `null` 을 보내도록
+ * 타입만 맞춘다.
+ */
+export const serverNull = <T>(value: T | null | undefined): T => (value ?? null) as T;
+
 /** 없는 id 를 조회했을 때. 사용자 API 의 `ErrorResponse` 와 같은 모양이다. */
 export function notFound(message: string) {
   return { status: 404, code: 'NOT_FOUND', message };

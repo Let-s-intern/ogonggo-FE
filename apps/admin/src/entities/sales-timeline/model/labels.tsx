@@ -6,9 +6,9 @@ import { enumLabel, enumOptions } from '@ogonggo/api';
  * 옵션 훅(`useSalesOptions('NOTE_CHANNEL')`)으로 고르고, 메모 응답의 채널은 이름을 함께 준다.
  */
 
-/** 추가 폼에서 고를 수 있는 구분. 상태변경은 직접 만들 수 없다(서버 규칙). */
+/** 추가 폼에서 고를 수 있는 구분. 상태변경·딜 변경은 직접 만들 수 없다(서버 규칙). */
 export const SALES_TIMELINE_NOTE_ADDABLE_TYPES = enumOptions('SalesTimelineNoteType').filter(
-  (option) => option.value !== 'STAGE_CHANGE',
+  (option) => option.value !== 'STAGE_CHANGE' && option.value !== 'DEAL_CHANGE',
 );
 
 /**

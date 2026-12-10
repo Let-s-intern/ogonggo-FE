@@ -14,4 +14,8 @@ export interface AdminSalesBoardScheduledNoteResponse {
   content?: string;
   /** 날짜가 오늘보다 앞이면 true(기한 지남) */
   overdue: boolean;
+  /** 붙은 딜(sales_deal.id). 없으면 null입니다. */
+  salesDealId?: number;
+  /** 붙일 때(딜 변경 메모는 남길 때)의 딜 이름. 딜이 없으면 null입니다. */
+  salesDealName?: string;
 }

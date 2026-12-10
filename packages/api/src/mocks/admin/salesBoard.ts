@@ -11,7 +11,7 @@ import type {
   AdminSalesLeadContractResponse,
   AdminSalesTimelineNoteResponse,
 } from '../../generated/admin/models';
-import { ok } from './paging';
+import { ok, serverNull } from './paging';
 import { changeSalesLeadStage, productsOf, salesBoardRows, type SalesBoardRow } from './salesLeads';
 import { liveOptionsOf, optionRef } from './salesOptions';
 import { customFieldsOf } from './salesTable';
@@ -91,7 +91,7 @@ const dealFieldsOf = (note: object) => {
     salesDealId?: number | null;
     salesDealName?: string | null;
   };
-  return salesDealId == null ? {} : { salesDealId, salesDealName: salesDealName ?? null };
+  return salesDealId == null ? {} : { salesDealId, salesDealName: serverNull(salesDealName) };
 };
 
 /**
@@ -306,7 +306,7 @@ export const salesBoardHandlers: HttpHandler[] = [
             overdue: note.type === 'SCHEDULED' && note.date < today,
             card: refOf(row),
             // 붙은 딜(손 필드, `./salesTimeline.ts`). 생성 응답 타입에 아직 없다.
-            salesDealId: (note as { salesDealId?: number | null }).salesDealId ?? null,
+            salesDealId: serverNull((note as { salesDealId?: number | null }).salesDealId),
           })),
       )
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
