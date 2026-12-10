@@ -1,6 +1,11 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import type { AdminSalesBoardTableResponse } from '../../generated/admin/models';
-import { ok } from './paging';
+import type {
+  AdminSalesBoardTableResponse,
+  AdminSalesDealOptionsResponse,
+  AdminSalesDealResponse,
+  AdminSalesDealStageResponse,
+} from '../../generated/admin/models';
+import { ok, serverNull } from './paging';
 import { managerOf, salesBoardRows } from './salesLeads';
 import { appendDealChange, registerDealLookup } from './salesTimeline';
 import { optionRef } from './salesOptions';
@@ -15,7 +20,8 @@ import {
 } from './salesTable';
 
 /**
- * 세일즈 딜(백엔드 없음, 이 목이 BE 의 계약 초안이다. PRD `prd-sales-deal.md`). 리드·고객사 행(`salesLeadId`) 하나에 딜이
+ * 세일즈 딜(PRD `prd-sales-deal.md`, 백엔드 LC-3721). 이 목이 BE 의 계약 초안이었고, 백엔드와 달라진 점
+ * (`.claude/tasks/memos/sales-deal-backend-decisions.md` 의 `목 → 백엔드` 표)을 반영해 백엔드처럼 답한다. 리드·고객사 행(`salesLeadId`) 하나에 딜이
  * 여럿 붙고, 딜 하나에 결제(`payment`) 하나가 있다. 결제는 광고 계약과 잇지 않는다. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도
  * 하다(옛 딜 id 는 `legacyId`).
  *
@@ -25,22 +31,25 @@ import {
  *
  * 경로(모두 `/api/v1/admin/sales-deals` 아래)
  * - `GET` → `{ deals }` 전부. 지운 리드·고객사에 붙은 딜은 빠진다. 거르기는 화면이 한다.
- * - `POST` → 만든 딜. `salesLeadId`(없거나 숫자가 아니면 400, 없는 행이면 404)·`name` 필수. 선택: `stageId`(없으면 첫 단계),
+ * - `POST` → 만든 딜(201). `salesLeadId`(없거나 숫자가 아니면 400, 없는 행이면 404)·`name` 필수. 선택: `stageId`(없으면 첫 단계),
  *   `periodStartDate`·`periodEndDate`, `managerUserId`(관리자 회원), `memo`, `legacyId`, `payment`
  *   `{ amount, paid, paidDate }`, `customFields`.
  * - `PATCH /{id}` → 바꾼 딜. 보낸 칸만 바꾸고 `null` 은 비운다(이름·리드·단계는 비울 수 없음). `payment` 는 보낸 칸만 합친다.
- * - `DELETE /{id}` → `null`.
- * - `POST /deletions` `{ salesDealIds }` → `{ deletedCount, skippedCount }`. 500건까지.
+ *   지운 리드·고객사에 붙은 딜은 404 `SALES_LEAD_NOT_FOUND` 다(살아 있는 다른 리드로 옮기는 고치기는 된다). 사용자 속성도 같다.
+ * - `DELETE /{id}` → `null`. 소프트 삭제라 이미 지운 딜도 200 이고, 처음부터 없던 id 만 404 다.
+ * - `POST /deletions` `{ salesDealIds }` → `{ deletedCount, skippedCount }`. 500건까지. 식별자는 양수여야 한다.
  * - `PATCH /{id}/custom-fields` `{ values }` → `{ salesDealId, customFields }`. 리드와 같은 합치기 규칙이다(키는 딜 표 문서의
  *   속성 id, `null` 은 지우기, 하나라도 틀리면 아무것도 바꾸지 않음).
  * - `GET·PUT /options` → `{ stages }`. PUT 은 목록 전체를 받아 바꾼다. 순서가 곧 보이는 순서다. id 는 화면이 만들고(1~40자),
- *   이름은 앞뒤 공백을 지운 1~30자로 겹치지 않는다. 비울 수 없다.
+ *   이름은 앞뒤 공백을 지운 1~30자로 겹치지 않는다. 비울 수 없고 50개까지다. 쓰는 딜이 있는 단계를 빼면 400
+ *   `SALES_DEAL_STAGE_IN_USE` 이고 문구는 어느 단계인지 적지 않는다(화면이 딜 목록으로 센다).
  * - `GET·PUT /table` → 딜 표 문서. 리드 표 문서(`./salesTable.ts`)와 모양·검사가 같다.
  * - `POST /imports` `{ rows }` → `{ createdCount, skippedCount, skippedLegacyIds }`. CSV 가져오기다. 행은 `POST` 본문과 같고
- *   2,000행까지. 한 행이라도 틀리면 아무것도 만들지 않고 400 의 message 에 어긴 칸을 모두 한 줄씩(`[rows[3].payment.amount]
- *   ...`) 준다. 옛 딜 id 가 이미 있거나 앞 행과 겹치는 행은 건너뛴다.
+ *   2,000행까지. 한 행이라도 틀리면 아무것도 만들지 않고 400 이다. 필수·길이·형식 문제(서버의 Bean Validation)가 있으면 그것만
+ *   칸 이름 순으로 `, ` 로 이어 주고, 없으면 나머지(단계·담당자·기간·리드·사용자 속성) 문제를 행 순서대로 한 줄씩
+ *   (`[rows[3].stageId] ...`) 준다. 옛 딜 id 가 이미 있거나 앞 행과 겹치는 행은 건너뛴다.
  *
- * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 딜·리드는 404 다.
+ * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 딜·리드는 404 다. 화면은 문구가 아니라 `[칸]` 과 `code` 로 맞춘다.
  *
  * 딜 변경 기록: 만들기·고치기(고정 칸, 사용자 속성)·지우기(한 건, 여러 건)는 그 딜의 리드 타임라인에 오늘 날짜의 딜 변경
  * (`DEAL_CHANGE`) 메모를 하나 남긴다(`./salesTimeline.ts`, 그 딜의 `salesDealId`·`salesDealName` 을 단다). 내용은 딜 이름과 바뀐 칸을 한 줄씩(`단계: 시작 전 → 완료`)이고,
@@ -48,18 +57,10 @@ import {
  * 남기지 않는다.
  */
 
-export interface SalesDealStageOption {
-  id: string;
-  name: string;
-  /** 미결제 금액에서 뺄지(Drop·Fail 처럼 매출이 되지 않을 딜). */
-  excludeFromUnpaid: boolean;
-}
+type SalesDealStageOption = AdminSalesDealStageResponse;
 
-export interface AdminSalesDealOptionsResponse {
-  stages: SalesDealStageOption[];
-}
-
-export interface SalesDealPayment {
+/** 저장소의 결제. 없는 값은 `null` 이다. */
+interface SalesDealPayment {
   /** 원. 0 이상의 정수, 없으면 `null`. */
   amount: number | null;
   /** 결제 완료. 체크된 딜의 금액이 매출이다. */
@@ -67,39 +68,7 @@ export interface SalesDealPayment {
   paidDate: string | null;
 }
 
-/** 목록 한 줄(계약 초안). 없는 값은 `null` 이다. */
-export interface AdminSalesDealResponse {
-  id: number;
-  salesLeadId: number;
-  /**
-   * 붙은 리드·고객사 행의 요약. 딜 표의 리드 칸이 읽는다. 단계·카테고리는 세일즈 옵션 이름, 담당자는 이름, `customFields` 는
-   * 세일즈 보드 목록 표의 사용자 정의 값이다.
-   */
-  salesLead: {
-    id: number;
-    kind: 'LEAD' | 'CUSTOMER';
-    companyName: string;
-    name: string | null;
-    title: string | null;
-    email: string | null;
-    stage: { id: number; name: string } | null;
-    category: { id: number; name: string } | null;
-    manager: { userId: number; name: string | null } | null;
-    customFields: Record<string, unknown>;
-  };
-  name: string;
-  stageId: string;
-  periodStartDate: string | null;
-  periodEndDate: string | null;
-  /** 딜 담당자(관리자 회원). */
-  manager: { userId: number; name: string | null } | null;
-  memo: string | null;
-  legacyId: string | null;
-  payment: SalesDealPayment;
-  customFields: Record<string, unknown>;
-  createdAt: string;
-}
-
+/** 저장소의 딜. 지우면 `deleted` 만 켠다(소프트 삭제). */
 interface Stored {
   id: number;
   salesLeadId: number;
@@ -113,6 +82,7 @@ interface Stored {
   payment: SalesDealPayment;
   customFields: Record<string, unknown>;
   createdAt: string;
+  deleted: boolean;
 }
 
 /** 고정 칸(결제 빼고). 만들기·고치기·가져오기가 같은 검사를 쓴다. */
@@ -128,8 +98,10 @@ const MAX_PER_DELETE = 500;
 const MAX_PER_IMPORT = 2000;
 const OPTION_ID_MAX = 40;
 const OPTION_NAME_MAX = 30;
+const MAX_STAGES = 50;
 
-const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 19);
+/** 만든 때. 서버의 `LocalDateTime` 처럼 초 아래 자리가 붙는다. */
+const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 23);
 
 const TYPE = 'c_type';
 const SEGMENT = 'c_segment';
@@ -407,32 +379,37 @@ function seed(): Stored[] {
         ...(invoice ? { [INVOICE]: invoice } : {}),
       },
       createdAt: `2026-${String(6 + (index % 6)).padStart(2, '0')}-0${1 + (index % 9)}T10:00:00`,
+      deleted: false,
     }),
   );
 }
 
 let state = { table: seedTable(), options: seedOptions(), rows: seed() };
 
-// 타임라인 메모에 붙일 딜이 그 리드의 것인지 메모 목이 묻는다(`salesDealId`).
-registerDealLookup((id) => state.rows.find((row) => row.id === id));
+/** 지우지 않은 딜. */
+const liveRows = () => state.rows.filter((row) => !row.deleted);
+
+// 타임라인 메모에 붙일 딜이 그 리드의 것인지 메모 목이 묻는다(`salesDealId`). 지운 딜은 없는 것으로 본다.
+registerDealLookup((id) => liveRows().find((row) => row.id === id));
 
 const error = (status: number, code: string, message: string) =>
   HttpResponse.json({ status, code, message }, { status });
 const dealNotFound = () => error(404, 'SALES_DEAL_NOT_FOUND', '딜을 찾을 수 없습니다.');
 const leadNotFound = () => error(404, 'SALES_LEAD_NOT_FOUND', '리드·고객사를 찾을 수 없습니다.');
-const stageInUse = (name: string, count: number) =>
+/** 서버 문구는 고정이다. 어느 단계인지는 화면이 딜 목록으로 센다. */
+const stageInUse = () =>
   error(
     400,
     'SALES_DEAL_STAGE_IN_USE',
-    `'${name}'을(를) 쓰는 딜이 ${count}건 있어 지울 수 없습니다. 그 딜의 단계를 먼저 바꿔 주세요.`,
+    '쓰는 딜이 있는 단계는 지울 수 없습니다. 그 딜의 단계를 먼저 바꿔 주세요.',
   );
 
 type Lead = ReturnType<typeof salesBoardRows>[number];
 const leadsById = () => new Map(salesBoardRows().map((row) => [row.id, row]));
 const ref = (option: { id: number; name: string } | undefined) =>
-  option ? { id: option.id, name: option.name } : null;
+  serverNull(option ? { id: option.id, name: option.name } : null);
 const personOf = (manager: { userId: number; name?: string | null } | undefined) =>
-  manager ? { userId: manager.userId, name: manager.name ?? null } : null;
+  serverNull(manager ? { userId: manager.userId, name: serverNull(manager.name) } : null);
 
 function toResponse(row: Stored, leads: Map<number, Lead>): AdminSalesDealResponse | null {
   const lead = leads.get(row.salesLeadId);
@@ -444,33 +421,47 @@ function toResponse(row: Stored, leads: Map<number, Lead>): AdminSalesDealRespon
       id: lead.id,
       kind: lead.kind,
       companyName: lead.companyName,
-      name: lead.name ?? null,
-      title: lead.title ?? null,
-      email: lead.email ?? null,
-      stage: ref(optionRef(lead.stageOptionId)),
+      name: serverNull(lead.name),
+      title: serverNull(lead.title),
+      email: serverNull(lead.email),
+      // 리드의 단계는 비울 수 없는 칸이라 늘 있다.
+      stage: optionRef(lead.stageOptionId) ?? { id: lead.stageOptionId, name: '' },
       category: ref(optionRef(lead.categoryOptionId)),
       manager: personOf(lead.manager),
       customFields: { ...customFieldsOf(lead.id) },
     },
     name: row.name,
     stageId: row.stageId,
-    periodStartDate: row.periodStartDate,
-    periodEndDate: row.periodEndDate,
+    periodStartDate: serverNull(row.periodStartDate),
+    periodEndDate: serverNull(row.periodEndDate),
     manager: personOf(managerOf(row.managerUserId ?? undefined)),
-    memo: row.memo,
-    legacyId: row.legacyId,
-    payment: { ...row.payment },
-    customFields: { ...row.customFields },
+    memo: serverNull(row.memo),
+    legacyId: serverNull(row.legacyId),
+    payment: {
+      amount: serverNull(row.payment.amount),
+      paid: row.payment.paid,
+      paidDate: serverNull(row.payment.paidDate),
+    },
+    // 값 모양은 표 문서가 정한다. 생성 타입은 객체로만 적는다.
+    customFields: { ...row.customFields } as AdminSalesDealResponse['customFields'],
     createdAt: row.createdAt,
   };
 }
 
-const respond = (row: Stored) => HttpResponse.json(ok(toResponse(row, leadsById())));
+const respond = (row: Stored, status = 200) =>
+  HttpResponse.json(ok(toResponse(row, leadsById())), { status });
 
+/** 지운 딜도 찾는다(지우기는 멱등이라 지운 딜에 200 을 준다). 고치기는 `deleted` 를 따로 본다. */
 const findRow = (raw: unknown) => state.rows.find((row) => row.id === Number(raw));
 
+/**
+ * 어긴 칸. `shape` 는 필수·길이·형식 문제다. 서버는 이것을 Bean Validation 으로 먼저 보고 칸 이름 순 `, ` 로 이은 한 줄로 거절한다
+ * (가져오기에서 나머지 문제와 나뉜다).
+ */
+type Problem = Invalid & { shape?: true };
+
 /** 칸 하나의 값 검사. 맞으면 저장할 값, 틀리면 어긴 칸과 이유. */
-type Read<T> = { value: T } | Invalid;
+type Read<T> = { value: T } | Problem;
 
 function readText(
   field: string,
@@ -479,12 +470,12 @@ function readText(
   required: boolean,
 ): Read<string | null> {
   if (raw === null || raw === undefined) {
-    return required ? { field, reason: '비울 수 없습니다.' } : { value: null };
+    return required ? { field, reason: '비울 수 없습니다.', shape: true } : { value: null };
   }
   if (typeof raw !== 'string') return { field, reason: '글자여야 합니다.' };
   const trimmed = raw.trim();
-  if (required && !trimmed) return { field, reason: '비울 수 없습니다.' };
-  if (trimmed.length > max) return { field, reason: `${max}자 이하여야 합니다.` };
+  if (required && !trimmed) return { field, reason: '비울 수 없습니다.', shape: true };
+  if (trimmed.length > max) return { field, reason: `${max}자 이하여야 합니다.`, shape: true };
   return { value: trimmed || null };
 }
 
@@ -497,6 +488,7 @@ function readDate(field: string, raw: unknown): Read<string | null> {
 }
 
 function readStage(raw: unknown): Read<string> {
+  if (raw === null) return { field: 'stageId', reason: '비울 수 없습니다.', shape: true };
   if (typeof raw !== 'string' || !state.options.stages.some((option) => option.id === raw)) {
     return { field: 'stageId', reason: `${String(raw)}는 고를 수 없는 값입니다.` };
   }
@@ -522,7 +514,11 @@ function readPayment(raw: unknown, current: SalesDealPayment): Read<SalesDealPay
       amount !== null &&
       (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0)
     ) {
-      return { field: 'payment.amount', reason: '0 이상의 정수이거나 null 이어야 합니다.' };
+      return {
+        field: 'payment.amount',
+        reason: '0 이상의 정수이거나 null 이어야 합니다.',
+        shape: true,
+      };
     }
     next.amount = amount;
   }
@@ -549,10 +545,10 @@ const EMPTY_PAYMENT: SalesDealPayment = { amount: null, paid: false, paidDate: n
 function checkFields(
   body: Record<string, unknown>,
   current?: Stored,
-): { fields: Partial<Fields> & { payment: SalesDealPayment }; invalid: Invalid[] } {
+): { fields: Partial<Fields> & { payment: SalesDealPayment }; invalid: Problem[] } {
   const input = current ? body : { name: null, ...body };
   const fields: Partial<Fields> = {};
-  const invalid: Invalid[] = [];
+  const invalid: Problem[] = [];
   const checks: [keyof Fields, () => Read<unknown>][] = [
     ['name', () => readText('name', input.name, NAME_MAX, true)],
     ['stageId', () => readStage(input.stageId)],
@@ -601,7 +597,7 @@ function checkCustomFields(raw: unknown): { value: Record<string, unknown> } | I
 function readNew(
   body: unknown,
   leads: Map<number, Lead>,
-): Omit<Stored, 'id' | 'createdAt'> | { invalid: Invalid[]; missingLead: boolean } {
+): Omit<Stored, 'id' | 'createdAt' | 'deleted'> | { invalid: Problem[]; missingLead: boolean } {
   if (!isRecord(body)) {
     return { invalid: [{ field: 'body', reason: 'JSON 객체여야 합니다.' }], missingLead: false };
   }
@@ -609,7 +605,7 @@ function readNew(
   const { salesLeadId } = body;
   let missingLead = false;
   if (typeof salesLeadId !== 'number') {
-    invalid.unshift({ field: 'salesLeadId', reason: '비울 수 없습니다.' });
+    invalid.unshift({ field: 'salesLeadId', reason: '비울 수 없습니다.', shape: true });
   } else if (!leads.has(salesLeadId)) {
     missingLead = true;
     invalid.push({ field: 'salesLeadId', reason: '없는 리드·고객사입니다.' });
@@ -635,6 +631,7 @@ function readNew(
 function readStages(raw: unknown): Read<SalesDealStageOption[]> {
   const field = 'stages';
   if (!Array.isArray(raw) || raw.length === 0) return { field, reason: '비울 수 없습니다.' };
+  if (raw.length > MAX_STAGES) return { field, reason: `단계는 ${MAX_STAGES}개 이하여야 합니다.` };
   const ids = new Set<string>();
   const names = new Set<string>();
   const options: SalesDealStageOption[] = [];
@@ -765,11 +762,8 @@ export const salesDealHandlers: HttpHandler[] = [
     if (!isRecord(body)) return badRequest('body', 'JSON 객체여야 합니다.');
     const stages = readStages(body.stages);
     if ('field' in stages) return badRequest(stages.field, stages.reason);
-    for (const option of state.options.stages) {
-      if (stages.value.some((item) => item.id === option.id)) continue;
-      const count = state.rows.filter((row) => row.stageId === option.id).length;
-      if (count > 0) return stageInUse(option.name, count);
-    }
+    const kept = new Set(stages.value.map((item) => item.id));
+    if (liveRows().some((row) => !kept.has(row.stageId))) return stageInUse();
     state.options = { stages: stages.value };
     return HttpResponse.json(ok(state.options));
   }),
@@ -785,34 +779,39 @@ export const salesDealHandlers: HttpHandler[] = [
     const read = rows.map((raw, index) => {
       const result = readNew(raw, leads);
       return 'invalid' in result
-        ? result.invalid.map((item) => ({
-            field: `rows[${index}].${item.field}`,
-            reason: item.reason,
-          }))
+        ? result.invalid.map((item) => ({ ...item, field: `rows[${index}].${item.field}` }))
         : result;
     });
     const problems = read.flatMap((item) => (Array.isArray(item) ? item : []));
+    const shape = problems.filter((item) => item.shape);
+    const text = ({ field, reason }: Invalid) => `[${field}] ${reason}`;
     if (problems.length > 0) {
       return HttpResponse.json(
         {
           status: 400,
           code: 'BAD_REQUEST',
-          message: problems.map(({ field, reason }) => `[${field}] ${reason}`).join('\n'),
+          message:
+            shape.length > 0
+              ? shape
+                  .sort((a, b) => (a.field < b.field ? -1 : a.field > b.field ? 1 : 0))
+                  .map(text)
+                  .join(', ')
+              : problems.map(text).join('\n'),
         },
         { status: 400 },
       );
     }
-    const legacyIds = new Set(state.rows.flatMap((row) => row.legacyId ?? []));
+    const legacyIds = new Set(liveRows().flatMap((row) => row.legacyId ?? []));
     const skippedLegacyIds: string[] = [];
     let createdCount = 0;
     const createdAt = kstNow();
-    for (const row of read as Omit<Stored, 'id' | 'createdAt'>[]) {
+    for (const row of read as Omit<Stored, 'id' | 'createdAt' | 'deleted'>[]) {
       if (row.legacyId && legacyIds.has(row.legacyId)) {
         skippedLegacyIds.push(row.legacyId);
         continue;
       }
       if (row.legacyId) legacyIds.add(row.legacyId);
-      state.rows.push({ ...row, id: nextId(), createdAt });
+      state.rows.push({ ...row, id: nextId(), createdAt, deleted: false });
       createdCount += 1;
     }
     return HttpResponse.json(
@@ -829,15 +828,18 @@ export const salesDealHandlers: HttpHandler[] = [
     if (ids.length > MAX_PER_DELETE) {
       return badRequest('salesDealIds', `한 번에 ${MAX_PER_DELETE}건까지입니다.`);
     }
+    if (!ids.every((id) => typeof id === 'number' && Number.isInteger(id) && id > 0)) {
+      return badRequest('salesDealIds', '딜 식별자는 양수여야 합니다.');
+    }
     let deletedCount = 0;
     let skippedCount = 0;
     for (const id of new Set(ids)) {
       const row = findRow(id);
-      if (!row) {
+      if (!row || row.deleted) {
         skippedCount += 1;
         continue;
       }
-      state.rows = state.rows.filter((item) => item !== row);
+      row.deleted = true;
       appendDealChange(row.salesLeadId, dealNote(row.name, ['지움']), row);
       deletedCount += 1;
     }
@@ -846,7 +848,7 @@ export const salesDealHandlers: HttpHandler[] = [
 
   http.get(BASE, () => {
     const leads = leadsById();
-    const deals = state.rows.flatMap((row) => toResponse(row, leads) ?? []);
+    const deals = liveRows().flatMap((row) => toResponse(row, leads) ?? []);
     return HttpResponse.json(ok({ deals }));
   }),
 
@@ -856,15 +858,16 @@ export const salesDealHandlers: HttpHandler[] = [
       const rest = read.invalid.filter((item) => item.field !== 'salesLeadId' || !read.missingLead);
       return firstInvalid(rest) ?? leadNotFound();
     }
-    const row: Stored = { ...read, id: nextId(), createdAt: kstNow() };
+    const row: Stored = { ...read, id: nextId(), createdAt: kstNow(), deleted: false };
     state.rows.push(row);
     appendDealChange(row.salesLeadId, dealNote(row.name, ['만듦']), row);
-    return respond(row);
+    return respond(row, 201);
   }),
 
   http.patch(`${BASE}/:id/custom-fields`, async ({ params, request }) => {
     const row = findRow(params.id);
-    if (!row) return dealNotFound();
+    if (!row || row.deleted) return dealNotFound();
+    if (!leadsById().has(row.salesLeadId)) return leadNotFound();
     const body = await readJson(request);
     if (!isRecord(body) || !isRecord(body.values)) {
       return badRequest('values', 'JSON 객체여야 합니다.');
@@ -884,7 +887,7 @@ export const salesDealHandlers: HttpHandler[] = [
 
   http.patch(`${BASE}/:id`, async ({ params, request }) => {
     const row = findRow(params.id);
-    if (!row) return dealNotFound();
+    if (!row || row.deleted) return dealNotFound();
     const body = await readJson(request);
     if (!isRecord(body)) return badRequest('body', 'JSON 객체여야 합니다.');
     const { fields, invalid } = checkFields(body, row);
@@ -898,6 +901,8 @@ export const salesDealHandlers: HttpHandler[] = [
       if (!leadsById().has(body.salesLeadId)) return leadNotFound();
       salesLeadId = body.salesLeadId;
     }
+    // 지운 리드에 붙은 딜은 살아 있는 다른 리드로 옮기는 고치기만 받는다.
+    if (!leadsById().has(salesLeadId)) return leadNotFound();
     const before = snapshot(row);
     Object.assign(row, fields, { salesLeadId });
     recordChange(before, row);
@@ -907,7 +912,8 @@ export const salesDealHandlers: HttpHandler[] = [
   http.delete(`${BASE}/:id`, ({ params }) => {
     const row = findRow(params.id);
     if (!row) return dealNotFound();
-    state.rows = state.rows.filter((item) => item !== row);
+    if (row.deleted) return HttpResponse.json(ok(null));
+    row.deleted = true;
     appendDealChange(row.salesLeadId, dealNote(row.name, ['지움']), row);
     return HttpResponse.json(ok(null));
   }),

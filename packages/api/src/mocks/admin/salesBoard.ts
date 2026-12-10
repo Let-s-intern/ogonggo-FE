@@ -11,7 +11,7 @@ import type {
   AdminSalesLeadContractResponse,
   AdminSalesTimelineNoteResponse,
 } from '../../generated/admin/models';
-import { ok, serverNull } from './paging';
+import { ok } from './paging';
 import { changeSalesLeadStage, productsOf, salesBoardRows, type SalesBoardRow } from './salesLeads';
 import { liveOptionsOf, optionRef } from './salesOptions';
 import { customFieldsOf } from './salesTable';
@@ -83,16 +83,13 @@ const refOf = (row: SalesBoardRow): AdminSalesBoardCardRefResponse => ({
 const absentFor = (id: number) => (id % 2 === 0 ? (null as never) : undefined);
 
 /**
- * 메모에 붙은 딜(손 필드, `salesTimeline.ts`). 보드 카드의 최근 상황·다음 예정에도 실어 리드 표가 어느 딜의 메모인지 보인다
- * (2026-12-09 사용자). 생성 타입 밖이라 펼쳐 넣는다.
+ * 메모에 붙은 딜(`salesTimeline.ts`, 없으면 둘 다 `null`). 보드 카드의 최근 상황·다음 예정과 캘린더 메모에도 실어 어느 딜의
+ * 메모인지 보인다(2026-12-09 사용자, 백엔드 LC-3721).
  */
-const dealFieldsOf = (note: object) => {
-  const { salesDealId, salesDealName } = note as {
-    salesDealId?: number | null;
-    salesDealName?: string | null;
-  };
-  return salesDealId == null ? {} : { salesDealId, salesDealName: serverNull(salesDealName) };
-};
+const dealFieldsOf = ({ salesDealId, salesDealName }: AdminSalesTimelineNoteResponse) => ({
+  salesDealId,
+  salesDealName,
+});
 
 /**
  * 행과 그 메모(날짜 늦은 순, 같은 날은 나중에 쓴 것부터)로 카드 하나를 만든다. `customFields` 는 목록 표의 사용자 정의 값이다
@@ -305,8 +302,7 @@ export const salesBoardHandlers: HttpHandler[] = [
             toStage: note.toStage,
             overdue: note.type === 'SCHEDULED' && note.date < today,
             card: refOf(row),
-            // 붙은 딜(손 필드, `./salesTimeline.ts`). 생성 응답 타입에 아직 없다.
-            salesDealId: serverNull((note as { salesDealId?: number | null }).salesDealId),
+            ...dealFieldsOf(note),
           })),
       )
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);

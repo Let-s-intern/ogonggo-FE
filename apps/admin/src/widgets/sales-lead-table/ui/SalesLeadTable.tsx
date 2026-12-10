@@ -11,7 +11,11 @@ import {
 import { salesLeadDealStatusLabel, salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { useSalesDealOptions, useSalesDeals } from '@/entities/sales-deal/api/useSalesDeals';
 import { type SalesDeal, stageName } from '@/entities/sales-deal/model/types';
-import { noteSalesDealId, noteSalesDealName } from '@/entities/sales-timeline/model/deal';
+import {
+  type NoteDealFields,
+  noteSalesDealId,
+  noteSalesDealName,
+} from '@/entities/sales-timeline/model/deal';
 import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import {
@@ -336,7 +340,7 @@ export function SalesLeadTable({
  * 최근 상황·다음 예정 칸의 딜 태그(2026-12-09 사용자). 메모에 딜이 붙어 있으면 `딜 · 이름` 을, 지운 딜이면 메모에 남은 이름으로
  * `지운 딜` 을 보인다. 딜 목록이 아직 없으면 지운 딜로 단정하지 않는다. 칸을 누르면 타임라인 창이 뜨므로 태그는 누르지 않는다.
  */
-function NoteDealTag({ note, deals }: { note: object; deals: SalesDeal[] }) {
+function NoteDealTag({ note, deals }: { note: NoteDealFields; deals: SalesDeal[] }) {
   const salesDealId = noteSalesDealId(note);
   if (salesDealId == null) return null;
   const saved = noteSalesDealName(note);

@@ -9,7 +9,7 @@ import type { SalesDeal } from './types';
  *   없는 메모로 본다.
  */
 
-/** 캘린더 API 의 예정 메모에서 이 계산이 읽는 값. `salesDealId` 는 생성 타입에 아직 없는 손 필드다. */
+/** 캘린더 API 의 예정 메모에서 이 계산이 읽는 값. 서버는 없는 값을 `null` 로 준다. */
 export interface CalendarNoteInput {
   id: number;
   type: string;

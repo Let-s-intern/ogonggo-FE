@@ -6,7 +6,6 @@ import {
 } from '@/entities/sales-board/api/useSalesBoard';
 import {
   type CalendarNote,
-  type CalendarNoteInput,
   type DealPeriod,
   calendarNotes,
   dealPeriods,
@@ -95,13 +94,7 @@ export function CalendarView({
   const periods = dealPeriods(deals, from, to);
 
   const notesByDate = new Map<string, CalendarNote[]>();
-  // 응답의 `salesDealId` 는 생성 타입에 아직 없는 손 필드라 넓혀 읽는다.
-  const notes = calendarNotes(
-    (data?.notes ?? []) as CalendarNoteInput[],
-    allDeals,
-    deals,
-    showLead,
-  );
+  const notes = calendarNotes(data?.notes ?? [], allDeals, deals, showLead);
   for (const note of notes) {
     notesByDate.set(note.date, [...(notesByDate.get(note.date) ?? []), note]);
   }

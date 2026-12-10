@@ -208,6 +208,7 @@ export function DealCsvImportModal({
       const built = buildImportRows(rows, links, created);
       setSentIndexes(built.sourceIndexes);
       const result = await importRows.mutateAsync(built.rows);
+      if (!result) throw new Error('가져오지 못했습니다.');
       setDone({ result, leftOut: rows.length - built.rows.length, customers: groups.length });
     } catch (cause) {
       setError(cause);
@@ -340,12 +341,17 @@ export function DealCsvImportModal({
   );
 }
 
-/** 서버 오류의 `rows[i]` 는 보낸 행 순서다. 원본 파일의 행 번호(헤더가 1행)로 바꾼다. */
+/**
+ * 서버 오류의 `rows[i]` 는 보낸 행 순서다. 원본 파일의 행 번호(헤더가 1행)로 바꾼다. 필수·길이·형식 문제는 서버가 `, ` 로 이어
+ * 한 줄로 주므로(`[rows[0].name] ..., [rows[3].memo] ...`) 칸마다 줄을 나눈다.
+ */
 function rowNumbered(message: string | undefined, sentIndexes: readonly number[]) {
-  return message?.replace(/rows\[(\d+)\]/g, (_, at: string) => {
-    const index = sentIndexes[Number(at)];
-    return index === undefined ? `rows[${at}]` : `${index + 2}행`;
-  });
+  return message
+    ?.replace(/, (?=\[rows\[\d+\])/g, '\n')
+    .replace(/rows\[(\d+)\]/g, (_, at: string) => {
+      const index = sentIndexes[Number(at)];
+      return index === undefined ? `rows[${at}]` : `${index + 2}행`;
+    });
 }
 
 function ClientsFileStep({
