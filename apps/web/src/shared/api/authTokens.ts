@@ -1,4 +1,5 @@
 import { isMockEnabled } from '@/shared/config/mocks';
+import { isSignInStorageChange, REFRESH_TOKEN_KEY } from './tokenStorageEvent';
 
 /**
  * 오공고가 발급한 토큰을 보관한다. 일반 회원(렛츠커리어 교환) 과 기업 회원이 같은 토큰을 받는다.
@@ -18,11 +19,10 @@ import { isMockEnabled } from '@/shared/config/mocks';
  * 요청도 같은 `httpClient` 를 지난다. 서버에서 `null` 을 돌려주므로 서버 쪽 요청은 지금처럼 토큰 없이 간다.
  */
 const ACCESS_TOKEN_KEY = 'ogonggo.web.accessToken';
-const REFRESH_TOKEN_KEY = 'ogonggo.web.refreshToken';
 const LETSCAREER_ACCESS_TOKEN_KEY = 'ogonggo.web.letsCareerAccessToken';
 const LETSCAREER_REFRESH_TOKEN_KEY = 'ogonggo.web.letsCareerRefreshToken';
 
-/** 같은 탭 안에서의 변경을 알린다. `storage` 이벤트는 다른 탭의 변경에만 온다. */
+/** 같은 탭 안에서의 변경을 알린다. `storage` 이벤트는 다른 탭의 변경에만 오고, 리프레시 토큰 변경만 받는다. */
 const CHANGE_EVENT = 'ogonggo:auth-tokens';
 
 const isBrowser = () => typeof window !== 'undefined';
@@ -132,12 +132,21 @@ export function isSignedIn(): boolean {
   return isMockEnabled || getRefreshToken() !== null;
 }
 
-/** `useSyncExternalStore` 용 구독. 이 탭의 저장·삭제와 다른 탭의 `localStorage` 변경을 함께 받는다. */
+/**
+ * `useSyncExternalStore` 용 구독. 이 탭의 저장·삭제와, 다른 탭의 `localStorage` 변경 중 리프레시 토큰
+ * 변경만 받는다. 로그인 상태는 리프레시 토큰으로만 정해지고, 다른 키(PostHog 등)까지 받으면 탭 사이
+ * 요청이 끝없이 반복된다(`./tokenStorageEvent.ts`).
+ */
 export function subscribeTokens(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (isSignInStorageChange(event.key)) {
+      listener();
+    }
+  };
   window.addEventListener(CHANGE_EVENT, listener);
-  window.addEventListener('storage', listener);
+  window.addEventListener('storage', onStorage);
   return () => {
     window.removeEventListener(CHANGE_EVENT, listener);
-    window.removeEventListener('storage', listener);
+    window.removeEventListener('storage', onStorage);
   };
 }
