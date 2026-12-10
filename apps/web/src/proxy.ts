@@ -51,6 +51,11 @@ const JOB_FILTER_PARAM_NAMES = [
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  const withoutTrailingSlash = trailingSlashRedirect(request);
+  if (withoutTrailingSlash) {
+    return withoutTrailingSlash;
+  }
+
   if (pathname === '/letscareer-api' || pathname.startsWith('/letscareer-api/')) {
     const headers = new Headers(request.headers);
     headers.delete('origin');
@@ -66,6 +71,22 @@ export function proxy(request: NextRequest) {
   }
 
   return withVisitorCookie(request, NextResponse.next());
+}
+
+/**
+ * 뒤에 `/` 가 붙은 주소를 떼는 주소로 308 보낸다. Next 가 하던 일인데 `next.config.ts` 의 `skipTrailingSlashRedirect`
+ * 로 껐다 — posthog-js 가 `/ingest/e/` 처럼 `/` 를 붙여 보내 이벤트 요청마다 한 번 더 오갔기 때문이다. 그래서
+ * `/ingest/**` 만 빼고 나머지는 전처럼 보낸다. 안 보내면 `/jobs/1/` 이 `/jobs/1` 과 따로 200 으로 열린다.
+ */
+function trailingSlashRedirect(request: NextRequest): NextResponse | undefined {
+  const { pathname } = request.nextUrl;
+  if (pathname === '/' || !pathname.endsWith('/') || pathname.startsWith('/ingest/')) {
+    return undefined;
+  }
+  // `request.nextUrl` 을 고치면 끝의 `/` 가 다시 붙어 자기 자신으로 보낸다. 일반 `URL` 로 만든다.
+  const url = new URL(request.url);
+  url.pathname = pathname.replace(/\/+$/, '') || '/';
+  return NextResponse.redirect(url, 308);
 }
 
 /**
@@ -130,6 +151,8 @@ function calendarRedirect(request: NextRequest): string | undefined {
 
 export const config = {
   matcher: [
+    // 뒤에 `/` 가 붙은 주소(`trailingSlashRedirect`). `/ingest/**` 는 PostHog 로 그대로 넘긴다.
+    '/((?!ingest/|_next/).+)/',
     '/letscareer-api/:path*',
     '/',
     '/calendar',
