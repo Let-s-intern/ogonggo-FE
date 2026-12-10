@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { enumLabel } from '@ogonggo/api';
 import { Button, Callout, Input, Modal, Tabs } from '@ogonggo/ui';
+import {
+  useSalesDealOptions,
+  useSaveSalesDealOptions,
+} from '@/entities/sales-deal/api/useSalesDeals';
+import { DealStageEditor } from '@/entities/sales-deal/ui/DealStageEditor';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import {
   useCreateSalesOption,
@@ -11,27 +16,36 @@ import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SALES_OPTION_NAME_MAX_LENGTH, SalesOptionRow } from './SalesOptionRow';
 
 /**
- * 탭 순서. 리드 칸(단계·카테고리) 다음에 메모·연락 칸을 둔다. 서버 목록의 종류 순서와는 다르다. 첫 연락 수단(`SOURCE`)은
- * 세일즈 화면에서 숨겨 탭도 두지 않는다(2026-12-08 사용자). 옵션은 서버에 그대로 있다.
+ * 탭 순서. 딜 단계, 리드 칸(카테고리) 다음에 메모·연락 칸을 둔다. 서버 목록의 종류 순서와는 다르다. 첫 연락 수단(`SOURCE`)은
+ * 세일즈 화면에서 숨겨 탭도 두지 않는다(2026-12-08 사용자). 리드 단계(`STAGE`)도 탭을 두지 않는다 — 단계는 딜로 옮겼다(PRD
+ * `prd-sales-deal-board.md`). 두 옵션은 서버에 그대로 있다.
  */
-const KINDS: readonly SalesOptionKind[] = ['STAGE', 'CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+const KINDS: readonly SalesOptionKind[] = ['CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+
+/** 딜 단계 탭. 세일즈 옵션이 아니라 딜 옵션(`/sales-deals/options`)이다. */
+const DEAL_STAGE = 'DEAL_STAGE';
+type Tab = SalesOptionKind | typeof DEAL_STAGE;
 
 /** 종류 이름은 enum 카탈로그(codegen 스냅숏)에서 읽는다(`첫 연락 수단`, `추가 연락수단`). */
-const TAB_ITEMS = KINDS.map((kind) => ({ value: kind, label: enumLabel('SalesOptionKind', kind) }));
+const TAB_ITEMS: { value: Tab; label: string }[] = [
+  { value: DEAL_STAGE, label: '딜 단계' },
+  ...KINDS.map((kind) => ({ value: kind, label: enumLabel('SalesOptionKind', kind) })),
+];
 
 export interface SalesOptionSettingsModalProps {
   onClose: () => void;
 }
 
 /**
- * 세일즈 옵션 설정. 단계·카테고리·메모 채널·추가 연락수단을 종류별 탭에서 추가, 이름 수정, 순서 변경, 삭제한다.
+ * 세일즈 옵션 설정. 딜 단계·카테고리·메모 채널·추가 연락수단을 종류별 탭에서 추가, 이름 수정, 순서 변경, 삭제한다. 딜
+ * 단계의 순서가 칸반의 칸 순서다.
  *
  * 저장 버튼을 따로 두지 않고 누를 때마다 바로 서버에 보낸다. 순서 변경 API 가 그 종류의 id 전부를 받고, 삭제는 쓰는 수를
  * 서버가 그때 보고 막아서, 모아 뒀다가 한꺼번에 보내면 어느 동작이 거절됐는지 운영자에게 짚어 줄 수 없다. 그래서 맨 위에
  * 바로 저장된다는 말을 둔다. 닫기는 모달 제목 줄의 닫기 버튼이다.
  */
 export function SalesOptionSettingsModal({ onClose }: SalesOptionSettingsModalProps) {
-  const [kind, setKind] = useState<SalesOptionKind>('STAGE');
+  const [tab, setTab] = useState<Tab>(DEAL_STAGE);
 
   return (
     <Modal
@@ -41,10 +55,47 @@ export function SalesOptionSettingsModal({ onClose }: SalesOptionSettingsModalPr
       onClose={onClose}
       className="w-[min(44rem,calc(100vw-var(--assistant-width,0px)-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto"
     >
-      <Tabs items={TAB_ITEMS} value={kind} onValueChange={setKind} aria-label="옵션 종류" />
+      <Tabs items={TAB_ITEMS} value={tab} onValueChange={setTab} aria-label="옵션 종류" />
       {/* 탭을 바꾸면 입력 중이던 이름과 오류를 버린다. 다른 종류의 오류가 남아 있으면 엉뚱한 탭에서 보인다. */}
-      <SalesOptionList key={kind} kind={kind} />
+      {tab === DEAL_STAGE ? <DealStageSettings /> : <SalesOptionList key={tab} kind={tab} />}
     </Modal>
+  );
+}
+
+/**
+ * 딜 단계 편집. 딜 표의 단계 컬럼 메뉴와 같은 편집기에 순서 바꾸기를 더한다. 목록 전체를 바로 저장하고(낙관적), 쓰는 딜이
+ * 있는 단계를 지우는 등 서버가 거절하면 되돌리고 이유를 보인다.
+ */
+function DealStageSettings() {
+  const { options, isPending, isError } = useSalesDealOptions();
+  const save = useSaveSalesDealOptions();
+
+  if (isPending) {
+    return <p className="py-6 text-center text-sm text-gray-400">불러오는 중</p>;
+  }
+  if (isError) {
+    return (
+      <Callout tone="error" className="mt-4">
+        딜 단계를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
+      </Callout>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 pt-3">
+      {save.isError ? (
+        <Callout tone="error">
+          {serverErrorMessage(save.error) ?? '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'}
+        </Callout>
+      ) : null}
+      <DealStageEditor
+        options={options}
+        reorderable
+        onSave={(next) => {
+          save.reset();
+          save.mutate(next);
+        }}
+      />
+    </div>
   );
 }
 

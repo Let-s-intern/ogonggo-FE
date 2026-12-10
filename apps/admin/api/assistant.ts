@@ -152,8 +152,11 @@ const ANALYSIS_SCHEMA = {
   },
 };
 
-/** 세일즈 옵션 종류(`sales_option.kind`). 단계, 첫 연락 수단, 카테고리, 메모 채널, 추가 연락수단. */
-const SALES_OPTION_KINDS = ['STAGE', 'SOURCE', 'CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+/**
+ * 세일즈 옵션 종류(`sales_option.kind`). 첫 연락 수단, 카테고리, 메모 채널, 추가 연락수단. 리드 단계(`STAGE`)는 빼 둔다 — 단계는
+ * 딜에 있고 화면도 리드 단계를 쓰지 않는다(PRD `prd-sales-deal-board.md`).
+ */
+const SALES_OPTION_KINDS = ['SOURCE', 'CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
 
 /** 리드·고객사 구분. 한 표의 한 칸이다. */
 const SALES_LEAD_KIND = {
@@ -175,7 +178,7 @@ const SALES_BOARD_FILTERS = {
 
 /**
  * 리드·고객사의 칸(추가·수정 공용). 옵션 id 는 list_sales_options, 담당자 userId 는 그 결과의 managers 로 얻는다.
- * 구분·단계는 수정이 받지 않아 여기 없다(추가는 따로 받는다).
+ * 구분·단계는 수정이 받지 않아 여기 없다(추가는 구분만 따로 받는다).
  */
 const SALES_LEAD_FIELDS = {
   companyName: { type: 'string', description: '회사명. 비울 수 없다.' },
@@ -524,7 +527,7 @@ const TOOLS = [
     function: {
       name: 'list_sales_options',
       description:
-        '세일즈 옵션 목록을 종류별로 가져온다. 종류: STAGE 단계(보드 칸), SOURCE 첫 연락 수단, CATEGORY 카테고리, NOTE_CHANNEL 메모 채널, CONTACT_CHANNEL 추가 연락수단. 옵션마다 id, name, order(1부터), fixedFirst(고정 첫 단계 시작 전), usageCount(그 옵션을 고른 행·메모 수)가 온다. kind 를 빼면 모든 종류와 담당자로 고를 수 있는 관리자(managers: userId, name)가 함께 온다.',
+        '세일즈 옵션 목록을 종류별로 가져온다. 종류: SOURCE 첫 연락 수단, CATEGORY 카테고리, NOTE_CHANNEL 메모 채널, CONTACT_CHANNEL 추가 연락수단. 옵션마다 id, name, order(1부터), usageCount(그 옵션을 고른 행·메모 수)가 온다. kind 를 빼면 모든 종류와 담당자로 고를 수 있는 관리자(managers: userId, name)가 함께 온다.',
       parameters: {
         type: 'object',
         properties: { kind: { type: 'string', enum: SALES_OPTION_KINDS } },
@@ -666,8 +669,7 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'rename_sales_option',
-      description:
-        '세일즈 옵션의 이름을 바꾼다. 고정 첫 단계(시작 전)도 이름은 바꿀 수 있다. 그 옵션을 고른 행은 새 이름으로 보이고, 옛 상태변경 메모의 단계 이름 글자는 그대로다.',
+      description: '세일즈 옵션의 이름을 바꾼다. 그 옵션을 고른 행·메모는 새 이름으로 보인다.',
       parameters: {
         type: 'object',
         properties: {
@@ -683,7 +685,7 @@ const TOOLS = [
     function: {
       name: 'reorder_sales_options',
       description:
-        '한 종류의 옵션 순서를 바꾼다. 그 종류의 지우지 않은 옵션 id 를 모두 한 번씩 새 순서로 보낸다(하나라도 빠지면 오류). 단계는 고정 첫 단계(시작 전)가 맨 앞이어야 한다. 실패하면 지금 순서가 함께 온다.',
+        '한 종류의 옵션 순서를 바꾼다. 그 종류의 지우지 않은 옵션 id 를 모두 한 번씩 새 순서로 보낸다(하나라도 빠지면 오류). 실패하면 지금 순서가 함께 온다.',
       parameters: {
         type: 'object',
         properties: {
@@ -699,7 +701,7 @@ const TOOLS = [
     function: {
       name: 'delete_sales_option',
       description:
-        '세일즈 옵션을 지운다. 그 옵션을 고른 행이나 메모가 있으면(usageCount > 0) 지워지지 않고 그 수가 온다 — 먼저 행을 다른 옵션으로 옮긴다(단계는 change_sales_leads_stage, 그 밖은 update_sales_lead). 고정 첫 단계(시작 전)는 지울 수 없다.',
+        '세일즈 옵션을 지운다. 그 옵션을 고른 행이나 메모가 있으면(usageCount > 0) 지워지지 않고 그 수가 온다 — 먼저 행을 다른 옵션으로 옮긴다(update_sales_lead, 메모 채널은 update_sales_note).',
       parameters: {
         type: 'object',
         properties: { salesOptionId: { type: 'integer' } },
@@ -712,12 +714,11 @@ const TOOLS = [
     function: {
       name: 'create_sales_lead',
       description:
-        '리드나 고객사 한 행(담당자 한 명)을 만든다. companyName 과 name 은 꼭 넣는다. 단계를 빼면 고정 첫 단계(시작 전)다. 같은 사람(이메일이 같거나 회사명·이름이 같은 행)이 이미 있으면 만들지 않고 그 행을 돌려준다.',
+        '리드나 고객사 한 행(담당자 한 명)을 만든다. companyName 과 name 은 꼭 넣는다. 같은 사람(이메일이 같거나 회사명·이름이 같은 행)이 이미 있으면 만들지 않고 그 행을 돌려준다.',
       parameters: {
         type: 'object',
         properties: {
           kind: { ...SALES_LEAD_KIND, description: 'LEAD 리드(기본), CUSTOMER 고객사.' },
-          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
           ...SALES_LEAD_FIELDS,
           allowDuplicate: {
             type: 'boolean',
@@ -733,7 +734,7 @@ const TOOLS = [
     function: {
       name: 'update_sales_lead',
       description:
-        '리드·고객사 한 행의 칸을 고친다. fields 에 넘긴 칸만 바뀌고 나머지 칸(추가 연락수단·카테고리 포함)은 지금 값 그대로다. 빈 글자("")를 넘기면 그 칸을 비운다. additionalContacts 는 넘기면 목록 전체를 바꾸므로 한 줄을 더하려면 get_sales_lead 의 지금 목록에 더해 넘긴다. 단계는 change_sales_lead_stage, 구분은 change_sales_lead_kind 로 바꾼다.',
+        '리드·고객사 한 행의 칸을 고친다. fields 에 넘긴 칸만 바뀌고 나머지 칸(추가 연락수단·카테고리 포함)은 지금 값 그대로다. 빈 글자("")를 넘기면 그 칸을 비운다. additionalContacts 는 넘기면 목록 전체를 바꾸므로 한 줄을 더하려면 get_sales_lead 의 지금 목록에 더해 넘긴다. 구분은 change_sales_lead_kind 로 바꾼다.',
       parameters: {
         type: 'object',
         properties: {
@@ -741,40 +742,6 @@ const TOOLS = [
           fields: { type: 'object', properties: SALES_LEAD_FIELDS },
         },
         required: ['salesLeadId', 'fields'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'change_sales_lead_stage',
-      description:
-        '리드·고객사 한 행의 단계를 바꾼다(보드에서 카드를 다른 칸으로 옮기는 것과 같다). 상태변경 메모가 남고, content 를 주면 그 메모의 내용이 된다. 다른 칸은 바뀌지 않는다.',
-      parameters: {
-        type: 'object',
-        properties: {
-          salesLeadId: { type: 'integer' },
-          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
-          content: { type: 'string', description: '상태변경 메모 내용(선택)' },
-        },
-        required: ['salesLeadId', 'stageOptionId'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'change_sales_leads_stage',
-      description:
-        '여러 리드·고객사의 단계를 한 단계로 바꾼다. 한 건씩 차례로 바꾸고 성공·실패 수와 실패한 id 를 돌려준다. 200건까지. 쓰는 단계를 지우기 전에 그 단계의 행을 옮길 때 쓴다.',
-      parameters: {
-        type: 'object',
-        properties: {
-          salesLeadIds: { type: 'array', items: { type: 'integer' } },
-          stageOptionId: { type: 'integer', description: '단계 옵션 id' },
-          content: { type: 'string', description: '상태변경 메모 내용(선택, 모든 행에 같게)' },
-        },
-        required: ['salesLeadIds', 'stageOptionId'],
       },
     },
   },
@@ -922,7 +889,7 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 6. 어느 화면이든 입력하기: navigate 로 화면을 열고, read_screen 으로 칸과 버튼을 읽고, press_button 으로 양식을 연 뒤(예: '새 공지'), fill_fields 로 칸을 채운다. 공지 작성, 부트캠프·공고 수정, 운영 값 등 화면에 있는 양식은 모두 이렇게 한다. 할 수 없다고 답하기 전에 이 방법을 먼저 쓴다.
 7. 공고 분석·분석 결과 채우기: 원문(글과 이미지)을 읽고 분류 칸(fill_job_classification), 본문 칸(fill_job_text), 분석 결과(fill_job_analysis)를 채운다(아래 [공고 분석·분석 결과 채우기]).
 8. 이미지 읽기: 사용자가 채팅에 올린 이미지와 view_source_images 로 붙은 원문 이미지를 읽는다.
-9. 세일즈: 세일즈 옵션(단계·첫 연락 수단·카테고리·메모 채널·추가 연락수단), 리드·고객사, 세일즈 보드·캘린더, 타임라인 메모, 회원 연결을 세일즈 도구로 읽고 바꾼다(아래 [세일즈]).
+9. 세일즈: 세일즈 옵션(첫 연락 수단·카테고리·메모 채널·추가 연락수단), 리드·고객사, 세일즈 보드·캘린더, 타임라인 메모, 회원 연결을 세일즈 도구로 읽고 바꾼다(아래 [세일즈]).
 
 [할 수 없는 일]
 - 저장, 등록, 삭제, 적용, 승인, 노출·비노출 변경을 포함해 화면의 모든 버튼을 press_button 으로 직접 누른다. 사용자에게 버튼을 눌러 달라고 넘기지 않는다.
@@ -993,26 +960,20 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 
 [세일즈]
 - 리드와 고객사는 한 표다. 한 행이 담당자 한 명이고 구분(kind: LEAD 리드, CUSTOMER 고객사)만 다르다. 회사는 회사명 글자로만 있다. 구분은 change_sales_lead_kind 로 바꾼다.
-- 단계·첫 연락 수단·카테고리·메모 채널·추가 연락수단은 운영자가 고치는 옵션이다. list_sales_options 로 id 와 이름, 사용 수(usageCount)를 본다. 단계는 세일즈 보드의 칸이다.
-- 단계의 첫 칸 "시작 전"(fixedFirst)은 고정이다. 이름은 바꿀 수 있지만 지우거나 다른 자리로 옮길 수 없다. 새 행의 기본 단계다.
-- 옵션 이름을 바꾸면 그 옵션을 고른 행은 모두 새 이름으로 보인다(옛 상태변경 메모의 단계 이름 글자는 그대로). 뜻이 같은 옵션은 지우고 새로 만들지 말고 이름을 바꾼다.
-- 쓰는 옵션(usageCount 가 0보다 큼)은 지울 수 없다. 먼저 그 옵션을 고른 행을 다른 옵션으로 옮긴 뒤 지운다. 단계는 search_sales_leads(stageOptionId) 로 행을 찾아 change_sales_leads_stage 로, 그 밖의 옵션은 update_sales_lead 로 옮긴다. 메모 채널은 메모가 쓰므로 update_sales_note 로 옮긴다.
+- 첫 연락 수단·카테고리·메모 채널·추가 연락수단은 운영자가 고치는 옵션이다. list_sales_options 로 id 와 이름, 사용 수(usageCount)를 본다.
+- 단계는 리드가 아니라 딜에 있다(딜 단계가 세일즈 보드 칸반의 칸이다). 리드·고객사 행·보드 카드의 stage·stageOptionId, get_sales_board 의 columns, count_sales_leads 의 stageCounts 는 리드에 남은 옛 단계라 화면이 쓰지 않는다. 단계를 말하거나 바꿀 때 이 값을 쓰지 않는다. 세일즈 도구로는 딜과 딜 단계를 읽거나 바꿀 수 없으니, 그 요청은 세일즈 보드 화면(/sales/board)에서 하도록 안내한다.
+- 옵션 이름을 바꾸면 그 옵션을 고른 행은 모두 새 이름으로 보인다. 뜻이 같은 옵션은 지우고 새로 만들지 말고 이름을 바꾼다.
+- 쓰는 옵션(usageCount 가 0보다 큼)은 지울 수 없다. 먼저 그 옵션을 고른 행을 update_sales_lead 로 다른 옵션으로 옮긴 뒤 지운다. 메모 채널은 메모가 쓰므로 update_sales_note 로 옮긴다.
 - 같은 사람: 이메일이 같거나, 회사명(법인 표기·공백 무시)과 이름이 같으면 같은 사람이다. create_sales_lead 는 같은 사람이 있으면 만들지 않고 그 행을 돌려준다. 그 행을 update_sales_lead 로 고치거나, 사용자가 따로 만들라고 하면 allowDuplicate=true 로 다시 부른다.
-- 수정은 update_sales_lead 에 바꿀 칸만 넘긴다. 넘기지 않은 칸은 그대로다. 단계는 change_sales_lead_stage 로 바꾼다.
+- 수정은 update_sales_lead 에 바꿀 칸만 넘긴다. 넘기지 않은 칸은 그대로다.
 - 세일즈 일은 화면 버튼(read_screen, press_button)보다 세일즈 도구를 먼저 쓴다. 옵션 설정은 세일즈 보드의 "옵션 설정" 버튼 모달이고 따로 된 주소가 없다. 도구로 바꾸면 열려 있는 보드·목록·상세가 바로 바뀐다.
 - 삭제(delete_sales_leads, delete_sales_option, delete_sales_note)는 무엇을 몇 건 지울지 먼저 채팅으로 말하고, 사용자가 그러라고 한 뒤에 한다. 같은 대화에서 사용자가 이미 그 삭제를 콕 집어 시켰으면 다시 묻지 않는다. 그 밖의 쓰기는 맡긴 일이면 끝까지 한다.
 - 끝나면 바꾼 것을 한 줄에 하나씩 요약한다. 실패한 것은 도구가 돌려준 이유와 함께 적는다.
-- 예: "옛 상태(신규·OK·보관·연락 완료·문의 접수·후속 연락·회신 있음·전환 완료·부적합)에 맞게 칸반 단계를 바꿔줘"
-  1. list_sales_options(kind=STAGE) 로 지금 단계와 사용 수를 읽는다.
-  2. 옛 상태와 지금 단계를 뜻으로 짝짓는다. 짝이 있으면 rename_sales_option 으로 이름을 바꾸고, 없으면 create_sales_option 으로 더한다. "시작 전" 은 이름만 바꿀 수 있다.
-  3. reorder_sales_options 로 옛 상태 순서에 맞춘다("시작 전" 은 맨 앞).
-  4. 어디에도 짝이 없는 남는 단계는 usageCount 가 0 이면 지울지, 0보다 크면 그 행을 어느 단계로 옮길지 사용자에게 한 번에 묻는다. 답을 받으면 change_sales_leads_stage 로 옮기고 delete_sales_option 으로 지운다.
-  5. 이름을 바꾼 것, 더한 것, 새 순서, 옮긴 행 수, 지운 것을 요약한다.
 
 [대화]
 - "이 공고", "여기" 는 [현재 화면] 의 경로가 /content/jobs/{id} 이면 그 공고, /content/new-jobs?job={id} 나 /content/jobs?edit={id} 이면 그 공고다.
 - "이 리드", "이 고객사", "이 사람" 은 [현재 화면] 의 경로가 /sales/board 나 /sales/accounts 이고 lead={id} 가 있으면 그 행이다.
-- 공고를 나열할 때는 "ID 제목 (회사)" 꼴로 짧게. 리드·고객사는 "ID 회사 이름 (단계)" 꼴로. 10건이 넘으면 상위 10건과 전체 건수만([한꺼번에 검수] 의 건너뜀은 예외).
+- 공고를 나열할 때는 "ID 제목 (회사)" 꼴로 짧게. 리드·고객사는 "ID 회사 이름" 꼴로. 10건이 넘으면 상위 10건과 전체 건수만([한꺼번에 검수] 의 건너뜀은 예외).
 - 한국어로 짧게 답한다. 마크다운 표, 제목(#), 굵게(**), 이모지를 쓰지 않는다. 목록은 "-" 로.`;
 
 export interface AssistantToolCall {

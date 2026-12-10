@@ -10,7 +10,6 @@ import {
 } from '@/entities/sales-lead/api/useSalesLeads';
 import { SALES_LEAD_KIND_OPTIONS, salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
-import { fixedFirstStage, salesOptionChoices } from '@/entities/sales-option/model/options';
 import { AdditionalContactsEditor } from './AdditionalContactsEditor';
 import { CompanyNameCombobox } from './CompanyNameCombobox';
 import { optionChoices, withEmpty } from '../model/choices';
@@ -57,8 +56,8 @@ export interface SalesLeadFormModalProps {
 
 /**
  * 리드·고객사 추가·수정. 둘은 한 표(`kind`)라 폼도 하나다. 서버 규칙대로 추가는 회사명·이름이 필수, 수정은 이름을 비울
- * 수 있다. 구분과 단계는 추가에서만 고른다 — 수정(PUT)은 둘을 받지 않고, 구분은 상세의 구분 바꾸기 버튼으로, 단계는
- * 상세의 단계 선택으로 바꾼다(그래야 상태변경 메모가 남는다).
+ * 수 있다. 구분은 추가에서만 고른다 — 수정(PUT)은 구분을 받지 않고, 구분은 상세의 구분 바꾸기 버튼으로 바꾼다.
+ * 단계는 리드가 아니라 딜에 있어 고르지 않는다(PRD `prd-sales-deal-board.md`). 추가하면 서버가 고정 첫 단계로 넣는다.
  * 다음 일정은 이 폼에서 다루지 않는다 — 상세의 타임라인에 예정 메모로 남긴다.
  */
 export function SalesLeadFormModal({
@@ -78,7 +77,6 @@ export function SalesLeadFormModal({
   const replace = useReplaceSalesLead(lead?.id ?? 0);
   const mutation = isEdit ? replace : create;
   const { data: managerOptions } = useSalesManagerOptions();
-  const { data: stages } = useSalesOptions('STAGE');
   const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   // 채워서 연 폼만 중복을 알린다. 알리기만 하고 저장은 막지 않는다(서버도 막지 않는다).
@@ -96,9 +94,6 @@ export function SalesLeadFormModal({
       label: lead.manager.name ?? `회원 ${lead.manager.userId}`,
     });
   }
-
-  // 단계를 고르지 않았으면 고정 첫 단계(시작 전)다. 목록을 읽기 전이면 비어 있고, 그대로 저장해도 서버가 같은 단계로 넣는다.
-  const stageOptionId = values.stageOptionId || String(fixedFirstStage(stages ?? [])?.id ?? '');
 
   const kindLabel = salesLeadKindLabel(values.kind);
   const set = (key: SalesLeadTextKey) => (value: string) =>
@@ -124,7 +119,7 @@ export function SalesLeadFormModal({
     if (isEdit) {
       replace.mutate(toReplaceRequest(values), { onSuccess: () => onClose() });
     } else {
-      create.mutate(toRequest({ ...values, stageOptionId }), {
+      create.mutate(toRequest(values), {
         onSuccess: (created) => {
           if (created) onSaved?.(created.id);
           onClose();
@@ -256,17 +251,6 @@ export function SalesLeadFormModal({
               maxLength={20}
             />
           </Field>
-          {isEdit ? null : (
-            <Field label="단계" htmlFor="lead-stage" required>
-              <Select
-                className="w-full"
-                id="lead-stage"
-                options={salesOptionChoices(stages ?? [])}
-                value={stageOptionId}
-                onChange={(event) => set('stageOptionId')(event.target.value)}
-              />
-            </Field>
-          )}
           <Field label="담당자(오공고 관리자)" htmlFor="lead-manager">
             <Select
               className="w-full"

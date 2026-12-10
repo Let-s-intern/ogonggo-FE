@@ -729,7 +729,9 @@ const memberOf = (userId: number): AdminSalesLeadMemberResponse | undefined => {
     : undefined;
 };
 
-const managerOf = (userId: number | undefined): AdminSalesLeadManagerResponse | undefined => {
+export const managerOf = (
+  userId: number | undefined,
+): AdminSalesLeadManagerResponse | undefined => {
   const user = USER_MEMBER_FIXTURES.find((fixture) => fixture.id === userId);
   return user ? { userId: user.id, name: generalMemberName(user.id) ?? user.nickname } : undefined;
 };
@@ -1751,6 +1753,7 @@ export interface SalesBoardRow {
   companyName: string;
   name?: string;
   title?: string;
+  email?: string;
   stageOptionId: number;
   sourceOptionId?: number;
   categoryOptionId?: number;
@@ -1770,6 +1773,7 @@ export const salesBoardRows = (): SalesBoardRow[] =>
     companyName: row.companyName,
     name: row.name,
     title: row.title,
+    email: row.email,
     stageOptionId: row.stageOptionId,
     sourceOptionId: row.sourceOptionId,
     categoryOptionId: row.categoryOptionId,

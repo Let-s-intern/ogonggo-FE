@@ -1,7 +1,6 @@
 import { HttpError } from '@ogonggo/api';
 import {
   changeSalesLeadKind,
-  changeSalesLeadStage,
   createSalesLead,
   createSalesLeadTimelineNote,
   createSalesOption,
@@ -70,8 +69,8 @@ const MAX_RESULT_LENGTH = 12_000;
 /** 메모·고정 메모 한 칸에서 넘길 최대 길이. */
 const MAX_NOTE_LENGTH = 400;
 
+/** 도구가 다루는 옵션 종류. 리드 단계(`STAGE`)는 뺀다 — 단계는 딜에 있다(PRD `prd-sales-deal-board.md`). */
 const SALES_OPTION_KINDS: readonly SalesOptionKind[] = [
-  'STAGE',
   'SOURCE',
   'CATEGORY',
   'NOTE_CHANNEL',
@@ -96,8 +95,6 @@ export const SALES_TOOL_NAMES: ReadonlySet<string> = new Set([
   'delete_sales_option',
   'create_sales_lead',
   'update_sales_lead',
-  'change_sales_lead_stage',
-  'change_sales_leads_stage',
   'change_sales_lead_kind',
   'delete_sales_leads',
   'add_sales_note',
@@ -146,10 +143,6 @@ export function describeSalesToolCall(name: string, args: Record<string, unknown
       return `${args.kind === 'CUSTOMER' ? '고객사' : '리드'} 추가: ${String(args.companyName)} ${String(args.name ?? '')}`.trim();
     case 'update_sales_lead':
       return `리드·고객사 ${String(args.salesLeadId)} 수정`;
-    case 'change_sales_lead_stage':
-      return `리드·고객사 ${String(args.salesLeadId)} 단계 바꾸기`;
-    case 'change_sales_leads_stage':
-      return `리드·고객사 ${Array.isArray(args.salesLeadIds) ? args.salesLeadIds.length : 0}건 단계 바꾸기`;
     case 'change_sales_lead_kind':
       return `리드·고객사 ${String(args.salesLeadId)} 를 ${args.kind === 'CUSTOMER' ? '고객사' : '리드'}로 바꾸기`;
     case 'delete_sales_leads':
@@ -253,7 +246,6 @@ async function listOptions(args: Record<string, unknown>): Promise<string> {
             id: option.id,
             name: option.name,
             order: index + 1,
-            fixedFirst: option.fixedFirst || undefined,
             usageCount: option.usageCount,
           }),
         ),
@@ -600,15 +592,17 @@ async function writeOptions(context: ToolContext, write: () => Promise<string>):
   }
 }
 
-/** 지금 옵션 목록(지우지 않은 것, 모든 종류). */
+/** 지금 옵션 목록(지우지 않은 것, 도구가 다루는 종류만). 리드 단계 옵션은 id 로 골라도 찾지 못한다. */
 async function currentOptions(): Promise<SalesOption[]> {
-  return (await unwrapData(listSalesOptions()))?.items ?? [];
+  return ((await unwrapData(listSalesOptions()))?.items ?? []).filter((option) =>
+    SALES_OPTION_KINDS.includes(option.kind),
+  );
 }
 
 /** 한 종류의 지금 순서를 `id 이름` 줄로. 실패한 순서 바꾸기 뒤에 모델이 다시 맞추게 붙인다. */
 const orderText = (options: readonly SalesOption[], kind: SalesOptionKind) =>
   salesOptionsOfKind(options, kind)
-    .map((option) => `${option.id} ${option.name}${option.fixedFirst ? '(고정 첫 단계)' : ''}`)
+    .map((option) => `${option.id} ${option.name}`)
     .join(', ');
 
 /** 고칠 옵션. 없거나 지운 옵션이면 그렇다고 적은 글. */
@@ -643,7 +637,7 @@ async function renameOption(args: Record<string, unknown>, context: ToolContext)
   }
   return writeOptions(context, async () => {
     const renamed = await unwrapData(updateSalesOption(option.id, { name }));
-    return `${OPTION_KIND_LABELS[option.kind]} 옵션 ${option.id} 의 이름을 「${option.name}」에서 「${renamed?.name ?? name}」(으)로 바꿨습니다. 이 옵션을 고른 행·메모 ${option.usageCount}건은 새 이름으로 보입니다. 옛 상태변경 메모의 단계 이름 글자는 그대로입니다.`;
+    return `${OPTION_KIND_LABELS[option.kind]} 옵션 ${option.id} 의 이름을 「${option.name}」에서 「${renamed?.name ?? name}」(으)로 바꿨습니다. 이 옵션을 고른 행·메모 ${option.usageCount}건은 새 이름으로 보입니다.`;
   });
 }
 
@@ -680,10 +674,6 @@ async function deleteOption(args: Record<string, unknown>, context: ToolContext)
       return `${label}을 지웠습니다.`;
     });
   } catch (error) {
-    // 서버는 쓰는 수를 먼저 본다. 고정 첫 단계는 행을 옮겨도 지울 수 없어 옮기라고 하지 않는다.
-    if (error instanceof HttpError && error.status === 409 && option.fixedFirst) {
-      return `${failureText(error)}\n${label}은 고정 첫 단계라 행을 옮겨도 지울 수 없습니다. 이름은 바꿀 수 있습니다.`;
-    }
     if (error instanceof HttpError && error.status === 409) {
       const usage = (await currentOptions()).find((item) => item.id === option.id)?.usageCount;
       return `${failureText(error)}\n${label}을 고른 행·메모가 ${usage ?? option.usageCount}건 있습니다. 먼저 그 행을 다른 옵션으로 옮긴 뒤 지웁니다.`;
@@ -838,14 +828,14 @@ const EMPTY_FORM: SalesLeadFormValues = {
   memo: '',
 };
 
+/** 추가. 리드 단계는 받지 않는다 — 서버가 고정 첫 단계로 둔다(단계는 딜에 있다). */
 async function createLead(args: Record<string, unknown>, context: ToolContext): Promise<string> {
-  const { stageOptionId, kind, allowDuplicate, ...fields } = args;
+  const { kind, allowDuplicate, ...fields } = args;
   const { values, rejected } = formFields(fields);
   const form: SalesLeadFormValues = {
     ...EMPTY_FORM,
     ...values,
     kind: oneOf(kind, ['LEAD', 'CUSTOMER'] as const) ?? 'LEAD',
-    stageOptionId: int(stageOptionId) ? String(stageOptionId) : '',
   };
   const notes = rejected.map((reason) => `- ${reason}`);
   if (!form.companyName.trim() || !form.name.trim()) {
@@ -856,10 +846,7 @@ async function createLead(args: Record<string, unknown>, context: ToolContext): 
     if (same.length > 0) {
       return [
         '같은 사람으로 보이는 행이 있어 만들지 않았습니다(이메일이 같거나 회사명·이름이 같음):',
-        ...same.map(
-          (row) =>
-            `- ${leadLabel(row)} ${row.kind === 'CUSTOMER' ? '고객사' : '리드'}, 단계 ${row.stage.name}`,
-        ),
+        ...same.map((row) => `- ${leadLabel(row)} ${row.kind === 'CUSTOMER' ? '고객사' : '리드'}`),
         '그 행을 고치려면 update_sales_lead 를 쓴다. 그래도 따로 만들려면 사용자에게 확인한 뒤 allowDuplicate=true 로 다시 부른다.',
       ].join('\n');
     }
@@ -867,7 +854,7 @@ async function createLead(args: Record<string, unknown>, context: ToolContext): 
   return writeLeads(context, async () => {
     const lead = await unwrapData(createSalesLead(toRequest(form)));
     return [
-      `${lead?.kind === 'CUSTOMER' ? '고객사' : '리드'} ${lead ? leadLabel(lead) : ''}를 만들었습니다. 단계 ${lead?.stage.name ?? '-'}.`,
+      `${lead?.kind === 'CUSTOMER' ? '고객사' : '리드'} ${lead ? leadLabel(lead) : ''}를 만들었습니다.`,
       ...(notes.length > 0 ? ['넣지 않은 값:', ...notes] : []),
     ].join('\n');
   });
@@ -894,7 +881,7 @@ async function updateLead(args: Record<string, unknown>, context: ToolContext): 
   const notes = rejected.map((reason) => `- ${reason}`);
   if (Object.keys(values).length === 0) {
     return [
-      `바꿀 칸이 없습니다. 바꿀 수 있는 칸: ${[...UPDATABLE_TEXT_KEYS, 'additionalContacts'].join(', ')}. 단계는 change_sales_lead_stage, 구분은 change_sales_lead_kind 로 바꾼다.`,
+      `바꿀 칸이 없습니다. 바꿀 수 있는 칸: ${[...UPDATABLE_TEXT_KEYS, 'additionalContacts'].join(', ')}. 구분은 change_sales_lead_kind 로 바꾼다.`,
       ...notes,
     ].join('\n');
   }
@@ -925,56 +912,6 @@ async function updateLead(args: Record<string, unknown>, context: ToolContext): 
       ),
       '넘기지 않은 칸은 지금 값 그대로 보냈습니다.',
       ...(notes.length > 0 ? ['넣지 않은 값:', ...notes] : []),
-    ].join('\n');
-  });
-}
-
-async function changeStage(args: Record<string, unknown>, context: ToolContext): Promise<string> {
-  const salesLeadId = int(args.salesLeadId);
-  const stageOptionId = int(args.stageOptionId);
-  if (!salesLeadId || !stageOptionId) {
-    return 'salesLeadId 와 stageOptionId 를 주세요.';
-  }
-  return writeLeads(context, async () => {
-    const lead = await unwrapData(
-      changeSalesLeadStage(salesLeadId, { stageOptionId, content: text(args.content) }),
-    );
-    return `리드·고객사 ${lead ? leadLabel(lead) : salesLeadId} 의 단계를 「${lead?.stage.name ?? stageOptionId}」(으)로 바꿨습니다. 상태변경 메모가 남았습니다.`;
-  });
-}
-
-/** 여러 건 단계 바꾸기의 한도. 한 건씩 차례로 보내므로 너무 많으면 오래 걸린다. */
-const MAX_STAGE_CHANGES = 200;
-
-/** 여러 건 단계 바꾸기. 서버에 한 번에 받는 경로가 없어 한 건씩 차례로 보내고, 실패한 건은 건너뛰고 이어 간다. */
-async function changeStages(args: Record<string, unknown>, context: ToolContext): Promise<string> {
-  const ids = [
-    ...new Set((Array.isArray(args.salesLeadIds) ? args.salesLeadIds : []).map(int)),
-  ].filter((id): id is number => id !== undefined);
-  const stageOptionId = int(args.stageOptionId);
-  if (ids.length === 0 || !stageOptionId) {
-    return 'salesLeadIds 와 stageOptionId 를 주세요.';
-  }
-  if (ids.length > MAX_STAGE_CHANGES) {
-    return `한 번에 ${MAX_STAGE_CHANGES}건까지 바꿉니다. 나눠서 부르세요.`;
-  }
-  const content = text(args.content);
-  return writeLeads(context, async () => {
-    let stageName = '';
-    const failed: string[] = [];
-    for (const salesLeadId of ids) {
-      try {
-        const lead = await unwrapData(
-          changeSalesLeadStage(salesLeadId, { stageOptionId, content }),
-        );
-        stageName = lead?.stage.name ?? stageName;
-      } catch (error) {
-        failed.push(`- ${salesLeadId}: ${failureText(error)}`);
-      }
-    }
-    return [
-      `단계를 「${stageName || stageOptionId}」(으)로 바꿨습니다: 성공 ${ids.length - failed.length}건, 실패 ${failed.length}건.`,
-      ...failed,
     ].join('\n');
   });
 }
@@ -1165,10 +1102,6 @@ export async function runSalesTool(
         return await createLead(args, context);
       case 'update_sales_lead':
         return await updateLead(args, context);
-      case 'change_sales_lead_stage':
-        return await changeStage(args, context);
-      case 'change_sales_leads_stage':
-        return await changeStages(args, context);
       case 'change_sales_lead_kind':
         return await changeKind(args, context);
       case 'delete_sales_leads':

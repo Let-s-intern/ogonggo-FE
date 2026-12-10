@@ -14,13 +14,14 @@ import type { AdminSalesTimelineNoteResponseType } from './adminSalesTimelineNot
 export interface AdminSalesTimelineNoteResponse {
   id: number;
   /**
-     * RECORD 기록, SCHEDULED 예정, STAGE_CHANGE 상태변경
+     * RECORD 기록, SCHEDULED 예정, STAGE_CHANGE 상태변경, DEAL_CHANGE 딜 변경
      *
      * | 값 | code | 설명 |
      * | --- | --- | --- |
      * | `RECORD` | 1 | 기록 |
      * | `SCHEDULED` | 2 | 예정 |
      * | `STAGE_CHANGE` | 3 | 상태변경 |
+     * | `DEAL_CHANGE` | 4 | 딜 변경 |
      */
   type: AdminSalesTimelineNoteResponseType;
   /** 메모 날짜. 기록은 한 날, 예정은 할 날, 상태변경은 바꾼 날입니다. */
@@ -34,6 +35,10 @@ export interface AdminSalesTimelineNoteResponse {
   /** 상태변경 메모의 바뀐 단계 이름 */
   toStage?: string;
   author?: AdminSalesTimelineNoteAuthorResponse;
+  /** 붙은 딜(sales_deal.id). 없으면 null입니다. 딜을 지워도 남습니다. */
+  salesDealId?: number;
+  /** 붙일 때(딜 변경 메모는 남길 때)의 딜 이름. 딜이 없으면 null입니다. */
+  salesDealName?: string;
   registeredAt: string;
   updatedAt: string;
 }

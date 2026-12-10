@@ -6,13 +6,14 @@
  */
 
 /**
- * RECORD 기록, SCHEDULED 예정, STAGE_CHANGE 상태변경
+ * RECORD 기록, SCHEDULED 예정, STAGE_CHANGE 상태변경, DEAL_CHANGE 딜 변경
  *
  * | 값 | code | 설명 |
  * | --- | --- | --- |
  * | `RECORD` | 1 | 기록 |
  * | `SCHEDULED` | 2 | 예정 |
  * | `STAGE_CHANGE` | 3 | 상태변경 |
+ * | `DEAL_CHANGE` | 4 | 딜 변경 |
  */
 export type AdminSalesTimelineNoteResponseType = typeof AdminSalesTimelineNoteResponseType[keyof typeof AdminSalesTimelineNoteResponseType];
 
@@ -21,4 +22,5 @@ export const AdminSalesTimelineNoteResponseType = {
   RECORD: 'RECORD',
   SCHEDULED: 'SCHEDULED',
   STAGE_CHANGE: 'STAGE_CHANGE',
+  DEAL_CHANGE: 'DEAL_CHANGE',
 } as const;

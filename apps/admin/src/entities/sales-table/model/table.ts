@@ -1,114 +1,99 @@
 import type {
+  CustomFields,
   FilterOperator,
-  PropertyOption,
   PropertyType,
   SalesTableFilter,
   SalesTableProperty,
   SalesTableSort,
   SalesTableView,
-} from '@/entities/sales-table/model/types';
+} from './types';
 import {
   type CellValue,
   type PropertyColumn,
   customValue,
   isEmptyValue,
   propertyColumn,
-} from '@/entities/sales-table/model/value';
-import { type BoardLead, sortByNextAction } from './board';
+} from './value';
 
 /**
- * 목록 표(노션식)의 컬럼·필터·정렬. 화면과 떼어 둔 순수 함수다.
+ * 노션식 표의 컬럼·필터·정렬. 화면과 떼어 둔 순수 함수이고, 어떤 행을 그리는지는 모른다. 세일즈 보드 목록 표(리드 행)와
+ * 매출 탭의 딜 표(딜 행)가 함께 쓴다.
  *
- * 컬럼은 둘이다. 기본 컬럼은 보드 카드의 칸이고, 사용자 컬럼은 표 문서의 `properties` 로 행의 `customFields` 를 읽는다.
+ * 컬럼은 둘이다. 기본 컬럼은 행의 고정 칸이고, 사용자 컬럼은 표 문서의 `properties` 로 행의 `customFields` 를 읽는다.
  * 둘 다 같은 타입 체계(텍스트·숫자·날짜·선택·다중 선택·체크박스·URL)로 값을 꺼내서 필터·정렬이 컬럼 출처를 가리지 않는다.
- * 기본 컬럼 중 메모·계약에서 계산되는 칸(최근 상황, 다음 예정, 컨택 기록 등)은 노션의 롤업처럼 읽기만 한다.
- *
- * 첫 연락 수단은 기본 컬럼에 두지 않는다(2026-12-08 사용자 요청으로 세일즈 화면에서 숨김). 값은 서버에 그대로 남아 있다.
  */
 
-export interface TableColumn extends PropertyColumn {
+export interface TableColumn<Row> extends PropertyColumn {
   builtIn: boolean;
-  value: (row: BoardLead) => CellValue;
-  /** 칸에서 바로 고치지 않고 눌러서 타임라인 모달로 고치는 칸(최근 상황·다음 예정). */
-  opensNotes?: boolean;
+  value: (row: Row) => CellValue;
+  /** 기본 폭(px). 없으면 타입별 기본 폭이다. */
+  width?: number;
+  /** 다른 표에서 가져온 칸(세일즈 보드의 매출 칸, 딜 표의 리드 칸). 기본으로 숨기고 뷰의 `shown` 에 있을 때만 보인다. */
+  defaultHidden?: boolean;
 }
 
-/** 늘 맨 앞에 고정되고 숨길 수 없는 컬럼(노션의 제목 칸). */
-export const TITLE_KEY = 'companyName';
+type HideableColumn = { key: string; defaultHidden?: boolean };
 
-const text = (value: string | null | undefined) => (value ? value : null);
+/** 이 뷰에서 숨긴 칸인지. 기본으로 숨긴 칸은 켠 목록(`shown`)으로, 나머지는 숨긴 목록(`hidden`)으로 본다. */
+export const isHidden = (view: SalesTableView, column: HideableColumn) =>
+  column.defaultHidden
+    ? !(view.shown ?? []).includes(column.key)
+    : view.hidden.includes(column.key);
 
-/** 기본 컬럼. 선택 칸의 선택지는 서버 옵션이라 화면이 넘긴다. */
-export function builtInColumns(choices: {
-  kinds: PropertyOption[];
-  stages: PropertyOption[];
-  categories: PropertyOption[];
-  managers: PropertyOption[];
-}): TableColumn[] {
-  const column = (
-    key: string,
-    name: string,
-    type: PropertyType,
-    editable: boolean,
-    value: TableColumn['value'],
-    options?: PropertyOption[],
-  ): TableColumn => ({ key, name, type, builtIn: true, editable, value, options });
-  return [
-    column(TITLE_KEY, '회사명', 'TEXT', true, (row) => row.companyName),
-    column('name', '이름', 'TEXT', true, (row) => text(row.name)),
-    column('title', '직함', 'TEXT', true, (row) => text(row.title)),
-    column('kind', '구분', 'SELECT', true, (row) => row.kind, choices.kinds),
-    column('stage', '단계', 'SELECT', true, (row) => String(row.stage.id), choices.stages),
-    column(
-      'category',
-      '카테고리',
-      'SELECT',
-      true,
-      (row) => (row.category ? String(row.category.id) : null),
-      choices.categories,
-    ),
-    column(
-      'manager',
-      '담당자',
-      'SELECT',
-      true,
-      (row) => (row.manager ? String(row.manager.userId) : null),
-      choices.managers,
-    ),
-    // 타임라인 메모에서 계산되는 칸이지만 누르면 타임라인 모달이 떠서 고칠 수 있다(2026-12-08 사용자).
-    {
-      ...column('latestNote', '최근 상황', 'TEXT', true, (row) => text(row.latestNote?.content)),
-      opensNotes: true,
-    },
-    {
-      ...column('scheduledNote', '다음 예정', 'DATE', true, (row) => text(row.scheduledNote?.date)),
-      opensNotes: true,
-    },
-    column('recordCount', '컨택 기록', 'NUMBER', false, (row) => row.recordCount),
-    column('lastContactedDate', '마지막 컨택', 'DATE', false, (row) => text(row.lastContactedDate)),
-    column('contract', '대표 계약', 'TEXT', false, (row) => text(row.contract?.recruitmentTitle)),
-    column('memberLinked', '오공고 가입', 'CHECKBOX', false, (row) => row.memberLinked),
-    column('registeredAt', '등록일', 'DATE', false, (row) => row.registeredAt.slice(0, 10)),
-  ];
+/** 칸 하나를 숨기거나 보인다. */
+export function setHidden(
+  view: SalesTableView,
+  column: HideableColumn,
+  hide: boolean,
+): SalesTableView {
+  if (column.defaultHidden) {
+    const shown = (view.shown ?? []).filter((key) => key !== column.key);
+    return { ...view, shown: hide ? shown : [...shown, column.key] };
+  }
+  const hidden = view.hidden.filter((key) => key !== column.key);
+  return { ...view, hidden: hide ? [...hidden, column.key] : hidden };
 }
 
-export function customColumns(properties: SalesTableProperty[]): TableColumn[] {
+/**
+ * 기본 보기. 순서·숨김·정렬·필터·폭을 모두 비운 뷰이고, 교차 칸은 `defaultHidden` 이라 이 뷰에서 숨는다. 보기 초기화는 뷰만
+ * 이것으로 바꾸고 속성 정의와 행의 값은 건드리지 않는다.
+ */
+export const DEFAULT_VIEW: SalesTableView = { order: [], hidden: [], sorts: [], filters: [] };
+
+/** 기본 보기와 다른지. 초기화 버튼을 켤지 정한다. */
+export const isCustomizedView = (view: SalesTableView) =>
+  view.order.length > 0 ||
+  view.hidden.length > 0 ||
+  (view.shown ?? []).length > 0 ||
+  view.sorts.length > 0 ||
+  view.filters.length > 0 ||
+  Object.keys(view.widths ?? {}).length > 0;
+
+/** 사용자 컬럼. 행의 사용자 정의 값을 어디서 읽는지만 부르는 쪽이 정한다. */
+export function customColumns<Row>(
+  properties: SalesTableProperty[],
+  fieldsOf: (row: Row) => CustomFields,
+): TableColumn<Row>[] {
   return properties.map((property) => ({
     ...propertyColumn(property),
     builtIn: false,
-    value: (row) => customValue(property, row.customFields[property.id]),
+    value: (row) => customValue(property, fieldsOf(row)[property.id]),
   }));
 }
 
 /** 뷰의 순서대로 놓는다. 순서에 없는 컬럼은 원래 순서로 뒤에 붙고, 제목 칸은 늘 맨 앞이다. */
-export function orderColumns(columns: TableColumn[], view: SalesTableView): TableColumn[] {
+export function orderColumns<Column extends { key: string }>(
+  columns: Column[],
+  view: SalesTableView,
+  titleKey: string,
+): Column[] {
   const byKey = new Map(columns.map((column) => [column.key, column]));
   const ordered = view.order.flatMap((key) => byKey.get(key) ?? []);
   const rest = columns.filter((column) => !view.order.includes(column.key));
   const all = [...ordered, ...rest];
   return [
-    ...all.filter((column) => column.key === TITLE_KEY),
-    ...all.filter((column) => column.key !== TITLE_KEY),
+    ...all.filter((column) => column.key === titleKey),
+    ...all.filter((column) => column.key !== titleKey),
   ];
 }
 
@@ -153,7 +138,11 @@ export const operatorNeedsValue = (operator: FilterOperator) =>
   !['isEmpty', 'isNotEmpty', 'checked', 'unchecked'].includes(operator);
 
 /** 필터 하나가 행에 맞는지. 값을 아직 적지 않은 필터는 거르지 않는다(노션과 같다). */
-export function matches(column: TableColumn, filter: SalesTableFilter, row: BoardLead): boolean {
+export function matches<Row>(
+  column: TableColumn<Row>,
+  filter: SalesTableFilter,
+  row: Row,
+): boolean {
   const value = column.value(row);
   const { operator } = filter;
   if (operator === 'isEmpty') return isEmptyValue(value);
@@ -194,7 +183,7 @@ export function matches(column: TableColumn, filter: SalesTableFilter, row: Boar
 }
 
 /** 두 값 비교(오름차순). 빈 값은 방향과 상관없이 늘 뒤에 두려고 부르는 쪽이 따로 다룬다. */
-function compareValues(column: TableColumn, a: CellValue, b: CellValue): number {
+function compareValues<Row>(column: TableColumn<Row>, a: CellValue, b: CellValue): number {
   if (column.type === 'SELECT' || column.type === 'MULTI_SELECT') {
     const rank = (value: CellValue) => {
       const id = Array.isArray(value) ? value[0] : value;
@@ -208,14 +197,15 @@ function compareValues(column: TableColumn, a: CellValue, b: CellValue): number 
 }
 
 /**
- * 필터를 모두 건 뒤 정렬한다. 정렬이 없으면 다음 액션일이 가까운 순(보드의 기본)이다. 정렬 기준이 여럿이면 앞의 것부터
+ * 필터를 모두 건 뒤 정렬한다. 정렬이 없으면 `base` 의 순서(표마다 다른 기본 순서)다. 정렬 기준이 여럿이면 앞의 것부터
  * 보고, 모두 같으면 기본 순서를 지킨다.
  */
-export function applyView(
-  rows: BoardLead[],
-  columns: TableColumn[],
+export function applyView<Row extends { id: number }>(
+  rows: Row[],
+  columns: TableColumn<Row>[],
   view: SalesTableView,
-): BoardLead[] {
+  base: (rows: Row[]) => Row[],
+): Row[] {
   const byKey = new Map(columns.map((column) => [column.key, column]));
   const filtered = rows.filter((row) =>
     view.filters.every((filter) => {
@@ -223,14 +213,14 @@ export function applyView(
       return !column || matches(column, filter, row);
     }),
   );
-  const base = sortByNextAction(filtered);
+  const ordered = base(filtered);
   const sorts = view.sorts.flatMap((sort) => {
     const column = byKey.get(sort.key);
     return column ? [{ column, sort }] : [];
   });
-  if (sorts.length === 0) return base;
-  const position = new Map(base.map((row, index) => [row.id, index]));
-  return [...base].sort((a, b) => {
+  if (sorts.length === 0) return ordered;
+  const position = new Map(ordered.map((row, index) => [row.id, index]));
+  return [...ordered].sort((a, b) => {
     for (const { column, sort } of sorts) {
       const result = compareSorted(column, sort, a, b);
       if (result !== 0) return result;
@@ -239,11 +229,11 @@ export function applyView(
   });
 }
 
-function compareSorted(
-  column: TableColumn,
+function compareSorted<Row>(
+  column: TableColumn<Row>,
   sort: SalesTableSort,
-  a: BoardLead,
-  b: BoardLead,
+  a: Row,
+  b: Row,
 ): number {
   const left = column.value(a);
   const right = column.value(b);

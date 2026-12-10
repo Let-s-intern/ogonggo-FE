@@ -7,7 +7,6 @@ import type {
 } from '@ogonggo/api/src/admin';
 import {
   useChangeSalesLeadKind,
-  useChangeSalesLeadStage,
   useDeleteSalesLead,
   useReplaceSalesLead,
   useSalesLeadDetail,
@@ -23,7 +22,6 @@ import {
 } from '@/entities/sales-lead/model/labels';
 import { CONTRACT_STATUS_TONE } from '@/entities/advertisement-contract/lib/contract';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
-import { SalesStageBadge } from '@/entities/sales-option/ui/SalesStageBadge';
 import {
   SalesLeadFormModal,
   optionChoices,
@@ -34,7 +32,7 @@ import {
 } from '@/features/sales-lead-form';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount, formatDate } from '@/shared/lib/format';
-import { StageControl, TimelineNotes } from '@/widgets/sales-timeline';
+import { TimelineNotes } from '@/widgets/sales-timeline';
 import {
   Editable,
   InlineContacts,
@@ -46,6 +44,7 @@ import {
 import { ColleagueSearch } from './ColleagueSearch';
 import { CustomPropertiesSection } from './CustomPropertiesSection';
 import { MemberLinkSection } from './MemberLinkSection';
+import { DealSection } from './DealSection';
 
 /** AI 비서 패널이 열려 있으면 그 폭만큼 비켜 선다(`BootcampDetailDialog` 와 같은 방식). */
 const DIALOG_CLASS =
@@ -53,6 +52,15 @@ const DIALOG_CLASS =
 
 interface SalesLeadDetailDialogProps {
   salesLeadId: number;
+  /** 펼쳐 강조할 딜(칸반 카드·딜 표의 `열기`, 주소 `?deal=`). 이 리드의 딜이 아니면 아무것도 펼치지 않는다. */
+  salesDealId?: number;
+  /**
+   * 딜 보기(주소 `?deal=` 만, 2026-12-09 사용자). 같은 틀에 리드 머리와 그 딜 하나, 그 딜이 붙은 타임라인만 보인다. `salesDealId`
+   * 가 있어야 한다.
+   */
+  dealView?: boolean;
+  /** 딜 보기의 `크게 보기`. 부르는 쪽이 주소에 리드 id 를 더해 전체 상세로 바꾼다. */
+  onExpand?: () => void;
   onClose: () => void;
   /** 같은 회사 담당자나 방금 추가한 같은 회사 사람을 열 때 부른다. 부르는 쪽이 주소의 상세 id 를 바꾼다. */
   onOpenLead: (salesLeadId: number) => void;
@@ -63,14 +71,20 @@ interface SalesLeadDetailDialogProps {
  * 연결·유료 광고 신청·채용공고 등록·같은 회사 담당자·고정 메모, 오른쪽 타임라인.
  *
  * 다른 사람으로 옮겨 가면(같은 회사 담당자, 방금 추가한 사람) 안쪽을 id 로 새로 그린다. 수정 폼·변경 오류 같은 상태가 앞
- * 사람의 것으로 남지 않게 하기 위해서다.
+ * 사람의 것으로 남지 않게 하기 위해서다. 주소의 딜(`?deal=`)이 바뀌어도 새로 그려 그 딜을 펼친다.
+ *
+ * 딜 보기(`dealView`)는 따로 만든 딜 창이 아니라 이 상세의 같은 틀에서 필요한 것만 남긴 것이다(2026-12-09 사용자): 제목의
+ * `회사 - 이름`, 구분·담당자, 펼친 그 딜(그 자리에서 고치고 지움), 그 딜이 붙은 타임라인 메모와 메모 쓰기(딜이 미리 골라짐).
+ * 연락처·회원 연결·광고 신청·다른 딜·리드 속성·같은 회사 담당자·고정 메모·딜이 없는 메모는 감춘다. `크게 보기` 를 누르면 같은
+ * 모달이 전체 상세로 바뀌고 그 딜이 펼쳐져 강조된다. 딜 보기에서 그 딜을 지우면 창을 닫는다.
  */
 export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
-  return <DetailDialog key={props.salesLeadId} {...props} />;
+  return <DetailDialog key={`${props.salesLeadId}-${props.salesDealId ?? 0}`} {...props} />;
 }
 
 /**
- * - 단계는 `StageControl` 로만 바꾼다(`PATCH .../stage`). 수정 폼(PUT)은 단계를 받지 않는다. 바꾸면 서버가 `상태변경` 메모를 남긴다.
+ * - 단계는 리드가 아니라 딜에 있다(PRD `prd-sales-deal-board.md`). 리드의 단계는 서버 모양에 남아 있지만 보이지도 바꾸지도
+ *   않는다. 딜 단계는 딜 칸에서 고친다(`DealSection`).
  * - 구분은 `고객사로 바꾸기`·`리드로 되돌리기` 로만 바꾼다(`PATCH .../kind`). id 가 그대로라 모달을 닫지 않고 그 자리에서
  *   구분 표시만 바뀐다. 서버가 기록 메모(`고객사로 바꿈`·`리드로 되돌림`)를 남기고, 되돌릴 수 있어 확인 창을 띄우지 않는다.
  * - 광고 계약은 연결한 오공고 회원이 신청한 것만 붙는다(LC-3708). 연결이 없으면 0건이라 두 칸 위에 회원 연결을 안내한다.
@@ -79,17 +93,24 @@ export function SalesLeadDetailDialog(props: SalesLeadDetailDialogProps) {
  * - 수정은 폼 모달을 같은 자리에 대신 띄운다. 칸 하나는 더블클릭해 그 자리에서도 고친다(`inline`). 서버에 칸 하나만
  *   바꾸는 경로가 없어(PUT 이 통째로 바꾼다) 둘 다 지금 상세 값 전체를 같은 규칙(`toReplaceRequest`)으로 보낸다.
  */
-function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialogProps) {
+function DetailDialog({
+  salesLeadId,
+  salesDealId,
+  dealView = false,
+  onExpand,
+  onClose,
+  onOpenLead,
+}: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
-  const { data: stages = [] } = useSalesOptions('STAGE');
   const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   const { data: managerOptions } = useSalesManagerOptions();
   const remove = useDeleteSalesLead();
-  const changeStage = useChangeSalesLeadStage(salesLeadId);
   const changeKind = useChangeSalesLeadKind(salesLeadId);
   const replace = useReplaceSalesLead(salesLeadId);
   const [isEditing, setIsEditing] = useState(false);
+  // 펼친 딜. 주소(`?deal=`)로 시작하고, 타임라인의 딜 태그를 누르면 그 딜로 바뀐다.
+  const [focusDealId, setFocusDealId] = useState(salesDealId);
   const [isAddingColleague, setIsAddingColleague] = useState(false);
   const [isSearchingColleague, setIsSearchingColleague] = useState(false);
   const [editingField, setEditingField] = useState<SalesLeadTextKey | 'additionalContacts' | null>(
@@ -213,13 +234,33 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
         <p className="text-sm text-gray-500">불러오는 중입니다.</p>
       ) : isError || !lead ? (
         <Callout tone="error">리드·고객사를 찾을 수 없습니다.</Callout>
+      ) : dealView && salesDealId != null ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 pb-5">
+            <Badge tone={lead.kind === 'CUSTOMER' ? 'main' : 'neutral'}>
+              {salesLeadKindLabel(lead.kind)}
+            </Badge>
+            {lead.manager?.name ? (
+              <span className="text-sm text-gray-600">담당 {lead.manager.name}</span>
+            ) : null}
+            <span className="flex-1" />
+            {onExpand ? (
+              <Button size="sm" variant="secondary" onClick={onExpand}>
+                크게 보기
+              </Button>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <DealSection lead={lead} openDealId={salesDealId} dealOnly onDealDeleted={onClose} />
+            <TimelineNotes salesLeadId={lead.id} notes={lead.timelineNotes} dealId={salesDealId} />
+          </div>
+        </>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 pb-5">
             <Badge tone={lead.kind === 'CUSTOMER' ? 'main' : 'neutral'}>
               {salesLeadKindLabel(lead.kind)}
             </Badge>
-            <SalesStageBadge stage={lead.stage} stages={stages} />
             <SalesLeadJoinedBadge joined={lead.joined} />
             {lead.category ? <Badge tone="neutral">{lead.category.name}</Badge> : null}
             <span className="flex-1" />
@@ -267,17 +308,6 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
               {serverErrorMessage(changeKind.error) ?? '구분을 바꾸지 못했습니다.'}
             </Callout>
           ) : null}
-          <div className="pb-5">
-            <StageControl
-              value={lead.stage}
-              pending={changeStage.isPending}
-              error={changeStage.error}
-              onChange={(stageOptionId, content, done) =>
-                changeStage.mutate({ stageOptionId, content }, { onSuccess: done })
-              }
-            />
-          </div>
-
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="flex flex-col gap-6">
               <DescriptionList
@@ -421,6 +451,9 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
                 }
               />
 
+              {/* 다른 딜을 고르면 펼친 딜을 그 딜로 새로 정하고 그 줄로 스크롤한다. */}
+              <DealSection key={focusDealId ?? 0} lead={lead} openDealId={focusDealId} />
+
               <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-gray-900">
@@ -493,7 +526,11 @@ function DetailDialog({ salesLeadId, onClose, onOpenLead }: SalesLeadDetailDialo
               </section>
             </div>
 
-            <TimelineNotes salesLeadId={lead.id} notes={lead.timelineNotes} />
+            <TimelineNotes
+              salesLeadId={lead.id}
+              notes={lead.timelineNotes}
+              onOpenDeal={setFocusDealId}
+            />
           </div>
         </>
       )}

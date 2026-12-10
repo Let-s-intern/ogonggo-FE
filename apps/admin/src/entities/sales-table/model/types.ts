@@ -62,6 +62,11 @@ export interface SalesTableView {
   /** 컬럼 순서. 여기 없는 컬럼은 기본 순서대로 뒤에 붙는다. */
   order: string[];
   hidden: string[];
+  /**
+   * 기본으로 숨긴 칸(다른 표에서 가져온 칸, `TableColumn.defaultHidden`) 중 켠 칸. 그런 칸은 `hidden` 이 아니라 여기 있을 때만
+   * 보인다 — 새 교차 칸이 생겨도 기존 뷰에서 갑자기 나타나지 않는다.
+   */
+  shown?: string[];
   sorts: SalesTableSort[];
   filters: SalesTableFilter[];
   /** 컬럼 폭(px). 머리 오른쪽 끝을 끌어 바꾼다. 없으면 타입별 기본 폭이다. */
@@ -140,6 +145,7 @@ export function parseView(raw: unknown): SalesTableView {
   return {
     order: strings(raw.order),
     hidden: strings(raw.hidden),
+    ...(strings(raw.shown).length > 0 ? { shown: strings(raw.shown) } : {}),
     sorts,
     filters,
     ...(Object.keys(widths).length > 0 ? { widths } : {}),

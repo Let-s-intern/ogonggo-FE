@@ -9,7 +9,6 @@ import { Badge, type BadgeProps } from '@ogonggo/ui';
  * 으로 선택지와 단계 배지를 만든다.
  */
 export const SALES_LEAD_KIND_OPTIONS = enumOptions('SalesLeadKind');
-export const SALES_LEAD_MEMBER_STATUS_OPTIONS = enumOptions('SalesLeadMemberStatus');
 
 /** 구분(리드, 고객사). */
 export const salesLeadKindLabel = (value: string) => enumLabel('SalesLeadKind', value);
@@ -23,22 +22,6 @@ export const salesLeadDealStatusLabel = (value: string) =>
 
 /** 연결한 회원의 상태(활성·탈퇴·정지). */
 export const salesLeadLinkedMemberStatusLabel = (value: string) => enumLabel('UserStatus', value);
-
-/** 오공고 회원 연결 칸. 연결됨만 초록, 후보는 확인이 필요하다는 뜻으로 주황이다. */
-const MEMBER_STATUS_TONES: Record<string, BadgeProps['tone']> = {
-  LINKED: 'success',
-  CANDIDATE: 'urgent',
-  COMPANY_CANDIDATE: 'urgent',
-  NONE: 'neutral',
-};
-
-export function SalesLeadMemberStatusBadge({ value }: { value: string }) {
-  return (
-    <Badge tone={MEMBER_STATUS_TONES[value] ?? 'neutral'}>
-      {enumLabel('SalesLeadMemberStatus', value)}
-    </Badge>
-  );
-}
 
 /** 오공고 가입 칸(회사 기준). 가입만 초록이고 미가입은 회색이다. */
 export function SalesLeadJoinedBadge({ joined }: { joined: boolean }) {

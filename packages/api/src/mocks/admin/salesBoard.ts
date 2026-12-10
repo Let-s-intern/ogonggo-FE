@@ -83,6 +83,15 @@ const refOf = (row: SalesBoardRow): AdminSalesBoardCardRefResponse => ({
 const absentFor = (id: number) => (id % 2 === 0 ? (null as never) : undefined);
 
 /**
+ * 메모에 붙은 딜(`salesTimeline.ts`, 없으면 둘 다 `null`). 보드 카드의 최근 상황·다음 예정과 캘린더 메모에도 실어 어느 딜의
+ * 메모인지 보인다(2026-12-09 사용자, 백엔드 LC-3721).
+ */
+const dealFieldsOf = ({ salesDealId, salesDealName }: AdminSalesTimelineNoteResponse) => ({
+  salesDealId,
+  salesDealName,
+});
+
+/**
  * 행과 그 메모(날짜 늦은 순, 같은 날은 나중에 쓴 것부터)로 카드 하나를 만든다. `customFields` 는 목록 표의 사용자 정의 값이다
  * (`salesTable.ts`).
  */
@@ -114,6 +123,7 @@ function cardOf(row: SalesBoardRow, today: string): AdminSalesBoardCardResponse 
           type: latest.type,
           date: latest.date,
           content: latest.content ?? absent,
+          ...dealFieldsOf(latest),
         }
       : absent,
     recordCount: notes.filter((note) => note.type === 'RECORD').length,
@@ -124,6 +134,7 @@ function cardOf(row: SalesBoardRow, today: string): AdminSalesBoardCardResponse 
           date: scheduledNote.date,
           content: scheduledNote.content ?? absent,
           overdue: scheduledNote.date < today,
+          ...dealFieldsOf(scheduledNote),
         }
       : absent,
     stageEnteredDate:
@@ -291,6 +302,7 @@ export const salesBoardHandlers: HttpHandler[] = [
             toStage: note.toStage,
             overdue: note.type === 'SCHEDULED' && note.date < today,
             card: refOf(row),
+            ...dealFieldsOf(note),
           })),
       )
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);

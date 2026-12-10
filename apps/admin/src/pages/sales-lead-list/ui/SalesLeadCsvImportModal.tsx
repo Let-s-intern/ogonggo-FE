@@ -6,6 +6,7 @@ import { CSV_TEMPLATE_FIELDS } from '@/entities/sales-lead/model/csvTemplate';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { requestCsvMapping, type CsvMappingReply } from '@/shared/api/csvMapping';
+import { decodeCsv, parseCsv, type ParsedCsv } from '@/shared/lib/csv';
 import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import {
   MAX_BYTES,
@@ -14,11 +15,9 @@ import {
   MEMO_APPEND_LABEL,
   convertRows,
   csvChoices,
-  decodeCsv,
   enumValuesOf,
   guessColumns,
   mappedFields,
-  parseCsv,
   rowErrors,
   rowKinds,
   syncValues,
@@ -27,7 +26,6 @@ import {
   type CsvChoices,
   type CsvMapping,
   type ImportKind,
-  type ParsedCsv,
 } from '../model/csvMapping';
 import { duplicateMarks, type DuplicateMark } from '../model/csvDuplicates';
 
@@ -76,10 +74,11 @@ interface Loaded {
  * 2. 운영자는 드롭다운으로 고치거나, 아래 입력줄에 문장으로 요청해 AI 가 고치게 한다. AI 가 바꾼 칸은 파랗게 보인다.
  * 3. 바뀐 결과를 앞 5행 미리보기로 보고 가져온다. 값 검증은 그대로 백엔드가 한다(한 행이라도 틀리면 전부 거절).
  *
- * AI 에는 헤더와 선택지 칸(단계·첫 연락 수단·추가 연락수단·카테고리·구분) 열의 고유값만 간다. 이름·연락처·메모 같은 행 데이터는 보내지
+ * AI 에는 헤더와 선택지 칸(첫 연락 수단·추가 연락수단·카테고리·구분) 열의 고유값만 간다. 이름·연락처·메모 같은 행 데이터는 보내지
  * 않는다. AI 를 쓸 수 없으면(설정 없음·실패) 이름 매칭과 수동 수정만으로 진행한다.
  *
- * 단계·첫 연락 수단·추가 연락수단·카테고리 선택지는 세일즈 옵션 목록이다. 목록을 받기 전에 매핑하면 모든 값이 `모름` 이 되므로 그때까지 파일을
+ * 첫 연락 수단·추가 연락수단·카테고리 선택지는 세일즈 옵션 목록이다. 리드 단계 열은 없다 — 단계는 딜에 있다(PRD
+ * `prd-sales-deal-board.md`). 목록을 받기 전에 매핑하면 모든 값이 `모름` 이 되므로 그때까지 파일을
  * 고르지 못하게 한다.
  *
  * 리드와 고객사는 한 표라 가져오기도 하나다. `가져올 구분` 은 구분 열이 없거나 빈 행에 쓰고, 서버로 가는 파일의 구분 칸에
@@ -105,22 +104,20 @@ export function SalesLeadCsvImportModal({
   const abortRef = useRef<AbortController | null>(null);
   const upload = useImportSalesLeadCsv();
   const thisYear = new Date().getFullYear();
-  const stages = useSalesOptions('STAGE');
   const sources = useSalesOptions('SOURCE');
   const contactChannels = useSalesOptions('CONTACT_CHANNEL');
   const categories = useSalesOptions('CATEGORY');
   const choices = useMemo(
     () =>
       csvChoices({
-        STAGE: stages.data,
         SOURCE: sources.data,
         CONTACT_CHANNEL: contactChannels.data,
         CATEGORY: categories.data,
       }),
-    [stages.data, sources.data, contactChannels.data, categories.data],
+    [sources.data, contactChannels.data, categories.data],
   );
   // 훅들이 한 쿼리를 나눠 쓰므로 하나만 봐도 된다.
-  const optionsReady = stages.isSuccess;
+  const optionsReady = sources.isSuccess;
 
   const applyMapping = (parsed: ParsedCsv, next: CsvMapping) =>
     setMapping({ columns: next.columns, values: syncValues(parsed, next, choices) });
@@ -286,7 +283,7 @@ export function SalesLeadCsvImportModal({
         <div className="flex flex-col gap-4">
           <p className="text-sm text-gray-600">
             가진 CSV 를 그대로 올리세요. 열 이름을 보고 리드 양식 칸에 짝지어 드려요. 엑셀에서 CSV
-            로 저장한 파일도 됩니다. AI 에는 첫 줄(열 이름)과 단계·첫 연락 수단 같은 분류 값만
+            로 저장한 파일도 됩니다. AI 에는 첫 줄(열 이름)과 첫 연락 수단·카테고리 같은 분류 값만
             보내고, 이름·연락처는 보내지 않아요. 구분 열에 적힌 행은 그 구분으로, 구분이 없는 행은
             위에서 고른 구분으로 들어가요.
           </p>
@@ -305,9 +302,9 @@ export function SalesLeadCsvImportModal({
             onChange={(event) => void pickFile(event.target.files?.[0] ?? null)}
             className="text-sm text-gray-700 file:mr-3 file:rounded-md file:border file:border-gray-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold"
           />
-          {stages.isError ? (
+          {sources.isError ? (
             <Callout tone="error">
-              단계·첫 연락 수단 목록을 불러오지 못해 파일을 고를 수 없어요. 잠시 뒤 다시 열어
+              첫 연락 수단·카테고리 목록을 불러오지 못해 파일을 고를 수 없어요. 잠시 뒤 다시 열어
               주세요.
             </Callout>
           ) : null}

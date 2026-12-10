@@ -83,16 +83,16 @@ let state = seed();
 export const customFieldsOf = (salesLeadId: number) =>
   ({ ...state.values.get(salesLeadId) }) as AdminSalesBoardCardResponseCustomFields;
 
-const badRequest = (field: string, reason: string) =>
+export const badRequest = (field: string, reason: string) =>
   HttpResponse.json(
     { status: 400, code: 'BAD_REQUEST', message: `[${field}] ${reason}` },
     { status: 400 },
   );
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-type Invalid = { field: string; reason: string };
+export type Invalid = { field: string; reason: string };
 
 /** 선택지 목록을 검사하고 이름의 앞뒤 공백을 지운다. */
 function readOptions(field: string, raw: unknown): Property['options'] | Invalid {
@@ -131,8 +131,11 @@ function readOptions(field: string, raw: unknown): Property['options'] | Invalid
   return options;
 }
 
-/** 저장할 표 문서를 검사한다. 맞으면 저장할 문서(이름 앞뒤 공백 지움), 틀리면 처음 어긴 칸과 이유를 준다. */
-function readTable(body: unknown): AdminSalesBoardTableResponse | Invalid {
+/**
+ * 저장할 표 문서를 검사한다. 맞으면 저장할 문서(이름 앞뒤 공백 지움), 틀리면 처음 어긴 칸과 이유를 준다. 딜 표 문서
+ * (`./salesDeals.ts`)도 같은 규칙이다.
+ */
+export function readTable(body: unknown): AdminSalesBoardTableResponse | Invalid {
   if (!isRecord(body) || !Array.isArray(body.properties)) {
     return { field: 'properties', reason: '목록이어야 합니다.' };
   }
@@ -175,7 +178,7 @@ function readTable(body: unknown): AdminSalesBoardTableResponse | Invalid {
 }
 
 /** `2026-02-30` 처럼 모양만 맞는 날을 거른다(서버 `LocalDate.parse`). */
-function isCalendarDate(value: string): boolean {
+export function isCalendarDate(value: string): boolean {
   const time = Date.parse(`${value}T00:00:00Z`);
   return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
@@ -206,9 +209,15 @@ function accepts(property: Property, value: unknown): boolean {
   }
 }
 
-/** 합칠 값을 검사한다. `null` 은 지우기라 정의에 없는 키여도 받는다. 처음 어긴 값을 준다. */
-function invalidValues(values: Record<string, unknown>): Invalid | undefined {
-  const byId = new Map(state.table.properties.map((property) => [property.id, property]));
+/**
+ * 합칠 값을 그 표 문서의 속성 정의로 검사한다. `null` 은 지우기라 정의에 없는 키여도 받는다. 처음 어긴 값을 준다. 딜 표의
+ * 사용자 정의 값도 같은 규칙이다.
+ */
+export function invalidValues(
+  properties: Property[],
+  values: Record<string, unknown>,
+): Invalid | undefined {
+  const byId = new Map(properties.map((property) => [property.id, property]));
   for (const [key, value] of Object.entries(values)) {
     if (value === null) continue;
     const field = `values.${key}`;
@@ -249,7 +258,7 @@ export const salesTableHandlers: HttpHandler[] = [
       if (!isRecord(body) || !isRecord(body.values)) {
         return badRequest('values', 'JSON 객체여야 합니다.');
       }
-      const invalid = invalidValues(body.values);
+      const invalid = invalidValues(state.table.properties, body.values);
       if (invalid) return badRequest(invalid.field, invalid.reason);
       const next: CustomFields = { ...state.values.get(salesLeadId) };
       for (const [key, value] of Object.entries(body.values)) {

@@ -38,7 +38,8 @@ const MESSAGES: Record<string, string> = {
     '이 이메일의 비즈니스 회원이 정지되었거나 탈퇴했어요. 회원 관리에서 상태를 확인해 주세요.',
 };
 
-function errorCode(error: unknown): string | undefined {
+/** 백엔드 JSON 오류 본문의 `code`. 본문이 그 모양이 아니면 없다. */
+export function errorCode(error: unknown): string | undefined {
   if (!(error instanceof HttpError)) return undefined;
   try {
     const parsed: unknown = JSON.parse(error.body);
