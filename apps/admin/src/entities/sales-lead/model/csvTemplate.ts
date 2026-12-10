@@ -7,9 +7,9 @@ import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
  *
  * 선택지 칸은 두 가지다(LC-3705).
  * - 구분은 enum 이다. 서버가 화면 라벨과 enum 이름을 모두 받는다. 비우면 리드다.
- * - 첫 연락 수단·추가 연락수단·카테고리·단계는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum
+ * - 첫 연락 수단·추가 연락수단·카테고리는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum
  *   이름은 행 오류). 선택지는 옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로
- *   선택지를 만든다. 단계를 비우면 시작 전이다.
+ *   선택지를 만든다.
  * - 카테고리는 enum 이던 때(LC-3706 전)의 이름(`EDUCATION_PLATFORM`·`ETC`)도 서버가 받는다. 화면도 `legacyValues` 로 같은
  *   이름의 옵션에 짝짓는다.
  *
@@ -19,7 +19,9 @@ import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
  * 이름을 바꾼 열은 예전 이름도 별칭으로 같은 칸에 짝짓는다(LC-3706). `출처` → `첫 연락 수단`, `연락 채널` → `추가 연락수단`,
  * `연락처` → `추가 연락처`. 서버도 예전 이름을 같은 열로 받는다.
  *
- * 순서는 백엔드 `SalesLeadCsvParser.COLUMNS` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다.
+ * 순서는 백엔드 `SalesLeadCsvParser.COLUMNS` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다. 다만 서버의
+ * `단계` 열은 두지 않는다 — 단계는 리드가 아니라 딜에 있다(PRD `prd-sales-deal-board.md`). 서버는 빠진 열을 받고 새로 넣는
+ * 행의 리드 단계를 시작 전으로 둔다.
  */
 export interface CsvTemplateField {
   key: string;
@@ -38,7 +40,7 @@ export interface CsvTemplateField {
 /** CSV 에 쓰는 세일즈 옵션 종류. 메모 채널은 양식에 없다. */
 export type CsvOptionKind = Extract<
   AdminSalesOptionResponseKind,
-  'STAGE' | 'SOURCE' | 'CONTACT_CHANNEL' | 'CATEGORY'
+  'SOURCE' | 'CONTACT_CHANNEL' | 'CATEGORY'
 >;
 
 /** 선택지 칸의 선택지 하나. `value` 가 값 매핑에 남는 값이다(enum 이름이나 옵션 이름). */
@@ -108,11 +110,6 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
     key: '구분',
     enumName: 'SalesLeadKind',
     aliases: ['고객구분', '리드구분', '유형', 'kind', 'type'],
-  },
-  {
-    key: '단계',
-    optionKind: 'STAGE',
-    aliases: ['상태', '진행상태', '진행단계', 'stage', 'status'],
   },
   {
     key: '다음 액션일',

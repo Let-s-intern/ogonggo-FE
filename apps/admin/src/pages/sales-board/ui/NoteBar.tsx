@@ -27,8 +27,8 @@ const squash = (value: string) => value.toLowerCase().replace(/\s/g, '');
  * 세일즈 보드 맨 위 입력줄(시안 v13 ②③④). 한 일을 적고 Enter 하면 AI 가 기록·다음 액션으로 나눠 미리보기를 띄우고, 한 번
  * 더 Enter(확정)하면 저장한다. Esc 는 취소. `/` 로 어디서든 입력줄로 온다.
  *
- * 대상은 보드 카드라 리드와 고객사를 함께 고른다. 리드 단계는 바꾸지 않는다 — 단계는 딜에 있다(PRD `prd-sales-deal-board.md`).
- * AI 에 단계 선택지를 보내지 않아(빈 목록) AI 가 단계를 고르지 않는다. 지금 단계는 AI 함수가 받는 칸이라 그대로 보낸다.
+ * 대상은 보드 카드라 리드와 고객사를 함께 고른다. 리드 단계는 바꾸지 않고 AI 에도 보내지 않는다 — 단계는 딜에 있다(PRD
+ * `prd-sales-deal-board.md`).
  *
  * 누구의 기록인지는 화면이 정한다 — AI 에 리드 목록을 보내지 않는다.
  * - `@` 를 치면 `회사 - 사람` 자동완성이 뜬다(②).
@@ -120,9 +120,7 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
       const reply = await requestSalesNote({
         note,
         today,
-        stages: [],
         current: {
-          stage: String(lead.stage.id),
           nextActionDate: lead.scheduledNote?.date,
           nextAction: lead.scheduledNote?.content,
         },
