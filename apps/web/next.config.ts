@@ -14,6 +14,9 @@ const POSTHOG_REGION = process.env.NEXT_PUBLIC_POSTHOG_REGION === 'eu' ? 'eu' : 
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@ogonggo/ui', '@ogonggo/api'],
+  // posthog-js 는 `/ingest/e/` 처럼 뒤에 `/` 를 붙여 보낸다. 이 옵션이 없으면 Next 가 요청마다 308 로 `/` 를
+  // 떼는 주소로 돌려보내 한 번 더 오간다. 다른 경로의 리다이렉트는 `src/proxy.ts` 의 `trailingSlashRedirect` 가 이어 한다.
+  skipTrailingSlashRedirect: true,
   // 목데이터 여부를 브라우저에도 알린다(`src/shared/config/mocks.ts`). 서버는 그대로
   // `OGONGGO_USE_MOCKS` 를 읽고, 브라우저는 빌드 때 박힌 이 값을 본다.
   env: { NEXT_PUBLIC_OGONGGO_USE_MOCKS: process.env.OGONGGO_USE_MOCKS ?? '' },

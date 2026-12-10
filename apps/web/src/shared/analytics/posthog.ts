@@ -1,4 +1,5 @@
 import posthog from 'posthog-js';
+import { stripAuthParams } from './stripAuthParams';
 
 /**
  * PostHog. 서비스 안에서의 행동(퍼널·재방문·사용자별 흐름)을 맡는다.
@@ -39,6 +40,8 @@ export function initPostHog(): void {
     person_profiles: 'identified_only',
     autocapture: false,
     disable_session_recording: true,
+    // 로그인 콜백 주소의 토큰 쿼리를 지우고 보낸다. 첫 `$pageview` 가 토큰을 지우기 전의 주소로 나가기 때문이다.
+    before_send: stripAuthParams,
   });
   enabled = true;
 }
