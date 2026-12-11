@@ -1,6 +1,7 @@
 import { ForBusinessBanner } from '@/widgets/for-business-banner';
 import { HomeBannerSlot } from '@/widgets/home-banner';
 import { HomeHero, HomeJobsHeadline } from '@/widgets/home-hero';
+import { HomePopupSlot } from '@/widgets/home-popup';
 import { JobList, type JobListQuery } from '@/widgets/job-list';
 import { PopularJobs } from '@/widgets/popular-jobs';
 
@@ -27,6 +28,8 @@ export function HomePage(query: HomePageProps) {
           <ForBusinessBanner />
         </div>
       </div>
+      {/* 광고 팝업(LC-3728). 노출 중인 팝업이 없으면 그리지 않는다. 탭마다 한 번, 하루 동안 보지 않기는 팝업이 정한다. */}
+      <HomePopupSlot />
     </main>
   );
 }
