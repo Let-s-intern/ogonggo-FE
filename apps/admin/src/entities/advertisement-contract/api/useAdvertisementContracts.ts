@@ -6,6 +6,7 @@ import {
   keepPreviousData,
 } from '@tanstack/react-query';
 import {
+  createAdvertisementContract,
   deleteAdvertisementContractProduct,
   getAdvertisementContract,
   issueAdvertisementContractBusinessAccount,
@@ -14,6 +15,7 @@ import {
   updateAdvertisementContractPaymentAmount,
   updateAdvertisementContractStatus,
   type ChangeAdminAdvertisementContractStatusRequestStatus,
+  type CreateAdminAdvertisementContractRequest,
   type ListAdvertisementContractsParams,
   type ListAdvertisementContractsSourceItem,
   type ListAdvertisementContractsStatusItem,
@@ -104,6 +106,33 @@ export function useContract(contractId: number) {
     queryKey: detailKey(contractId),
     queryFn: () => unwrapData(getAdvertisementContract(contractId)),
     enabled: Number.isInteger(contractId),
+  });
+}
+
+/** 딜 목록과 리드 상세·보드 카드의 키(`entities/sales-deal`, `entities/sales-lead`). 딜에 연결하면 딜 응답과 변경 메모가 바뀐다. */
+const SALES_DEALS_KEY = ['admin', 'sales-deals'] as const;
+const SALES_LEADS_KEY = ['admin', 'sales-leads'] as const;
+
+/**
+ * 어드민 등록 계약 만들기(`POST`, LC-3730). 처음부터 승인이고 상품을 함께 붙인다. `salesDealId` 를 주면 같은 트랜잭션에서 그
+ * 딜에 연결하고 딜 변경 메모를 남긴다. 딜에 이미 계약이 있으면 409 `SALES_DEAL_ADVERTISEMENT_CONTRACT_ALREADY_LINKED` 이고 아무것도
+ * 만들지 않는다. 만든 계약 id 를 준다.
+ */
+export function useCreateContract() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CreateAdminAdvertisementContractRequest) =>
+      (await unwrapData(createAdvertisementContract(body)))?.id,
+    onSuccess: (_id, body) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+        ...(body.salesDealId == null
+          ? []
+          : [
+              queryClient.invalidateQueries({ queryKey: SALES_DEALS_KEY }),
+              queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY }),
+            ]),
+      ]),
   });
 }
 
