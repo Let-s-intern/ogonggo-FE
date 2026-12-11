@@ -22,6 +22,7 @@ import {
 } from '@/entities/advertisement-contract/api/useAdvertisementContracts';
 import {
   CONTRACT_STATUS_TONE,
+  PAID_CONTRACT_SOURCES,
   formatPaymentAmount,
 } from '@/entities/advertisement-contract/lib/contract';
 import { formatKst } from '@/entities/advertisement-exposure/lib/exposure';
@@ -72,10 +73,10 @@ const VIEWS: Record<
 const NO_STATUS = 'none';
 
 /**
- * 광고 신청서로 들어온 계약만 본다. 기업회원 공고 등록(`COMPANY_POSTING`)도 계약 행을 만들지만 공고 하나에 자동으로
- * 생기고 상태가 공고 검수를 따라가 계약이 아니다(2026-11-09 사용자). 그 건은 `채용공고·부트캠프 등록` 검수에서 본다.
+ * 광고 신청서로 들어온 계약과 세일즈가 딜에서 만든 어드민 등록 계약(LC-3730)을 본다(`PAID_CONTRACT_SOURCES`). 기업회원 공고
+ * 등록(`COMPANY_POSTING`)도 계약 행을 만들지만 공고 하나에 자동으로 생기고 상태가 공고 검수를 따라가 계약이 아니다
+ * (2026-11-09 사용자). 그 건은 `채용공고·부트캠프 등록` 검수에서 본다.
  */
-const SOURCE = 'APPLICATION_FORM';
 
 type SelectKey = 'promotionTarget' | 'category';
 
@@ -124,13 +125,20 @@ const COLUMNS: DataTableColumn<Row>[] = [
     ),
   },
   {
+    key: 'source',
+    header: '경로',
+    width: 'w-24',
+    render: (row) => enumLabel('AdvertisementContractSource', row.source),
+  },
+  {
     key: 'categories',
     header: '희망 카테고리',
     width: 'w-48',
+    // 어드민 등록 계약은 신청서가 없어 희망 카테고리가 비어 있다.
     render: (row) =>
       row.categories
         .map((category) => enumLabel('AdvertisementProductCategory', category))
-        .join(', '),
+        .join(', ') || '-',
   },
   {
     key: 'paymentAmount',
@@ -150,7 +158,8 @@ const isStatus = (value: string): value is ListAdvertisementContractsStatusItem 
   STATUS_OPTIONS.some((option) => option.value === value);
 
 /**
- * 유료 광고 신청·계약 목록(PRD 4절). 광고 신청 폼으로 들어온 신청만 본다(`SOURCE`). 최신 신청이 먼저다.
+ * 유료 광고 신청·계약 목록(PRD 4절). 광고 신청 폼으로 들어온 신청과 어드민 등록 계약을 보고 `경로` 칸으로 가른다. 최신 신청이
+ * 먼저다.
  * `유료 광고 신청`(승인 전, `/business/advertisement-applications`)과 `계약`(승인, `/business/advertisement-contracts`)
  * 이 같은 화면을 `view` 로 나눠 쓴다(`VIEWS`).
  *
@@ -183,7 +192,7 @@ export function AdContractListPage({ view }: { view: ContractListView }) {
 
   const filters: ContractListFilters = {
     page,
-    source: SOURCE,
+    sources: PAID_CONTRACT_SOURCES,
     status: checkedStatuses.length > 0 ? checkedStatuses : tabStatuses,
     promotionTarget: get('promotionTarget'),
     category: get('category'),

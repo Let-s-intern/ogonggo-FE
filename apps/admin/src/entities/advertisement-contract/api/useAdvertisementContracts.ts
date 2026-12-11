@@ -15,22 +15,24 @@ import {
   updateAdvertisementContractStatus,
   type ChangeAdminAdvertisementContractStatusRequestStatus,
   type ListAdvertisementContractsParams,
+  type ListAdvertisementContractsSourceItem,
   type ListAdvertisementContractsStatusItem,
 } from '@ogonggo/api/src/admin';
 import { omitEmpty } from '@/shared/api/omitEmpty';
 import { unwrapData } from '@/shared/api/unwrapData';
+import { PAID_CONTRACT_SOURCES } from '../lib/contract';
 
 /**
- * 광고 계약(BE LC-3583·3584, `비즈니스 > 광고 계약`). 광고 신청 폼으로 들어온 신청과 기업회원 공고 등록이 만든 계약이다.
- * 광고 문의(`advertisement-inquiries`)와는 별개다.
+ * 광고 계약(BE LC-3583·3584, `비즈니스 > 광고 계약`). 광고 신청 폼으로 들어온 신청, 기업회원 공고 등록이 만든 계약, 세일즈가
+ * 딜에서 만든 어드민 등록 계약(LC-3730)이다. 광고 문의(`advertisement-inquiries`)와는 별개다.
  */
 const LIST_KEY = ['admin', 'advertisement-contracts'] as const;
 const detailKey = (contractId: number) => [...LIST_KEY, 'detail', contractId] as const;
 
-/** 목록 필터. URL 쿼리 그대로라 모두 문자열이고, 빈 문자열은 전체다. `status` 만 여러 개다. */
+/** 목록 필터. URL 쿼리 그대로라 대부분 문자열이고, 빈 문자열은 전체다. 경로와 상태는 여러 개다(그중 하나). */
 export interface ContractListFilters {
   page: number;
-  source: string;
+  sources: ListAdvertisementContractsSourceItem[];
   status: ListAdvertisementContractsStatusItem[];
   promotionTarget: string;
   category: string;
@@ -41,7 +43,7 @@ export interface ContractListFilters {
 }
 
 export function useContractList(filters: ContractListFilters) {
-  const { status, ...rest } = filters;
+  const { sources, status, ...rest } = filters;
   return useQuery({
     // 다음 페이지를 받는 동안 지금 페이지를 그대로 둔다. 비우면 표와 페이지 번호가 사라져 1페이지로 돌아간 것처럼 보인다.
     placeholderData: keepPreviousData,
@@ -50,7 +52,8 @@ export function useContractList(filters: ContractListFilters) {
       unwrapData(
         listAdvertisementContracts({
           // 값은 화면 선택지에서 오므로 스펙의 enum 과 같다.
-          ...(omitEmpty(rest) as Omit<ListAdvertisementContractsParams, 'status'>),
+          ...(omitEmpty(rest) as Omit<ListAdvertisementContractsParams, 'source' | 'status'>),
+          source: sources.length > 0 ? sources : undefined,
           status: status.length > 0 ? status : undefined,
         }),
       ),
@@ -59,7 +62,8 @@ export function useContractList(filters: ContractListFilters) {
 
 /**
  * 처리할 유료 광고 신청 수(신청 · 협의 중). 메뉴 `유료 광고 신청` 옆 숫자다(2026-11-10 사용자). 반려는 끝난 일이라 세지
- * 않는다. 목록 키 아래에 두어 상태를 바꾸면(목록 무효화) 숫자도 다시 읽는다. 한 건만 받아 전체 건수만 읽는다.
+ * 않는다. 목록 키 아래에 두어 상태를 바꾸면(목록 무효화) 숫자도 다시 읽는다. 한 건만 받아 전체 건수만 읽는다. 그 목록과 같은
+ * 경로(신청 폼, 어드민 등록)를 센다.
  */
 export function usePendingApplicationCount() {
   return useQuery({
@@ -67,7 +71,7 @@ export function usePendingApplicationCount() {
     queryFn: async () => {
       const page = await unwrapData(
         listAdvertisementContracts({
-          source: ['APPLICATION_FORM'],
+          source: PAID_CONTRACT_SOURCES,
           status: ['REQUESTED', 'NEGOTIATING'],
           page: 1,
           size: 1,
@@ -79,7 +83,8 @@ export function usePendingApplicationCount() {
 }
 
 /**
- * 회사명으로 찾은 광고 계약(최신 신청 순 20건). 배너 노출의 `연결 계약` 고르기가 쓴다. 회사명이 비면 최근 계약이다.
+ * 회사명으로 찾은 광고 계약(최신 신청 순 20건). 배너 노출의 `연결 계약` 고르기와 딜의 `기존 계약 연결` 이 쓴다. 경로를 거르지
+ * 않아 어드민 등록 계약도 나온다. 회사명이 비면 최근 계약이다.
  */
 export function useContractSearch(companyName: string) {
   const keyword = companyName.trim();

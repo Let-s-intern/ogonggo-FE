@@ -112,7 +112,10 @@ export function AdTargetsField({
   );
 }
 
-/** 비었을 때. 신청서 계약이면 신청서 공고명으로 찾은 첫 후보를 `이 공고 연결` 로 제안한다. */
+/**
+ * 비었을 때. 신청서 계약과 어드민 등록 계약(LC-3730)이면 그 공고명으로 찾은 첫 후보를 `이 공고 연결` 로 제안한다. 비즈니스 공고
+ * 계약은 공고가 이미 붙어 있어 이 칸이 비지 않는다.
+ */
 function EmptyHint({
   contract,
   disabled,
@@ -122,7 +125,7 @@ function EmptyHint({
   disabled: boolean;
   onConnect: (target: Pick<ContractTarget, 'targetType' | 'targetId'>) => void;
 }) {
-  const fromForm = contract.source === 'APPLICATION_FORM' && Boolean(contract.recruitmentTitle);
+  const fromForm = contract.source !== 'COMPANY_POSTING' && Boolean(contract.recruitmentTitle);
   const isBootcamp = contract.promotionTarget === 'BOOTCAMP';
   const common = {
     page: 1,
@@ -148,7 +151,7 @@ function EmptyHint({
       </p>
       {fromForm ? (
         <p className="text-xs break-all text-gray-400">
-          신청서: {contract.recruitmentTitle}
+          {contract.source === 'ADMIN' ? '등록한 공고명' : '신청서'}: {contract.recruitmentTitle}
           {contract.recruitmentUrl ? ` · ${contract.recruitmentUrl}` : ''}
         </p>
       ) : null}

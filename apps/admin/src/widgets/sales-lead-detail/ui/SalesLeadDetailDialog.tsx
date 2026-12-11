@@ -20,7 +20,10 @@ import {
   salesLeadKindLabel,
   todayInSeoul,
 } from '@/entities/sales-lead/model/labels';
-import { CONTRACT_STATUS_TONE } from '@/entities/advertisement-contract/lib/contract';
+import {
+  CONTRACT_STATUS_TONE,
+  isPaidContractSource,
+} from '@/entities/advertisement-contract/lib/contract';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import {
   SalesLeadFormModal,
@@ -539,7 +542,8 @@ function DetailDialog({
 }
 
 /**
- * 유료 광고 신청과 채용공고 등록 두 칸. 서버가 한 목록(`advertisementContracts`, 등록 역순)으로 주고 `source` 로 나눈다.
+ * 유료 광고 신청과 채용공고 등록 두 칸. 서버가 한 목록(`advertisementContracts`, 등록 역순)으로 주고 `source` 로 나눈다. 어드민
+ * 등록 계약(LC-3730)은 유료 광고 신청 칸에 든다(`isPaidContractSource`).
  * 유료 광고 신청은 반려를 아래로 접는다. 연결한 회원이 없으면 두 칸 위에 회원 연결을 안내한다.
  */
 function ContractSections({
@@ -550,7 +554,7 @@ function ContractSections({
   onGoToMemberLink: () => void;
 }) {
   const contracts = lead.advertisementContracts ?? [];
-  const paid = contracts.filter((contract) => contract.source === 'APPLICATION_FORM');
+  const paid = contracts.filter((contract) => isPaidContractSource(contract.source));
   const postings = contracts.filter((contract) => contract.source === 'COMPANY_POSTING');
   const openPaid = paid.filter((contract) => contract.status !== 'REJECTED');
   const rejectedPaid = paid.filter((contract) => contract.status === 'REJECTED');
