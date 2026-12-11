@@ -9,11 +9,13 @@ import {
   type UpdateAdminSalesDealRequest,
   createSalesDeal,
   deleteSalesDeal,
+  deleteSalesDealAdvertisementContract,
   deleteSalesDeals,
   getSalesDealOptions,
   getSalesDealTable,
   importSalesDeals,
   listSalesDeals,
+  replaceSalesDealAdvertisementContract,
   replaceSalesDealOptions,
   replaceSalesDealTable,
   updateSalesDeal,
@@ -208,6 +210,45 @@ export function useUpdateSalesDealCustomFields() {
       if (context?.previous) queryClient.setQueryData(LIST_KEY, context.previous);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY }),
+  });
+}
+
+/**
+ * 딜에 기존 광고 계약 연결(LC-3730). 딜 하나에 계약 하나이고 계약 하나는 지우지 않은 딜 하나에만 붙는다. 다른 딜에 붙은 계약은
+ * 409 `ADVERTISEMENT_CONTRACT_LINKED_TO_OTHER_DEAL`, 이미 다른 계약이 붙은 딜은 409 `SALES_DEAL_ADVERTISEMENT_CONTRACT_ALREADY_LINKED`
+ * (해제한 뒤 연결한다)다. 서버가 준 딜로 목록을 바꾸고, 변경 메모가 붙는 리드 키를 다시 읽는다.
+ */
+export function useLinkSalesDealContract() {
+  const queryClient = useQueryClient();
+  const replace = useReplaceInList();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      advertisementContractId,
+    }: {
+      id: number;
+      advertisementContractId: number;
+    }) =>
+      fromWire<SalesDeal>(
+        await unwrapData(replaceSalesDealAdvertisementContract(id, { advertisementContractId })),
+      ),
+    onSuccess: (updated) => {
+      replace(updated.id, () => updated);
+      return queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY });
+    },
+  });
+}
+
+/** 딜의 광고 계약 연결 해제. 계약은 그대로 남아 다른 딜에 붙일 수 있다. 연결이 없어도 성공한다. */
+export function useUnlinkSalesDealContract() {
+  const queryClient = useQueryClient();
+  const replace = useReplaceInList();
+  return useMutation({
+    mutationFn: (id: number) => unwrapData(deleteSalesDealAdvertisementContract(id)),
+    onSuccess: (_data, id) => {
+      replace(id, (deal) => ({ ...deal, advertisementContract: null }));
+      return queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY });
+    },
   });
 }
 

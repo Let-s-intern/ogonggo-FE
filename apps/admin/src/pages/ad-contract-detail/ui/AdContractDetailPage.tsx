@@ -148,6 +148,9 @@ const backTo = (status?: string) =>
  *
  * 비즈니스 공고 계약(`COMPANY_POSTING`)은 상태가 공고 검수를 따라가 여기서 바꿀 수 없다(BE 409). 상태 변경 대신 공고로 가는
  * 링크를 둔다.
+ *
+ * 어드민 등록 계약(`ADMIN`, LC-3730)은 세일즈가 딜에서 만든 것이라 신청서가 없다. 신청서에서만 받는 칸(마감일, 사업자 번호,
+ * 세금계산서, 소재 방식)은 `-` 로 보이고 신청 메모 카드와 비즈니스 계정 카드는 그리지 않는다. 상태는 신청 폼 계약처럼 바꾼다.
  */
 export function AdContractDetailPage() {
   const contractId = Number(useParams().contractId);
@@ -217,7 +220,7 @@ export function AdContractDetailPage() {
         {isReportEnabled ? <ContractReportSummaryCard contractId={contract.id} /> : null}
         <ProductsCard contract={contract} onOpenReport={isReportEnabled ? openReport : undefined} />
         <ExposuresCard contract={contract} />
-        <RequestMemoCard contract={contract} />
+        {contract.source === 'ADMIN' ? null : <RequestMemoCard contract={contract} />}
       </div>
       {isReportEnabled && selectedProductId !== null ? (
         <ProductReportModal
@@ -330,7 +333,9 @@ function ContractInfoCard({ contract }: { contract: AdminAdvertisementContractDe
             ? enumLabel('AdvertisementContractCreativeMethod', contract.creativeMethod)
             : null}
         </Row>
-        <Row label="신청일">{formatKst(contract.registeredAt)}</Row>
+        <Row label={contract.source === 'ADMIN' ? '등록일' : '신청일'}>
+          {formatKst(contract.registeredAt)}
+        </Row>
       </Section>
     </Card>
   );

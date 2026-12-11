@@ -21,8 +21,9 @@ export type StoredContract = Omit<
 /**
  * 광고 계약 목의 시드(BE LC-3583·3584). 어드민 계약 목록·상세와 배너 노출의 연결 계약 고르기가 본다.
  *
- * 신청 폼(`APPLICATION_FORM`)으로 들어온 계약과 기업회원 공고 등록(`COMPANY_POSTING`)이 만든 계약을 섞어 둔다. 비즈니스
- * 공고 계약은 신청서 칸(담당자, 세금계산서 등)이 비어 있고 상태가 공고 검수를 따라간다.
+ * 신청 폼(`APPLICATION_FORM`)으로 들어온 계약과 기업회원 공고 등록(`COMPANY_POSTING`)이 만든 계약, 세일즈가 딜에서 만든
+ * 어드민 등록(`ADMIN`, LC-3730) 계약을 섞어 둔다. 비즈니스 공고 계약은 신청서 칸(담당자, 세금계산서 등)이 비어 있고 상태가 공고
+ * 검수를 따라간다. 어드민 등록 계약은 신청서에서만 받는 칸(마감일, 광고 목적, 카테고리, 세금계산서 등)이 늘 비어 있다.
  *
  * 계약 상품(`products`)의 상품 id 는 `./advertisement-exposures.ts` 의 상품 시드를 가리킨다.
  */
@@ -143,6 +144,32 @@ const CONTRACT_SEED: StoredContract[] = [
     registeredAt: '2026-10-28T08:30:00',
     updatedAt: '2026-10-30T10:00:00',
     products: [],
+  },
+  {
+    // 딜 목(`../admin/salesDeals.ts`)의 3번 딜에 연결해 둔 계약.
+    id: 6,
+    source: 'ADMIN',
+    status: 'APPROVED',
+    promotionTarget: 'JOB',
+    companyName: '와디즈',
+    recruitmentTitle: '채용공고 광고 대행 7월',
+    categories: [],
+    managerName: '정와디',
+    paymentAmount: 1500000,
+    registeredAt: '2026-07-14T11:00:00',
+    updatedAt: '2026-07-14T11:00:00',
+    products: [
+      {
+        contractProductId: 3,
+        productId: 3,
+        productName: '공고 상세 배너',
+        category: 'BANNER',
+        productDeleted: false,
+        startDate: '2026-07-15',
+        endDate: '2026-08-14',
+        addedAt: '2026-07-14T11:00:00',
+      },
+    ],
   },
 ];
 

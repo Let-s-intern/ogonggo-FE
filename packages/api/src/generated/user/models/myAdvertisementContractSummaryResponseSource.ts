@@ -12,6 +12,7 @@
  * | --- | --- | --- |
  * | `APPLICATION_FORM` | 1 | 광고 신청 |
  * | `COMPANY_POSTING` | 2 | 비즈니스 공고 등록 |
+ * | `ADMIN` | 3 | 어드민 등록 |
  */
 export type MyAdvertisementContractSummaryResponseSource = typeof MyAdvertisementContractSummaryResponseSource[keyof typeof MyAdvertisementContractSummaryResponseSource];
 
@@ -19,4 +20,5 @@ export type MyAdvertisementContractSummaryResponseSource = typeof MyAdvertisemen
 export const MyAdvertisementContractSummaryResponseSource = {
   APPLICATION_FORM: 'APPLICATION_FORM',
   COMPANY_POSTING: 'COMPANY_POSTING',
+  ADMIN: 'ADMIN',
 } as const;

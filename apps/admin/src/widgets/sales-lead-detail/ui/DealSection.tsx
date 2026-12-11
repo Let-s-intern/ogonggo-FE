@@ -23,6 +23,7 @@ import {
   dealColumns,
   useDealCellSaver,
 } from '@/widgets/sales-deal-table';
+import { DealContractRow } from './DealContractRow';
 
 /** 펼친 딜에서 고치지 않는 칸. 리드는 이 상세가 곧 그 리드이고, 옛 딜 id 는 가져오기용 읽기 칸이다. */
 const HIDDEN_KEYS = new Set([LEAD_KEY, 'legacyId']);
@@ -32,7 +33,8 @@ const HIDDEN_KEYS = new Set([LEAD_KEY, 'legacyId']);
  * 완료)과 매출·미결제 합계를 보이고, 작은 폼으로 이 행에 딜을 더한다.
  *
  * 딜 상세 페이지는 따로 없다. 줄을 누르면 그 자리에서 펼쳐지고 이름, 단계, 기간, 담당자, 금액, 결제 완료, 결제일, 메모, 사용자
- * 속성을 노션 페이지 속성처럼 고친다. 저장 규칙은 딜 표와 같다(`useDealCellSaver`). 칸반 카드나 딜 표의 `열기` 로 들어오면
+ * 속성을 노션 페이지 속성처럼 고친다. 저장 규칙은 딜 표와 같다(`useDealCellSaver`). 맨 아래 `광고 계약` 줄은 딜에 연결한 광고 계약이다
+ * (`DealContractRow`, LC-3730). 칸반 카드나 딜 표의 `열기` 로 들어오면
  * (`openDealId`, 주소 `?deal=`) 그 딜이 펼쳐진 채 강조되고 보이는 곳으로 스크롤된다.
  *
  * 딜 보기(`dealOnly`, 주소 `?deal=` 만, 2026-12-09 사용자)에서는 그 딜 하나만 펼친 채 보이고 개수·합계·딜 추가를 감춘다. 펼친
@@ -256,6 +258,7 @@ function DealProperties({
             </dd>
           </div>
         ))}
+        <DealContractRow deal={deal} />
       </dl>
       <div className="flex items-center justify-end gap-2 px-2 pt-1">
         {remove.isError ? (
