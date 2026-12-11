@@ -898,6 +898,7 @@ export const ENUM_CATALOG = {
     { name: 'MYPAGE_SCRAP', desc: '마이페이지 스크랩 칸', parent: null },
     { name: 'BOOTCAMP_DETAIL_SIDE', desc: '부트캠프 상세 옆', parent: null },
     { name: 'BOOTCAMP_MYPAGE_SCRAP', desc: '마이페이지 스크랩 부트캠프 칸', parent: null },
+    { name: 'HOME_POPUP_BANNER', desc: '채용공고 홈 팝업', parent: null },
   ],
   AdvertisementContractStatus: [
     { name: 'REQUESTED', desc: '신청', parent: null },
