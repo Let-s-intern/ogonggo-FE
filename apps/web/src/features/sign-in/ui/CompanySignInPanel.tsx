@@ -1,11 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { HttpError, signInCompany, type SuccessResponseAuthTokenResponse } from '@ogonggo/api';
 import { track } from '@/shared/analytics/dataLayer';
 import { saveTokens } from '@/shared/api/authTokens';
-import { goToBizAfterCompanySignIn } from '@/shared/api/bizHandoff';
+import { bizUrl, goToBizAfterCompanySignIn } from '@/shared/api/bizHandoff';
 import { recordSignInMethod } from '@/shared/lib/lastSignInMethod';
 import { SignInForm } from './SignInForm';
 
@@ -56,9 +55,10 @@ export function CompanySignInPanel({ returnPath }: CompanySignInPanelProps) {
         emailLabel="업무용 이메일"
       />
       <div className="flex justify-center pt-12 text-sm font-medium text-gray-900">
-        <Link href="/signup/company" className="hover:underline">
+        {/* 기업 회원가입은 비즈 오공고에서 한다. 다른 도메인이라 `next/link` 를 쓰지 않는다. */}
+        <a href={bizUrl('/signup')} className="hover:underline">
           회원가입
-        </Link>
+        </a>
       </div>
     </div>
   );
