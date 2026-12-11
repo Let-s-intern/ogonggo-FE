@@ -32,6 +32,8 @@ const MESSAGES: Record<string, string> = {
   REPORT_AGGREGATION_PERIOD_INVALID:
     '집계 시작일과 종료일을 함께 넣고, 시작일이 종료일과 같거나 앞서게 골라 주세요.',
   ADVERTISEMENT_CONTRACT_TARGET_FIXED: '공고 등록 계약의 공고는 광고할 공고에서 뺄 수 없어요.',
+  ADVERTISEMENT_CONTRACT_LINKED_TO_OTHER_DEAL:
+    '다른 딜에 연결된 계약이에요. 그 딜에서 연결을 해제한 뒤 다시 연결해 주세요.',
   SALES_DEAL_ADVERTISEMENT_CONTRACT_ALREADY_LINKED:
     '이 딜에는 이미 광고 계약이 연결되어 있어요. 연결을 해제한 뒤 다시 해 주세요.',
   BUSINESS_ACCOUNT_NOT_ISSUABLE:
