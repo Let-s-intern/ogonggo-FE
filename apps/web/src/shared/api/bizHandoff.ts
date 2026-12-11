@@ -18,8 +18,8 @@ export function bizUrl(path: string): string {
 }
 
 /**
- * 웹의 로그인 상태로 biz 의 `path` 를 연다. 기업 회원 기능을 biz 로 옮기는 동안 웹의 기업 회원 입구(마이페이지
- * 배너·팝업, 닉네임 메뉴, 공고 등록, 기업 로그인 뒤 이동)가 부른다(이슈 #649).
+ * 웹의 로그인 상태로 biz 의 `path` 를 연다. 웹의 기업 회원 입구(마이페이지, 닉네임 메뉴, 공고 등록, 기업 로그인
+ * 뒤 이동)가 부른다(이슈 #649).
  *
  * biz 는 다른 도메인이라 이 저장소의 토큰을 읽지 못한다. biz 의 인계 화면(`apps/business` 의 `/auth/handoff`)에
  * `#accessToken=…&refreshToken=…&next=<path>` 로 넘기면, biz 가 저장하고 주소에서 지운 뒤 `next` 로 보낸다.

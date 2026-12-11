@@ -4,9 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { RecruitmentPostForm } from '@/features/recruitment-post-form';
 import { isSignedIn } from '@/shared/api/authTokens';
+import { BIZ_DASHBOARD_PATH, goToBiz } from '@/shared/api/bizHandoff';
 import { useMyAccount } from '@/shared/api/useMyAccount';
 import { RouteModal } from '@/shared/ui/RouteModal';
-import { myPageHomeFor } from '@/widgets/mypage-sidebar';
 
 const WRITE_HREF = '/mypage/posts/new';
 
@@ -17,7 +17,7 @@ const WRITE_HREF = '/mypage/posts/new';
  *
  * - 로그인 가드. 마이페이지에서는 `MyPageLayout` 이 막지만 모달은 그 밖이라 여기서 같은 일을
  *   한다. 로그인하지 않았으면 로그인 화면으로 보내고, 로그인하면 마이페이지 작성 화면으로 온다.
- * - 기업 회원은 모집글을 쓰지 않는다. `MyPageLayout` 과 같이 기업 마이페이지로 보낸다.
+ * - 기업 회원은 모집글을 쓰지 않는다. `MyPageLayout` 과 같이 비즈 오공고로 보낸다.
  * - 저장한 뒤 작성한 모집글 목록으로 가지 않고 모달을 닫는다. 보던 목록에 남아야 모달로 연
  *   이유가 산다. 게시한 글이 목록에 보이도록 다시 받는다.
  *
@@ -53,9 +53,9 @@ export function SideStudyPostFormModal() {
   const isCompany = account.kind === 'ready' && account.account.role === 'COMPANY';
   useEffect(() => {
     if (isCompany) {
-      router.replace(myPageHomeFor('COMPANY'));
+      void goToBiz(BIZ_DASHBOARD_PATH);
     }
-  }, [isCompany, router]);
+  }, [isCompany]);
 
   if (mobile) {
     return null;

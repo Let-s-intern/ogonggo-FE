@@ -13,7 +13,8 @@ export interface AttachedImagesProps {
  * 사진은 잘라 채우지 않고 칸 안에 통째로 보인다(`object-contain`, 회색 바탕). 사용자가 올린 캡처가
  * 대부분이라 잘리면 내용이 사라진다. 누르면 원본을 새 탭으로 연다.
  *
- * 사진이 없으면 아무것도 그리지 않는다. `img` 를 쓰는 이유는 `CoverImageField` 와 같다.
+ * 사진이 없으면 아무것도 그리지 않는다. 오공고가 아닌 도메인의 사진이 올 수 있어 `next/image` 대신 `img` 를
+ * 쓴다 — `next/image` 는 도메인마다 설정을 더해야 한다.
  */
 export function AttachedImages({ images }: AttachedImagesProps) {
   if (images.length === 0) {

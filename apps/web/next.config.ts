@@ -12,6 +12,9 @@ const LETSCAREER_API_ORIGIN = process.env.NEXT_PUBLIC_LETSCAREER_API_ORIGIN;
 const POSTHOG_ENABLED = Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY);
 const POSTHOG_REGION = process.env.NEXT_PUBLIC_POSTHOG_REGION === 'eu' ? 'eu' : 'us';
 
+// 비즈 오공고 주소. `src/shared/api/bizHandoff.ts` 의 `BIZ_ORIGIN` 과 같은 규칙이다.
+const BIZ_ORIGIN = process.env.NEXT_PUBLIC_BIZ_ORIGIN || 'https://biz.ogonggo.co.kr';
+
 const nextConfig: NextConfig = {
   transpilePackages: ['@ogonggo/ui', '@ogonggo/api'],
   // posthog-js 는 `/ingest/e/` 처럼 뒤에 `/` 를 붙여 보낸다. 이 옵션이 없으면 Next 가 요청마다 308 로 `/` 를
@@ -20,16 +23,17 @@ const nextConfig: NextConfig = {
   // 목데이터 여부를 브라우저에도 알린다(`src/shared/config/mocks.ts`). 서버는 그대로
   // `OGONGGO_USE_MOCKS` 를 읽고, 브라우저는 빌드 때 박힌 이 값을 본다.
   env: { NEXT_PUBLIC_OGONGGO_USE_MOCKS: process.env.OGONGGO_USE_MOCKS ?? '' },
-  // 콜드메일에 나간 `biz.ogonggo.co.kr` 링크를 `/biz` 로 보낸다. 경로는 버리고 쿼리(UTM)는 Next 가 그대로
-  // 넘기며, `entry=biz` 로 서브도메인에서 왔음을 남긴다. `permanent` 라 308 이다.
+  // 기업 회원 화면은 비즈 오공고(`apps/business`)로 옮겨 웹에서 지웠다. 예전 주소는 비즈의 같은 화면으로 보낸다.
+  // 쿼리(UTM)는 Next 가 그대로 넘긴다. `permanent` 라 308 이다.
   async redirects() {
     return [
       {
-        source: '/:path*',
-        has: [{ type: 'host', value: 'biz.ogonggo.co.kr' }],
-        destination: 'https://www.ogonggo.co.kr/biz?entry=biz',
+        source: '/mypage/company/:path*',
+        destination: `${BIZ_ORIGIN}/mypage/company/:path*`,
         permanent: true,
       },
+      { source: '/signup/company', destination: `${BIZ_ORIGIN}/signup`, permanent: true },
+      { source: '/biz', destination: `${BIZ_ORIGIN}/free-promotion`, permanent: true },
     ];
   },
   // Same-origin from the browser avoids CORS and keeps packages/api free of
