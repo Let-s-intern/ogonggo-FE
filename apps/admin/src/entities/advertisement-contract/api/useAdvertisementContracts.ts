@@ -67,7 +67,7 @@ export function usePendingApplicationCount() {
     queryFn: async () => {
       const page = await unwrapData(
         listAdvertisementContracts({
-          source: 'APPLICATION_FORM',
+          source: ['APPLICATION_FORM'],
           status: ['REQUESTED', 'NEGOTIATING'],
           page: 1,
           size: 1,

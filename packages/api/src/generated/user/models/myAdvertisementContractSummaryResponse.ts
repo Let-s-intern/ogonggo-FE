@@ -18,6 +18,7 @@ export interface MyAdvertisementContractSummaryResponse {
      * | --- | --- | --- |
      * | `APPLICATION_FORM` | 1 | 광고 신청 |
      * | `COMPANY_POSTING` | 2 | 비즈니스 공고 등록 |
+     * | `ADMIN` | 3 | 어드민 등록 |
      */
   source: MyAdvertisementContractSummaryResponseSource;
   /**

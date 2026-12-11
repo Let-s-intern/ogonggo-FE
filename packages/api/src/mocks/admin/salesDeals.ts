@@ -1,12 +1,14 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type {
   AdminSalesBoardTableResponse,
+  AdminSalesDealContractResponse,
   AdminSalesDealOptionsResponse,
   AdminSalesDealResponse,
   AdminSalesDealStageResponse,
 } from '../../generated/admin/models';
+import { advertisementStore } from '../fixtures/advertisement-exposures';
 import { ok, serverNull } from './paging';
-import { managerOf, salesBoardRows } from './salesLeads';
+import { linkedUserIdOf, managerOf, salesBoardRows } from './salesLeads';
 import { appendDealChange, registerDealLookup } from './salesTimeline';
 import { optionRef } from './salesOptions';
 import {
@@ -22,8 +24,11 @@ import {
 /**
  * 세일즈 딜(PRD `prd-sales-deal.md`, 백엔드 LC-3721). 이 목이 BE 의 계약 초안이었고, 백엔드와 달라진 점
  * (`.claude/tasks/memos/sales-deal-backend-decisions.md` 의 `목 → 백엔드` 표)을 반영해 백엔드처럼 답한다. 리드·고객사 행(`salesLeadId`) 하나에 딜이
- * 여럿 붙고, 딜 하나에 결제(`payment`) 하나가 있다. 결제는 광고 계약과 잇지 않는다. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도
- * 하다(옛 딜 id 는 `legacyId`).
+ * 여럿 붙고, 딜 하나에 결제(`payment`) 하나가 있다. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도 하다(옛 딜 id 는 `legacyId`).
+ *
+ * 딜 하나는 광고 계약 하나를 가리킬 수 있다(LC-3730). 응답의 `advertisementContract` 는 그 계약의 요약(id, 회사명, 공고명,
+ * 상태)이고 계약은 광고 목 저장소(`../fixtures/advertisement-exposures.ts`)에서 읽는다. 계약 하나는 지우지 않은 딜 하나에만
+ * 붙는다. 지운 딜의 연결은 풀린 것으로 보아 그 계약을 다른 딜에 다시 붙일 수 있다. 매출은 여전히 딜의 결제만 센다.
  *
  * 단계(`stageId`)는 운영자가 더하고 이름을 바꾸고 지우는 선택지다(`/options`). 선택지마다 `excludeFromUnpaid`(미결제 금액에서
  * 뺌)가 있다. 시작 값은 옛 대시보드의 딜 단계 8개이고 Drop·Fail 만 뺀다. 매출·미결제 집계는 화면이 한다. 쓰는 딜이 있는 단계는
@@ -44,6 +49,11 @@ import {
  *   이름은 앞뒤 공백을 지운 1~30자로 겹치지 않는다. 비울 수 없고 50개까지다. 쓰는 딜이 있는 단계를 빼면 400
  *   `SALES_DEAL_STAGE_IN_USE` 이고 문구는 어느 단계인지 적지 않는다(화면이 딜 목록으로 센다).
  * - `GET·PUT /table` → 딜 표 문서. 리드 표 문서(`./salesTable.ts`)와 모양·검사가 같다.
+ * - `PUT /{id}/advertisement-contract` `{ advertisementContractId }` → 연결한 딜. 같은 계약이면 그대로 성공한다. 없는 계약은
+ *   404 `ADVERTISEMENT_CONTRACT_NOT_FOUND`, 지우지 않은 다른 딜에 붙은 계약은 409 `ADVERTISEMENT_CONTRACT_LINKED_TO_OTHER_DEAL`,
+ *   다른 계약이 붙은 딜은 409 `SALES_DEAL_ADVERTISEMENT_CONTRACT_ALREADY_LINKED`(해제한 뒤 연결한다).
+ * - `DELETE /{id}/advertisement-contract` → `null`. 연결이 없어도 메모 없이 성공한다. 둘 다 지운 리드에 붙은 딜은 404
+ *   `SALES_LEAD_NOT_FOUND` 다.
  * - `POST /imports` `{ rows }` → `{ createdCount, skippedCount, skippedLegacyIds }`. CSV 가져오기다. 행은 `POST` 본문과 같고
  *   2,000행까지. 한 행이라도 틀리면 아무것도 만들지 않고 400 이다. 필수·길이·형식 문제(서버의 Bean Validation)가 있으면 그것만
  *   칸 이름 순으로 `, ` 로 이어 주고, 없으면 나머지(단계·담당자·기간·리드·사용자 속성) 문제를 행 순서대로 한 줄씩
@@ -81,6 +91,8 @@ interface Stored {
   legacyId: string | null;
   payment: SalesDealPayment;
   customFields: Record<string, unknown>;
+  /** 연결한 광고 계약(`advertisement_contracts.id`). 없으면 `null`. */
+  advertisementContractId: number | null;
   createdAt: string;
   deleted: boolean;
 }
@@ -360,6 +372,9 @@ const SEED: SeedRow[] = [
 /** 시드 담당자. 리드 목의 담당자와 같은 관리자 회원이다. */
 const SEED_MANAGER_ID = 1;
 
+/** 시드 딜(1부터) 중 광고 계약을 연결해 둔 것. 계약은 광고 목 시드(`../fixtures/advertisement-contracts.ts`)의 어드민 등록 계약이다. */
+const SEED_CONTRACT_LINKS: Record<number, number> = { 3: 6 };
+
 function seed(): Stored[] {
   return SEED.map(
     ([salesLeadId, name, amount, stageId, period, type, segment, paidDate, invoice], index) => ({
@@ -378,6 +393,7 @@ function seed(): Stored[] {
         [SEGMENT]: segment,
         ...(invoice ? { [INVOICE]: invoice } : {}),
       },
+      advertisementContractId: SEED_CONTRACT_LINKS[index + 1] ?? null,
       createdAt: `2026-${String(6 + (index % 6)).padStart(2, '0')}-0${1 + (index % 9)}T10:00:00`,
       deleted: false,
     }),
@@ -403,6 +419,22 @@ const stageInUse = () =>
     'SALES_DEAL_STAGE_IN_USE',
     '쓰는 딜이 있는 단계는 지울 수 없습니다. 그 딜의 단계를 먼저 바꿔 주세요.',
   );
+
+/** 광고 목 저장소의 계약. 지우는 경로가 없어 늘 찾지만, 저장소를 비운 브라우저에서는 없을 수 있다. */
+const contractOf = (id: number | null) =>
+  id === null ? undefined : advertisementStore.contracts.find((contract) => contract.id === id);
+
+const contractSummaryOf = (id: number | null): AdminSalesDealContractResponse => {
+  const contract = contractOf(id);
+  return contract
+    ? {
+        id: contract.id,
+        companyName: contract.companyName,
+        recruitmentTitle: contract.recruitmentTitle,
+        status: contract.status,
+      }
+    : null;
+};
 
 type Lead = ReturnType<typeof salesBoardRows>[number];
 const leadsById = () => new Map(salesBoardRows().map((row) => [row.id, row]));
@@ -444,6 +476,7 @@ function toResponse(row: Stored, leads: Map<number, Lead>): AdminSalesDealRespon
     },
     // 값 모양은 표 문서가 정한다. 생성 타입은 객체로만 적는다.
     customFields: { ...row.customFields } as AdminSalesDealResponse['customFields'],
+    advertisementContract: contractSummaryOf(row.advertisementContractId),
     createdAt: row.createdAt,
   };
 }
@@ -615,6 +648,7 @@ function readNew(
   if (invalid.length > 0 || 'field' in custom) return { invalid, missingLead };
   return {
     salesLeadId: salesLeadId as number,
+    advertisementContractId: null,
     name: fields.name ?? '',
     stageId: fields.stageId ?? state.options.stages[0]?.id ?? '',
     periodStartDate: fields.periodStartDate ?? null,
@@ -679,6 +713,12 @@ const stageText = (stageId: string) =>
   state.options.stages.find((option) => option.id === stageId)?.name ?? stageId;
 const managerText = (userId: number | null) =>
   userId === null ? '없음' : (managerOf(userId)?.name ?? `회원 ${userId}`);
+/** 계약은 서버처럼 `#12 회사명 · 공고명` 이고 자르지 않는다. 저장소에 없는 계약은 `#12` 다. */
+const contractText = (id: number | null) => {
+  if (id === null) return '없음';
+  const contract = contractOf(id);
+  return contract ? `#${id} ${contract.companyName} · ${contract.recruitmentTitle}` : `#${id}`;
+};
 const leadText = (salesLeadId: number) => {
   const lead = leadsById().get(salesLeadId);
   return lead ? [lead.companyName, lead.name].filter(Boolean).join(' ') : `리드 ${salesLeadId}`;
@@ -716,6 +756,11 @@ function changeLines(before: Stored, after: Stored): string[] {
   }
   line('결제일', shown(before.payment.paidDate), shown(after.payment.paidDate));
   line('메모', shown(before.memo), shown(after.memo));
+  line(
+    '광고 계약',
+    contractText(before.advertisementContractId),
+    contractText(after.advertisementContractId),
+  );
   const keys = new Set([...Object.keys(before.customFields), ...Object.keys(after.customFields)]);
   for (const key of keys) {
     const name = state.table.properties.find((item) => item.id === key)?.name ?? key;
@@ -742,6 +787,37 @@ const snapshot = (row: Stored): Stored => ({
   payment: { ...row.payment },
   customFields: { ...row.customFields },
 });
+
+const contractNotFound = () =>
+  error(404, 'ADVERTISEMENT_CONTRACT_NOT_FOUND', '광고 계약을 찾을 수 없습니다.');
+const dealAlreadyLinked = () =>
+  error(
+    409,
+    'SALES_DEAL_ADVERTISEMENT_CONTRACT_ALREADY_LINKED',
+    '이미 광고 계약이 연결된 딜입니다. 연결을 먼저 해제해 주세요.',
+  );
+
+/**
+ * 계약 만들기(`POST /advertisement-contracts` 의 `salesDealId`, `./advertisements.ts`)가 딜을 먼저 본다. 없거나 지운 딜은 404
+ * `SALES_DEAL_NOT_FOUND`, 리드를 지웠으면 404 `SALES_LEAD_NOT_FOUND`, 이미 계약이 붙은 딜은 409 다(서버는 만든 뒤 되돌리고, 목은
+ * 만들기 전에 막는다). 맞으면 계약 회원(그 딜의 리드에 연결한 오공고 회원)과, 만든 계약을 연결하고 메모를 남길 함수를 준다.
+ */
+export function prepareDealContractLink(
+  salesDealId: number,
+): { error: Response } | { userId: number | undefined; link: (contractId: number) => void } {
+  const row = findRow(salesDealId);
+  if (!row || row.deleted) return { error: dealNotFound() };
+  if (!leadsById().has(row.salesLeadId)) return { error: leadNotFound() };
+  if (row.advertisementContractId !== null) return { error: dealAlreadyLinked() };
+  return {
+    userId: linkedUserIdOf(row.salesLeadId),
+    link: (contractId) => {
+      const before = snapshot(row);
+      row.advertisementContractId = contractId;
+      recordChange(before, row);
+    },
+  };
+}
 
 const BASE = '*/api/v1/admin/sales-deals';
 
@@ -862,6 +938,45 @@ export const salesDealHandlers: HttpHandler[] = [
     state.rows.push(row);
     appendDealChange(row.salesLeadId, dealNote(row.name, ['만듦']), row);
     return respond(row, 201);
+  }),
+
+  http.put(`${BASE}/:id/advertisement-contract`, async ({ params, request }) => {
+    const row = findRow(params.id);
+    if (!row || row.deleted) return dealNotFound();
+    if (!leadsById().has(row.salesLeadId)) return leadNotFound();
+    const body = await readJson(request);
+    const contractId = isRecord(body) ? body.advertisementContractId : undefined;
+    if (typeof contractId !== 'number' || !Number.isInteger(contractId)) {
+      return badRequest('advertisementContractId', '비울 수 없습니다.');
+    }
+    if (!contractOf(contractId)) return contractNotFound();
+    if (
+      liveRows().some(
+        (other) => other.id !== row.id && other.advertisementContractId === contractId,
+      )
+    ) {
+      return error(
+        409,
+        'ADVERTISEMENT_CONTRACT_LINKED_TO_OTHER_DEAL',
+        '다른 딜에 연결된 광고 계약입니다.',
+      );
+    }
+    if (row.advertisementContractId === contractId) return respond(row);
+    if (row.advertisementContractId !== null) return dealAlreadyLinked();
+    const before = snapshot(row);
+    row.advertisementContractId = contractId;
+    recordChange(before, row);
+    return respond(row);
+  }),
+
+  http.delete(`${BASE}/:id/advertisement-contract`, ({ params }) => {
+    const row = findRow(params.id);
+    if (!row || row.deleted) return dealNotFound();
+    if (!leadsById().has(row.salesLeadId)) return leadNotFound();
+    const before = snapshot(row);
+    row.advertisementContractId = null;
+    recordChange(before, row);
+    return HttpResponse.json(ok(null));
   }),
 
   http.patch(`${BASE}/:id/custom-fields`, async ({ params, request }) => {

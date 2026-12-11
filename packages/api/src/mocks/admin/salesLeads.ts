@@ -520,10 +520,13 @@ function seedContracts(): Map<number, ContractSeed[]> {
   });
   const PAID = 'APPLICATION_FORM';
   const POSTING = 'COMPANY_POSTING';
+  const ADMIN = 'ADMIN';
   return new Map([
     [
       1,
       [
+        // 세일즈가 딜에서 만든 어드민 등록 계약(LC-3730). 유료 광고 칸에 든다.
+        contract(48, '공고 상세 배너 11월', 'APPROVED', ADMIN, -35, undefined, 400_000),
         contract(46, '브랜드 디자이너 신입', 'REQUESTED', POSTING, -2),
         contract(31, '2027 상반기 신입 마케터 채용', 'NEGOTIATING', PAID, -3, 1_500_000),
         contract(28, '데이터 분석가 인턴 모집', 'REQUESTED', PAID, -9),
@@ -819,9 +822,12 @@ const contractsOf = (rowId: number) =>
         .map(contractResponseOf)
         .sort((a, b) => b.registeredAt.localeCompare(a.registeredAt))
     : [];
-/** 진행 중 딜과 누적 거래액은 유료 광고 신청만 센다(서버 `SalesLeadContractMatcher.DEAL_SOURCE`). */
+/**
+ * 진행 중 딜과 누적 거래액은 유료 광고(광고 신청과 어드민 등록)만 센다(서버 `SalesLeadContractMatcher.DEAL_SOURCES`,
+ * LC-3730). 채용공고 등록은 세지 않는다.
+ */
 const paidContractsOf = (rowId: number) =>
-  contractsOf(rowId).filter((contract) => contract.source === 'APPLICATION_FORM');
+  contractsOf(rowId).filter((contract) => contract.source !== 'COMPANY_POSTING');
 const activeDealsOf = (rowId: number) =>
   paidContractsOf(rowId).filter(
     (contract) => contract.status === 'REQUESTED' || contract.status === 'NEGOTIATING',
@@ -1725,6 +1731,10 @@ function overwriteFromCsv(row: Row, item: CsvRow): void {
 
 /** 타임라인 메모 핸들러가 행이 있는지(지우지 않았는지) 볼 때 쓴다. */
 export const salesLeadExists = (salesLeadId: number): boolean => findRow(salesLeadId) !== undefined;
+
+/** 리드·고객사 행에 연결한 오공고 회원. 딜에서 만든 광고 계약의 회원이 된다(`./salesDeals.ts`, LC-3730). */
+export const linkedUserIdOf = (salesLeadId: number): number | undefined =>
+  store.links.get(salesLeadId);
 
 /**
  * 단계 바꾸기. 리드 단계 `PATCH` 와 세일즈 보드 카드 옮기기가 같은 서버 명령(`SalesLeadStageManager`)이라 목도 이 함수
