@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Button } from '@ogonggo/ui';
 import { LetsCareerMark } from '@/shared/ui/LetsCareerMark';
 
-/** 이름 아래 한 줄. 일반 회원은 희망직무·희망기업 두 줄, 기업 회원(v5)은 기업/기관 명 한 줄이다. */
+/** 이름 아래 한 줄. 희망직무·희망기업 두 줄이다. */
 export interface MyPageProfileDetail {
   label: string;
   value?: string;

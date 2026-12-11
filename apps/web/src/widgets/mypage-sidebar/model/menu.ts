@@ -1,15 +1,7 @@
-/**
- * 마이페이지 좌측 메뉴 한 줄.
- *
- * 목록을 이 파일에 박아 두지 않고 `MyPageSidebar` 가 prop 으로 받는 이유는 기업 회원
- * 마이페이지(v5) 가 같은 사이드바를 메뉴만 바꿔 쓰기 때문이다. 아래 `USER_MYPAGE_MENU` 는
- * 일반 회원 것이고, v5 는 자기 목록을 따로 두고 같은 컴포넌트에 넘긴다.
- */
+/** 마이페이지 메뉴 한 줄. */
 export interface MyPageMenuItem {
   href: string;
   label: string;
-  /** 이 항목 위에 구분선을 둔다. 기업 회원 메뉴가 공고 메뉴와 계정 메뉴를 가른다(B2 시안). */
-  separated?: boolean;
 }
 
 /**
@@ -39,53 +31,15 @@ export const REPORTS_MYPAGE_MENU_ITEM: MyPageMenuItem = {
 };
 
 /**
- * 기업 회원 메뉴 셋(B2 시안, `prd-company-mypage-posts.md`). v5 의 `작성한 공고` 하나를 종류별
- * 둘로 나눴다 — 화면 안 탭으로 고르던 것을 메뉴로 올렸다.
- *
- * **첫 항목이 바뀌면 `/mypage/company` 가 데스크톱에서 보내는 곳도 바뀐다**(`myPageHomeFor`).
- *
- * 경로에 `company` 를 한 단 더 둔 이유는 역할 가드가 경로만 보고 판정할 수 있어야 하기
- * 때문이다 — `/mypage/company` 아래는 기업 회원, 나머지 `/mypage` 아래는 일반 회원이다.
- */
-export const COMPANY_MYPAGE_MENU: readonly MyPageMenuItem[] = [
-  { href: '/mypage/company/posts/jobs', label: '채용공고' },
-  { href: '/mypage/company/posts/bootcamps', label: '부트캠프' },
-  { href: '/mypage/company/profile', label: '기업/기관 정보', separated: true },
-];
-
-/** 마이페이지는 둘이다. 어느 쪽 화면인지는 역할이 아니라 지금 경로가 정한다. */
-export type MyPageAudience = 'USER' | 'COMPANY';
-
-const COMPANY_MYPAGE_ROOT = '/mypage/company';
-
-/**
- * 경로가 누구의 마이페이지인지. 계정을 읽기 전에도 알 수 있어야 해서 경로로 판정한다 —
- * 역할로 정하면 계정이 오기 전까지 메뉴를 그리지 못하고, 온 뒤에 메뉴가 바뀌어 한 번 뛴다.
- * 역할이 경로와 어긋나면 `MyPageLayout` 이 맞는 쪽으로 보낸다.
- */
-export function myPageAudienceOf(pathname: string): MyPageAudience {
-  return pathname === COMPANY_MYPAGE_ROOT || pathname.startsWith(`${COMPANY_MYPAGE_ROOT}/`)
-    ? 'COMPANY'
-    : 'USER';
-}
-
-/**
  * `reports` 는 산업 트렌드 리포트 판매 플래그가 켜졌는지다. 일반 회원 메뉴 맨 뒤에 `내 리포트` 를 붙인다.
- * 기업 회원 메뉴에는 붙이지 않는다.
  */
-export function myPageMenuFor(
-  audience: MyPageAudience,
-  options: { reports?: boolean } = {},
-): readonly MyPageMenuItem[] {
-  if (audience === 'COMPANY') {
-    return COMPANY_MYPAGE_MENU;
-  }
+export function myPageMenuFor(options: { reports?: boolean } = {}): readonly MyPageMenuItem[] {
   return options.reports ? [...USER_MYPAGE_MENU, REPORTS_MYPAGE_MENU_ITEM] : USER_MYPAGE_MENU;
 }
 
-/** 그 마이페이지의 첫 화면. `/mypage` 와 `/mypage/company` 가 여기로 보낸다. */
-export function myPageHomeFor(audience: MyPageAudience): string {
-  return myPageMenuFor(audience)[0]!.href;
+/** 마이페이지의 첫 화면. `/mypage` 가 여기로 보낸다. */
+export function myPageHomeFor(): string {
+  return USER_MYPAGE_MENU[0]!.href;
 }
 
 /**
@@ -93,11 +47,7 @@ export function myPageHomeFor(audience: MyPageAudience): string {
  * 전처럼 첫 메뉴로 넘긴다(`app/(site)/mypage/page.tsx`).
  */
 export function isMyPageIndex(pathname: string): boolean {
-  return pathname === '/mypage' || pathname === COMPANY_MYPAGE_ROOT;
-}
-
-export function myPageIndexFor(audience: MyPageAudience): string {
-  return audience === 'COMPANY' ? COMPANY_MYPAGE_ROOT : '/mypage';
+  return pathname === '/mypage';
 }
 
 /**
@@ -111,33 +61,6 @@ export function myPageIndexFor(audience: MyPageAudience): string {
 const MOBILE_HEADERS: readonly { pattern: RegExp; title: string; back: string }[] = [
   { pattern: /^\/mypage\/posts\/new$/, title: '모집글 작성', back: '/mypage/posts' },
   { pattern: /^\/mypage\/posts\/[^/]+\/edit$/, title: '모집글 수정', back: '/mypage/posts' },
-  { pattern: /^\/mypage\/company\/posts\/jobs$/, title: '채용공고', back: COMPANY_MYPAGE_ROOT },
-  {
-    pattern: /^\/mypage\/company\/posts\/bootcamps$/,
-    title: '부트캠프',
-    back: COMPANY_MYPAGE_ROOT,
-  },
-  {
-    pattern: /^\/mypage\/company\/posts\/jobs\/new$/,
-    title: '채용 공고 등록',
-    back: '/mypage/company/posts/jobs',
-  },
-  {
-    pattern: /^\/mypage\/company\/posts\/jobs\/[^/]+\/edit$/,
-    title: '채용 공고 수정',
-    back: '/mypage/company/posts/jobs',
-  },
-  {
-    pattern: /^\/mypage\/company\/posts\/bootcamps\/new$/,
-    title: '교육 · 부트캠프 공고 등록',
-    back: '/mypage/company/posts/bootcamps',
-  },
-  {
-    pattern: /^\/mypage\/company\/posts\/bootcamps\/[^/]+\/edit$/,
-    title: '교육 · 부트캠프 공고 수정',
-    back: '/mypage/company/posts/bootcamps',
-  },
-  { pattern: /^\/mypage\/company\/profile$/, title: '기업/기관 정보', back: COMPANY_MYPAGE_ROOT },
 ];
 
 export function myPageMobileHeaderOf(

@@ -9,7 +9,7 @@ import { useMyAccount } from '@/shared/api/useMyAccount';
 import { NotificationBell } from '@/features/notification-inbox';
 import { PushConsentBanner } from '@/features/push-notification';
 import { companyJobRegisterLink } from '@/shared/lib/companyJobRegister';
-import { myPageHomeFor, myPageIndexFor, myPageMobileHeaderOf } from '@/widgets/mypage-sidebar';
+import { myPageHomeFor, myPageMobileHeaderOf } from '@/widgets/mypage-sidebar';
 import { bizUrl, onBizLinkClick } from '@/shared/api/bizHandoff';
 import { ReportEntry } from '@/widgets/report-entry';
 import { AccountMenu } from './AccountMenu';
@@ -83,18 +83,17 @@ export function SiteHeader() {
   const register = companyJobRegisterLink(role);
 
   /*
-   * 마이페이지는 역할마다 첫 화면이 다르다(`myPageHomeFor`). 역할을 아직 모르는 동안에는
-   * 일반 회원 쪽으로 보내 둔다 — 기업 계정이 그리 가도 `MyPageLayout` 의 역할 가드가 기업
-   * 마이페이지로 다시 보낸다. 역할이 올 때까지 링크를 감추면 헤더에서 항목이 늦게 나타난다.
+   * 마이페이지 첫 화면(`myPageHomeFor`). 기업 회원도 같은 곳으로 보낸다 — `MyPageLayout` 이 비즈
+   * 오공고로 다시 보낸다.
    */
-  const myPageHref = myPageHomeFor(role === 'COMPANY' ? 'COMPANY' : 'USER');
+  const myPageHref = myPageHomeFor();
   const myPageActive = pathname.startsWith('/mypage');
   /*
    * 모바일은 마이페이지 첫 화면(메뉴)으로 보낸다. `< 제목` 머리가 붙는 화면에서는 이 헤더가
    * 숨고 그 머리가 대신한다(`docs/asset/v10 mobile/`). 일반 회원의 탭 화면에는 머리가 없어
    * 헤더가 그대로 보인다.
    */
-  const myPageMobileHref = myPageIndexFor(role === 'COMPANY' ? 'COMPANY' : 'USER');
+  const myPageMobileHref = '/mypage';
   const hiddenOnMobile = myPageMobileHeaderOf(pathname) !== undefined;
 
   /*

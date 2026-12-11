@@ -5,8 +5,6 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { cn } from '@ogonggo/ui';
 import { openServiceFeedback } from '@/features/service-feedback';
-import { useMyAccount } from '@/shared/api/useMyAccount';
-import { myPageIndexFor } from '@/widgets/mypage-sidebar';
 import { NAV_ITEMS } from './navItems';
 
 /** 이만큼(px) 내려가기 전에는 숨기지 않는다. 맨 위 근처에서 깜박이지 않게 한다. */
@@ -102,48 +100,28 @@ const NAV_ORDER = Object.keys(NAV_TABS) as NavHref[];
 /**
  * 탭 다섯 개와 각 탭의 서브 메뉴. 헤더 메뉴(`NAV_ITEMS`) 넷에 마이페이지를 더한다. 아이콘 클래스는
  * Iconify 플러그인이 소스의 이 문자열을 찾아 그리므로 글자 그대로 적는다(`packages/ui/src/styles/tokens.css`).
- * 마이페이지는 역할마다 주소가 다르다. 로그인하지 않았으면 마이페이지가 로그인
- * 화면으로 보낸다(`views/mypage`).
+ * 로그인하지 않았으면 마이페이지가 로그인 화면으로, 기업 회원이면 비즈 오공고로 보낸다(`views/mypage`).
  */
-function buildTabs(pathname: string, company: boolean): Tab[] {
+function buildTabs(pathname: string): Tab[] {
   return [
     ...NAV_ITEMS.map(({ href, matches }) => {
       const { alsoActive, ...tab } = NAV_TABS[href];
       return { ...tab, href, active: matches(pathname) || (alsoActive?.(pathname) ?? false) };
     }).sort((x, y) => NAV_ORDER.indexOf(x.href) - NAV_ORDER.indexOf(y.href)),
     {
-      href: myPageIndexFor(company ? 'COMPANY' : 'USER'),
+      href: '/mypage',
       label: '마이페이지',
       icon: 'icon-[lucide--user-round]',
       active: pathname.startsWith('/mypage'),
-      subMenu: company
-        ? [
-            {
-              label: '채용공고 관리',
-              href: '/mypage/company/posts/jobs',
-              icon: 'icon-[lucide--clipboard-list]',
-            },
-            {
-              label: '부트캠프 관리',
-              href: '/mypage/company/posts/bootcamps',
-              icon: 'icon-[lucide--graduation-cap]',
-            },
-            {
-              label: '기업 정보',
-              href: '/mypage/company/profile',
-              icon: 'icon-[lucide--user-round-cog]',
-            },
-            FEEDBACK_ITEM,
-          ]
-        : [
-            {
-              label: '지원·신청 관리',
-              href: '/mypage/applications',
-              icon: 'icon-[lucide--clipboard-list]',
-            },
-            { label: '개인 정보', href: '/mypage/profile', icon: 'icon-[lucide--user-round-cog]' },
-            FEEDBACK_ITEM,
-          ],
+      subMenu: [
+        {
+          label: '지원·신청 관리',
+          href: '/mypage/applications',
+          icon: 'icon-[lucide--clipboard-list]',
+        },
+        { label: '개인 정보', href: '/mypage/profile', icon: 'icon-[lucide--user-round-cog]' },
+        FEEDBACK_ITEM,
+      ],
     },
   ];
 }
@@ -167,8 +145,6 @@ function buildTabs(pathname: string, company: boolean): Tab[] {
  */
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const accountState = useMyAccount();
-  const company = accountState.kind === 'ready' && accountState.account.role === 'COMPANY';
   const [subMenuOpen, setSubMenuOpen] = useState(false);
   const [scrolledDown, setScrolledDown] = useState(false);
 
@@ -211,7 +187,7 @@ export function MobileBottomNav() {
   }, [subMenuOpen]);
 
   const detail = DETAIL_PATH.test(pathname);
-  const tabs = buildTabs(pathname, company);
+  const tabs = buildTabs(pathname);
   const activeIndex = tabs.findIndex((tab) => tab.active);
   // 상세 화면에서는 파인 자리·동그라미·서브 메뉴를 쓰지 않는다(`DETAIL_PATH`).
   const activeTab = detail ? undefined : tabs[activeIndex];
