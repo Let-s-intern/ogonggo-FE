@@ -43,6 +43,7 @@ export interface MyAdvertisementReportProductSumResponse {
      * | `MYPAGE_SCRAP` | 12 | 마이페이지 스크랩 칸 |
      * | `BOOTCAMP_DETAIL_SIDE` | 13 | 부트캠프 상세 옆 |
      * | `BOOTCAMP_MYPAGE_SCRAP` | 14 | 마이페이지 스크랩 부트캠프 칸 |
+     * | `HOME_POPUP_BANNER` | 15 | 채용공고 홈 팝업 |
      * @nullable
      */
   position?: MyAdvertisementReportProductSumResponsePosition;

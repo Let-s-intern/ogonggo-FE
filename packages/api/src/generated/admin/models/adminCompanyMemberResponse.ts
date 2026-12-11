@@ -86,4 +86,8 @@ export interface AdminCompanyMemberResponse {
   managerDuty?: AdminCompanyMemberResponseManagerDuty;
   /** 추천인 */
   recommender?: string;
+  /** 가입 때 받은 마케팅 수신 동의. 묻기 전에 가입한 회원이면 null이라 거부(false)와 구분됩니다. */
+  marketingAgreed?: boolean;
+  /** 마케팅 수신 동의 일시(가입 시각). 동의했을 때만 있습니다. */
+  marketingAgreedAt?: string;
 }

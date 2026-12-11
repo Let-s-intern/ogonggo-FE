@@ -87,6 +87,10 @@ export interface AdminCompanyMemberDetailResponse {
   managerDuty?: AdminCompanyMemberDetailResponseManagerDuty;
   /** 추천인 */
   recommender?: string;
+  /** 가입 때 받은 마케팅 수신 동의. 묻기 전에 가입한 회원이면 null이라 거부(false)와 구분됩니다. */
+  marketingAgreed?: boolean;
+  /** 마케팅 수신 동의 일시(가입 시각). 동의했을 때만 있습니다. */
+  marketingAgreedAt?: string;
   /** 이 회원이 등록한 공고. 검수 중이거나 숨긴 공고도 포함해 최근 등록 순으로 최대 50건입니다. */
   jobs: AdminCompanyMemberJobResponse[];
 }

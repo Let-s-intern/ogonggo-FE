@@ -122,4 +122,6 @@ export interface CompanySignUpRequest {
      * @maxLength 100
      */
   recommender?: string;
+  /** 마케팅 수신 동의(선택). 동의하지 않아도 가입한다. true면 가입 시각을 동의 일시로 저장한다. 보내지 않으면 묻지 않은 것으로 보고 비워 두어 false(거부)와 구분한다. */
+  marketingAgreed?: boolean;
 }
