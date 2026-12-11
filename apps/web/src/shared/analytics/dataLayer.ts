@@ -120,7 +120,6 @@ export function pageTypeOf(pathname: string): string {
   if (/^\/bootcamps\/[^/]+$/.test(pathname)) return 'bootcamp_detail';
   if (pathname === '/side-studies') return 'side_study_list';
   if (/^\/side-studies\/[^/]+$/.test(pathname)) return 'side_study_detail';
-  if (pathname.startsWith('/mypage/company/posts/jobs/')) return 'job_post';
   if (pathname === '/mypage' || pathname.startsWith('/mypage/')) return 'mypage';
   return 'etc';
 }
