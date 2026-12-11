@@ -1,0 +1,70 @@
+[
+  {
+    "id": "qna",
+    "title": "QNA 방",
+    "rooms": [
+      {
+        "id": "judy-qna",
+        "title": "렛츠커리어 대표 쥬디 멘토의 취준 QNA방",
+        "description": "취업 준비 질문에 답하고, 좋은 정보와 공고를 매일 공유해요.",
+        "icon": "message-circle-question-mark",
+        "url": "https://open.kakao.com/o/gMl9i82g"
+      },
+      {
+        "id": "leo-hardskill",
+        "title": "레오 멘토의 하드스킬 QNA방",
+        "description": "SQL·GA4 같은 데이터 분석 툴과 생성형 AI 활용 등 하드스킬 질문에 답해요.",
+        "icon": "chart-column",
+        "url": "https://open.kakao.com/o/gn33Zw0h"
+      },
+      {
+        "id": "free-seminar",
+        "title": "무료 세미나 톡방",
+        "description": "렛츠커리어 무료 세미나 소식과 일정을 받아 보세요.",
+        "icon": "presentation",
+        "url": "https://open.kakao.com/o/guaBczKh"
+      }
+    ]
+  },
+  {
+    "id": "ogonggo-jobs",
+    "title": "오공고 채용공고 방",
+    "rooms": [
+      {
+        "id": "planning",
+        "title": "기획/운영 채용공고 큐레이션",
+        "description": "기획·서비스 운영 직무의 채용공고를 빠르게 확인해 보세요.",
+        "icon": "shapes",
+        "url": "https://open.kakao.com/o/gPDpSSFh"
+      },
+      {
+        "id": "hr",
+        "title": "인사/HR/경영관리 채용공고 큐레이션",
+        "description": "인사·HR·경영관리 직무의 채용 소식을 모아보세요.",
+        "icon": "square-user",
+        "url": "https://open.kakao.com/o/ghzwTSFh"
+      },
+      {
+        "id": "sales",
+        "title": "세일즈 채용공고 큐레이션",
+        "description": "영업·세일즈 직무의 최신 채용공고를 빠르게 확인해 보세요.",
+        "icon": "briefcase-business",
+        "url": "https://open.kakao.com/o/gZgMRSFh"
+      },
+      {
+        "id": "marketing",
+        "title": "마케팅 채용공고 큐레이션",
+        "description": "마케팅 직무별 채용공고와 취업 정보를 한눈에 확인해 보세요.",
+        "icon": "megaphone",
+        "url": "https://open.kakao.com/o/g9JmRSFh"
+      },
+      {
+        "id": "bigcorp",
+        "title": "대기업 공채 채용공고 방",
+        "description": "대기업 공채 일정과 채용공고를 모아 보세요.",
+        "icon": "building-complex",
+        "url": "https://open.kakao.com/o/g4kpwxKi"
+      }
+    ]
+  }
+]
