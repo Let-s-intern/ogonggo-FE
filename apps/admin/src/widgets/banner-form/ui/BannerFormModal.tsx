@@ -11,7 +11,8 @@ import {
 import {
   imageSpec,
   isLinkUrl,
-  isSidePosition,
+  isPopupPosition,
+  isPortraitPosition,
   type BannerPosition,
 } from '@/entities/advertisement-exposure/lib/exposure';
 import type { AdvertisementProduct } from '@/entities/advertisement-product/api/useAdvertisementProducts';
@@ -220,8 +221,8 @@ export function BannerFormModal({
         />
       </Field>
 
-      {/* 세로 소재(상세 사이드)는 폭을 줄여 미리 본다. 모달 폭 그대로면 화면을 넘는다. */}
-      <div className={isSidePosition(product.position) ? 'max-w-56' : undefined}>
+      {/* 세로 소재(상세 사이드, 홈 팝업)는 폭을 줄여 미리 본다. 모달 폭 그대로면 화면을 넘는다. */}
+      <div className={isPortraitPosition(product.position) ? 'max-w-56' : undefined}>
         <BannerImageField
           id="banner-image"
           label="이미지"
@@ -233,12 +234,12 @@ export function BannerFormModal({
         />
       </div>
 
-      <div className="max-w-80">
+      <div className={isPopupPosition(product.position) ? 'max-w-56' : 'max-w-80'}>
         <BannerImageField
           id="banner-mobile-image"
           label="모바일 이미지"
-          sizeHint="750×200 비율(1500×400 권장). JPG·PNG. 선택입니다."
-          aspectClassName="aspect-[750/200]"
+          sizeHint={`${spec.mobileSizeHint} JPG·PNG. 선택입니다.`}
+          aspectClassName={spec.mobileAspectClassName}
           value={form.mobileImageUrl}
           onChange={(url) => set('mobileImageUrl', url)}
           required={false}

@@ -27,7 +27,8 @@ import {
   exposureStatus,
   formatPeriod,
   imageSpec,
-  isSidePosition,
+  isPopupPosition,
+  isPortraitPosition,
   type BannerPosition,
 } from '@/entities/advertisement-exposure/lib/exposure';
 import {
@@ -99,7 +100,7 @@ export function BannerSettingsPage() {
             className={cn(
               'rounded border border-gray-200 object-cover',
               imageSpec(position).aspectClassName,
-              isSidePosition(position) ? 'w-20' : 'w-52',
+              isPortraitPosition(position) ? 'w-20' : 'w-52',
             )}
           />
         ) : null,
@@ -224,8 +225,10 @@ export function BannerSettingsPage() {
         className="mb-4"
       />
       <p className="pb-4 text-sm text-gray-500">
-        {POSITION_DESCRIPTIONS[position]} 켜져 있고 기간 안인 배너가 이 순서대로 5초마다 넘어갑니다.
-        없으면 자리 자체가 보이지 않습니다.
+        {POSITION_DESCRIPTIONS[position]}{' '}
+        {isPopupPosition(position)
+          ? '켜져 있고 기간 안인 팝업 가운데 순서가 가장 앞인 하나만 뜹니다. 없으면 팝업이 뜨지 않습니다.'
+          : '켜져 있고 기간 안인 배너가 이 순서대로 5초마다 넘어갑니다. 없으면 자리 자체가 보이지 않습니다.'}
       </p>
 
       {products.isError ? (
