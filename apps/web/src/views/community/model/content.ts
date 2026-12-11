@@ -1,58 +1,82 @@
 /**
- * `/community` 화면의 문구·링크·이미지. 손으로 고치는 값은 이 파일에만 둔다.
+ * `/community` 화면의 문구·링크·이미지. 손으로 고치는 값은 이 파일과 톡방 목록(`openChatRooms.json`)에만 둔다.
  *
  * 제목·설명 문구는 시안(`.claude/tasks/todo/오공고 커무니티/image copy.png`)을 따르고, 링크·계정·이미지는
  * 렛츠커리어 커뮤니티 페이지(`lets-intern-client` `apps/web/src/domain/community/data/`)에서 옮겼다. 두 곳이
  * 같은 방·계정으로 보내야 한다(이슈 #569).
  *
- * 시안에는 톡방 여섯(공채 공고 큐레이션&QNA, AI역량/개발 포함)과 인스타그램 다섯(대외활동, 공채 계정 포함)이
- * 있지만, 렛츠커리어에 주소가 있는 것은 톡방 넷과 계정 셋뿐이다. 주소가 생기면 아래 배열에 더한다.
+ * 톡방은 묶음(QNA 방, 오공고 채용공고 방)마다 `openChatRooms.json` 에 둔다. 방 이름·주소·순서는 사용자가 준
+ * 목록이다(2026-12-11, 이슈 #813). 방을 더하거나 빼려면 그 파일만 고친다.
+ *
+ * 시안에는 인스타그램 다섯(대외활동, 공채 계정 포함)이 있지만, 렛츠커리어에 주소가 있는 것은 계정 셋뿐이다.
+ * 주소가 생기면 아래 배열에 더한다.
  */
+
+import openChatRoomGroups from './openChatRooms.json';
 
 export interface OpenChatRoomCard {
   /** 분석 이벤트의 `community_name`. */
   id: string;
   title: string;
   description: string;
-  /** 카드 왼쪽 아이콘(lucide). Tailwind 가 클래스 이름을 읽어야 해서 통째로 적는다. */
+  /** 카드 왼쪽 아이콘(lucide). JSON 의 이름을 `OPEN_CHAT_ROOM_ICONS` 로 바꾼 클래스다. */
   iconClass: string;
   url: string;
 }
 
 /**
- * 직무별 오픈채팅방. 주소는 마이페이지 배너(`widgets/my-profile/model/openChatRooms.ts`)와 같은 넷이다.
- * 순서는 시안의 순서에서 주소가 없는 방을 뺀 것이다.
+ * `openChatRooms.json` 의 `icon` 이름 → lucide 클래스. Tailwind 는 JSON 을 읽지 않으므로 클래스를 여기 통째로
+ * 적는다. JSON 에 새 아이콘 이름을 쓰면 여기에도 더한다 — 없으면 모듈을 읽는 순간 에러가 나 빌드가 멈춘다.
  */
-export const OPEN_CHAT_ROOM_CARDS: OpenChatRoomCard[] = [
-  {
-    id: 'sales',
-    title: '세일즈 채용공고 큐레이션',
-    description: '영업·세일즈 직무의 최신 채용공고를 빠르게 확인해 보세요.',
-    iconClass: 'icon-[lucide--briefcase-business]',
-    url: 'https://open.kakao.com/o/gZgMRSFh',
-  },
-  {
-    id: 'marketing',
-    title: '마케팅 채용공고 큐레이션',
-    description: '마케팅 직무별 채용공고와 취업 정보를 한눈에 확인해 보세요.',
-    iconClass: 'icon-[lucide--megaphone]',
-    url: 'https://open.kakao.com/o/g9JmRSFh',
-  },
-  {
-    id: 'hr',
-    title: '인사/HR/경영관리 채용공고 큐레이션',
-    description: '인사·HR·경영관리 직무의 채용 소식을 모아보세요.',
-    iconClass: 'icon-[lucide--square-user]',
-    url: 'https://open.kakao.com/o/ghzwTSFh',
-  },
-  {
-    id: 'planning',
-    title: '기획/운영 채용공고 큐레이션',
-    description: '기획·서비스 운영 직무의 채용공고를 빠르게 확인해 보세요.',
-    iconClass: 'icon-[lucide--shapes]',
-    url: 'https://open.kakao.com/o/gPDpSSFh',
-  },
-];
+const OPEN_CHAT_ROOM_ICONS: Record<string, string> = {
+  'message-circle-question-mark': 'icon-[lucide--message-circle-question-mark]',
+  'chart-column': 'icon-[lucide--chart-column]',
+  presentation: 'icon-[lucide--presentation]',
+  shapes: 'icon-[lucide--shapes]',
+  'square-user': 'icon-[lucide--square-user]',
+  'briefcase-business': 'icon-[lucide--briefcase-business]',
+  megaphone: 'icon-[lucide--megaphone]',
+  'building-complex': 'icon-[lucide--building-complex]',
+};
+
+/** `openChatRooms.json` 의 모양. */
+interface OpenChatRoomGroupEntry {
+  id: string;
+  title: string;
+  rooms: {
+    /** 분석 이벤트의 `community_name`. 기존 방(`sales` 등)은 바꾸지 않는다 — 바꾸면 이전 집계와 끊긴다. */
+    id: string;
+    title: string;
+    description: string;
+    /** `OPEN_CHAT_ROOM_ICONS` 의 키. */
+    icon: string;
+    url: string;
+  }[];
+}
+
+export interface OpenChatRoomGroup {
+  id: string;
+  /** 묶음 소제목. */
+  title: string;
+  rooms: OpenChatRoomCard[];
+}
+
+function iconClassOf(icon: string): string {
+  const iconClass = OPEN_CHAT_ROOM_ICONS[icon];
+  if (!iconClass) {
+    throw new Error(`openChatRooms.json 의 아이콘 '${icon}' 이 OPEN_CHAT_ROOM_ICONS 에 없다`);
+  }
+  return iconClass;
+}
+
+/** 묶음별 오픈채팅방. 순서는 JSON 의 순서 그대로다. */
+export const OPEN_CHAT_ROOM_GROUPS: OpenChatRoomGroup[] = (
+  openChatRoomGroups satisfies OpenChatRoomGroupEntry[]
+).map((group) => ({
+  id: group.id,
+  title: group.title,
+  rooms: group.rooms.map(({ icon, ...room }) => ({ ...room, iconClass: iconClassOf(icon) })),
+}));
 
 export interface ChatPreviewCard {
   label: string;

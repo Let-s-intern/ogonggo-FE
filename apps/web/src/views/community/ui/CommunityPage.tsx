@@ -8,7 +8,7 @@ import { communityLinkClick } from '../model/analytics';
 import {
   CHAT_PREVIEW_CARDS,
   INSTAGRAM_ACCOUNT_CARDS,
-  OPEN_CHAT_ROOM_CARDS,
+  OPEN_CHAT_ROOM_GROUPS,
   type InstagramAccountCard,
   type OpenChatRoomCard,
 } from '../model/content';
@@ -37,18 +37,25 @@ export function CommunityPage() {
             iconClass="icon-[lucide--messages-square]"
             title="오공고 톡방"
             lines={[
-              '문과 취준생을 위해 렛츠커리어가 운영하는 채용공고 큐레이션 채널이에요.',
-              '검증된 공고를 직무별로 골라 매일 소개해드려요.',
+              '문과 취준생을 위해 렛츠커리어가 운영하는 QNA 방과 채용공고 큐레이션 채널이에요.',
+              '멘토에게 취업 고민을 묻고, 검증된 공고를 직무별로 매일 받아 보세요.',
             ]}
           />
-          {/* 톡방은 남는 카드를 왼쪽부터 채운다(2026-11-05 사용자). 인스타그램 둘째 줄만 가운데로 모은다. */}
-          <ul className="mt-8 flex flex-wrap justify-start gap-5 md:mt-10">
-            {OPEN_CHAT_ROOM_CARDS.map((room) => (
-              <li key={room.id} className={CARD_WIDTH}>
-                <OpenChatCard room={room} />
-              </li>
+          <div className="mt-8 flex flex-col gap-8 md:mt-10 md:gap-10">
+            {OPEN_CHAT_ROOM_GROUPS.map((group) => (
+              <div key={group.id}>
+                <h3 className="text-base font-bold text-gray-900">{group.title}</h3>
+                {/* 톡방은 남는 카드를 왼쪽부터 채운다(2026-11-05 사용자). 인스타그램 둘째 줄만 가운데로 모은다. */}
+                <ul className="mt-4 flex flex-wrap justify-start gap-5">
+                  {group.rooms.map((room) => (
+                    <li key={room.id} className={CARD_WIDTH}>
+                      <OpenChatCard room={room} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
 
         <section className="border-t border-gray-200 pt-12 md:pt-10">
@@ -171,7 +178,7 @@ function OpenChatCard({ room }: { room: OpenChatRoomCard }) {
           <span aria-hidden="true" className={cn(room.iconClass, 'block h-5 w-5 text-gray-700')} />
         </span>
         <div className="min-w-0 pt-1">
-          <h3 className="text-base font-bold break-keep text-gray-900">{room.title}</h3>
+          <h4 className="text-base font-bold break-keep text-gray-900">{room.title}</h4>
           <p className="mt-1 text-xs break-keep text-gray-500">{room.description}</p>
         </div>
       </div>
