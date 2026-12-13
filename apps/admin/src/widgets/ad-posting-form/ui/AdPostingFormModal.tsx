@@ -56,7 +56,7 @@ interface AdPostingFormModalProps {
    * 검색 없이 바로 고를 대상(계약 상세에서 열 때 그 계약의 광고할 공고). 이 자리에 걸 수 있는 종류만 검색 위에 보인다.
    */
   quickTargets?: ContentTarget[];
-  /** 새 광고 공고의 노출 기간(`datetime-local` 값). 계약 상품 기간이다. */
+  /** 새 광고 공고의 노출 기간(`YYYY-MM-DDTHH:mm`). 계약 상품 기간이다. */
   initialPeriod?: { startAt: string; endAt: string };
   /**
    * 넘기면 새 광고 공고에 `광고할 공고로 등록` 체크(기본 켬)가 나오고, 저장한 뒤 그 대상을 계약의 광고할 공고로 연결한다.
@@ -71,9 +71,25 @@ interface AdPostingFormModalProps {
 /** 탭 이름. `전체` 탭 값은 직무가 없는 것과 같다. */
 const tabName = (tab: string) => jobFieldLabel(jobFieldOfTab(tab));
 
-/** `datetime-local` 값과 서버 값(KST, 초까지)을 오간다. 배너 모달과 같다. */
+/** 입력값(`YYYY-MM-DDTHH:mm`)과 서버 값(KST, 초까지)을 오간다. 배너 모달과 같다. */
 const toInputValue = (value: string | null | undefined) => (value ? value.slice(0, 16) : '');
 const toServerValue = (value: string) => (value ? `${value}:00` : null);
+
+/**
+ * 노출 시작·끝은 날짜 칸과 시간 칸을 따로 둔다. `datetime-local` 은 날짜 없이 시간만 채워 둘 수 없어서다.
+ * 시간 칸은 처음부터 기본값(시작 00:00, 끝 23:59)을 보인다.
+ */
+const DEFAULT_START_TIME = '00:00';
+const DEFAULT_END_TIME = '23:59';
+
+function toDateTime(value: string, defaultTime: string) {
+  const [date = '', time = defaultTime] = value ? value.split('T') : [];
+  return { date, time };
+}
+
+/** 날짜가 비면 빈 값(상시)이다. */
+const joinDateTime = ({ date, time }: { date: string; time: string }) =>
+  date && time ? `${date}T${time}` : '';
 
 function targetOf(exposure: AdPostingExposure | null): ContentTarget | null {
   if (!exposure?.targetType || exposure.targetId == null) return null;
@@ -125,12 +141,22 @@ export function AdPostingFormModal({
   const [contractId, setContractId] = useState<number | null>(
     exposure ? (exposure.contractId ?? null) : (initialContract?.id ?? null),
   );
-  const [startAt, setStartAt] = useState(
-    exposure ? toInputValue(exposure.startAt) : (initialPeriod?.startAt ?? ''),
+  const [start, setStart] = useState(() =>
+    toDateTime(
+      exposure ? toInputValue(exposure.startAt) : (initialPeriod?.startAt ?? ''),
+      DEFAULT_START_TIME,
+    ),
   );
-  const [endAt, setEndAt] = useState(
-    exposure ? toInputValue(exposure.endAt) : (initialPeriod?.endAt ?? ''),
+  const [end, setEnd] = useState(() =>
+    toDateTime(
+      exposure ? toInputValue(exposure.endAt) : (initialPeriod?.endAt ?? ''),
+      DEFAULT_END_TIME,
+    ),
   );
+  const startAt = joinDateTime(start);
+  const endAt = joinDateTime(end);
+  // 날짜만 있고 시간을 지웠으면 상시로 저장되지 않게 막는다.
+  const timeMissing = Boolean(start.date && !start.time) || Boolean(end.date && !end.time);
   const [registerTarget, setRegisterTarget] = useState(true);
   const [registerError, setRegisterError] = useState<string | null>(null);
   // 광고 공고는 돈을 받고 싣는 자리라 광고 표시를 켠 채로 시작한다.
@@ -177,9 +203,10 @@ export function AdPostingFormModal({
           withJobField && !exposure && tabs.length === 0
             ? '띄울 탭을 하나 이상 골라 주세요.'
             : undefined,
-        endAt:
-          Boolean(startAt) !== Boolean(endAt)
-            ? '노출 시작과 끝을 함께 넣거나 둘 다 비워 주세요. 둘 다 비우면 상시예요.'
+        endAt: timeMissing
+          ? '날짜를 넣었다면 시간도 채워 주세요.'
+          : Boolean(startAt) !== Boolean(endAt)
+            ? '노출 시작과 끝 날짜를 함께 넣거나 둘 다 비워 주세요. 둘 다 비우면 상시예요.'
             : startAt && startAt >= endAt
               ? '노출 끝은 시작보다 뒤여야 해요.'
               : undefined,
@@ -192,6 +219,7 @@ export function AdPostingFormModal({
       !target ||
       (withJobField && !exposure && tabs.length === 0) ||
       (withRecommendation && !isRecommendationValid(recommendation)) ||
+      timeMissing ||
       Boolean(startAt) !== Boolean(endAt) ||
       (startAt && startAt >= endAt)
     )
@@ -435,22 +463,50 @@ export function AdPostingFormModal({
         onChange={setContractId}
       />
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="노출 시작(KST)" htmlFor="ad-posting-start" hint="시작·끝을 모두 비우면 상시">
-          <Input
-            id="ad-posting-start"
-            type="datetime-local"
-            value={startAt}
-            onChange={(event) => setStartAt(event.target.value)}
-          />
+      <div className="grid grid-cols-1 gap-x-3 md:grid-cols-2">
+        <Field
+          label="노출 시작(KST)"
+          htmlFor="ad-posting-start"
+          hint="시작·끝 날짜를 모두 비우면 상시"
+        >
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <Input
+                id="ad-posting-start"
+                type="date"
+                value={start.date}
+                onChange={(event) => setStart({ ...start, date: event.target.value })}
+              />
+            </div>
+            <div className="w-40 shrink-0">
+              <Input
+                type="time"
+                aria-label="노출 시작 시간"
+                value={start.time}
+                onChange={(event) => setStart({ ...start, time: event.target.value })}
+              />
+            </div>
+          </div>
         </Field>
         <Field label="노출 끝(KST)" htmlFor="ad-posting-end" error={errors.endAt}>
-          <Input
-            id="ad-posting-end"
-            type="datetime-local"
-            value={endAt}
-            onChange={(event) => setEndAt(event.target.value)}
-          />
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <Input
+                id="ad-posting-end"
+                type="date"
+                value={end.date}
+                onChange={(event) => setEnd({ ...end, date: event.target.value })}
+              />
+            </div>
+            <div className="w-40 shrink-0">
+              <Input
+                type="time"
+                aria-label="노출 끝 시간"
+                value={end.time}
+                onChange={(event) => setEnd({ ...end, time: event.target.value })}
+              />
+            </div>
+          </div>
         </Field>
       </div>
 
