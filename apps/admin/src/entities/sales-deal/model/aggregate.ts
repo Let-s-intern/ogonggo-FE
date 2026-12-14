@@ -8,7 +8,8 @@ import { type SalesDeal, dealAmount, revenueDate, revenueMonth } from './types';
  *
  * - 매출은 상태가 승인·진행 중·완료이고 `결제 완료` 인 계약의 금액이다. 딜 단계는 보지 않는다.
  * - 미결제 금액은 같은 상태이고 결제 완료가 아닌 계약의 금액이다. 계약이 없는 딜은 매출에도 미결제에도 들지 않는다.
- * - 매출 월은 계약 결제일의 달이다(`revenueMonth`).
+ * - 매출 월은 계약 결제일의 달이다(`revenueMonth`). 결제일이 없는 결제 완료 계약은 어느 달에도 넣지 않고 `결제일 없음` 으로
+ *   따로 센다(`undatedRevenue`).
  * - 금액이 없으면 0원으로 센다. 건수에는 든다.
  * - 월별·속성별·회사별·담당자별 합계는 매출(결제 완료)만 센다.
  */
@@ -38,7 +39,7 @@ export interface RevenueBucket {
 }
 
 export interface RevenueSummary {
-  /** 결제 완료 딜의 합계. */
+  /** 매출(계약이 승인·진행 중·완료이고 결제 완료인 딜)의 합계. */
   revenue: number;
   revenueCount: number;
   /** 미결제 금액. */
@@ -66,9 +67,21 @@ export function summarize(deals: SalesDeal[]): RevenueSummary {
 export const dealMonth = (deal: Pick<SalesDeal, 'advertisementContract' | 'createdAt'>) =>
   revenueMonth(deal) ?? deal.createdAt.slice(0, 7);
 
-/** 그 달(`YYYY-MM`)에 속한 딜만 센 요약. */
-export const summarizeMonth = (deals: SalesDeal[], month: string) =>
-  summarize(deals.filter((deal) => dealMonth(deal) === month));
+/**
+ * 그 달(`YYYY-MM`)에 속한 딜만 센 요약. 매출은 결제일이 그 달인 것만 센다. 결제일이 없는 결제 완료 딜은 만든 달의 딜 수에는
+ * 들지만 그 달 매출에는 들지 않는다(`결제일 없음`).
+ */
+export function summarizeMonth(deals: SalesDeal[], month: string): RevenueSummary {
+  const inMonth = deals.filter((deal) => dealMonth(deal) === month);
+  const revenue = inMonth.filter((deal) => isRevenue(deal) && revenueMonth(deal) === month);
+  return { ...summarize(inMonth), revenue: sum(revenue), revenueCount: revenue.length };
+}
+
+/** 결제일이 없는 결제 완료 딜의 합(`결제일 없음`). 월별 매출에는 들지 않는다. */
+export function undatedRevenue(deals: SalesDeal[]): { amount: number; count: number } {
+  const undated = deals.filter((deal) => isRevenue(deal) && revenueMonth(deal) === null);
+  return { amount: sum(undated), count: undated.length };
+}
 
 /** 매출 딜을 값으로 묶어 더한다. 한 딜이 여러 묶음에 들 수 있다(다중 선택). 처음 나온 순서를 지킨다. */
 function group(

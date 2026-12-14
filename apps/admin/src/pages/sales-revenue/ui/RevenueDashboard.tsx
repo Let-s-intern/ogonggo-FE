@@ -15,6 +15,7 @@ import {
   totalsByCompany,
   totalsByManager,
   totalsByOption,
+  undatedRevenue,
 } from '@/entities/sales-deal/model/aggregate';
 import { dealProductName } from '@/entities/sales-deal/model/board';
 import { type SalesDeal, dealAmount, revenueDate } from '@/entities/sales-deal/model/types';
@@ -35,8 +36,10 @@ const shortWon = (amount: number) =>
 const PRODUCT_NAMES = ['유형', '상품'];
 
 /**
- * 매출 탭의 대시보드(2026-12-09 사용자, PRD `prd-sales-deal-board.md` 10). 실제 결제된 매출, 곧 결제 완료 딜의 결제 금액만
- * 보인다. 미결제·진행 중 숫자는 목록 탭의 한 줄 요약과 리드 상세가 맡는다. 매출 날짜는 결제일, 없으면 기간 시작일이다.
+ * 매출 탭의 대시보드(2026-12-09 사용자, PRD `prd-sales-deal-board.md` 10). 실제 결제된 매출만 보인다. 매출은 딜에 연결한 광고
+ * 계약이 승인·진행 중·완료이고 결제 완료인 것의 결제 금액이다(PRD `prd-sales-deal-contract-split.md` 3장). 미결제·진행 중
+ * 숫자는 목록 탭의 한 줄 요약과 리드 상세가 맡는다. 매출 날짜는 계약 결제일이고, 결제일이 없는 매출은 월별 막대에 넣지 않고
+ * 막대 아래 `결제일 없음` 으로 따로 센다. 기간 탭은 결제일로 거르므로 `전체` 만 결제일 없는 딜을 넣는다.
  * 차트 라이브러리 없이 div 막대로 그린다. 색은 파랑 한 계열이고 이름·금액은 자르지 않고 줄을 바꾼다.
  *
  * - 맨 위 숫자: 이번 달 매출, 올해 매출, 결제 건수(아래 기간).
@@ -72,6 +75,7 @@ export function RevenueDashboard({
   const scopedHeadline = revenueHeadline(scoped, today);
   const scopedTotal = scoped.reduce((sum, deal) => sum + (dealAmount(deal) ?? 0), 0);
   const monthly = monthlyTotals(paid, periodMonths(paid, 'last12', today));
+  const undated = undatedRevenue(paid);
   const periodLabel = REVENUE_PERIOD_OPTIONS.find((option) => option.value === period)?.label ?? '';
 
   return (
@@ -79,7 +83,7 @@ export function RevenueDashboard({
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-bold text-gray-900">매출</h2>
         <span className="text-xs text-gray-500">
-          결제 완료 딜만 · 매출 날짜는 결제일(없으면 기간 시작일)
+          계약이 승인·진행 중·완료이고 결제 완료인 딜만 · 매출 날짜는 계약 결제일
         </span>
       </div>
 
@@ -102,6 +106,12 @@ export function RevenueDashboard({
       </div>
 
       <MonthlyBars buckets={monthly} />
+      {undated.count > 0 ? (
+        <p className="-mt-3 text-xs text-gray-500">
+          결제일 없음 {formatCount(undated.count)}건 · {won(undated.amount)} (월별 매출에 넣지
+          않았어요)
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-5">
         <h3 className="text-sm font-bold text-gray-900">나눠 보기</h3>
