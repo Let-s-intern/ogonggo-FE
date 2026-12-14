@@ -29,6 +29,7 @@ export interface AdminSalesBoardContractResponse {
      * | --- | --- | --- |
      * | `APPLICATION_FORM` | 1 | 광고 신청 |
      * | `COMPANY_POSTING` | 2 | 비즈니스 공고 등록 |
+     * | `ADMIN` | 3 | 어드민 등록 |
      */
   source: AdminSalesBoardContractResponseSource;
   /** 결제 금액, 없으면 예산(원). 둘 다 없으면 null입니다. */

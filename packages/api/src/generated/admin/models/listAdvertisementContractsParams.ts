@@ -6,7 +6,7 @@
  */
 import type { ListAdvertisementContractsCategory } from './listAdvertisementContractsCategory';
 import type { ListAdvertisementContractsPromotionTarget } from './listAdvertisementContractsPromotionTarget';
-import type { ListAdvertisementContractsSource } from './listAdvertisementContractsSource';
+import type { ListAdvertisementContractsSourceItem } from './listAdvertisementContractsSourceItem';
 import type { ListAdvertisementContractsStatusItem } from './listAdvertisementContractsStatusItem';
 
 export type ListAdvertisementContractsParams = {
@@ -20,12 +20,9 @@ page?: number;
  */
 size?: number;
 /**
- * | 값 | code | 설명 |
- * | --- | --- | --- |
- * | `APPLICATION_FORM` | 1 | 광고 신청 |
- * | `COMPANY_POSTING` | 2 | 비즈니스 공고 등록 |
+ * 여러 번 전달하면 해당 경로 중 하나로 생긴 계약을 조회합니다.
  */
-source?: ListAdvertisementContractsSource;
+source?: ListAdvertisementContractsSourceItem[];
 /**
  * 여러 번 전달하면 해당 상태 중 하나인 계약을 조회합니다.
  */

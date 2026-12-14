@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type {
   ListAdvertisementContractsCategory,
   ListAdvertisementContractsPromotionTarget,
-  ListAdvertisementContractsSource,
+  ListAdvertisementContractsSourceItem,
   ListAdvertisementContractsStatusItem,
   ListAdvertisementInquiriesInquiryType,
   ListAdvertisementInquiriesMemberType,
@@ -221,10 +221,16 @@ export const ADMIN_TOOLS: AdminTool[] = [
     input: {
       page,
       size,
-      source: enumOf<ListAdvertisementContractsSource>()([
-        'APPLICATION_FORM',
-        'COMPANY_POSTING',
-      ]).optional(),
+      source: z
+        .array(
+          enumOf<ListAdvertisementContractsSourceItem>()([
+            'APPLICATION_FORM',
+            'COMPANY_POSTING',
+            'ADMIN',
+          ]),
+        )
+        .optional()
+        .describe('경로(여러 개면 그중 하나)'),
       status: z
         .array(
           enumOf<ListAdvertisementContractsStatusItem>()([

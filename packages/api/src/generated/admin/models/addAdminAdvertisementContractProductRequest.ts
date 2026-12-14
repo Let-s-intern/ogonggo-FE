@@ -5,6 +5,9 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * 붙일 광고 상품과 게시 기간. 상품 추가(POST .../products)와 같은 규칙입니다. 보내지 않으면 상품 없이 만듭니다.
+ */
 export interface AddAdminAdvertisementContractProductRequest {
   productId: number;
   /** 게시 시작일(yyyy-MM-dd). 게시 기간은 데이터 집계 기간이며 리포트는 이 기간의 데이터만 보여 줍니다. 실제로 광고가 화면에 노출되는 기간은 광고 노출의 노출 기간(startAt~endAt)입니다. */

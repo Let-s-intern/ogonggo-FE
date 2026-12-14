@@ -30,6 +30,7 @@ import {
   type GetSalesBoardParams,
   type ListSalesLeadsParams,
 } from '@ogonggo/api/src/admin';
+import { isPaidContractSource } from '@/entities/advertisement-contract/lib/contract';
 import { addSalesLeadsFromMembers } from '@/entities/sales-lead/api/useSalesLeads';
 import {
   SALES_LEADS_QUERY_KEY,
@@ -316,6 +317,8 @@ const contract = (item: AdminSalesLeadContractResponse) =>
     contractId: item.contractId,
     recruitmentTitle: item.recruitmentTitle,
     status: item.status,
+    // 유료 광고 안에서 광고 신청(APPLICATION_FORM)과 세일즈가 만든 어드민 등록(ADMIN)을 가른다.
+    source: item.source,
     budgetAmount: item.budgetAmount,
     paymentAmount: item.paymentAmount,
     startDate: item.startDate,
@@ -337,9 +340,9 @@ async function readLead(args: Record<string, unknown>): Promise<string> {
     return `리드·고객사 ${salesLeadId} 를 찾지 못했습니다.`;
   }
   const notes = lead.timelineNotes ?? [];
-  // 상세 모달과 같게 경로로 나눈다. 연결한 회원이 없으면 둘 다 비어 있다(서버 LC-3708).
+  // 상세 모달과 같게 경로로 나눈다. 어드민 등록 계약(LC-3730)은 유료 광고에 든다. 연결한 회원이 없으면 둘 다 비어 있다(서버 LC-3708).
   const contracts = lead.advertisementContracts ?? [];
-  const paidApplications = contracts.filter((item) => item.source === 'APPLICATION_FORM');
+  const paidApplications = contracts.filter((item) => isPaidContractSource(item.source));
   const jobPostings = contracts.filter((item) => item.source === 'COMPANY_POSTING');
   return fitList(notes, (shown, cut) =>
     dropEmpty({

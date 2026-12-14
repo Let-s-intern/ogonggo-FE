@@ -909,6 +909,7 @@ export const ENUM_CATALOG = {
   AdvertisementContractSource: [
     { name: 'APPLICATION_FORM', desc: '광고 신청', parent: null },
     { name: 'COMPANY_POSTING', desc: '비즈니스 공고 등록', parent: null },
+    { name: 'ADMIN', desc: '어드민 등록', parent: null },
   ],
   AdvertisementContractPromotionTarget: [
     { name: 'JOB', desc: '채용 공고', parent: null },

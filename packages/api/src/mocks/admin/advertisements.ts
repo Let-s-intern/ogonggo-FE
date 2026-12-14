@@ -3,14 +3,16 @@ import {
   type AdminAdvertisementExposureResponseJobField,
   AdminAdvertisementProductResponseCategory,
   AdminAdvertisementProductResponsePosition,
+  ListAdvertisementContractsSourceItem,
   ListAdvertisementContractsStatusItem,
   MoveAdminAdvertisementExposureRequestDirection,
   type AdminAdvertisementExposureResponse,
+  type CreateAdminAdvertisementContractRequest,
   type CreateAdminAdvertisementExposureRequest,
   type CreateAdminAdvertisementProductRequest,
   type UpdateAdminAdvertisementExposureRequest,
 } from '../../generated/admin/models';
-import { toContractSummary } from '../fixtures/advertisement-contracts';
+import { toContractSummary, type StoredContract } from '../fixtures/advertisement-contracts';
 import {
   advertisementStore,
   saveAdvertisementStore,
@@ -18,6 +20,7 @@ import {
   type ProductRecord,
 } from '../fixtures/advertisement-exposures';
 import { matches, ok, paginate, readPaging } from './paging';
+import { prepareDealContractLink } from './salesDeals';
 
 /**
  * 광고 상품·노출·계약 어드민 핸들러(BE LC-3583·3584, `ogonggo-BE/docs/prd/2026-11-07-advertisement-api-spec.md`).
@@ -438,16 +441,17 @@ const deleteExposureHandler = http.delete(`${EXPOSURES}/:exposureId`, ({ params 
 });
 
 const STATUSES: readonly string[] = Object.values(ListAdvertisementContractsStatusItem);
+const SOURCES: readonly string[] = Object.values(ListAdvertisementContractsSourceItem);
 
 /**
- * 계약 목록. 거르기는 모두 AND 이고 `status` 는 여러 번 보내면 그중 하나다. 회사명은 앞뒤 공백을 뺀 부분 일치, 신청일은
- * 양끝 포함이다. 최신 신청이 먼저다.
+ * 계약 목록. 거르기는 모두 AND 이고 `status`·`source` 는 여러 번 보내면 그중 하나다(경로 여러 개는 LC-3730). 회사명은 앞뒤
+ * 공백을 뺀 부분 일치, 신청일은 양끝 포함이다. 최신 신청이 먼저다.
  */
 const listContractsHandler = http.get(CONTRACTS, ({ request }) => {
   const url = new URL(request.url);
   const params = url.searchParams;
   const statuses = params.getAll('status').filter((status) => STATUSES.includes(status));
-  const source = params.get('source');
+  const sources = params.getAll('source').filter((source) => SOURCES.includes(source));
   const promotionTarget = params.get('promotionTarget');
   const category = params.get('category');
   const companyName = params.get('companyName')?.trim() ?? '';
@@ -458,7 +462,7 @@ const listContractsHandler = http.get(CONTRACTS, ({ request }) => {
     .filter(
       (contract) =>
         (statuses.length === 0 || statuses.includes(contract.status)) &&
-        (!source || contract.source === source) &&
+        (sources.length === 0 || sources.includes(contract.source)) &&
         (!promotionTarget || contract.promotionTarget === promotionTarget) &&
         (!category || (contract.categories as string[]).includes(category)) &&
         (!companyName || matches(contract.companyName, companyName)) &&
@@ -468,6 +472,100 @@ const listContractsHandler = http.get(CONTRACTS, ({ request }) => {
     .sort((a, b) => b.registeredAt.localeCompare(a.registeredAt) || b.id - a.id)
     .map(toContractSummary);
   return HttpResponse.json(ok(paginate(rows, page, size)), { status: 200 });
+});
+
+const COMPANY_NAME_MAX = 150;
+const TITLE_MAX = 255;
+const MAX_PRODUCTS = 20;
+
+/** 선택 글 칸. 빈 글자는 없는 값이다(서버 core 와 같음). */
+const optionalText = (value: string | null | undefined) => value?.trim() || undefined;
+
+/**
+ * 어드민이 만드는 계약(`ADMIN`, LC-3730). 협의를 마친 뒤 만들어 처음부터 승인이다. 회사명·공고명이 필수이고 신청서에서만 받는 칸
+ * (마감일, 광고 목적, 카테고리, 세금계산서 등)은 없다. 상품은 상품 추가와 같은 규칙이다. `salesDealId` 를 주면 그 딜에 연결하고
+ * 딜 변경 메모를 남긴다(`./salesDeals.ts`). 딜에 이미 계약이 있으면 409 이고 아무것도 만들지 않는다. 응답은 `{ id }`(201).
+ */
+const createContractHandler = http.post(CONTRACTS, async ({ request }) => {
+  const body = (await request
+    .json()
+    .catch(() => null)) as Partial<CreateAdminAdvertisementContractRequest> | null;
+  if (body === null || typeof body !== 'object') return badRequest('본문을 JSON 으로 보내 주세요.');
+  const companyName = typeof body.companyName === 'string' ? body.companyName : '';
+  const recruitmentTitle = typeof body.recruitmentTitle === 'string' ? body.recruitmentTitle : '';
+  if (!companyName.trim() || companyName.length > COMPANY_NAME_MAX) {
+    return badRequest(`companyName: 1~${COMPANY_NAME_MAX}자로 보내 주세요.`);
+  }
+  if (!recruitmentTitle.trim() || recruitmentTitle.length > TITLE_MAX) {
+    return badRequest(`recruitmentTitle: 1~${TITLE_MAX}자로 보내 주세요.`);
+  }
+  const amount = body.paymentAmount;
+  if (amount != null && (!Number.isInteger(amount) || amount < 0)) {
+    return badRequest('paymentAmount: 0 이상의 정수이거나 null 이어야 합니다.');
+  }
+  const items = body.products ?? [];
+  if (!Array.isArray(items) || items.length > MAX_PRODUCTS) {
+    return badRequest(`products: ${MAX_PRODUCTS}개 이하로 보내 주세요.`);
+  }
+  for (const item of items) {
+    if (!activeProduct(readId(item?.productId))) return productNotFound();
+    if (!item.startDate || !item.endDate) return badRequest('게시 시작일과 종료일을 넣어 주세요.');
+    if (item.startDate > item.endDate) {
+      return error(
+        400,
+        'ADVERTISEMENT_CONTRACT_PRODUCT_PERIOD_INVALID',
+        '게시 시작일은 종료일보다 늦을 수 없습니다.',
+      );
+    }
+  }
+  const deal = body.salesDealId == null ? null : prepareDealContractLink(body.salesDealId);
+  if (deal && 'error' in deal) return deal.error;
+
+  const now = nowKst();
+  let contractProductId = Math.max(
+    0,
+    ...advertisementStore.contracts.flatMap((item) =>
+      item.products.map((cp) => cp.contractProductId),
+    ),
+  );
+  const contract: StoredContract = {
+    id: nextId(advertisementStore.contracts),
+    source: 'ADMIN',
+    status: 'APPROVED',
+    promotionTarget: body.promotionTarget ?? 'JOB',
+    userId: deal?.userId,
+    companyName,
+    recruitmentTitle,
+    recruitmentUrl: optionalText(body.recruitmentUrl),
+    managerName: optionalText(body.managerName),
+    email: optionalText(body.email),
+    phoneNumber: optionalText(body.phoneNumber),
+    categories: [],
+    paymentAmount: amount ?? undefined,
+    registeredAt: now,
+    updatedAt: now,
+    products: items.map((item) => {
+      const product = activeProduct(item.productId)!;
+      contractProductId += 1;
+      return {
+        contractProductId,
+        productId: product.id,
+        productName: product.name,
+        category: product.category,
+        productDeleted: false,
+        startDate: item.startDate,
+        endDate: item.endDate,
+        addedAt: now,
+      };
+    }),
+  };
+  advertisementStore.contracts.push(contract);
+  saveAdvertisementStore();
+  deal?.link(contract.id);
+  return HttpResponse.json(
+    { status: 201, message: 'Created', data: { id: contract.id } },
+    { status: 201 },
+  );
 });
 
 function findContract(raw: unknown) {
@@ -481,7 +579,7 @@ const getContractHandler = http.get(`${CONTRACTS}/:contractId`, ({ params }) => 
   return HttpResponse.json(ok(contract), { status: 200 });
 });
 
-/** 신청 폼 계약만 바꾼다. 비즈니스 공고 계약은 공고 검수를 따라가 409 다. */
+/** 신청 폼·어드민 등록 계약만 바꾼다. 비즈니스 공고 계약은 공고 검수를 따라가 409 다. */
 const changeStatusHandler = http.patch(
   `${CONTRACTS}/:contractId/status`,
   async ({ params, request }) => {
@@ -644,6 +742,7 @@ export const advertisementAdminHandlers: HttpHandler[] = [
   replaceExposureHandler,
   deleteExposureHandler,
   listContractsHandler,
+  createContractHandler,
   getContractHandler,
   changeStatusHandler,
   changePaymentAmountHandler,

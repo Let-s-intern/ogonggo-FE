@@ -32,19 +32,21 @@ import { kstDay, notesOf } from './salesTimeline';
  * - 카드 옮기기는 리드 단계 변경과 같은 함수(`changeSalesLeadStage`)라 상태변경 메모도 똑같이 남고 구분은 그대로다.
  * - 캘린더는 기간 안의 예정·상태변경 메모와, 반려가 아닌 계약 상품 중 게시 기간이 기간과 겹치는 것을 준다. 기간은 62일까지다.
  *
- * 계약과 그 상품(게시 기간)은 리드 목(`salesLeads.ts`)에 있다. 대표 계약과 칸 금액은 유료 광고 신청만 보고, 캘린더 광고
+ * 계약과 그 상품(게시 기간)은 리드 목(`salesLeads.ts`)에 있다. 대표 계약과 칸 금액은 유료 광고(신청·어드민 등록)만 보고, 캘린더 광고
  * 기간은 두 경로를 모두 본다(서버 LC-3708).
  */
 
 const liveContracts = (row: SalesBoardRow) =>
   row.contracts.filter((contract) => contract.status !== 'REJECTED');
 
-/** 유료 광고 신청 중 반려가 아닌 가장 최근 계약. 금액은 결제 금액, 없으면 예산이다. */
+/**
+ * 유료 광고(광고 신청과 어드민 등록, LC-3730) 중 반려가 아닌 가장 최근 계약. 금액은 결제 금액, 없으면 예산이다.
+ */
 function contractOf(
   row: SalesBoardRow,
   today: string,
 ): AdminSalesBoardContractResponse | undefined {
-  const contract = liveContracts(row).find((item) => item.source === 'APPLICATION_FORM');
+  const contract = liveContracts(row).find((item) => item.source !== 'COMPANY_POSTING');
   if (!contract) return undefined;
   const products = productsOf(contract.contractId);
   const starts = products.flatMap((product) => product.startDate ?? []).sort();
