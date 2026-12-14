@@ -131,11 +131,11 @@ export function SiteHeader() {
       {/* 탭이 넷이 되어 md 경계(768px)의 여유가 줄었다. 이름이 5자 이상이거나 관리자 계정이면 768px 에서 탭과
           우측 글자가 음절 사이에서 줄바꿈되므로(실측) `whitespace-nowrap` 으로 막고, 탭 사이는 lg 미만에서만
           16px 로 좁힌다. */}
-      {/* 화면 맨 위에 붙어 보여 위에만 8px 를 더 둔다(`pt-2`). 아래 로고 줄과의 간격은 그대로다.
-          아래의 아주 연한 가로선(`gray-100`)은 화면 끝까지 닿아야 해서 폭을 제한한 안쪽 상자가 아니라
-          이 바깥 상자에 둔다. */}
+      {/* 토글과 `기업 서비스` 알약은 띠 높이(40px)의 위아래 가운데에 둔다. 위에만 여백(`pt-2`)을 두면 28px 알약이
+          아래 선에 붙어 보였다. 아래의 아주 연한 가로선(`gray-100`)은 화면 끝까지 닿아야 해서 폭을 제한한 안쪽
+          상자가 아니라 이 바깥 상자에 둔다. */}
       <div className="hidden border-b border-gray-100 md:block">
-        <div className="mx-auto flex h-10 max-w-page-padded items-center justify-between px-5 pt-2 whitespace-nowrap">
+        <div className="mx-auto flex h-10 max-w-page-padded items-center justify-between px-5 whitespace-nowrap">
           <ServiceLogoToggle size="desktop" />
           {/* 알림 아이콘은 이 띠의 오른쪽 끝이다(사용자 결정). 아래 메뉴 줄은 768px 에서 여유가 없다.
               `기업 서비스` 는 알림 아이콘 바로 왼쪽이고, 로그인하지 않아 아이콘이 없으면 오른쪽 끝이다. */}
