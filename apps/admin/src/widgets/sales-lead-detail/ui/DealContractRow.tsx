@@ -4,6 +4,10 @@ import { Button, Input, Select } from '@ogonggo/ui';
 import { enumLabel } from '@ogonggo/api/src/admin';
 import { useContractSearch } from '@/entities/advertisement-contract/api/useAdvertisementContracts';
 import {
+  PAID_CONTRACT_SOURCES,
+  sortPickableContracts,
+} from '@/entities/advertisement-contract/lib/contract';
+import {
   useLinkSalesDealContract,
   useSalesDeals,
   useUnlinkSalesDealContract,
@@ -87,7 +91,7 @@ export function DealContractRow({ deal }: { deal: SalesDeal }) {
 function ContractPicker({ deal, onClose }: { deal: SalesDeal; onClose: () => void }) {
   const [keyword, setKeyword] = useState(deal.salesLead.companyName);
   const [picked, setPicked] = useState('');
-  const { data = [], isFetching } = useContractSearch(keyword);
+  const { data = [], isFetching } = useContractSearch(keyword, PAID_CONTRACT_SOURCES);
   const { data: deals = [] } = useSalesDeals();
   const link = useLinkSalesDealContract();
   /** 계약 id → 그 계약이 붙은 다른 딜. 딜 목록이 지운 딜을 빼므로 지운 딜의 연결은 없다. */
@@ -103,7 +107,7 @@ function ContractPicker({ deal, onClose }: { deal: SalesDeal; onClose: () => voi
       value: '',
       label: isFetching && data.length === 0 ? '찾는 중' : `${data.length}건 중 고르기`,
     },
-    ...data.map((candidate) => {
+    ...sortPickableContracts(data, (id) => linkedDeals.has(id)).map((candidate) => {
       const other = linkedDeals.get(candidate.id);
       return {
         value: String(candidate.id),
