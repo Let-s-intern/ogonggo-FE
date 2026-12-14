@@ -14,6 +14,7 @@ import {
   listAdvertisementExposures,
   updateAdvertisementContractPaymentAmount,
   updateAdvertisementContractStatus,
+  type ChangeAdminAdvertisementContractPaymentAmountRequest,
   type ChangeAdminAdvertisementContractStatusRequestStatus,
   type CreateAdminAdvertisementContractRequest,
   type ListAdvertisementContractsParams,
@@ -146,13 +147,24 @@ export function useCreateContract() {
   });
 }
 
-/** 쓰기가 끝나면 상세와 목록을 다시 받는다. 목록 칸(상태, 금액)도 바뀐다. */
+/**
+ * 쓰기가 끝나면 상세와 목록을 다시 받는다. 목록 칸(상태, 금액)도 바뀐다. 딜과 리드 응답도 계약의 상태·결제·상품을 실어
+ * (LC-3740) 매출과 타임라인이 그것으로 계산되므로 함께 다시 받는다.
+ */
 function useInvalidate() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: LIST_KEY });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+      queryClient.invalidateQueries({ queryKey: SALES_DEALS_KEY }),
+      queryClient.invalidateQueries({ queryKey: SALES_LEADS_KEY }),
+    ]);
 }
 
-/** 상태 변경. 신청 폼 계약만 된다. 비즈니스 공고 계약은 409 `ADVERTISEMENT_CONTRACT_FOLLOWS_REVIEW` 다. */
+/**
+ * 상태 변경. 비즈니스 공고 계약은 승인·진행 중·완료 사이에서만 바뀌고(LC-3740) 그 밖은 409
+ * `ADVERTISEMENT_CONTRACT_FOLLOWS_REVIEW` 다.
+ */
 export function useChangeContractStatus(contractId: number) {
   const invalidate = useInvalidate();
   return useMutation({
@@ -162,12 +174,15 @@ export function useChangeContractStatus(contractId: number) {
   });
 }
 
-/** 협의 금액. `null` 은 금액 없음, 0 은 0원이다. */
-export function useChangePaymentAmount(contractId: number) {
+/**
+ * 결제(LC-3740). 결제 금액·결제 완료·결제일을 한 번에 보낸다(셋 다 필수). 금액 `null` 은 금액 없음, 0 은 0원이고 결제일
+ * `null` 은 지우기다.
+ */
+export function useChangePayment(contractId: number) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (paymentAmount: number | null) =>
-      unwrapData(updateAdvertisementContractPaymentAmount(contractId, { paymentAmount })),
+    mutationFn: (payment: ChangeAdminAdvertisementContractPaymentAmountRequest) =>
+      unwrapData(updateAdvertisementContractPaymentAmount(contractId, payment)),
     onSuccess: invalidate,
   });
 }

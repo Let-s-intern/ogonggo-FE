@@ -4,7 +4,6 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { UpdateAdminSalesDealPaymentRequest } from './updateAdminSalesDealPaymentRequest';
 
 export interface UpdateAdminSalesDealRequest {
   /** 옮길 리드·고객사 행(sales_lead.id). 옮기면 옛 리드와 새 리드 둘 다에 딜 변경 메모가 남습니다. 비울 수 없습니다. */
@@ -17,8 +16,6 @@ export interface UpdateAdminSalesDealRequest {
   name?: string;
   /** 딜 단계 id. 비울 수 없습니다. */
   stageId?: string;
-  periodStartDate?: string;
-  periodEndDate?: string;
   /** 딜 담당 관리자(users.id). null이면 비웁니다. */
   managerUserId?: number;
   /**
@@ -31,5 +28,4 @@ export interface UpdateAdminSalesDealRequest {
      * @maxLength 100
      */
   legacyId?: string;
-  payment?: UpdateAdminSalesDealPaymentRequest;
 }

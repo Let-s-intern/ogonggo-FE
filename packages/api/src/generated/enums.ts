@@ -51,6 +51,7 @@ export const ENUM_CATALOG = {
   JobSortType: [
     { name: 'LATEST', desc: '최신순', parent: null },
     { name: 'VIEW_COUNT', desc: '조회수순', parent: null },
+    { name: 'DEADLINE', desc: '마감 임박순', parent: null },
   ],
   JobContentField: [
     { name: 'COMPANY_AND_TEAM_INTRODUCTION', desc: '회사 및 팀 소개', parent: null },
@@ -634,6 +635,7 @@ export const ENUM_CATALOG = {
   BootcampSortType: [
     { name: 'LATEST', desc: '최신순', parent: null },
     { name: 'VIEW_COUNT', desc: '조회수순', parent: null },
+    { name: 'DEADLINE', desc: '마감 임박순', parent: null },
   ],
   BootcampCategory: [
     { name: 'KDT', desc: 'KDT', parent: null },
@@ -904,6 +906,8 @@ export const ENUM_CATALOG = {
     { name: 'REQUESTED', desc: '신청', parent: null },
     { name: 'NEGOTIATING', desc: '협의 중', parent: null },
     { name: 'APPROVED', desc: '승인', parent: null },
+    { name: 'IN_PROGRESS', desc: '진행 중', parent: null },
+    { name: 'COMPLETED', desc: '완료', parent: null },
     { name: 'REJECTED', desc: '반려', parent: null },
   ],
   AdvertisementContractSource: [

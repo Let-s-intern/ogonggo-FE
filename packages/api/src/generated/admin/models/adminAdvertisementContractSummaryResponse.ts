@@ -25,6 +25,8 @@ export interface AdminAdvertisementContractSummaryResponse {
      * | `REQUESTED` | 1 | 신청 |
      * | `NEGOTIATING` | 2 | 협의 중 |
      * | `APPROVED` | 3 | 승인 |
+     * | `IN_PROGRESS` | 5 | 진행 중 |
+     * | `COMPLETED` | 6 | 완료 |
      * | `REJECTED` | 4 | 반려 |
      */
   status: AdminAdvertisementContractSummaryResponseStatus;
@@ -37,11 +39,24 @@ export interface AdminAdvertisementContractSummaryResponse {
   promotionTarget: AdminAdvertisementContractSummaryResponsePromotionTarget;
   targetId?: number;
   companyName: string;
-  recruitmentTitle: string;
+  /** 계약 이름. 화면이 공고명 대신 보입니다. 어드민 계약은 운영자가 정하고, 신청 폼·비즈니스 공고 계약은 공고명과 같습니다. */
+  contractName: string;
+  /**
+     * 공고명. 어드민 계약은 비울 수 있어 null일 수 있습니다.
+     * @nullable
+     */
+  recruitmentTitle?: string | null;
   recruitmentDeadline?: string;
   budgetAmount?: number;
   categories: AdminAdvertisementContractSummaryResponseCategoriesItem[];
   paymentAmount?: number;
+  /** 결제 완료. 처음에는 false입니다. */
+  paid: boolean;
+  /**
+     * 결제일(yyyy-MM-dd). 결제 완료가 아니어도 둘 수 있고 없으면 null입니다.
+     * @nullable
+     */
+  paidDate?: string | null;
   registeredAt: string;
   updatedAt: string;
 }

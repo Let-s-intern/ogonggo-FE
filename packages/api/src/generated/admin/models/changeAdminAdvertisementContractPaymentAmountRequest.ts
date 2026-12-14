@@ -12,4 +12,11 @@ export interface ChangeAdminAdvertisementContractPaymentAmountRequest {
      * @nullable
      */
   paymentAmount: number | null;
+  /** 결제 완료 */
+  paid: boolean;
+  /**
+     * 결제일(yyyy-MM-dd). null을 보내면 지웁니다. 결제 완료가 아니어도 둘 수 있습니다.
+     * @nullable
+     */
+  paidDate: string | null;
 }

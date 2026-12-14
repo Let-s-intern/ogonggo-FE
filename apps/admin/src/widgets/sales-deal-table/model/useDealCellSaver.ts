@@ -15,8 +15,7 @@ import { TITLE_KEY, type DealColumn } from './columns';
 /**
  * 딜 칸 하나 저장. 딜 표(`DealTable`)와 리드 상세의 펼친 딜(`widgets/sales-lead-detail` 의 `DealSection`)이 같은 규칙으로 고친다.
  *
- * - 고정 칸은 딜 PATCH 로 그 칸만 보낸다. 결제 금액·결제 완료·결제일은 `payment` 의 그 칸만 보낸다. 딜 이름은 비울 수 없고
- *   단계는 비우지 않는다.
+ * - 고정 칸은 딜 PATCH 로 그 칸만 보낸다. 딜 이름은 비울 수 없고 단계는 비우지 않는다.
  * - 사용자 칸은 `customFields` 합치기로 저장한다.
  * - 단계 선택 창의 `만들기` 는 단계 선택지 목록 끝에 새 단계를 더해 저장하고 고른다(`createStage`).
  *
@@ -51,19 +50,8 @@ export function useDealCellSaver(options: SalesDealOptions, onError: (error: unk
       case 'manager':
         save({ managerUserId: text ? Number(text) : null });
         return;
-      case 'amount':
-        save({ payment: { amount: typeof value === 'number' ? value : null } });
-        return;
-      case 'paid':
-        save({ payment: { paid: value === true } });
-        return;
-      case 'paidDate':
-        save({ payment: { paidDate: text } });
-        return;
-      case 'periodStartDate':
-      case 'periodEndDate':
       case 'memo':
-        save({ [column.key]: text });
+        save({ memo: text });
     }
   };
 

@@ -5,7 +5,10 @@ import { newId } from '@/entities/sales-table/model/types';
 const INPUT =
   'h-7 min-w-0 flex-1 rounded border border-gray-200 px-2 text-[13px] outline-none focus:border-blue-500';
 
-/** 새 단계. 미결제 금액에 드는 단계로 시작한다 — 뺌 여부는 옆에서 바로 바꾼다. */
+/**
+ * 새 단계. `excludeFromUnpaid` 는 서버가 받는 칸이라 거짓으로 채운다. 미결제가 계약 기준으로 바뀌어(LC-3740) 화면은 이 값을
+ * 쓰지 않는다.
+ */
 export const newDealStage = (name: string): SalesDealStageOption => ({
   id: newId('s'),
   name,
@@ -14,8 +17,8 @@ export const newDealStage = (name: string): SalesDealStageOption => ({
 
 /**
  * 딜 단계 선택지 편집(노션 선택 속성처럼). 딜 표의 단계 컬럼 메뉴와 세일즈 보드 옵션 설정의 `딜 단계` 탭이 쓴다. 이름을
- * 바꾸고(칸을 벗어나면 저장), 더하고(Enter), 지운다. 단계마다 `미결제에서 뺌` 을 고른다 — 대시보드의 미결제 금액이 이것을
- * 따른다(PRD `prd-sales-deal.md` 2장). 쓰는 딜이 있는 단계를 지우면 서버가 거절하고 부르는 쪽이 이유를 보인다.
+ * 바꾸고(칸을 벗어나면 저장), 더하고(Enter), 지운다. 쓰는 딜이 있는 단계를 지우면 서버가 거절하고 부르는 쪽이 이유를 보인다.
+ * 예전의 `미결제에서 뺌` 은 미결제가 계약 기준으로 바뀌어 쓸 곳이 없어 뺐다(PRD `prd-sales-deal-contract-split.md` 1.4).
  *
  * `reorderable` 이면 줄마다 `위로`·`아래로` 가 있다. 목록 순서가 칸반의 칸 순서다(PRD `prd-sales-deal-board.md`). 컬럼 메뉴는
  * 좁아 순서 바꾸기를 두지 않는다.
@@ -72,22 +75,6 @@ export function DealStageEditor({
             }}
             className={INPUT}
           />
-          <label className="flex shrink-0 items-center gap-1 px-1 text-xs text-gray-600">
-            <input
-              type="checkbox"
-              checked={option.excludeFromUnpaid}
-              onChange={(event) =>
-                replace(
-                  list.map((item) =>
-                    item.id === option.id
-                      ? { ...item, excludeFromUnpaid: event.target.checked }
-                      : item,
-                  ),
-                )
-              }
-            />
-            미결제에서 뺌
-          </label>
           {reorderable ? (
             <>
               <button
@@ -133,10 +120,7 @@ export function DealStageEditor({
         placeholder="+ 선택지 추가 (Enter)"
         className="h-7 rounded border border-dashed border-gray-300 px-2 text-[13px] outline-none focus:border-blue-500"
       />
-      <p className="text-[11px] leading-4 text-gray-400">
-        미결제에서 뺌을 고른 단계의 딜은 결제 완료가 아니어도 미결제 금액에 들지 않아요. 매출은
-        단계와 상관없이 결제 완료만 세요. 쓰는 딜이 있는 단계는 지울 수 없어요.
-      </p>
+      <p className="text-[11px] leading-4 text-gray-400">쓰는 딜이 있는 단계는 지울 수 없어요.</p>
     </div>
   );
 }

@@ -12,18 +12,19 @@ import {
   sortBoardDeals,
   sortLeadCards,
 } from '@/entities/sales-deal/model/board';
-import type {
-  SalesDeal,
-  SalesDealOptions,
-  SalesDealStageOption,
+import {
+  type SalesDeal,
+  type SalesDealOptions,
+  type SalesDealStageOption,
+  dealAmount,
 } from '@/entities/sales-deal/model/types';
 import { salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
 import { NewDealForm } from '@/features/sales-deal-create';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount } from '@/shared/lib/format';
 
-/** 끌어 놓을 때 옮기는 값의 종류. 다른 곳에서 끌어온 글자·파일을 카드로 받지 않으려고 따로 둔다. */
-const DRAG_TYPE = 'application/x-ogonggo-sales-deal';
+/** 끌어 놓을 때 옮기는 값의 종류. 다른 곳에서 끌어온 글자·파일을 카드로 받지 않으려고 따로 둔다. 커스텀 칸반도 쓴다. */
+export const DRAG_TYPE = 'application/x-ogonggo-sales-deal';
 const LEAD_DRAG_TYPE = 'application/x-ogonggo-sales-lead';
 /** `시작 전` 칸에 한 번에 그리는 리드 카드 수. `더 보기` 로 이만큼씩 늘린다. */
 const LEAD_PAGE = 30;
@@ -42,12 +43,13 @@ const LEAD_GROUPS = [
  * 판은 화면 높이에 맞추고 칸마다 따로 세로로 스크롤한다(칸 머리는 위에 남는다). 칸이 카드 수만큼 늘어나면 긴 칸을 내려 보는
  * 동안 다른 칸이 화면 위로 사라져 끌어 놓을 곳이 없었다(2026-12-07 사용자). 칸 전체가 놓는 자리라 빈 곳 어디에 놓아도 된다.
  *
- * - 카드: 딜 이름, `회사 - 사람`, 상품(딜 표의 `유형`·`상품` 선택 속성, 없으면 생략), 금액, 결제 완료 표시. 누르면 그 딜의 딜
- *   보기(`?deal=`)가 열린다(`onOpen`).
+ * - 카드: 딜 이름, `회사 - 사람`, 상품(딜 표의 `유형`·`상품` 선택 속성, 없으면 생략), 금액, 결제 완료 표시. 금액과 결제
+ *   완료는 연결한 광고 계약의 것이다(LC-3740). 계약이 없으면 `금액 없음` 이다. 누르면 그 딜의 딜 보기(`?deal=`)가 열린다
+ *   (`onOpen`).
  * - 옮기기: 카드를 다른 칸에 끌어 놓거나 카드 아래 단계 드롭다운으로 고르면 딜 PATCH(`stageId`)로 저장한다. 서버가 그 리드
  *   타임라인에 딜 변경 메모를 남긴다. 놓자마자 새 칸에 보이고(낙관적) 실패하면 되돌린다.
  * - 칸 맨 위 `+ 딜 추가` 는 그 칸의 단계로 시작하는 새 딜 폼을 띄운다. 리드를 먼저 고른다.
- * - 칸 안은 기간 시작일이 늦은 순이다. 칸 머리의 수는 지금 보이는 딜 카드로 센다. 칸 머리 금액은 두지 않는다(2026-12-08 사용자).
+ * - 칸 안은 만든 순(최근 먼저)이다(딜 기간이 없어졌다, LC-3740). 칸 머리의 수는 지금 보이는 딜 카드로 센다. 칸 머리 금액은 두지 않는다(2026-12-08 사용자).
  * - 첫 칸(`시작 전`)에는 딜 카드 아래에 리드 카드와 고객사 카드를 묶음을 나눠 둔다(2026-12-09 사용자). 리드 카드를 다른 단계 칸에 놓으면 딜 이름을
  *   적는 작은 창이 뜨고, 확인하면 그 리드에 놓은 칸 단계의 딜을 만든다. 리드 카드는 딜을 만든 뒤에도 남는다(리드 하나에 딜 여럿).
  *   누르면 리드 상세가 열린다. 묶음마다 마지막 컨택이 늦은 순으로 30장씩 그리고 `더 보기` 로 늘린다.
@@ -349,7 +351,8 @@ function LeadCard({
   );
 }
 
-function DealCard({
+/** 딜 카드. 기본 칸반과 커스텀 칸반(`CustomKanbanView`)이 같은 카드를 쓴다. */
+export function DealCard({
   deal,
   product,
   stages,
@@ -371,6 +374,8 @@ function DealCard({
   onMove: (stageId: string) => void;
 }) {
   const lead = deal.salesLead;
+  const amount = dealAmount(deal);
+  const paid = deal.advertisementContract?.paid ?? false;
   // 끌어 놓을 칸이 멀거나 안 보여도 옮길 수 있게 카드 아래에 단계 드롭다운을 둔다(2026-12-07 사용자). 버튼 안에는 드롭다운을
   // 넣을 수 없어 카드 틀은 끄는 `div` 이고, 누르면 상세가 뜨는 버튼과 드롭다운이 나란히 그 안에 있다.
   return (
@@ -399,16 +404,14 @@ function DealCard({
           {lead.companyName}
           {lead.name ? ` - ${lead.name}` : ''}
         </p>
-        {product || deal.payment.paid ? (
+        {product || paid ? (
           <span className="flex flex-wrap items-center gap-1">
             {product ? <Chip>{product}</Chip> : null}
-            {deal.payment.paid ? (
-              <Chip className="bg-emerald-50 text-emerald-700">결제 완료</Chip>
-            ) : null}
+            {paid ? <Chip className="bg-emerald-50 text-emerald-700">결제 완료</Chip> : null}
           </span>
         ) : null}
         <p className="text-xs text-gray-900 [font-variant-numeric:tabular-nums]">
-          {deal.payment.amount == null ? '금액 없음' : `${formatCount(deal.payment.amount)}원`}
+          {amount == null ? '금액 없음' : `${formatCount(amount)}원`}
         </p>
       </button>
       <Select

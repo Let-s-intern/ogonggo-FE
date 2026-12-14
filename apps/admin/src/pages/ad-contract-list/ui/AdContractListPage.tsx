@@ -23,6 +23,7 @@ import {
   type ContractListFilters,
 } from '@/entities/advertisement-contract/api/useAdvertisementContracts';
 import {
+  CONTRACTED_STATUSES,
   CONTRACT_STATUS_TONE,
   PAID_CONTRACT_SOURCES,
   formatPaymentAmount,
@@ -41,8 +42,8 @@ const STATUS_OPTIONS = enumOptions('AdvertisementContractStatus');
 
 /**
  * 화면. BE 에서는 신청 한 건이 곧 계약 한 행이고 상태만 바뀐다. 아직 승인되지 않은 것(신청·협의 중·반려)을 `유료 광고 신청`,
- * 승인된 것을 `계약` 메뉴로 나눠 본다(2026-11-09 사용자). 상태 체크는 그 화면의 상태만 고를 수 있고, 하나도 고르지 않으면
- * 화면의 상태 전부로 거른다.
+ * 승인된 것(승인·진행 중·완료, LC-3740)을 `계약` 메뉴로 나눠 본다(2026-11-09 사용자). 상태 체크는 그 화면의 상태만 고를 수
+ * 있고, 하나도 고르지 않으면 화면의 상태 전부로 거른다.
  *
  * 처음 들어오면(`status` 쿼리 없음) `defaultStatuses` 가 체크돼 있다. 유료 광고 신청은 반려를 빼고 본다(2026-11-13 사용자).
  * 전부 해제하면 쿼리 없음과 구분되도록 `status=none` 으로 남긴다.
@@ -66,8 +67,8 @@ const VIEWS: Record<
   },
   contracts: {
     title: '광고 계약',
-    statuses: ['APPROVED'],
-    defaultStatuses: ['APPROVED'],
+    statuses: [...CONTRACTED_STATUSES],
+    defaultStatuses: [...CONTRACTED_STATUSES],
     empty: '조건에 맞는 계약이 없습니다.',
   },
 };
@@ -115,13 +116,14 @@ const COLUMNS: DataTableColumn<Row>[] = [
   },
   {
     key: 'company',
-    header: '회사명 · 공고',
+    header: '회사명 · 계약',
+    // 계약 이름이 공고명 자리에 온다(LC-3740). 어드민 계약은 공고명이 없을 수 있다.
     render: (row) => (
       <span className="flex flex-col gap-0.5">
         <span className="font-medium text-gray-900">{row.companyName}</span>
         <span className="text-xs text-gray-500">
           {enumLabel('AdvertisementContractPromotionTarget', row.promotionTarget)} ·{' '}
-          {row.recruitmentTitle}
+          {row.contractName}
           {row.recruitmentDeadline ? ` (마감 ${row.recruitmentDeadline})` : ''}
         </span>
       </span>
@@ -145,9 +147,18 @@ const COLUMNS: DataTableColumn<Row>[] = [
   },
   {
     key: 'paymentAmount',
-    header: '협의 금액',
-    width: 'w-28',
-    render: (row) => formatPaymentAmount(row.paymentAmount),
+    header: '결제 금액',
+    width: 'w-32',
+    render: (row) => (
+      <span className="flex flex-col gap-0.5">
+        <span>{formatPaymentAmount(row.paymentAmount)}</span>
+        {row.paid ? (
+          <span className="text-xs text-blue-600">
+            결제 완료{row.paidDate ? ` · ${row.paidDate}` : ''}
+          </span>
+        ) : null}
+      </span>
+    ),
   },
   {
     key: 'registeredAt',
@@ -163,8 +174,8 @@ const isStatus = (value: string): value is ListAdvertisementContractsStatusItem 
 /**
  * 유료 광고 신청·계약 목록(PRD 4절). 광고 신청 폼으로 들어온 신청과 어드민 등록 계약을 보고 `경로` 칸으로 가른다. 최신 신청이
  * 먼저다.
- * `유료 광고 신청`(승인 전, `/business/advertisement-applications`)과 `계약`(승인, `/business/advertisement-contracts`)
- * 이 같은 화면을 `view` 로 나눠 쓴다(`VIEWS`).
+ * `유료 광고 신청`(승인 전, `/business/advertisement-applications`)과 `계약`(승인·진행 중·완료,
+ * `/business/advertisement-contracts`)이 같은 화면을 `view` 로 나눠 쓴다(`VIEWS`).
  *
  * 필터는 모두 URL 쿼리에 있다. 상태는 여러 개를 고를 수 있어 `status=REQUESTED,NEGOTIATING` 처럼 쉼표로 잇는다.
  *

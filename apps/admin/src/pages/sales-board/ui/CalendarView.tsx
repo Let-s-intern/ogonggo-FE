@@ -15,12 +15,14 @@ import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import { daysBetween } from '@/entities/sales-board/model/board';
+import { TimelineView } from './TimelineView';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 export const CALENDAR_SCALES = [
   { value: 'month', label: '월간' },
   { value: 'week', label: '주간' },
+  { value: 'timeline', label: '타임라인' },
 ] as const;
 export type CalendarScale = (typeof CALENDAR_SCALES)[number]['value'];
 
@@ -52,12 +54,16 @@ interface Bar {
 /**
  * 캘린더 보기(시안 ⑤, 월간·주간, 딜 중심 PRD `prd-sales-deal-board.md` 5장). 월간은 보이는 달의 칸(앞뒤 달 날짜 포함), 주간은
  * 일요일부터 7일이다. 주간은 한 주를 높은 한 줄로 그리고 메모를 접지 않으며 긴 글도 줄을 바꿔 다 보인다. 막대 규칙은 둘이 같다.
- * - 딜 기간: 보드 필터를 건 딜(`deals`)의 시작일~종료일을 날짜 칸을 가로지르는 막대로 그린다(계산은 `dealPeriods`). 막대는
+ * - 광고 노출: 보드 필터를 건 딜(`deals`)에 연결한 계약의 상품마다 노출 기간을 날짜 칸을 가로지르는 막대로 그리고 막대에
+ *   상품 이름을 적는다(계산은 `dealPeriods`). 막대는
  *   접지 않는다 — 접은 `+N` 은 누를 수 없어 가려진 딜을 열 길이 없다. 막대가 많은 주는 그만큼 높아진다.
  * - 예정 메모: 파란 점, 날짜가 지났으면(`overdue`) 빨강. 딜이 붙은 메모는 딜 이름으로, 아니면 리드 이름으로 보인다.
  *   메모는 보이는 칸 기간으로 보드 캘린더 API 에서 받고 화면이 거른다(`calendarNotes`). 리드 단계 변경 메모는 그리지 않는다.
  *
  * 막대나 딜이 붙은 메모를 누르면 그 딜의 딜 보기(`onOpen` 에 딜 id)가, 딜이 없는 메모는 리드 상세가 열린다.
+ *
+ * `타임라인`(`?calendar=timeline`, PRD `prd-sales-deal-contract-split.md` 5장)은 보이는 달을 가로 날짜로 펴고 광고 노출이 있는
+ * 딜마다 한 줄을 그린다(`TimelineView`). 달 넘기기와 `오늘` 은 월간과 같다.
  */
 export function CalendarView({
   deals,
@@ -82,8 +88,13 @@ export function CalendarView({
   // 보는 기간을 정하는 날짜 하나. 월간은 이 날짜가 든 달, 주간은 이 날짜가 든 주(일요일 시작)를 그린다.
   const [anchor, setAnchor] = useState(today);
   const isWeek = scale === 'week';
+  const isTimeline = scale === 'timeline';
   const [year, monthIndex] = anchor.slice(0, 7).split('-').map(Number) as [number, number];
-  const cells = isWeek ? weekCells(anchor) : monthCells(year, monthIndex);
+  const cells = isWeek
+    ? weekCells(anchor)
+    : isTimeline
+      ? monthCells(year, monthIndex).filter((cell) => cell.inMonth)
+      : monthCells(year, monthIndex);
   const weeks = Array.from({ length: cells.length / 7 }, (_, index) =>
     cells.slice(index * 7, index * 7 + 7),
   );
@@ -107,13 +118,14 @@ export function CalendarView({
     const date = new Date(Date.UTC(year, monthIndex - 1 + delta, 1));
     setAnchor(date.toISOString().slice(0, 10));
   };
-  // 월간 → 주간: 보던 달에 오늘이 있으면 오늘이 든 주, 없으면 그 달 첫 주. 주간 → 월간: 보던 주의 첫날이 든 달.
+  // 월간·타임라인 → 주간: 보던 달에 오늘이 있으면 오늘이 든 주, 없으면 그 달 첫 주. 주간 → 월간·타임라인: 보던 주의 첫날이 든
+  // 달. 월간과 타임라인 사이는 같은 달이다.
   const changeScale = (next: CalendarScale) => {
     if (next === scale) return;
     if (next === 'week') {
       const month = anchor.slice(0, 7);
       setAnchor(today.startsWith(month) ? today : `${month}-01`);
-    } else {
+    } else if (isWeek) {
       setAnchor(cells[0]!.date);
     }
     onScaleChange(next);
@@ -154,7 +166,7 @@ export function CalendarView({
         <span className="ml-auto flex items-center gap-3 text-xs text-gray-500">
           <Legend markClass="size-2 rounded-full bg-blue-500">예정</Legend>
           <Legend markClass="size-2 rounded-full bg-red-500">기한 지남</Legend>
-          <Legend markClass="h-2 w-4 rounded-sm bg-emerald-200">딜 기간</Legend>
+          <Legend markClass="h-2 w-4 rounded-sm bg-emerald-200">광고 노출</Legend>
         </span>
       </div>
 
@@ -166,15 +178,25 @@ export function CalendarView({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50 text-center text-xs font-semibold text-gray-500">
-        {WEEKDAYS.map((day) => (
-          <div key={day} className="py-2">
-            {day}
-          </div>
-        ))}
-      </div>
+      {isTimeline ? (
+        <TimelineView
+          days={cells.map((cell) => cell.date)}
+          today={today}
+          periods={periods}
+          notes={notes}
+          onOpen={onOpen}
+        />
+      ) : (
+        <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50 text-center text-xs font-semibold text-gray-500">
+          {WEEKDAYS.map((day) => (
+            <div key={day} className="py-2">
+              {day}
+            </div>
+          ))}
+        </div>
+      )}
 
-      {weeks.map((week) => {
+      {(isTimeline ? [] : weeks).map((week) => {
         const bars = weekBars(periods, week[0]!.date, week[6]!.date);
         const laneCount = Math.max(0, ...bars.map((bar) => bar.lane + 1));
         return (
@@ -216,10 +238,10 @@ export function CalendarView({
               const { deal } = period;
               return (
                 <button
-                  key={`bar-${deal.id}`}
+                  key={`bar-${deal.id}-${period.index}`}
                   type="button"
                   onClick={() => onOpen(deal.salesLeadId, deal.id)}
-                  title={`${deal.name} · ${salesLeadDisplayName(deal.salesLead)} (${period.startDate} ~ ${period.endDate})`}
+                  title={`${period.productName} · ${deal.name} · ${salesLeadDisplayName(deal.salesLead)} (${period.startDate} ~ ${period.endDate})`}
                   style={{
                     gridColumn: `${bar.start + 1} / ${bar.end + 2}`,
                     gridRow: bar.lane + 2,
@@ -231,7 +253,7 @@ export function CalendarView({
                     period.endDate > week[6]!.date && 'mr-0 rounded-r-none',
                   )}
                 >
-                  {deal.name}
+                  {period.productName}
                 </button>
               );
             })}
@@ -301,7 +323,10 @@ function weekBars(periods: DealPeriod[], weekStart: string, weekEnd: string): Ba
   const laneEnds: number[] = [];
   return periods
     .filter((period) => period.startDate <= weekEnd && period.endDate >= weekStart)
-    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.deal.id - b.deal.id)
+    .sort(
+      (a, b) =>
+        a.startDate.localeCompare(b.startDate) || a.deal.id - b.deal.id || a.index - b.index,
+    )
     .map((period) => {
       const start = period.startDate < weekStart ? 0 : daysBetween(weekStart, period.startDate);
       const end = period.endDate > weekEnd ? 6 : daysBetween(weekStart, period.endDate);

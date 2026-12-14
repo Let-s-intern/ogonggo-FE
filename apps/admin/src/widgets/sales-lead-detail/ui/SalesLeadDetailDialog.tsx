@@ -22,6 +22,7 @@ import {
 } from '@/entities/sales-lead/model/labels';
 import {
   CONTRACT_STATUS_TONE,
+  isContractedStatus,
   isPaidContractSource,
 } from '@/entities/advertisement-contract/lib/contract';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
@@ -615,8 +616,8 @@ function ContractSections({
 }
 
 /**
- * 계약 줄. 공고명은 계약 상세로 새 탭에서 연다. 유료 광고 신청(`paid`)은 상태 배지를 달고, 승인은 결제 금액과 게시 기간,
- * 그 밖에는 예정 예산을 보인다. 채용공고 등록은 상태(공고 검수를 따른다)와 등록일만 보인다.
+ * 계약 줄. 계약 이름은 계약 상세로 새 탭에서 연다. 유료 광고 신청(`paid`)은 상태 배지를 달고, 승인·진행 중·완료는 결제
+ * 금액과 게시 기간, 그 밖에는 예정 예산을 보인다. 채용공고 등록은 상태(공고 검수를 따른다)와 등록일만 보인다.
  *
  * 서버는 없는 금액·날짜를 `null` 로 준다. 생성 타입은 `undefined` 만 적어 둘 다 없음으로 본다(`== null`).
  */
@@ -637,7 +638,7 @@ function ContractList({
               target="_blank"
               className="truncate text-sm font-semibold text-gray-900 underline-offset-2 hover:underline"
             >
-              {contract.recruitmentTitle}
+              {contract.contractName}
             </Link>
             <span className="flex items-center gap-1.5 text-xs text-gray-500">
               {paid ? (
@@ -657,9 +658,9 @@ function ContractList({
   );
 }
 
-/** 승인은 결제 금액과 게시 기간·상품 수, 그 밖에는 예정 예산. 0원은 0원으로 보인다. */
+/** 승인·진행 중·완료는 결제 금액과 게시 기간·상품 수, 그 밖에는 예정 예산. 0원은 0원으로 보인다. */
 function PaidContractAmount({ contract }: { contract: AdminSalesLeadContractResponse }) {
-  if (contract.status !== 'APPROVED') {
+  if (!isContractedStatus(contract.status)) {
     return (
       <span className="shrink-0 text-sm text-gray-900">
         {contract.budgetAmount == null

@@ -315,6 +315,7 @@ const memberCandidate = (candidate: AdminSalesLeadMemberCandidateResponse) =>
 const contract = (item: AdminSalesLeadContractResponse) =>
   dropEmpty({
     contractId: item.contractId,
+    contractName: item.contractName,
     recruitmentTitle: item.recruitmentTitle,
     status: item.status,
     // 유료 광고 안에서 광고 신청(APPLICATION_FORM)과 세일즈가 만든 어드민 등록(ADMIN)을 가른다.
@@ -537,6 +538,7 @@ async function readCalendar(args: Record<string, unknown>): Promise<string> {
       dropEmpty({
         contractId: period.contractId,
         productName: period.productName,
+        contractName: period.contractName,
         recruitmentTitle: period.recruitmentTitle,
         contractStatus: period.contractStatus,
         startDate: period.startDate,

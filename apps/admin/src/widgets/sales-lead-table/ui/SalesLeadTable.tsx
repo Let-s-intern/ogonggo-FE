@@ -101,7 +101,7 @@ export function SalesLeadTable({
   const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
 
   const { properties, view } = table;
-  const rollups = rollupDeals(deals, dealOptions);
+  const rollups = rollupDeals(deals);
   const columns = orderColumns<LeadColumn>(
     [
       ...builtInColumns({
@@ -226,7 +226,7 @@ export function SalesLeadTable({
             : `${formatCount(contract.amount)}원 ${contract.amountConfirmed ? '확정' : '예산'}`;
         return (
           <span className="flex flex-col gap-0.5">
-            <ClampText text={contract.recruitmentTitle} />
+            <ClampText text={contract.contractName} />
             <span className="text-xs text-gray-400">
               {salesLeadDealStatusLabel(contract.status)} · {amount}
             </span>

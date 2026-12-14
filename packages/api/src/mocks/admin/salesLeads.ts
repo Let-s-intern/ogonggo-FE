@@ -631,6 +631,8 @@ function contractResponseOf(seed: ContractSeed): AdminSalesLeadContractResponse 
   const ends = products.flatMap((product) => product.endDate ?? []).sort();
   return {
     ...seed,
+    // 계약 이름은 시드에 따로 두지 않고 공고명과 같게 둔다(기존 계약은 공고명으로 채웠다, LC-3740).
+    contractName: seed.recruitmentTitle,
     budgetAmount: seed.budgetAmount ?? absentFor(seed.contractId),
     paymentAmount: seed.paymentAmount ?? absentFor(seed.contractId),
     startDate: starts[0] ?? absentFor(seed.contractId),

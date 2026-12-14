@@ -82,9 +82,7 @@ export function builtInColumns(choices: {
     column('recordCount', '컨택 기록', 'NUMBER', false, (row) => row.recordCount),
     column('lastContactedDate', '마지막 컨택', 'DATE', false, (row) => text(row.lastContactedDate)),
     {
-      ...column('contract', '대표 계약', 'TEXT', false, (row) =>
-        text(row.contract?.recruitmentTitle),
-      ),
+      ...column('contract', '대표 계약', 'TEXT', false, (row) => text(row.contract?.contractName)),
       width: 240,
     },
     column('memberLinked', '오공고 가입', 'CHECKBOX', false, (row) => row.memberLinked),

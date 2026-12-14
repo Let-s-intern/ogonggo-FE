@@ -413,12 +413,12 @@ function ColumnStep({
       label: `속성: ${property.name}`,
     })),
     { value: NEW_PROPERTY, label: '새 속성으로' },
-    { value: MEMO_APPEND, label: '메모 끝에 덧붙이기' },
+    { value: MEMO_APPEND, label: '설명 끝에 덧붙이기' },
   ];
 
   const change = (header: string, target: string | null) => {
     const columns = { ...mapping.columns };
-    // 한 칸에는 원본 열 하나만. 새 속성과 메모 덧붙이기는 여러 열이 같이 고른다.
+    // 한 칸에는 원본 열 하나만. 새 속성과 설명 덧붙이기는 여러 열이 같이 고른다.
     if (target && target !== NEW_PROPERTY && target !== MEMO_APPEND) {
       for (const [other, value] of Object.entries(columns)) {
         if (value === target) columns[other] = null;
@@ -661,17 +661,7 @@ function PreviewStep({
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-gray-50 text-left text-gray-500">
             <tr>
-              {[
-                '행',
-                '연결',
-                '회사(파일)',
-                '딜 이름',
-                '금액',
-                '결제 완료',
-                '단계',
-                '기간',
-                '확인할 것',
-              ].map((label) => (
+              {['행', '연결', '회사(파일)', '딜 이름', '단계', '확인할 것'].map((label) => (
                 <th key={label} className="px-2.5 py-2 font-semibold whitespace-nowrap">
                   {label}
                 </th>
@@ -704,17 +694,8 @@ function PreviewStep({
                 <td className="max-w-48 truncate px-2.5 py-1.5 text-gray-900" title={row.row.name}>
                   {row.row.name}
                 </td>
-                <td className="px-2.5 py-1.5 text-right whitespace-nowrap">
-                  {formatCount(row.row.payment.amount)}
-                </td>
-                <td className="px-2.5 py-1.5 whitespace-nowrap">
-                  {row.row.payment.paid ? '결제 완료' : '-'}
-                </td>
                 <td className="px-2.5 py-1.5 whitespace-nowrap">
                   {stages.find((option) => option.id === row.row.stageId)?.name ?? row.row.stageId}
-                </td>
-                <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-500">
-                  {row.row.periodStartDate ?? '-'} ~ {row.row.periodEndDate ?? '-'}
                 </td>
                 <td className="px-2.5 py-1.5 text-orange-700">
                   {[

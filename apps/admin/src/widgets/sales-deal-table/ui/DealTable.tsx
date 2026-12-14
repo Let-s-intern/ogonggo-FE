@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   MAX_SALES_DEALS_PER_DELETE,
   useDeleteSalesDeal,
@@ -8,21 +8,10 @@ import type { SalesDeal, SalesDealOptions } from '@/entities/sales-deal/model/ty
 import { DealStageEditor } from '@/entities/sales-deal/ui/DealStageEditor';
 import type { TableDocumentEditor } from '@/entities/sales-table/api/useSalesTable';
 import { NewDealForm } from '@/features/sales-deal-create';
-import { formatCount } from '@/shared/lib/format';
 import { PropertyTable } from '@/widgets/property-table';
 import { LEAD_KEY, TITLE_KEY, type DealColumn } from '../model/columns';
 import { useDealCellSaver } from '../model/useDealCellSaver';
 import { LeadLinkCell } from './LeadLinkCell';
-
-/** 타입대로 그리는 모양 대신 그릴 것. 금액만 `1,200,000원` 으로 오른쪽에 붙인다. 리드 상세의 펼친 딜도 쓴다. */
-export function dealCellDisplay(row: SalesDeal, column: DealColumn): ReactNode {
-  if (column.key !== 'amount' || row.payment.amount == null) return undefined;
-  return (
-    <span className="block text-right [font-variant-numeric:tabular-nums]">
-      {formatCount(row.payment.amount)}원
-    </span>
-  );
-}
 
 /**
  * 딜 표(노션식). 리드 표와 같은 범용 표(`widgets/property-table`)에 딜 칸을 얹는다(PRD `prd-sales-deal.md` 3장). 세일즈 보드의
@@ -68,13 +57,13 @@ export function DealTable({
       columns={columns}
       editor={editor}
       titleKey={TITLE_KEY}
-      defaultOrderHint="정렬이 없으면 매출 날짜(결제일, 없으면 기간 시작일)가 늦은 순이에요."
+      defaultOrderHint="정렬이 없으면 매출 날짜(계약 결제일)가 늦은 순이에요."
       saving={saving}
       error={error}
       onClearError={() => onError(null)}
       emptyText="조건에 맞는 딜이 없습니다."
       rowLabel={(row) => row.name}
-      display={dealCellDisplay}
+      display={() => undefined}
       renderCell={(row, column) =>
         column.key === LEAD_KEY ? (
           <LeadLinkCell row={row} onOpenLead={onOpenLead} onError={onError} />

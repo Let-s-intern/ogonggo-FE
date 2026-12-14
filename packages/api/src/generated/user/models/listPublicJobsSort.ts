@@ -11,4 +11,5 @@ export type ListPublicJobsSort = typeof ListPublicJobsSort[keyof typeof ListPubl
 export const ListPublicJobsSort = {
   LATEST: 'LATEST',
   VIEW_COUNT: 'VIEW_COUNT',
+  DEADLINE: 'DEADLINE',
 } as const;

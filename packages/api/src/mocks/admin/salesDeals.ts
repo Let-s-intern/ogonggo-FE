@@ -6,6 +6,7 @@ import type {
   AdminSalesDealResponse,
   AdminSalesDealStageResponse,
 } from '../../generated/admin/models';
+import type { StoredContract } from '../fixtures/advertisement-contracts';
 import { advertisementStore } from '../fixtures/advertisement-exposures';
 import { ok, serverNull } from './paging';
 import { linkedUserIdOf, managerOf, salesBoardRows } from './salesLeads';
@@ -15,7 +16,6 @@ import {
   badRequest,
   customFieldsOf,
   invalidValues,
-  isCalendarDate,
   isRecord,
   readTable,
   type Invalid,
@@ -24,22 +24,23 @@ import {
 /**
  * 세일즈 딜(PRD `prd-sales-deal.md`, 백엔드 LC-3721). 이 목이 BE 의 계약 초안이었고, 백엔드와 달라진 점
  * (`.claude/tasks/memos/sales-deal-backend-decisions.md` 의 `목 → 백엔드` 표)을 반영해 백엔드처럼 답한다. 리드·고객사 행(`salesLeadId`) 하나에 딜이
- * 여럿 붙고, 딜 하나에 결제(`payment`) 하나가 있다. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도 하다(옛 딜 id 는 `legacyId`).
+ * 여럿 붙는다. 옛 세일즈 대시보드의 딜을 옮겨 오는 곳이기도 하다(옛 딜 id 는 `legacyId`). 금액·결제·기간은 딜에 없고 연결한 광고
+ * 계약이 가진다(LC-3740).
  *
- * 딜 하나는 광고 계약 하나를 가리킬 수 있다(LC-3730). 응답의 `advertisementContract` 는 그 계약의 요약(id, 회사명, 공고명,
- * 상태)이고 계약은 광고 목 저장소(`../fixtures/advertisement-exposures.ts`)에서 읽는다. 계약 하나는 지우지 않은 딜 하나에만
- * 붙는다. 지운 딜의 연결은 풀린 것으로 보아 그 계약을 다른 딜에 다시 붙일 수 있다. 매출은 여전히 딜의 결제만 센다.
+ * 딜 하나는 광고 계약 하나를 가리킬 수 있다(LC-3730). 응답의 `advertisementContract` 는 그 계약의 요약(id, 회사명, 계약 이름,
+ * 공고명, 상태, 결제 금액·결제 완료·결제일, 광고 상품)이고 계약은 광고 목 저장소(`../fixtures/advertisement-exposures.ts`)에서
+ * 읽는다. 계약 하나는 지우지 않은 딜 하나에만 붙는다. 지운 딜의 연결은 풀린 것으로 보아 그 계약을 다른 딜에 다시 붙일 수 있다.
+ * 매출은 이 계약으로 센다(화면).
  *
- * 단계(`stageId`)는 운영자가 더하고 이름을 바꾸고 지우는 선택지다(`/options`). 선택지마다 `excludeFromUnpaid`(미결제 금액에서
- * 뺌)가 있다. 시작 값은 옛 대시보드의 딜 단계 8개이고 Drop·Fail 만 뺀다. 매출·미결제 집계는 화면이 한다. 쓰는 딜이 있는 단계는
- * 지울 수 없다(400 `SALES_DEAL_STAGE_IN_USE`).
+ * 단계(`stageId`)는 운영자가 더하고 이름을 바꾸고 지우는 선택지다(`/options`). 선택지마다 `excludeFromUnpaid` 가 남아 있지만
+ * 미결제가 계약 기준으로 바뀌어 쓰지 않는다. 시작 값은 옛 대시보드의 딜 단계 8개다. 쓰는 딜이 있는 단계는 지울 수 없다(400
+ * `SALES_DEAL_STAGE_IN_USE`).
  *
  * 경로(모두 `/api/v1/admin/sales-deals` 아래)
  * - `GET` → `{ deals }` 전부. 지운 리드·고객사에 붙은 딜은 빠진다. 거르기는 화면이 한다.
  * - `POST` → 만든 딜(201). `salesLeadId`(없거나 숫자가 아니면 400, 없는 행이면 404)·`name` 필수. 선택: `stageId`(없으면 첫 단계),
- *   `periodStartDate`·`periodEndDate`, `managerUserId`(관리자 회원), `memo`, `legacyId`, `payment`
- *   `{ amount, paid, paidDate }`, `customFields`.
- * - `PATCH /{id}` → 바꾼 딜. 보낸 칸만 바꾸고 `null` 은 비운다(이름·리드·단계는 비울 수 없음). `payment` 는 보낸 칸만 합친다.
+ *   `managerUserId`(관리자 회원), `memo`, `legacyId`, `customFields`. 옛 화면이 보내는 `payment`·기간 칸은 서버처럼 무시한다.
+ * - `PATCH /{id}` → 바꾼 딜. 보낸 칸만 바꾸고 `null` 은 비운다(이름·리드·단계는 비울 수 없음).
  *   지운 리드·고객사에 붙은 딜은 404 `SALES_LEAD_NOT_FOUND` 다(살아 있는 다른 리드로 옮기는 고치기는 된다). 사용자 속성도 같다.
  * - `DELETE /{id}` → `null`. 소프트 삭제라 이미 지운 딜도 200 이고, 처음부터 없던 id 만 404 다.
  * - `POST /deletions` `{ salesDealIds }` → `{ deletedCount, skippedCount }`. 500건까지. 식별자는 양수여야 한다.
@@ -56,7 +57,7 @@ import {
  *   `SALES_LEAD_NOT_FOUND` 다.
  * - `POST /imports` `{ rows }` → `{ createdCount, skippedCount, skippedLegacyIds }`. CSV 가져오기다. 행은 `POST` 본문과 같고
  *   2,000행까지. 한 행이라도 틀리면 아무것도 만들지 않고 400 이다. 필수·길이·형식 문제(서버의 Bean Validation)가 있으면 그것만
- *   칸 이름 순으로 `, ` 로 이어 주고, 없으면 나머지(단계·담당자·기간·리드·사용자 속성) 문제를 행 순서대로 한 줄씩
+ *   칸 이름 순으로 `, ` 로 이어 주고, 없으면 나머지(단계·담당자·리드·사용자 속성) 문제를 행 순서대로 한 줄씩
  *   (`[rows[3].stageId] ...`) 준다. 옛 딜 id 가 이미 있거나 앞 행과 겹치는 행은 건너뛴다.
  *
  * 검사 실패는 400 `BAD_REQUEST`(`[field] reason`), 없는 딜·리드는 404 다. 화면은 문구가 아니라 `[칸]` 과 `code` 로 맞춘다.
@@ -69,27 +70,15 @@ import {
 
 type SalesDealStageOption = AdminSalesDealStageResponse;
 
-/** 저장소의 결제. 없는 값은 `null` 이다. */
-interface SalesDealPayment {
-  /** 원. 0 이상의 정수, 없으면 `null`. */
-  amount: number | null;
-  /** 결제 완료. 체크된 딜의 금액이 매출이다. */
-  paid: boolean;
-  paidDate: string | null;
-}
-
 /** 저장소의 딜. 지우면 `deleted` 만 켠다(소프트 삭제). */
 interface Stored {
   id: number;
   salesLeadId: number;
   name: string;
   stageId: string;
-  periodStartDate: string | null;
-  periodEndDate: string | null;
   managerUserId: number | null;
   memo: string | null;
   legacyId: string | null;
-  payment: SalesDealPayment;
   customFields: Record<string, unknown>;
   /** 연결한 광고 계약(`advertisement_contracts.id`). 없으면 `null`. */
   advertisementContractId: number | null;
@@ -97,11 +86,8 @@ interface Stored {
   deleted: boolean;
 }
 
-/** 고정 칸(결제 빼고). 만들기·고치기·가져오기가 같은 검사를 쓴다. */
-type Fields = Pick<
-  Stored,
-  'name' | 'stageId' | 'periodStartDate' | 'periodEndDate' | 'managerUserId' | 'memo' | 'legacyId'
->;
+/** 고정 칸. 만들기·고치기·가져오기가 같은 검사를 쓴다. */
+type Fields = Pick<Stored, 'name' | 'stageId' | 'managerUserId' | 'memo' | 'legacyId'>;
 
 const NAME_MAX = 200;
 const MEMO_MAX = 2000;
@@ -159,7 +145,7 @@ function seedTable(): AdminSalesBoardTableResponse {
   };
 }
 
-/** 시작 단계. 옛 대시보드 `DEAL_STATUS` 의 순서와 이름이고, id 도 옛 값에서 왔다. Drop·Fail 만 미결제에서 뺀다. */
+/** 시작 단계. 옛 대시보드 `DEAL_STATUS` 의 순서와 이름이고, id 도 옛 값에서 왔다. */
 function seedOptions(): AdminSalesDealOptionsResponse {
   return {
     stages: [
@@ -188,7 +174,10 @@ type SeedRow = [
   invoice: string | null,
 ];
 
-/** 회사·이름은 리드 목 행을 가리켜 그 행의 것을 쓴다. 결제일이 없는 결제 완료 딜은 매출 월이 기간 시작일이다. */
+/**
+ * 회사·이름은 리드 목 행을 가리켜 그 행의 것을 쓴다. 금액·기간·결제는 딜이 아니라 그 딜에 연결할 계약의 값이다
+ * (`seedContracts`).
+ */
 const SEED: SeedRow[] = [
   [
     3,
@@ -375,29 +364,82 @@ const SEED_MANAGER_ID = 1;
 /** 시드 딜(1부터) 중 광고 계약을 연결해 둔 것. 계약은 광고 목 시드(`../fixtures/advertisement-contracts.ts`)의 어드민 등록 계약이다. */
 const SEED_CONTRACT_LINKS: Record<number, number> = { 3: 6 };
 
+/** 운영 이전(LC-3740)처럼 계약을 만들어 붙이는 단계와 그 계약 상태. 시작 전·논의·Drop·Fail 은 딜로만 남는다. */
+const MIGRATED_STATUS: Record<string, StoredContract['status']> = {
+  DONE: 'COMPLETED',
+  REPORT_DONE: 'COMPLETED',
+  AD_DONE: 'COMPLETED',
+  IN_PROGRESS: 'IN_PROGRESS',
+};
+
+/** 시드 딜이 만든 계약의 id. 광고 목 시드와 겹치지 않게 1000 위에 둔다. */
+const seedContractId = (dealId: number) => 1000 + dealId;
+
+/**
+ * 시드 딜의 금액·기간·결제를 어드민 등록 계약으로 옮겨 광고 목 저장소에 넣는다(운영 이전과 같은 규칙, 이미 있으면 그대로 둔다).
+ * 운영 이전과 달리 기간이 있는 딜은 `공고 상세 배너` 상품을 그 기간으로 붙여 캘린더 타임라인에 줄이 생기게 한다.
+ */
+function seedContracts(): void {
+  SEED.forEach(([salesLeadId, name, amount, stageId, period, , , paidDate], index) => {
+    const dealId = index + 1;
+    const status = MIGRATED_STATUS[stageId];
+    const id = seedContractId(dealId);
+    if (!status || SEED_CONTRACT_LINKS[dealId] !== undefined) return;
+    if (advertisementStore.contracts.some((contract) => contract.id === id)) return;
+    const createdAt = `${period?.[0] ?? '2026-06-01'}T09:00:00`;
+    advertisementStore.contracts.push({
+      id,
+      source: 'ADMIN',
+      status,
+      promotionTarget: 'JOB',
+      companyName: salesBoardRows().find((row) => row.id === salesLeadId)?.companyName ?? '',
+      contractName: name,
+      recruitmentTitle: null,
+      categories: [],
+      paymentAmount: amount ?? undefined,
+      paid: paidDate !== null,
+      paidDate: paidDate || null,
+      registeredAt: createdAt,
+      updatedAt: createdAt,
+      products: period
+        ? [
+            {
+              contractProductId: id,
+              productId: 3,
+              productName: '공고 상세 배너',
+              category: 'BANNER',
+              productDeleted: false,
+              startDate: period[0],
+              endDate: period[1],
+              addedAt: createdAt,
+            },
+          ]
+        : [],
+    });
+  });
+}
+
 function seed(): Stored[] {
-  return SEED.map(
-    ([salesLeadId, name, amount, stageId, period, type, segment, paidDate, invoice], index) => ({
-      id: index + 1,
-      salesLeadId,
-      name,
-      stageId,
-      periodStartDate: period?.[0] ?? null,
-      periodEndDate: period?.[1] ?? null,
-      managerUserId: index % 3 === 2 ? null : SEED_MANAGER_ID,
-      memo: null,
-      legacyId: `deal-${String(index + 1).padStart(3, '0')}`,
-      payment: { amount, paid: paidDate !== null, paidDate: paidDate || null },
-      customFields: {
-        [TYPE]: type,
-        [SEGMENT]: segment,
-        ...(invoice ? { [INVOICE]: invoice } : {}),
-      },
-      advertisementContractId: SEED_CONTRACT_LINKS[index + 1] ?? null,
-      createdAt: `2026-${String(6 + (index % 6)).padStart(2, '0')}-0${1 + (index % 9)}T10:00:00`,
-      deleted: false,
-    }),
-  );
+  seedContracts();
+  return SEED.map(([salesLeadId, name, , stageId, , type, segment, , invoice], index) => ({
+    id: index + 1,
+    salesLeadId,
+    name,
+    stageId,
+    managerUserId: index % 3 === 2 ? null : SEED_MANAGER_ID,
+    memo: null,
+    legacyId: `deal-${String(index + 1).padStart(3, '0')}`,
+    customFields: {
+      [TYPE]: type,
+      [SEGMENT]: segment,
+      ...(invoice ? { [INVOICE]: invoice } : {}),
+    },
+    advertisementContractId:
+      SEED_CONTRACT_LINKS[index + 1] ??
+      (MIGRATED_STATUS[stageId] ? seedContractId(index + 1) : null),
+    createdAt: `2026-${String(6 + (index % 6)).padStart(2, '0')}-0${1 + (index % 9)}T10:00:00`,
+    deleted: false,
+  }));
 }
 
 let state = { table: seedTable(), options: seedOptions(), rows: seed() };
@@ -430,8 +472,17 @@ const contractSummaryOf = (id: number | null): AdminSalesDealContractResponse =>
     ? {
         id: contract.id,
         companyName: contract.companyName,
-        recruitmentTitle: contract.recruitmentTitle,
+        contractName: contract.contractName,
+        recruitmentTitle: contract.recruitmentTitle ?? null,
         status: contract.status,
+        paymentAmount: contract.paymentAmount ?? null,
+        paid: contract.paid,
+        paidDate: contract.paidDate ?? null,
+        products: contract.products.map((product) => ({
+          productName: product.productName,
+          startDate: product.startDate ?? null,
+          endDate: product.endDate ?? null,
+        })),
       }
     : null;
 };
@@ -464,16 +515,9 @@ function toResponse(row: Stored, leads: Map<number, Lead>): AdminSalesDealRespon
     },
     name: row.name,
     stageId: row.stageId,
-    periodStartDate: serverNull(row.periodStartDate),
-    periodEndDate: serverNull(row.periodEndDate),
     manager: personOf(managerOf(row.managerUserId ?? undefined)),
     memo: serverNull(row.memo),
     legacyId: serverNull(row.legacyId),
-    payment: {
-      amount: serverNull(row.payment.amount),
-      paid: row.payment.paid,
-      paidDate: serverNull(row.payment.paidDate),
-    },
     // 값 모양은 표 문서가 정한다. 생성 타입은 객체로만 적는다.
     customFields: { ...row.customFields } as AdminSalesDealResponse['customFields'],
     advertisementContract: contractSummaryOf(row.advertisementContractId),
@@ -512,14 +556,6 @@ function readText(
   return { value: trimmed || null };
 }
 
-function readDate(field: string, raw: unknown): Read<string | null> {
-  if (raw === null || raw === undefined) return { value: null };
-  if (typeof raw !== 'string' || !isCalendarDate(raw)) {
-    return { field, reason: 'YYYY-MM-DD 날짜여야 합니다.' };
-  }
-  return { value: raw };
-}
-
 function readStage(raw: unknown): Read<string> {
   if (raw === null) return { field: 'stageId', reason: '비울 수 없습니다.', shape: true };
   if (typeof raw !== 'string' || !state.options.stages.some((option) => option.id === raw)) {
@@ -536,57 +572,20 @@ function readManager(raw: unknown): Read<number | null> {
   return { value: raw };
 }
 
-/** 결제 칸 검사. 보낸 칸만 `current` 에 합친다. */
-function readPayment(raw: unknown, current: SalesDealPayment): Read<SalesDealPayment> {
-  if (raw === undefined) return { value: current };
-  if (!isRecord(raw)) return { field: 'payment', reason: 'JSON 객체여야 합니다.' };
-  const next = { ...current };
-  if ('amount' in raw) {
-    const { amount } = raw;
-    if (
-      amount !== null &&
-      (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0)
-    ) {
-      return {
-        field: 'payment.amount',
-        reason: '0 이상의 정수이거나 null 이어야 합니다.',
-        shape: true,
-      };
-    }
-    next.amount = amount;
-  }
-  if ('paid' in raw) {
-    if (typeof raw.paid !== 'boolean') {
-      return { field: 'payment.paid', reason: '참·거짓이어야 합니다.' };
-    }
-    next.paid = raw.paid;
-  }
-  if ('paidDate' in raw) {
-    const date = readDate('payment.paidDate', raw.paidDate);
-    if ('field' in date) return date;
-    next.paidDate = date.value;
-  }
-  return { value: next };
-}
-
-const EMPTY_PAYMENT: SalesDealPayment = { amount: null, paid: false, paidDate: null };
-
 /**
- * 고정 칸·결제 검사. 보낸 칸만 본다(`current` 가 없으면 만들기라 이름을 보내지 않아도 비운 것으로 본다). 바꿀 칸과 어긴 칸 모두를
- * 검사 순서대로 준다. 기간 끝이 시작보다 앞인지는 `current` 와 합친 값으로 본다.
+ * 고정 칸 검사. 보낸 칸만 본다(`current` 가 없으면 만들기라 이름을 보내지 않아도 비운 것으로 본다). 바꿀 칸과 어긴 칸 모두를
+ * 검사 순서대로 준다.
  */
 function checkFields(
   body: Record<string, unknown>,
   current?: Stored,
-): { fields: Partial<Fields> & { payment: SalesDealPayment }; invalid: Problem[] } {
+): { fields: Partial<Fields>; invalid: Problem[] } {
   const input = current ? body : { name: null, ...body };
   const fields: Partial<Fields> = {};
   const invalid: Problem[] = [];
   const checks: [keyof Fields, () => Read<unknown>][] = [
     ['name', () => readText('name', input.name, NAME_MAX, true)],
     ['stageId', () => readStage(input.stageId)],
-    ['periodStartDate', () => readDate('periodStartDate', input.periodStartDate)],
-    ['periodEndDate', () => readDate('periodEndDate', input.periodEndDate)],
     ['managerUserId', () => readManager(input.managerUserId)],
     ['memo', () => readText('memo', input.memo, MEMO_MAX, false)],
     ['legacyId', () => readText('legacyId', input.legacyId, LEGACY_ID_MAX, false)],
@@ -597,17 +596,7 @@ function checkFields(
     if ('field' in read) invalid.push(read);
     else Object.assign(fields, { [key]: read.value });
   }
-  const payment = readPayment(input.payment, current?.payment ?? EMPTY_PAYMENT);
-  if ('field' in payment) invalid.push(payment);
-  const start = 'periodStartDate' in fields ? fields.periodStartDate : current?.periodStartDate;
-  const end = 'periodEndDate' in fields ? fields.periodEndDate : current?.periodEndDate;
-  if (start && end && end < start) {
-    invalid.push({ field: 'periodEndDate', reason: '기간 종료일은 시작일보다 앞일 수 없습니다.' });
-  }
-  return {
-    fields: { ...fields, payment: 'field' in payment ? EMPTY_PAYMENT : payment.value },
-    invalid,
-  };
+  return { fields, invalid };
 }
 
 /** 사용자 속성 값 검사. 만들 때 쓴다(`null` 은 버린다). */
@@ -651,12 +640,9 @@ function readNew(
     advertisementContractId: null,
     name: fields.name ?? '',
     stageId: fields.stageId ?? state.options.stages[0]?.id ?? '',
-    periodStartDate: fields.periodStartDate ?? null,
-    periodEndDate: fields.periodEndDate ?? null,
     managerUserId: fields.managerUserId ?? null,
     memo: fields.memo ?? null,
     legacyId: fields.legacyId ?? null,
-    payment: fields.payment,
     customFields: custom.value,
   };
 }
@@ -707,17 +693,15 @@ const shown = (value: string | null | undefined) => {
   if (!text) return '없음';
   return text.length > 50 ? `${text.slice(0, 50)}…` : text;
 };
-const wonText = (amount: number | null) =>
-  amount === null ? '없음' : `${amount.toLocaleString('ko-KR')}원`;
 const stageText = (stageId: string) =>
   state.options.stages.find((option) => option.id === stageId)?.name ?? stageId;
 const managerText = (userId: number | null) =>
   userId === null ? '없음' : (managerOf(userId)?.name ?? `회원 ${userId}`);
-/** 계약은 서버처럼 `#12 회사명 · 공고명` 이고 자르지 않는다. 저장소에 없는 계약은 `#12` 다. */
+/** 계약은 서버처럼 `#12 회사명 · 계약 이름` 이고 자르지 않는다. 저장소에 없는 계약은 `#12` 다. */
 const contractText = (id: number | null) => {
   if (id === null) return '없음';
   const contract = contractOf(id);
-  return contract ? `#${id} ${contract.companyName} · ${contract.recruitmentTitle}` : `#${id}`;
+  return contract ? `#${id} ${contract.companyName} · ${contract.contractName}` : `#${id}`;
 };
 const leadText = (salesLeadId: number) => {
   const lead = leadsById().get(salesLeadId);
@@ -736,7 +720,7 @@ function customText(key: string, value: unknown): string {
   return shown(String(value));
 }
 
-/** 바뀐 칸 한 줄씩. 결제 완료는 `체크`·`체크 해제` 로만 적는다. */
+/** 바뀐 칸 한 줄씩. */
 function changeLines(before: Stored, after: Stored): string[] {
   const lines: string[] = [];
   const line = (label: string, from: string, to: string) => {
@@ -747,14 +731,7 @@ function changeLines(before: Stored, after: Stored): string[] {
     line('리드', leadText(before.salesLeadId), leadText(after.salesLeadId));
   }
   line('단계', stageText(before.stageId), stageText(after.stageId));
-  line('기간 시작일', shown(before.periodStartDate), shown(after.periodStartDate));
-  line('기간 종료일', shown(before.periodEndDate), shown(after.periodEndDate));
   line('담당자', managerText(before.managerUserId), managerText(after.managerUserId));
-  line('금액', wonText(before.payment.amount), wonText(after.payment.amount));
-  if (before.payment.paid !== after.payment.paid) {
-    lines.push(`결제 완료: ${after.payment.paid ? '체크' : '체크 해제'}`);
-  }
-  line('결제일', shown(before.payment.paidDate), shown(after.payment.paidDate));
   line('메모', shown(before.memo), shown(after.memo));
   line(
     '광고 계약',
@@ -782,11 +759,7 @@ function recordChange(before: Stored, after: Stored): void {
   if (after.salesLeadId !== before.salesLeadId) appendDealChange(after.salesLeadId, content, after);
 }
 
-const snapshot = (row: Stored): Stored => ({
-  ...row,
-  payment: { ...row.payment },
-  customFields: { ...row.customFields },
-});
+const snapshot = (row: Stored): Stored => ({ ...row, customFields: { ...row.customFields } });
 
 const contractNotFound = () =>
   error(404, 'ADVERTISEMENT_CONTRACT_NOT_FOUND', '광고 계약을 찾을 수 없습니다.');

@@ -23,10 +23,10 @@ import { formatDate } from '@/shared/lib/format';
 const contractText = (contract: {
   id: number;
   companyName: string;
-  recruitmentTitle: string;
+  contractName: string;
   status: string;
 }) =>
-  `#${contract.id} ${contract.companyName} · ${contract.recruitmentTitle} (${enumLabel('AdvertisementContractStatus', contract.status)})`;
+  `#${contract.id} ${contract.companyName} · ${contract.contractName} (${enumLabel('AdvertisementContractStatus', contract.status)})`;
 
 /**
  * 펼친 딜의 `광고 계약` 줄(PRD `prd-ad-contract-from-deal.md` 프론트 1번, LC-3730). 딜 하나에 계약 하나다.
@@ -179,7 +179,7 @@ function ContractPicker({ deal, onClose }: { deal: SalesDeal; onClose: () => voi
               >
                 <span className="flex w-full min-w-0 items-center gap-1.5">
                   <span className="min-w-0 flex-1 truncate font-medium text-gray-900">
-                    {candidate.recruitmentTitle}
+                    {candidate.contractName}
                   </span>
                   <Badge
                     tone={CONTRACT_STATUS_TONE[candidate.status]}

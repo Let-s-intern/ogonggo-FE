@@ -18,9 +18,9 @@ import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { SalesOptionSettingsModal } from '@/features/sales-option-settings';
 import { SearchBox } from '@/widgets/list-toolbar';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
-import { CalendarView, type CalendarScale } from './CalendarView';
+import { CALENDAR_SCALES, CalendarView, type CalendarScale } from './CalendarView';
 import { DealListView } from './DealListView';
-import { KanbanView } from './KanbanView';
+import { KanbanBoard } from './KanbanBoard';
 import { recentQuarters } from '@/entities/sales-board/model/board';
 import { NoteBar } from './NoteBar';
 
@@ -49,10 +49,11 @@ const ALL_LEADS: SalesBoardFilters = {
 
 /**
  * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 딜 중심이다(PRD `prd-sales-deal-board.md`) — 칸반 카드 하나가 딜 하나이고 칸은
- * 딜 단계다. 첫 칸 `시작 전` 에는 리드·고객사 카드도 있다(`KanbanView`). 보기들이 필터(검색어·구분·카테고리·담당자·분기)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 딜은 한 번에 전부
+ * 딜 단계다. 첫 칸 `시작 전` 에는 리드·고객사 카드도 있다(`KanbanView`). 칸반 위 탭으로 운영자가 만든 칸반(딜 담당자·선택
+ * 속성으로 나눔, `?kanban=`)을 고른다(`KanbanBoard`). 보기들이 필터(검색어·구분·카테고리·담당자·분기)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 딜은 한 번에 전부
  * 받고(`entities/sales-deal`) 필터는 화면이 건다(`matchesDeal`). 팔로업은 리드의 예정 메모라 보드 카드(리드마다 하나, 보드 API)의
  * 예정이 오늘까지인 리드의 딜을 고른다. 보기·필터·열린 리드·딜은 주소(`?view=`·`?kind=`·`?categoryOptionId=`·`?managerUserId=`·
- * `?quarter=`·`?keyword=`·`?lead=`·`?deal=`)에 둬서 새로고침해도 남는다. 캘린더의 월간·주간도 `?calendar=week` 로 남는다. 기본
+ * `?quarter=`·`?keyword=`·`?lead=`·`?deal=`)에 둬서 새로고침해도 남는다. 캘린더의 주간·타임라인도 `?calendar=week`·`?calendar=timeline` 으로 남는다. 기본
  * 보기는 칸반, 캘린더는 월간이다. 단계 필터는 없다 — 칸반의 칸이 단계다.
  *
  * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 딜 카드·딜 표 행·캘린더 딜 항목은 같은 상세의 딜 보기(`?deal=` 만, 리드 머리와 그 딜과 그 딜의 메모만)를 열고, 그 안 `크게 보기` 가 전체 상세(`?lead=&deal=`, 그 딜 펼침)로 바꾼다. 맨 위
@@ -79,7 +80,8 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const view: View = VIEWS.some((item) => item.value === searchParams.get('view'))
     ? (searchParams.get('view') as View)
     : 'kanban';
-  const calendarScale: CalendarScale = searchParams.get('calendar') === 'week' ? 'week' : 'month';
+  const calendarScale: CalendarScale =
+    CALENDAR_SCALES.find((item) => item.value === searchParams.get('calendar'))?.value ?? 'month';
   const openLeadId = Number(searchParams.get('lead'));
   const openDealId = Number(searchParams.get('deal'));
   // 팔로업 보기는 주소에 둔다. 리드 목록의 `오늘 팔로업` 칩이 이 보기로 바로 온다.
@@ -243,17 +245,23 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
           showLead={(salesLeadId) => leadCardIds.has(salesLeadId)}
           today={today}
           scale={calendarScale}
-          onScaleChange={(scale) => setParam('calendar', scale === 'week' ? scale : '')}
+          onScaleChange={(scale) => setParam('calendar', scale === 'month' ? '' : scale)}
           onOpen={(salesLeadId, salesDealId) =>
             salesDealId ? openDealView(salesDealId) : open(salesLeadId)
           }
         />
       ) : (
-        <KanbanView
+        <KanbanBoard
           deals={visible}
           leads={leadCards}
           options={dealOptions}
+          managers={(managerOptions ?? []).map((option) => ({
+            key: option.value,
+            name: option.label,
+          }))}
           today={today}
+          kanbanId={searchParams.get('kanban') ?? ''}
+          onKanbanChange={(id) => setParam('kanban', id)}
           onOpen={openDeal}
           onOpenLead={open}
         />

@@ -1,32 +1,33 @@
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
 import { customValue } from '@/entities/sales-table/model/value';
 import { normalizeCompanyName } from '@/shared/lib/companyName';
-import {
-  type SalesDeal,
-  type SalesDealOptions,
-  isExcludedFromUnpaid,
-  revenueDate,
-  revenueMonth,
-} from './types';
+import { type SalesDeal, dealAmount, revenueDate, revenueMonth } from './types';
 
 /**
- * 딜 매출 집계(PRD `prd-sales-deal.md` 2장).
+ * 딜 매출 집계(PRD `prd-sales-deal-contract-split.md` 3장). 매출은 모두 딜에 연결한 광고 계약으로 센다.
  *
- * - 매출은 `결제 완료` 가 체크된 딜의 결제 금액이다. 단계는 보지 않는다.
- * - 미결제 금액은 체크되지 않은 딜의 결제 금액이다. 미결제에서 빼는 단계(처음에는 Drop·Fail)의 딜은 넣지 않는다.
- * - 매출 월은 결제일, 없으면 딜 기간 시작일의 달이다(`revenueMonth`).
+ * - 매출은 상태가 승인·진행 중·완료이고 `결제 완료` 인 계약의 금액이다. 딜 단계는 보지 않는다.
+ * - 미결제 금액은 같은 상태이고 결제 완료가 아닌 계약의 금액이다. 계약이 없는 딜은 매출에도 미결제에도 들지 않는다.
+ * - 매출 월은 계약 결제일의 달이다(`revenueMonth`). 결제일이 없는 결제 완료 계약은 어느 달에도 넣지 않고 `결제일 없음` 으로
+ *   따로 센다(`undatedRevenue`).
  * - 금액이 없으면 0원으로 센다. 건수에는 든다.
  * - 월별·속성별·회사별·담당자별 합계는 매출(결제 완료)만 센다.
- * - 매출 탭은 결제 완료 매출만 보인다(2026-12-09 사용자). 미결제는 목록 탭의 한 줄 요약과 리드 상세가 쓴다(`summarize`).
  */
 
-export const isRevenue = (deal: Pick<SalesDeal, 'payment'>) => deal.payment.paid;
+/** 매출·미결제에 드는 계약 상태. 신청·협의 중·반려는 세지 않는다. */
+const COUNTED_STATUSES: ReadonlySet<string> = new Set(['APPROVED', 'IN_PROGRESS', 'COMPLETED']);
 
-/** 미결제 금액에 드는 딜인지(결제 완료가 아니고, 빼는 단계가 아님). */
-export const isUnpaid = (options: SalesDealOptions, deal: Pick<SalesDeal, 'payment' | 'stageId'>) =>
-  !deal.payment.paid && !isExcludedFromUnpaid(options, deal.stageId);
+const counted = (deal: Pick<SalesDeal, 'advertisementContract'>) =>
+  deal.advertisementContract != null && COUNTED_STATUSES.has(deal.advertisementContract.status);
 
-const amountOf = (deal: SalesDeal) => deal.payment.amount ?? 0;
+export const isRevenue = (deal: Pick<SalesDeal, 'advertisementContract'>) =>
+  counted(deal) && deal.advertisementContract!.paid;
+
+/** 미결제 금액에 드는 딜인지(계약이 승인·진행 중·완료이고 결제 완료가 아님). */
+export const isUnpaid = (deal: Pick<SalesDeal, 'advertisementContract'>) =>
+  counted(deal) && !deal.advertisementContract!.paid;
+
+const amountOf = (deal: SalesDeal) => dealAmount(deal) ?? 0;
 const sum = (deals: SalesDeal[]) => deals.reduce((total, deal) => total + amountOf(deal), 0);
 
 /** 막대 하나. `key` 는 묶은 값(월 `YYYY-MM`, 단계 id, 선택지 id, 회사명)이고 빈 값 묶음은 `''` 이다. */
@@ -38,19 +39,19 @@ export interface RevenueBucket {
 }
 
 export interface RevenueSummary {
-  /** 결제 완료 딜의 합계. */
+  /** 매출(계약이 승인·진행 중·완료이고 결제 완료인 딜)의 합계. */
   revenue: number;
   revenueCount: number;
-  /** 미결제 금액(빼는 단계 제외). */
+  /** 미결제 금액. */
   unpaid: number;
   unpaidCount: number;
   /** 모든 딜 수. */
   count: number;
 }
 
-export function summarize(deals: SalesDeal[], options: SalesDealOptions): RevenueSummary {
+export function summarize(deals: SalesDeal[]): RevenueSummary {
   const revenue = deals.filter(isRevenue);
-  const unpaid = deals.filter((deal) => isUnpaid(options, deal));
+  const unpaid = deals.filter(isUnpaid);
   return {
     revenue: sum(revenue),
     revenueCount: revenue.length,
@@ -61,18 +62,26 @@ export function summarize(deals: SalesDeal[], options: SalesDealOptions): Revenu
 }
 
 /**
- * 딜이 속한 달(`YYYY-MM`). 매출 날짜(결제일, 없으면 기간 시작일), 둘 다 없으면 만든 날이다. 목록 탭의 이번 달 요약이 쓴다
- * (2026-12-09 사용자).
+ * 딜이 속한 달(`YYYY-MM`). 매출 날짜(계약 결제일), 없으면 만든 날이다. 목록 탭의 이번 달 요약이 쓴다(2026-12-09 사용자).
  */
-export const dealMonth = (deal: Pick<SalesDeal, 'payment' | 'periodStartDate' | 'createdAt'>) =>
+export const dealMonth = (deal: Pick<SalesDeal, 'advertisementContract' | 'createdAt'>) =>
   revenueMonth(deal) ?? deal.createdAt.slice(0, 7);
 
-/** 그 달(`YYYY-MM`)에 속한 딜만 센 요약. */
-export const summarizeMonth = (deals: SalesDeal[], options: SalesDealOptions, month: string) =>
-  summarize(
-    deals.filter((deal) => dealMonth(deal) === month),
-    options,
-  );
+/**
+ * 그 달(`YYYY-MM`)에 속한 딜만 센 요약. 매출은 결제일이 그 달인 것만 센다. 결제일이 없는 결제 완료 딜은 만든 달의 딜 수에는
+ * 들지만 그 달 매출에는 들지 않는다(`결제일 없음`).
+ */
+export function summarizeMonth(deals: SalesDeal[], month: string): RevenueSummary {
+  const inMonth = deals.filter((deal) => dealMonth(deal) === month);
+  const revenue = inMonth.filter((deal) => isRevenue(deal) && revenueMonth(deal) === month);
+  return { ...summarize(inMonth), revenue: sum(revenue), revenueCount: revenue.length };
+}
+
+/** 결제일이 없는 결제 완료 딜의 합(`결제일 없음`). 월별 매출에는 들지 않는다. */
+export function undatedRevenue(deals: SalesDeal[]): { amount: number; count: number } {
+  const undated = deals.filter((deal) => isRevenue(deal) && revenueMonth(deal) === null);
+  return { amount: sum(undated), count: undated.length };
+}
 
 /** 매출 딜을 값으로 묶어 더한다. 한 딜이 여러 묶음에 들 수 있다(다중 선택). 처음 나온 순서를 지킨다. */
 function group(
@@ -193,7 +202,7 @@ export function totalsByCompany(deals: SalesDeal[], limit = 10): RevenueBucket[]
 
 /**
  * 대시보드 기간. 매출 월로 거른다. 올해는 오늘이 속한 해의 1~12월, 최근 12개월은 이번 달까지의 12개월이다. 전체는 매출 월이
- * 없는 딜(결제일·기간 시작일이 모두 없음)까지 모두다.
+ * 없는 딜(결제일 없음)까지 모두다.
  */
 export function inPeriod(deals: SalesDeal[], period: RevenuePeriod, today: string): SalesDeal[] {
   if (period === 'all') return deals;
@@ -229,7 +238,7 @@ export function totalsByManager(deals: SalesDeal[]): RevenueBucket[] {
   );
 }
 
-/** 매출 탭 맨 위 숫자. 이번 달·올해 매출은 매출 월(결제일, 없으면 기간 시작일)이 그 달·그 해인 결제 완료 딜의 합이다. */
+/** 매출 탭 맨 위 숫자. 이번 달·올해 매출은 매출 월(계약 결제일)이 그 달·그 해인 결제 완료 딜의 합이다. */
 export interface RevenueHeadline {
   thisMonth: number;
   thisYear: number;
@@ -255,7 +264,7 @@ export function revenueHeadline(deals: SalesDeal[], today: string): RevenueHeadl
   };
 }
 
-/** 결제 완료 딜을 매출 날짜(결제일, 없으면 기간 시작일)가 늦은 순으로. 날짜가 없으면 뒤, 같으면 id 큰 순이다. */
+/** 결제 완료 딜을 매출 날짜(계약 결제일)가 늦은 순으로. 날짜가 없으면 뒤, 같으면 id 큰 순이다. */
 export function paidDealsByDate(deals: SalesDeal[]): SalesDeal[] {
   return deals
     .filter(isRevenue)

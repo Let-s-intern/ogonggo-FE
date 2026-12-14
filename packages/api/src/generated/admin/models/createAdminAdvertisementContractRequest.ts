@@ -14,11 +14,18 @@ export interface CreateAdminAdvertisementContractRequest {
      */
   companyName: string;
   /**
-     * 공고명(광고명)
+     * 계약 이름. 목록·상세·세일즈 보드·딜의 계약 줄에 공고명 대신 보입니다.
      * @minLength 0
      * @maxLength 255
      */
-  recruitmentTitle: string;
+  contractName: string;
+  /**
+     * 공고명. 빈 글자는 없는 값으로 저장합니다.
+     * @minLength 0
+     * @maxLength 255
+     * @nullable
+     */
+  recruitmentTitle?: string | null;
   /**
      * 홍보 유형. 보내지 않으면 JOB(채용 공고)입니다.
      *
@@ -58,11 +65,21 @@ export interface CreateAdminAdvertisementContractRequest {
      */
   phoneNumber?: string | null;
   /**
-     * 결제 금액(원). 광고 리포트용이며 매출은 딜의 결제로 셉니다.
+     * 결제 금액(원). 승인·진행 중·완료이고 결제 완료인 계약의 금액이 매출입니다.
      * @minimum 0
      * @nullable
      */
   paymentAmount?: number | null;
+  /**
+     * 결제 완료. 보내지 않으면 false입니다.
+     * @nullable
+     */
+  paid?: boolean | null;
+  /**
+     * 결제일(yyyy-MM-dd). 결제 완료가 아니어도 둘 수 있습니다.
+     * @nullable
+     */
+  paidDate?: string | null;
   /**
      * 붙일 광고 상품과 게시 기간. 상품 추가(POST .../products)와 같은 규칙입니다. 보내지 않으면 상품 없이 만듭니다.
      * @minItems 0

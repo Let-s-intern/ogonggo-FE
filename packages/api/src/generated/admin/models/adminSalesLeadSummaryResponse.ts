@@ -53,7 +53,7 @@ export interface AdminSalesLeadSummaryResponse {
   latestActiveDeal?: AdminSalesLeadContractResponse;
   /** 진행 중 딜 수 */
   activeDealCount: number;
-  /** 누적 거래액(원). 이 사람의 유료 광고 신청(APPLICATION_FORM) 중 승인(APPROVED) 계약 결제 금액 합입니다. 이 행에 연결한 회원이 신청한 계약을 이 사람의 계약으로 보고, 연결이 없으면 0입니다. */
+  /** 누적 거래액(원). 이 사람의 유료 광고 신청(APPLICATION_FORM) 중 승인 계약(APPROVED·IN_PROGRESS·COMPLETED) 결제 금액 합입니다. 이 행에 연결한 회원이 신청한 계약을 이 사람의 계약으로 보고, 연결이 없으면 0입니다. */
   totalPaymentAmount: number;
   /** 마지막 컨택일. 구분(기록·예정·상태변경)을 가리지 않고 타임라인 메모 중 가장 늦은 날짜입니다. 메모가 없으면 null입니다. */
   lastContactedDate?: string;

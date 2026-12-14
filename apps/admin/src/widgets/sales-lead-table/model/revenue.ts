@@ -1,10 +1,6 @@
 import { isRevenue, isUnpaid } from '@/entities/sales-deal/model/aggregate';
 import { sortBoardDeals } from '@/entities/sales-deal/model/board';
-import {
-  type SalesDeal,
-  type SalesDealOptions,
-  revenueDate,
-} from '@/entities/sales-deal/model/types';
+import { type SalesDeal, dealAmount, revenueDate } from '@/entities/sales-deal/model/types';
 import { normalizeCompanyName } from '@/shared/lib/companyName';
 import type { BoardLead } from '@/entities/sales-board/model/board';
 import type { LeadColumn } from './table';
@@ -13,14 +9,13 @@ import type { LeadColumn } from './table';
  * 목록 표의 매출 칸(2026-12-09 사용자). 그 리드·고객사 행에 붙은 딜을 노션 롤업처럼 읽어 보인다. 매출 탭에서 온 칸이라 기본으로
  * 숨기고(`defaultHidden`), 숨기기 메뉴에서 켠다. 읽기만 한다.
  *
- * - 총 결제 금액·회사 매출 합계는 결제 완료 딜만, 미결제 금액은 결제 완료가 아니고 미결제에서 빼는 단계도 아닌 딜만 더한다(매출
- *   대시보드와 같다, PRD `prd-sales-deal.md` 2장). 총 결제 금액은 예전 `매출 합계` 칸이다(키 `revenueTotal` 그대로라 저장한 뷰가
- *   이어진다).
- * - 진행했던 딜은 결제 완료 딜, 진행 중인 딜은 미결제 금액과 같은 딜(결제 완료가 아니고 Drop·Fail 처럼 미결제에서 빼는 단계도
- *   아님)이다(2026-12-09 사용자, PRD `prd-sales-deal-board.md` 9). 칸 값은 건수라 필터·정렬은 건수로 걸고, 화면에는 딜 이름
- *   목록을 함께 그린다(`dealsOf`). 0건이면 빈 칸이다.
+ * - 금액은 딜에 연결한 광고 계약으로 센다(PRD `prd-sales-deal-contract-split.md` 3장, 매출 대시보드와 같다). 총 결제 금액·회사
+ *   매출 합계는 계약이 승인·진행 중·완료이고 결제 완료인 딜만, 미결제 금액은 같은 상태이고 결제 완료가 아닌 딜만 더한다. 총
+ *   결제 금액은 예전 `매출 합계` 칸이다(키 `revenueTotal` 그대로라 저장한 뷰가 이어진다).
+ * - 진행했던 딜은 매출 딜, 진행 중인 딜은 미결제 금액과 같은 딜이다(2026-12-09 사용자, PRD `prd-sales-deal-board.md` 9). 칸
+ *   값은 건수라 필터·정렬은 건수로 걸고, 화면에는 딜 이름 목록을 함께 그린다(`dealsOf`). 0건이면 빈 칸이다.
  * - 회사 매출 합계는 정규화한 회사명(`normalizeCompanyName`)이 같은 행(같은 회사의 다른 담당자) 전부의 합이다.
- * - 마지막 매출일은 결제 완료 딜의 매출 날짜(결제일, 없으면 기간 시작일) 중 가장 늦은 날이다.
+ * - 마지막 매출일은 매출 딜의 계약 결제일 중 가장 늦은 날이다. 결제일이 없는 딜은 보지 않는다.
  * - 고객사의 `총 결제액` 은 세일즈 보드 규칙(회원 연결된 광고 신청 계약)으로 서버가 세는 다른 숫자다.
  *
  * 백엔드가 없어 딜 목록 전체(`useSalesDeals`)로 화면이 계산한다. 목록 표는 받은 카드에 화면에서 필터·정렬을 걸어 이 칸으로도
@@ -50,7 +45,7 @@ export interface DealRollups {
   byCompany: Map<string, number>;
 }
 
-/** 진행했던·진행 중인 딜 칸의 딜(기간 시작일이 늦은 순). 그 밖의 칸이면 빈 목록이다. */
+/** 진행했던·진행 중인 딜 칸의 딜(보드 칸반과 같은 순서, 만든 순). 그 밖의 칸이면 빈 목록이다. */
 export function dealsOf(rollups: DealRollups, row: { id: number }, key: string): SalesDeal[] {
   const rollup = rollups.byLead.get(row.id);
   if (!rollup) return [];
@@ -59,11 +54,11 @@ export function dealsOf(rollups: DealRollups, row: { id: number }, key: string):
   return [];
 }
 
-export function rollupDeals(deals: SalesDeal[], options: SalesDealOptions): DealRollups {
+export function rollupDeals(deals: SalesDeal[]): DealRollups {
   const byLead = new Map<number, Rollup>();
   const byCompany = new Map<string, number>();
   for (const deal of deals) {
-    const amount = deal.payment.amount ?? 0;
+    const amount = dealAmount(deal) ?? 0;
     const company = normalizeCompanyName(deal.salesLead.companyName);
     if (company && isRevenue(deal)) {
       byCompany.set(company, (byCompany.get(company) ?? 0) + amount);
@@ -82,7 +77,7 @@ export function rollupDeals(deals: SalesDeal[], options: SalesDealOptions): Deal
       rollup.paid.push(deal);
       const date = revenueDate(deal);
       if (date && (!rollup.lastDate || date > rollup.lastDate)) rollup.lastDate = date;
-    } else if (isUnpaid(options, deal)) {
+    } else if (isUnpaid(deal)) {
       rollup.unpaid += amount;
       rollup.active.push(deal);
     }

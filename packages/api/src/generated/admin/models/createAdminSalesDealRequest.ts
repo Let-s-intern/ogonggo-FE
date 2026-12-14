@@ -4,7 +4,6 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
-import type { AdminSalesDealPaymentRequest } from './adminSalesDealPaymentRequest';
 import type { CreateAdminSalesDealRequestCustomFields } from './createAdminSalesDealRequestCustomFields';
 
 export interface CreateAdminSalesDealRequest {
@@ -18,9 +17,6 @@ export interface CreateAdminSalesDealRequest {
   name: string;
   /** 딜 단계 id(GET /sales-deals/options 의 stages[].id). 보내지 않으면 맨 앞 단계입니다. */
   stageId?: string;
-  periodStartDate?: string;
-  /** 기간 종료일. 시작일보다 앞일 수 없습니다. */
-  periodEndDate?: string;
   /** 딜 담당 관리자(users.id). 관리자 회원이어야 합니다. */
   managerUserId?: number;
   /**
@@ -34,7 +30,6 @@ export interface CreateAdminSalesDealRequest {
      * @maxLength 100
      */
   legacyId?: string;
-  payment?: AdminSalesDealPaymentRequest;
   /** 딜 표 문서(GET /sales-deals/table)의 사용자 속성 값. 키는 속성 id이고 값 규칙은 리드의 사용자 속성과 같습니다. null 값은 넣지 않습니다. */
   customFields?: CreateAdminSalesDealRequestCustomFields;
 }

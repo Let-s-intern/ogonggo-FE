@@ -11,4 +11,5 @@ export type ListPublicBootcampsSort = typeof ListPublicBootcampsSort[keyof typeo
 export const ListPublicBootcampsSort = {
   LATEST: 'LATEST',
   VIEW_COUNT: 'VIEW_COUNT',
+  DEADLINE: 'DEADLINE',
 } as const;
