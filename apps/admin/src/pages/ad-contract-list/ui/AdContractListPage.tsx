@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   Badge,
+  Button,
   Checkbox,
   Callout,
   DataTable,
@@ -26,6 +28,7 @@ import {
   formatPaymentAmount,
 } from '@/entities/advertisement-contract/lib/contract';
 import { formatKst } from '@/entities/advertisement-exposure/lib/exposure';
+import { AdContractCreateModal } from '@/features/ad-contract-create';
 import { useListQuery } from '@/shared/lib/useListQuery';
 import { ListToolbar, SearchBox } from '@/widgets/list-toolbar';
 import { PageHeader } from '@/widgets/page-header';
@@ -164,11 +167,14 @@ const isStatus = (value: string): value is ListAdvertisementContractsStatusItem 
  * 이 같은 화면을 `view` 로 나눠 쓴다(`VIEWS`).
  *
  * 필터는 모두 URL 쿼리에 있다. 상태는 여러 개를 고를 수 있어 `status=REQUESTED,NEGOTIATING` 처럼 쉼표로 잇는다.
+ *
+ * `계약` 보기 머리의 `계약 추가` 는 딜 없이 승인 계약을 만들고 그 상세로 간다(`prd-ad-contract-list-create.md`).
  */
 export function AdContractListPage({ view }: { view: ContractListView }) {
   const navigate = useNavigate();
   const { get, page, setPage } = useListQuery();
   const [, setSearchParams] = useSearchParams();
+  const [isCreating, setIsCreating] = useState(false);
 
   /** 필터 여럿을 지금 주소에서 출발해 한 번에 바꾼다(`AdInquiryListPage` 와 같은 이유). 바꾸면 1페이지로 간다. */
   const change = (changes: Record<string, string>) => {
@@ -211,7 +217,22 @@ export function AdContractListPage({ view }: { view: ContractListView }) {
 
   return (
     <>
-      <PageHeader title={title} />
+      <PageHeader
+        title={title}
+        action={
+          view === 'contracts' ? (
+            <Button size="sm" onClick={() => setIsCreating(true)}>
+              계약 추가
+            </Button>
+          ) : undefined
+        }
+      />
+      {isCreating ? (
+        <AdContractCreateModal
+          onClose={() => setIsCreating(false)}
+          onCreated={(contractId) => navigate(`/business/advertisement-contracts/${contractId}`)}
+        />
+      ) : null}
       <ListToolbar>
         {SELECTS.map(({ key, label, options }) => (
           <Select
