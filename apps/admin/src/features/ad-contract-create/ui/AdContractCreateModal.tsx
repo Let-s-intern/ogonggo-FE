@@ -24,9 +24,12 @@ interface ProductRow {
 }
 
 /**
- * 딜에서 광고 계약 만들기(PRD `prd-ad-contract-from-deal.md` 프론트 1번, LC-3730). 협의를 마친 뒤 만드는 계약이라 처음부터
- * 승인이다. 회사명은 리드 회사, 공고명은 딜 이름, 결제 금액은 딜 결제 금액, 상품 기간은 딜 기간으로 미리 채운다. 상품은 여럿
- * 붙일 수 있고(같은 상품을 기간을 나눠 여러 번도) 없어도 된다. 저장하면 계약을 만들고 이 딜에 연결한다.
+ * 광고 계약 만들기(PRD `prd-ad-contract-from-deal.md` 프론트 1번, LC-3730). 협의를 마친 뒤 만드는 계약이라 처음부터
+ * 승인이다. 상품은 여럿 붙일 수 있고(같은 상품을 기간을 나눠 여러 번도) 없어도 된다.
+ *
+ * 딜에서 열면 회사명은 리드 회사, 공고명은 딜 이름, 결제 금액은 딜 결제 금액, 상품 기간은 딜 기간으로 미리 채우고, 저장하면
+ * 계약을 만들고 이 딜에 연결한다. 광고 계약 목록에서는 딜 없이 연다(`prd-ad-contract-list-create.md`). 모든 칸이 빈 값으로
+ * 시작하고 딜에 연결하지 않는다. 딜 연결은 딜의 `기존 계약 연결` 로 한다.
  *
  * 계약의 결제 금액은 광고 리포트용이고 매출은 여전히 딜 결제로 센다. 배너·광고 공고 노출 세팅과 광고할 공고 연결은 만든 뒤
  * 계약 상세에서 한다.
@@ -36,29 +39,30 @@ export function AdContractCreateModal({
   onClose,
   onCreated,
 }: {
-  deal: SalesDeal;
+  /** 없으면 빈 값으로 시작하고 딜에 연결하지 않는다. */
+  deal?: SalesDeal;
   onClose: () => void;
   /** 만든 계약 id. 딜 목록은 다시 읽는다. */
   onCreated?: (contractId: number) => void;
 }) {
   const create = useCreateContract();
   const products = useAdvertisementProducts();
-  const [companyName, setCompanyName] = useState(deal.salesLead.companyName);
-  const [recruitmentTitle, setRecruitmentTitle] = useState(deal.name);
+  const [companyName, setCompanyName] = useState(deal?.salesLead.companyName ?? '');
+  const [recruitmentTitle, setRecruitmentTitle] = useState(deal?.name ?? '');
   const [promotionTarget, setPromotionTarget] =
     useState<NonNullable<CreateAdminAdvertisementContractRequestPromotionTarget>>('JOB');
   const [amount, setAmount] = useState(
-    deal.payment.amount == null ? '' : String(deal.payment.amount),
+    deal?.payment.amount == null ? '' : String(deal.payment.amount),
   );
   const [recruitmentUrl, setRecruitmentUrl] = useState('');
-  const [managerName, setManagerName] = useState(deal.salesLead.name ?? '');
-  const [email, setEmail] = useState(deal.salesLead.email ?? '');
+  const [managerName, setManagerName] = useState(deal?.salesLead.name ?? '');
+  const [email, setEmail] = useState(deal?.salesLead.email ?? '');
   const [phoneNumber, setPhoneNumber] = useState('');
   const newRow = (key: number): ProductRow => ({
     key,
     productId: '',
-    startDate: deal.periodStartDate ?? '',
-    endDate: deal.periodEndDate ?? '',
+    startDate: deal?.periodStartDate ?? '',
+    endDate: deal?.periodEndDate ?? '',
   });
   const [rows, setRows] = useState<ProductRow[]>(() => [newRow(1)]);
 
@@ -97,7 +101,7 @@ export function AdContractCreateModal({
           startDate: row.startDate,
           endDate: row.endDate,
         })),
-        salesDealId: deal.id,
+        ...(deal ? { salesDealId: deal.id } : {}),
       },
       {
         onSuccess: (contractId) => {
@@ -119,7 +123,11 @@ export function AdContractCreateModal({
     <Modal
       open
       title="광고 계약 만들기"
-      description={`딜 '${deal.name}' 에 연결하는 승인 계약이에요. 노출 세팅은 만든 뒤 계약 상세에서 해요.`}
+      description={
+        deal
+          ? `딜 '${deal.name}' 에 연결하는 승인 계약이에요. 노출 세팅은 만든 뒤 계약 상세에서 해요.`
+          : '승인 계약으로 만들어요. 노출 세팅은 만든 뒤 계약 상세에서 해요.'
+      }
       onClose={onClose}
       className="w-[min(48rem,calc(100vw-2rem))]"
     >
@@ -301,7 +309,7 @@ export function AdContractCreateModal({
           취소
         </Button>
         <Button onClick={save} disabled={!canSave}>
-          {create.isPending ? '만드는 중' : '만들고 딜에 연결'}
+          {create.isPending ? '만드는 중' : deal ? '만들고 딜에 연결' : '만들기'}
         </Button>
       </div>
     </Modal>
