@@ -75,10 +75,10 @@ export function KanbanBoard({
       aria-selected={(active?.id ?? '') === id}
       onClick={() => onKanbanChange(id)}
       className={cn(
-        'h-8 max-w-48 shrink-0 truncate rounded-md px-3 text-[13px] transition-colors',
+        'h-11 max-w-48 shrink-0 truncate rounded-t-md border-b-2 px-3 text-base transition-colors',
         (active?.id ?? '') === id
-          ? 'bg-blue-50 font-bold text-blue-700'
-          : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
+          ? 'border-blue-500 font-semibold text-blue-500'
+          : 'border-transparent font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900',
       )}
     >
       {label}
@@ -87,22 +87,26 @@ export function KanbanBoard({
 
   return (
     <>
-      <div className="mb-3 flex items-center gap-2">
+      {/* 탭 줄은 `@ogonggo/ui` 의 `Tabs` 모양(고른 탭 파란 밑줄)이고 아래 구분선으로 판과 나눈다. 위의 보기 고르기(알약 모양)와
+          헷갈리지 않게 했다(2026-12-14 사용자). `+ 칸반 추가` 는 탭이 아니라 점선 보조 버튼이고, 설정은 고른 탭의 것이라 하나만 오른쪽
+          끝에 둔다(탭이 많아 옆으로 넘겨도 겹치지 않는다). */}
+      <div className="mb-3 flex items-center gap-3 border-b border-gray-200">
         <div
           role="tablist"
           aria-label="칸반"
-          className="flex min-w-0 items-center gap-1 overflow-x-auto"
+          className="-mb-px flex min-w-0 items-end gap-1 overflow-x-auto"
         >
           {tab('', defaultKanbanName(base))}
           {kanbans.map((kanban) => tab(kanban.id, kanban.name))}
-          <button
-            type="button"
-            onClick={() => setEditing('new')}
-            className="h-8 shrink-0 rounded-md px-3 text-[13px] text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-          >
-            + 칸반 추가
-          </button>
         </div>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="shrink-0 border-dashed font-medium text-gray-700"
+          onClick={() => setEditing('new')}
+        >
+          + 칸반 추가
+        </Button>
         <Button
           size="sm"
           variant="secondary"
