@@ -94,3 +94,39 @@ export function calendarNotes(
     ];
   });
 }
+
+/** 타임라인의 딜 한 줄. 같은 딜의 상품 막대가 겹치면 아래 줄(`lanes`)로 나눠 놓는다. */
+export interface TimelineRow {
+  deal: SalesDeal;
+  lanes: DealPeriod[][];
+  notes: CalendarNote[];
+}
+
+/**
+ * 광고 노출 타임라인(PRD `prd-sales-deal-contract-split.md` 5장). 가로가 날짜, 세로 줄이 딜이다.
+ *
+ * - 줄은 보이는 기간에 노출 기간이 겹치는 광고 상품이 있는 딜만 만든다(`periods` 는 `dealPeriods` 결과). 가장 이른 노출 시작이
+ *   앞이고 같으면 딜 id 순이다. 계약이 없거나 기간 있는 상품이 없는 딜은 줄이 없다.
+ * - 한 줄 안에서 상품 막대는 이른 시작부터 겹치지 않는 가장 위 칸(`lanes`)에 놓는다.
+ * - 예정 메모는 붙은 딜의 줄이 있으면 그 줄에, 딜이 없거나 그 딜의 줄이 없으면 맨 아래 `리드` 줄(`leadNotes`)에 모은다.
+ */
+export function timelineRows(
+  periods: DealPeriod[],
+  notes: CalendarNote[],
+): { rows: TimelineRow[]; leadNotes: CalendarNote[] } {
+  const rows = new Map<number, TimelineRow>();
+  for (const period of periods) {
+    const row = rows.get(period.deal.id) ?? { deal: period.deal, lanes: [], notes: [] };
+    const lane = row.lanes.find((items) => items.every((item) => item.endDate < period.startDate));
+    if (lane) lane.push(period);
+    else row.lanes.push([period]);
+    rows.set(period.deal.id, row);
+  }
+  const leadNotes: CalendarNote[] = [];
+  for (const note of notes) {
+    const row = note.deal ? rows.get(note.deal.id) : undefined;
+    if (row) row.notes.push(note);
+    else leadNotes.push(note);
+  }
+  return { rows: [...rows.values()], leadNotes };
+}

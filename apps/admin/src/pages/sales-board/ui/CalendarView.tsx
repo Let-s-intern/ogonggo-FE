@@ -15,12 +15,14 @@ import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import { daysBetween } from '@/entities/sales-board/model/board';
+import { TimelineView } from './TimelineView';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 export const CALENDAR_SCALES = [
   { value: 'month', label: '월간' },
   { value: 'week', label: '주간' },
+  { value: 'timeline', label: '타임라인' },
 ] as const;
 export type CalendarScale = (typeof CALENDAR_SCALES)[number]['value'];
 
@@ -59,6 +61,9 @@ interface Bar {
  *   메모는 보이는 칸 기간으로 보드 캘린더 API 에서 받고 화면이 거른다(`calendarNotes`). 리드 단계 변경 메모는 그리지 않는다.
  *
  * 막대나 딜이 붙은 메모를 누르면 그 딜의 딜 보기(`onOpen` 에 딜 id)가, 딜이 없는 메모는 리드 상세가 열린다.
+ *
+ * `타임라인`(`?calendar=timeline`, PRD `prd-sales-deal-contract-split.md` 5장)은 보이는 달을 가로 날짜로 펴고 광고 노출이 있는
+ * 딜마다 한 줄을 그린다(`TimelineView`). 달 넘기기와 `오늘` 은 월간과 같다.
  */
 export function CalendarView({
   deals,
@@ -83,8 +88,13 @@ export function CalendarView({
   // 보는 기간을 정하는 날짜 하나. 월간은 이 날짜가 든 달, 주간은 이 날짜가 든 주(일요일 시작)를 그린다.
   const [anchor, setAnchor] = useState(today);
   const isWeek = scale === 'week';
+  const isTimeline = scale === 'timeline';
   const [year, monthIndex] = anchor.slice(0, 7).split('-').map(Number) as [number, number];
-  const cells = isWeek ? weekCells(anchor) : monthCells(year, monthIndex);
+  const cells = isWeek
+    ? weekCells(anchor)
+    : isTimeline
+      ? monthCells(year, monthIndex).filter((cell) => cell.inMonth)
+      : monthCells(year, monthIndex);
   const weeks = Array.from({ length: cells.length / 7 }, (_, index) =>
     cells.slice(index * 7, index * 7 + 7),
   );
@@ -108,13 +118,14 @@ export function CalendarView({
     const date = new Date(Date.UTC(year, monthIndex - 1 + delta, 1));
     setAnchor(date.toISOString().slice(0, 10));
   };
-  // 월간 → 주간: 보던 달에 오늘이 있으면 오늘이 든 주, 없으면 그 달 첫 주. 주간 → 월간: 보던 주의 첫날이 든 달.
+  // 월간·타임라인 → 주간: 보던 달에 오늘이 있으면 오늘이 든 주, 없으면 그 달 첫 주. 주간 → 월간·타임라인: 보던 주의 첫날이 든
+  // 달. 월간과 타임라인 사이는 같은 달이다.
   const changeScale = (next: CalendarScale) => {
     if (next === scale) return;
     if (next === 'week') {
       const month = anchor.slice(0, 7);
       setAnchor(today.startsWith(month) ? today : `${month}-01`);
-    } else {
+    } else if (isWeek) {
       setAnchor(cells[0]!.date);
     }
     onScaleChange(next);
@@ -167,15 +178,25 @@ export function CalendarView({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50 text-center text-xs font-semibold text-gray-500">
-        {WEEKDAYS.map((day) => (
-          <div key={day} className="py-2">
-            {day}
-          </div>
-        ))}
-      </div>
+      {isTimeline ? (
+        <TimelineView
+          days={cells.map((cell) => cell.date)}
+          today={today}
+          periods={periods}
+          notes={notes}
+          onOpen={onOpen}
+        />
+      ) : (
+        <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50 text-center text-xs font-semibold text-gray-500">
+          {WEEKDAYS.map((day) => (
+            <div key={day} className="py-2">
+              {day}
+            </div>
+          ))}
+        </div>
+      )}
 
-      {weeks.map((week) => {
+      {(isTimeline ? [] : weeks).map((week) => {
         const bars = weekBars(periods, week[0]!.date, week[6]!.date);
         const laneCount = Math.max(0, ...bars.map((bar) => bar.lane + 1));
         return (
