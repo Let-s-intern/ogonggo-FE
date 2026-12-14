@@ -71,6 +71,11 @@ export interface SalesTableView {
   filters: SalesTableFilter[];
   /** 컬럼 폭(px). 머리 오른쪽 끝을 끌어 바꾼다. 없으면 타입별 기본 폭이다. */
   widths?: Record<string, number>;
+  /**
+   * 딜 표 문서만 쓰는 커스텀 칸반 설정(`entities/sales-deal/model/kanban.ts` 가 해석한다). 표 뷰를 고치거나 초기화해도 남아야
+   * 해서 여기서는 받은 그대로 들고 다닌다.
+   */
+  kanbans?: unknown[];
 }
 
 export interface SalesTable {
@@ -149,6 +154,7 @@ export function parseView(raw: unknown): SalesTableView {
     sorts,
     filters,
     ...(Object.keys(widths).length > 0 ? { widths } : {}),
+    ...(Array.isArray(raw.kanbans) ? { kanbans: raw.kanbans as unknown[] } : {}),
   };
 }
 

@@ -23,8 +23,8 @@ import { NewDealForm } from '@/features/sales-deal-create';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount } from '@/shared/lib/format';
 
-/** 끌어 놓을 때 옮기는 값의 종류. 다른 곳에서 끌어온 글자·파일을 카드로 받지 않으려고 따로 둔다. */
-const DRAG_TYPE = 'application/x-ogonggo-sales-deal';
+/** 끌어 놓을 때 옮기는 값의 종류. 다른 곳에서 끌어온 글자·파일을 카드로 받지 않으려고 따로 둔다. 커스텀 칸반도 쓴다. */
+export const DRAG_TYPE = 'application/x-ogonggo-sales-deal';
 const LEAD_DRAG_TYPE = 'application/x-ogonggo-sales-lead';
 /** `시작 전` 칸에 한 번에 그리는 리드 카드 수. `더 보기` 로 이만큼씩 늘린다. */
 const LEAD_PAGE = 30;
@@ -351,7 +351,8 @@ function LeadCard({
   );
 }
 
-function DealCard({
+/** 딜 카드. 기본 칸반과 커스텀 칸반(`CustomKanbanView`)이 같은 카드를 쓴다. */
+export function DealCard({
   deal,
   product,
   stages,

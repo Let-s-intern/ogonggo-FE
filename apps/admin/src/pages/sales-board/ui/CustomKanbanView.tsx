@@ -1,0 +1,156 @@
+import { useState, type DragEvent } from 'react';
+import { Callout, cn } from '@ogonggo/ui';
+import {
+  useUpdateSalesDeal,
+  useUpdateSalesDealCustomFields,
+} from '@/entities/sales-deal/api/useSalesDeals';
+import { dealProductName, sortBoardDeals } from '@/entities/sales-deal/model/board';
+import {
+  type DealKanban,
+  type KanbanColumn,
+  allColumns,
+  dealColumnKey,
+  groupDeals,
+  moveChange,
+  visibleColumns,
+} from '@/entities/sales-deal/model/kanban';
+import type { SalesDeal, SalesDealOptions } from '@/entities/sales-deal/model/types';
+import type { SalesTableProperty } from '@/entities/sales-table/model/types';
+import { serverErrorMessage } from '@/shared/api/authErrorMessages';
+import { DRAG_TYPE, DealCard } from './KanbanView';
+
+/**
+ * 운영자가 만든 칸반 한 장(PRD `prd-sales-deal-contract-split.md` 4장). 칸은 설정의 기준(딜 단계, 딜 담당자, 딜 표 선택
+ * 속성)의 값이고 카드는 기본 칸반과 같은 딜 카드다. 보드 필터를 건 딜을 받는다. 리드 카드와 칸의 `+ 딜 추가` 는 기본 칸반에만
+ * 있다.
+ *
+ * 카드를 다른 칸에 끌어 놓으면 그 딜의 기준 값을 바꾼다(단계·담당자는 딜 `PATCH`, 속성은 사용자 정의 값). `값 없음` 칸에 놓으면
+ * 담당자·속성을 비운다. 칸 안은 기본 칸반처럼 만든 순(최근 먼저)이다.
+ */
+export function CustomKanbanView({
+  kanban,
+  deals,
+  options,
+  properties,
+  managers,
+  onOpen,
+}: {
+  kanban: DealKanban;
+  deals: SalesDeal[];
+  options: SalesDealOptions;
+  properties: SalesTableProperty[];
+  managers: KanbanColumn[];
+  onOpen: (deal: SalesDeal) => void;
+}) {
+  const [dragOver, setDragOver] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const update = useUpdateSalesDeal();
+  const updateCustom = useUpdateSalesDealCustomFields();
+  const columns = allColumns(kanban.groupBy, { options, properties, managers, deals });
+
+  if (!columns) {
+    return (
+      <Callout tone="info">
+        칸을 나누던 속성이 지워졌어요. 칸반 설정에서 기준을 다시 골라 주세요.
+      </Callout>
+    );
+  }
+  const shown = visibleColumns(kanban, columns);
+  const groups = groupDeals(deals, kanban.groupBy, shown, properties);
+
+  const moveTo = (deal: SalesDeal, key: string) => {
+    if (dealColumnKey(deal, kanban.groupBy, properties) === key) return;
+    const change = moveChange(kanban.groupBy, key);
+    if (!change) return;
+    if (change.kind === 'fields') update.mutate({ id: deal.id, fields: change.fields });
+    else updateCustom.mutate({ id: deal.id, values: change.values });
+  };
+  const drop = (event: DragEvent, key: string) => {
+    event.preventDefault();
+    setDragOver(null);
+    setDraggingId(null);
+    const deal = deals.find((row) => row.id === Number(event.dataTransfer.getData(DRAG_TYPE)));
+    if (deal) moveTo(deal, key);
+  };
+  const failed = update.error ?? updateCustom.error;
+
+  return (
+    <>
+      {failed ? (
+        <Callout tone="error" className="mb-3">
+          {serverErrorMessage(failed) ?? '옮기지 못했습니다. 원래 칸으로 되돌렸습니다.'}
+        </Callout>
+      ) : null}
+      {shown.length === 0 ? (
+        <p className="py-10 text-center text-sm text-gray-500">
+          보이는 칸이 없어요. 칸반 설정에서 칸을 켜 주세요.
+        </p>
+      ) : null}
+      <div className="flex h-[calc(100vh-17rem)] min-h-96 gap-2 overflow-x-auto pb-4">
+        {shown.map((column) => {
+          const cards = sortBoardDeals(groups.get(column.key) ?? []);
+          const isTarget = dragOver === column.key;
+          return (
+            <section
+              key={column.key}
+              aria-label={column.name}
+              onDragOver={(event) => {
+                if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+                event.preventDefault();
+                setDragOver(column.key);
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setDragOver((current) => (current === column.key ? null : current));
+              }}
+              onDrop={(event) => drop(event, column.key)}
+              className={cn(
+                'flex w-56 shrink-0 flex-col gap-2 rounded-xl p-2 transition-colors',
+                isTarget ? 'bg-blue-50 outline-2 outline-blue-300' : 'bg-gray-100',
+              )}
+            >
+              <h2 className="flex items-center gap-1.5 px-0.5 pt-0.5 text-[13px] font-bold text-gray-900">
+                <span className={cn('truncate', column.key === '' && 'text-gray-500')}>
+                  {column.name}
+                </span>
+                <span className="font-normal text-gray-500">{cards.length}</span>
+              </h2>
+              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+                {cards.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-gray-300 px-2 py-6 text-center text-xs text-gray-400">
+                    {isTarget ? '여기에 놓기' : '카드를 끌어 놓으면 이 칸으로 옮겨요'}
+                  </p>
+                ) : (
+                  cards.map((deal) => (
+                    <DealCard
+                      key={deal.id}
+                      deal={deal}
+                      product={dealProductName(deal, properties)}
+                      stages={options.stages}
+                      dragging={draggingId === deal.id}
+                      saving={
+                        (update.isPending && update.variables?.id === deal.id) ||
+                        (updateCustom.isPending && updateCustom.variables?.id === deal.id)
+                      }
+                      onDragStart={() => setDraggingId(deal.id)}
+                      onDragEnd={() => {
+                        setDraggingId(null);
+                        setDragOver(null);
+                      }}
+                      onOpen={() => onOpen(deal)}
+                      onMove={(stageId) => {
+                        if (stageId !== deal.stageId) {
+                          update.mutate({ id: deal.id, fields: { stageId } });
+                        }
+                      }}
+                    />
+                  ))
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
