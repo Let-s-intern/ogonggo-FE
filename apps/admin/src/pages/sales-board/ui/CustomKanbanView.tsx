@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { Callout, cn } from '@ogonggo/ui';
+import { Callout, Modal, cn } from '@ogonggo/ui';
 import {
   useUpdateSalesDeal,
   useUpdateSalesDealCustomFields,
@@ -8,21 +8,30 @@ import { dealProductName, sortBoardDeals } from '@/entities/sales-deal/model/boa
 import {
   type DealKanban,
   type KanbanColumn,
+  NO_VALUE,
+  STAGE_GROUP,
   allColumns,
   dealColumnKey,
   groupDeals,
   moveChange,
   visibleColumns,
 } from '@/entities/sales-deal/model/kanban';
-import type { SalesDeal, SalesDealOptions } from '@/entities/sales-deal/model/types';
+import type {
+  CreateSalesDealRequest,
+  SalesDeal,
+  SalesDealOptions,
+} from '@/entities/sales-deal/model/types';
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
+import { NewDealForm } from '@/features/sales-deal-create';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { DRAG_TYPE, DealCard } from './KanbanView';
 
 /**
  * 운영자가 만든 칸반 한 장(PRD `prd-sales-deal-contract-split.md` 4장). 칸은 설정의 기준(딜 단계, 딜 담당자, 딜 표 선택
- * 속성)의 값이고 카드는 기본 칸반과 같은 딜 카드다. 보드 필터를 건 딜을 받는다. 리드 카드와 칸의 `+ 딜 추가` 는 기본 칸반에만
- * 있다.
+ * 속성)의 값이고 카드는 기본 칸반과 같은 딜 카드다. 보드 필터를 건 딜을 받는다. 리드 카드는 기본 칸반에만 있다.
+ *
+ * 칸 맨 위 `+ 딜 추가` 는 기본 칸반과 같은 새 딜 폼을 띄우고, 만든 딜이 그 칸에 들어가게 그 칸의 값으로 만든다(2026-12-14
+ * 사용자). 단계 기준이면 그 단계로 시작하고, 담당자·속성 기준이면 그 값을 만들기 본문에 함께 보낸다. `값 없음` 칸에서는 비워 둔다.
  *
  * 카드를 다른 칸에 끌어 놓으면 그 딜의 기준 값을 바꾼다(단계·담당자는 딜 `PATCH`, 속성은 사용자 정의 값). `값 없음` 칸에 놓으면
  * 담당자·속성을 비운다. 칸 안은 기본 칸반처럼 만든 순(최근 먼저)이다.
@@ -44,6 +53,7 @@ export function CustomKanbanView({
 }) {
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [adding, setAdding] = useState<KanbanColumn | null>(null);
   const update = useUpdateSalesDeal();
   const updateCustom = useUpdateSalesDealCustomFields();
   const columns = allColumns(kanban.groupBy, { options, properties, managers, deals });
@@ -73,6 +83,12 @@ export function CustomKanbanView({
     if (deal) moveTo(deal, key);
   };
   const failed = update.error ?? updateCustom.error;
+  /** 칸에서 만들 딜이 그 칸에 놓이도록 보낼 값. 끌어 옮길 때 저장하는 값과 같다. */
+  const createValues = (key: string): Omit<CreateSalesDealRequest, 'salesLeadId' | 'name'> => {
+    const change = key === NO_VALUE ? null : moveChange(kanban.groupBy, key);
+    if (!change) return {};
+    return change.kind === 'fields' ? change.fields : { customFields: change.values };
+  };
 
   return (
     <>
@@ -115,6 +131,13 @@ export function CustomKanbanView({
                 </span>
                 <span className="font-normal text-gray-500">{cards.length}</span>
               </h2>
+              <button
+                type="button"
+                onClick={() => setAdding(column)}
+                className="rounded-md px-1.5 py-1 text-left text-xs text-gray-500 hover:bg-gray-200"
+              >
+                + 딜 추가
+              </button>
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
                 {cards.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-gray-300 px-2 py-6 text-center text-xs text-gray-400">
@@ -151,6 +174,21 @@ export function CustomKanbanView({
           );
         })}
       </div>
+      {adding ? (
+        <Modal
+          open
+          title={`새 딜 · ${adding.name}`}
+          description="리드·고객사를 먼저 고르세요. 만든 딜은 이 칸에 들어가요. 만들면 칸을 비우고 열어 둬 이어서 더할 수 있어요."
+          onClose={() => setAdding(null)}
+          className="w-[min(56rem,calc(100vw-var(--assistant-width,0px)-2rem))]"
+        >
+          <NewDealForm
+            stageId={kanban.groupBy === STAGE_GROUP ? adding.key : undefined}
+            values={createValues(adding.key)}
+            onClose={() => setAdding(null)}
+          />
+        </Modal>
+      ) : null}
     </>
   );
 }
