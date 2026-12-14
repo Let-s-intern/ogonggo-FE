@@ -52,7 +52,8 @@ interface Bar {
 /**
  * 캘린더 보기(시안 ⑤, 월간·주간, 딜 중심 PRD `prd-sales-deal-board.md` 5장). 월간은 보이는 달의 칸(앞뒤 달 날짜 포함), 주간은
  * 일요일부터 7일이다. 주간은 한 주를 높은 한 줄로 그리고 메모를 접지 않으며 긴 글도 줄을 바꿔 다 보인다. 막대 규칙은 둘이 같다.
- * - 딜 기간: 보드 필터를 건 딜(`deals`)의 시작일~종료일을 날짜 칸을 가로지르는 막대로 그린다(계산은 `dealPeriods`). 막대는
+ * - 광고 노출: 보드 필터를 건 딜(`deals`)에 연결한 계약의 상품마다 노출 기간을 날짜 칸을 가로지르는 막대로 그리고 막대에
+ *   상품 이름을 적는다(계산은 `dealPeriods`). 막대는
  *   접지 않는다 — 접은 `+N` 은 누를 수 없어 가려진 딜을 열 길이 없다. 막대가 많은 주는 그만큼 높아진다.
  * - 예정 메모: 파란 점, 날짜가 지났으면(`overdue`) 빨강. 딜이 붙은 메모는 딜 이름으로, 아니면 리드 이름으로 보인다.
  *   메모는 보이는 칸 기간으로 보드 캘린더 API 에서 받고 화면이 거른다(`calendarNotes`). 리드 단계 변경 메모는 그리지 않는다.
@@ -154,7 +155,7 @@ export function CalendarView({
         <span className="ml-auto flex items-center gap-3 text-xs text-gray-500">
           <Legend markClass="size-2 rounded-full bg-blue-500">예정</Legend>
           <Legend markClass="size-2 rounded-full bg-red-500">기한 지남</Legend>
-          <Legend markClass="h-2 w-4 rounded-sm bg-emerald-200">딜 기간</Legend>
+          <Legend markClass="h-2 w-4 rounded-sm bg-emerald-200">광고 노출</Legend>
         </span>
       </div>
 
@@ -216,10 +217,10 @@ export function CalendarView({
               const { deal } = period;
               return (
                 <button
-                  key={`bar-${deal.id}`}
+                  key={`bar-${deal.id}-${period.index}`}
                   type="button"
                   onClick={() => onOpen(deal.salesLeadId, deal.id)}
-                  title={`${deal.name} · ${salesLeadDisplayName(deal.salesLead)} (${period.startDate} ~ ${period.endDate})`}
+                  title={`${period.productName} · ${deal.name} · ${salesLeadDisplayName(deal.salesLead)} (${period.startDate} ~ ${period.endDate})`}
                   style={{
                     gridColumn: `${bar.start + 1} / ${bar.end + 2}`,
                     gridRow: bar.lane + 2,
@@ -231,7 +232,7 @@ export function CalendarView({
                     period.endDate > week[6]!.date && 'mr-0 rounded-r-none',
                   )}
                 >
-                  {deal.name}
+                  {period.productName}
                 </button>
               );
             })}
@@ -301,7 +302,10 @@ function weekBars(periods: DealPeriod[], weekStart: string, weekEnd: string): Ba
   const laneEnds: number[] = [];
   return periods
     .filter((period) => period.startDate <= weekEnd && period.endDate >= weekStart)
-    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.deal.id - b.deal.id)
+    .sort(
+      (a, b) =>
+        a.startDate.localeCompare(b.startDate) || a.deal.id - b.deal.id || a.index - b.index,
+    )
     .map((period) => {
       const start = period.startDate < weekStart ? 0 : daysBetween(weekStart, period.startDate);
       const end = period.endDate > weekEnd ? 6 : daysBetween(weekStart, period.endDate);

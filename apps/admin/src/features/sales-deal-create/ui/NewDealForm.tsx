@@ -15,7 +15,8 @@ const SELECT = 'h-[30px] px-2 text-sm';
  *
  * - 리드: 딜은 리드·고객사 행 없이 만들 수 없어 먼저 고른다. 상세에서는 그 행으로 정해져 있고(`salesLeadId`), 표에서는
  *   회사명·이름을 적어 찾고 고른다.
- * - 딜 이름은 필수다. 금액·단계(기본은 첫 단계)·기간은 고른다. 결제 완료·결제일·담당자·메모는 표에서 고친다.
+ * - 딜 이름은 필수다. 단계(기본은 첫 단계)는 고른다. 담당자·메모는 표에서 고친다. 금액·결제·기간은 딜에 연결하는 광고
+ *   계약이 가진다.
  *
  * 만들면 칸을 비우고 열어 둬 이어서 더할 수 있다. Esc 는 닫기다.
  */
@@ -34,28 +35,17 @@ export function NewDealForm({
   const [leadKeyword, setLeadKeyword] = useState('');
   const [leadId, setLeadId] = useState('');
   const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
   // 고르기 전에는 비워 두고 첫 단계를 쓴다. 선택지가 늦게 와도 맞는 값이 된다.
   const [pickedStage, setStage] = useState(initialStage);
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
   const leads = useSalesLeadSearch(fixedLeadId === undefined ? leadKeyword : '');
   const stageId = pickedStage || options.stages[0]?.id || '';
 
   const salesLeadId = fixedLeadId ?? (leadId ? Number(leadId) : undefined);
-  const amountNumber = amount.trim() === '' ? null : Number(amount);
-  const amountValid =
-    amountNumber === null || (Number.isInteger(amountNumber) && amountNumber >= 0);
-  const periodValid = !start || !end || start <= end;
-  const ready =
-    salesLeadId !== undefined && name.trim() !== '' && stageId !== '' && amountValid && periodValid;
+  const ready = salesLeadId !== undefined && name.trim() !== '' && stageId !== '';
 
   const reset = () => {
     setName('');
-    setAmount('');
     setStage(initialStage);
-    setStart('');
-    setEnd('');
   };
 
   return (
@@ -64,17 +54,7 @@ export function NewDealForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready || create.isPending || salesLeadId === undefined) return;
-        create.mutate(
-          {
-            salesLeadId,
-            name: name.trim(),
-            stageId,
-            periodStartDate: start || null,
-            periodEndDate: end || null,
-            payment: { amount: amountNumber },
-          },
-          { onSuccess: reset },
-        );
+        create.mutate({ salesLeadId, name: name.trim(), stageId }, { onSuccess: reset });
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose();
@@ -125,16 +105,6 @@ export function NewDealForm({
           onChange={(event) => setName(event.target.value)}
           className={cn(INPUT, 'w-48')}
         />
-        <input
-          aria-label="금액(원)"
-          placeholder="금액(원)"
-          type="number"
-          min={0}
-          step={1}
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          className={cn(INPUT, 'w-32', !amountValid && 'border-red-400')}
-        />
         <Select
           aria-label="단계"
           options={options.stages.map((option) => ({ value: option.id, label: option.name }))}
@@ -142,25 +112,6 @@ export function NewDealForm({
           onChange={(event) => setStage(event.target.value)}
           className={cn(SELECT, 'w-32')}
         />
-        <span className="flex items-center gap-1">
-          <input
-            type="date"
-            aria-label="기간 시작일"
-            value={start}
-            max={end || undefined}
-            onChange={(event) => setStart(event.target.value)}
-            className={cn(INPUT, 'w-36')}
-          />
-          <span className="text-sm text-gray-400">~</span>
-          <input
-            type="date"
-            aria-label="기간 종료일"
-            value={end}
-            min={start || undefined}
-            onChange={(event) => setEnd(event.target.value)}
-            className={cn(INPUT, 'w-36', !periodValid && 'border-red-400')}
-          />
-        </span>
         <Button type="submit" size="sm" disabled={!ready || create.isPending}>
           {create.isPending ? '추가 중' : '추가'}
         </Button>

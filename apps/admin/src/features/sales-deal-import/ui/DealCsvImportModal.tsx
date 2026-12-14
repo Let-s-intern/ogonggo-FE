@@ -661,17 +661,7 @@ function PreviewStep({
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-gray-50 text-left text-gray-500">
             <tr>
-              {[
-                '행',
-                '연결',
-                '회사(파일)',
-                '딜 이름',
-                '금액',
-                '결제 완료',
-                '단계',
-                '기간',
-                '확인할 것',
-              ].map((label) => (
+              {['행', '연결', '회사(파일)', '딜 이름', '단계', '확인할 것'].map((label) => (
                 <th key={label} className="px-2.5 py-2 font-semibold whitespace-nowrap">
                   {label}
                 </th>
@@ -704,17 +694,8 @@ function PreviewStep({
                 <td className="max-w-48 truncate px-2.5 py-1.5 text-gray-900" title={row.row.name}>
                   {row.row.name}
                 </td>
-                <td className="px-2.5 py-1.5 text-right whitespace-nowrap">
-                  {formatCount(row.row.payment.amount)}
-                </td>
-                <td className="px-2.5 py-1.5 whitespace-nowrap">
-                  {row.row.payment.paid ? '결제 완료' : '-'}
-                </td>
                 <td className="px-2.5 py-1.5 whitespace-nowrap">
                   {stages.find((option) => option.id === row.row.stageId)?.name ?? row.row.stageId}
-                </td>
-                <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-500">
-                  {row.row.periodStartDate ?? '-'} ~ {row.row.periodEndDate ?? '-'}
                 </td>
                 <td className="px-2.5 py-1.5 text-orange-700">
                   {[

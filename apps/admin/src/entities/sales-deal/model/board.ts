@@ -43,9 +43,20 @@ const includes = (texts: (string | null | undefined)[], keyword: string) => {
   return !key || texts.some((text) => text?.toLowerCase().includes(key));
 };
 
+/** 연결한 계약의 광고 상품 중 가장 이른 노출 시작일. 계약이 없거나 기간을 정한 상품이 없으면 `null` 이다. */
+export function earliestExposureStart(
+  deal: Pick<SalesDeal, 'advertisementContract'>,
+): string | null {
+  const starts = (deal.advertisementContract?.products ?? []).flatMap((product) =>
+    product.startDate ? [product.startDate] : [],
+  );
+  return starts.length === 0 ? null : starts.reduce((a, b) => (a < b ? a : b));
+}
+
 /**
  * 딜 하나가 보드 필터에 맞는지. 검색은 딜 이름·회사·담당자(리드의 사람) 이름 부분 일치(대소문자 무시), 구분·카테고리는 딜이 붙은
- * 리드의 값, 담당자는 딜 담당자, 분기는 딜 기간 시작일이다(시작일이 없는 딜은 분기를 고르면 빠진다).
+ * 리드의 값, 담당자는 딜 담당자, 분기는 연결한 계약의 가장 이른 노출 시작일이다(`earliestExposureStart`). 계약이 없거나 노출
+ * 기간이 없는 딜은 분기를 고르면 빠진다.
  */
 export function matchesDeal(deal: SalesDeal, filters: DealBoardFilters): boolean {
   const lead = deal.salesLead;
@@ -54,7 +65,7 @@ export function matchesDeal(deal: SalesDeal, filters: DealBoardFilters): boolean
     (!filters.kind || lead.kind === filters.kind) &&
     (!filters.categoryOptionId || String(lead.category?.id ?? '') === filters.categoryOptionId) &&
     (!filters.managerUserId || String(deal.manager?.userId ?? '') === filters.managerUserId) &&
-    inQuarter(deal.periodStartDate, filters.quarter)
+    inQuarter(earliestExposureStart(deal), filters.quarter)
   );
 }
 
@@ -71,16 +82,9 @@ export function dealProductName(deal: SalesDeal, properties: SalesTableProperty[
   return property.options.find((option) => option.id === value)?.name ?? null;
 }
 
-/** 칸 안의 순서. 기간 시작일이 늦은 순이고, 없으면 뒤, 같으면 최근 등록 순이다. */
+/** 칸 안의 순서. 만든 순(최근 먼저)이고, 같으면 id 큰 순이다. */
 export function sortBoardDeals(deals: SalesDeal[]): SalesDeal[] {
-  return [...deals].sort((a, b) => {
-    if (a.periodStartDate !== b.periodStartDate) {
-      if (!a.periodStartDate) return 1;
-      if (!b.periodStartDate) return -1;
-      return b.periodStartDate.localeCompare(a.periodStartDate);
-    }
-    return b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
-  });
+  return [...deals].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
 }
 
 /** `시작 전` 칸의 리드 카드에 쓰는 리드·고객사 값. 보드 카드(`/sales-board/cards`)의 일부다. */

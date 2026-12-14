@@ -12,10 +12,12 @@ import {
   sortBoardDeals,
   sortLeadCards,
 } from '@/entities/sales-deal/model/board';
-import type {
-  SalesDeal,
-  SalesDealOptions,
-  SalesDealStageOption,
+import { isRevenue } from '@/entities/sales-deal/model/aggregate';
+import {
+  type SalesDeal,
+  type SalesDealOptions,
+  type SalesDealStageOption,
+  dealAmount,
 } from '@/entities/sales-deal/model/types';
 import { salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
 import { NewDealForm } from '@/features/sales-deal-create';
@@ -371,6 +373,8 @@ function DealCard({
   onMove: (stageId: string) => void;
 }) {
   const lead = deal.salesLead;
+  const amount = dealAmount(deal);
+  const paid = isRevenue(deal);
   // 끌어 놓을 칸이 멀거나 안 보여도 옮길 수 있게 카드 아래에 단계 드롭다운을 둔다(2026-12-07 사용자). 버튼 안에는 드롭다운을
   // 넣을 수 없어 카드 틀은 끄는 `div` 이고, 누르면 상세가 뜨는 버튼과 드롭다운이 나란히 그 안에 있다.
   return (
@@ -399,16 +403,14 @@ function DealCard({
           {lead.companyName}
           {lead.name ? ` - ${lead.name}` : ''}
         </p>
-        {product || deal.payment.paid ? (
+        {product || paid ? (
           <span className="flex flex-wrap items-center gap-1">
             {product ? <Chip>{product}</Chip> : null}
-            {deal.payment.paid ? (
-              <Chip className="bg-emerald-50 text-emerald-700">결제 완료</Chip>
-            ) : null}
+            {paid ? <Chip className="bg-emerald-50 text-emerald-700">결제 완료</Chip> : null}
           </span>
         ) : null}
         <p className="text-xs text-gray-900 [font-variant-numeric:tabular-nums]">
-          {deal.payment.amount == null ? '금액 없음' : `${formatCount(deal.payment.amount)}원`}
+          {amount == null ? '금액 없음' : `${formatCount(amount)}원`}
         </p>
       </button>
       <Select

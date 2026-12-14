@@ -237,6 +237,8 @@ export const ADMIN_TOOLS: AdminTool[] = [
             'REQUESTED',
             'NEGOTIATING',
             'APPROVED',
+            'IN_PROGRESS',
+            'COMPLETED',
             'REJECTED',
           ]),
         )

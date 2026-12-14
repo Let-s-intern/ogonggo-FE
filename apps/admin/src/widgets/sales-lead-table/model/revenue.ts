@@ -1,10 +1,6 @@
 import { isRevenue, isUnpaid } from '@/entities/sales-deal/model/aggregate';
 import { sortBoardDeals } from '@/entities/sales-deal/model/board';
-import {
-  type SalesDeal,
-  type SalesDealOptions,
-  revenueDate,
-} from '@/entities/sales-deal/model/types';
+import { type SalesDeal, dealAmount, revenueDate } from '@/entities/sales-deal/model/types';
 import { normalizeCompanyName } from '@/shared/lib/companyName';
 import type { BoardLead } from '@/entities/sales-board/model/board';
 import type { LeadColumn } from './table';
@@ -59,11 +55,11 @@ export function dealsOf(rollups: DealRollups, row: { id: number }, key: string):
   return [];
 }
 
-export function rollupDeals(deals: SalesDeal[], options: SalesDealOptions): DealRollups {
+export function rollupDeals(deals: SalesDeal[]): DealRollups {
   const byLead = new Map<number, Rollup>();
   const byCompany = new Map<string, number>();
   for (const deal of deals) {
-    const amount = deal.payment.amount ?? 0;
+    const amount = dealAmount(deal) ?? 0;
     const company = normalizeCompanyName(deal.salesLead.companyName);
     if (company && isRevenue(deal)) {
       byCompany.set(company, (byCompany.get(company) ?? 0) + amount);
@@ -82,7 +78,7 @@ export function rollupDeals(deals: SalesDeal[], options: SalesDealOptions): Deal
       rollup.paid.push(deal);
       const date = revenueDate(deal);
       if (date && (!rollup.lastDate || date > rollup.lastDate)) rollup.lastDate = date;
-    } else if (isUnpaid(options, deal)) {
+    } else if (isUnpaid(deal)) {
       rollup.unpaid += amount;
       rollup.active.push(deal);
     }

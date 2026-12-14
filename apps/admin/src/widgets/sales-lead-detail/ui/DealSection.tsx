@@ -17,12 +17,7 @@ import { PropertyCell } from '@/entities/sales-table/ui/PropertyCell';
 import { NewDealForm } from '@/features/sales-deal-create';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount } from '@/shared/lib/format';
-import {
-  LEAD_KEY,
-  dealCellDisplay,
-  dealColumns,
-  useDealCellSaver,
-} from '@/widgets/sales-deal-table';
+import { LEAD_KEY, dealColumns, useDealCellSaver } from '@/widgets/sales-deal-table';
 import { DealContractRow } from './DealContractRow';
 
 /** 펼친 딜에서 고치지 않는 칸. 리드는 이 상세가 곧 그 리드이고, 옛 딜 id 는 가져오기용 읽기 칸이다. */
@@ -62,7 +57,7 @@ export function DealSection({
   const rows = deals.filter(
     (deal) => deal.salesLeadId === lead.id && (!dealOnly || deal.id === openDealId),
   );
-  const summary = summarize(rows, options);
+  const summary = summarize(rows);
 
   if (dealOnly) {
     return (
@@ -178,19 +173,6 @@ function DealItem({
           <span className="truncate text-sm font-semibold text-gray-900">{deal.name}</span>
           <span className="flex items-center gap-1.5 text-xs text-gray-500">
             <Badge tone="neutral">{stageName(options, deal.stageId)}</Badge>
-            {deal.periodStartDate || deal.periodEndDate ? (
-              <span>
-                {deal.periodStartDate ?? ''} ~ {deal.periodEndDate ?? ''}
-              </span>
-            ) : null}
-          </span>
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-0.5">
-          <span className="text-sm text-gray-900">
-            {deal.payment.amount == null ? '금액 없음' : `${formatCount(deal.payment.amount)}원`}
-          </span>
-          <span className={deal.payment.paid ? 'text-xs text-blue-600' : 'text-xs text-gray-400'}>
-            {deal.payment.paid ? '결제 완료' : '결제 전'}
           </span>
         </span>
       </button>
@@ -245,7 +227,6 @@ function DealProperties({
               <PropertyCell
                 column={column}
                 value={column.value(deal)}
-                display={dealCellDisplay(deal, column)}
                 onSave={(value) => saveCell(deal, column, value)}
                 onCreateOption={
                   column.builtIn

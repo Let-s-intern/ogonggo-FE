@@ -51,19 +51,12 @@ export function AdContractCreateModal({
   const [recruitmentTitle, setRecruitmentTitle] = useState(deal?.name ?? '');
   const [promotionTarget, setPromotionTarget] =
     useState<NonNullable<CreateAdminAdvertisementContractRequestPromotionTarget>>('JOB');
-  const [amount, setAmount] = useState(
-    deal?.payment.amount == null ? '' : String(deal.payment.amount),
-  );
+  const [amount, setAmount] = useState('');
   const [recruitmentUrl, setRecruitmentUrl] = useState('');
   const [managerName, setManagerName] = useState(deal?.salesLead.name ?? '');
   const [email, setEmail] = useState(deal?.salesLead.email ?? '');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const newRow = (key: number): ProductRow => ({
-    key,
-    productId: '',
-    startDate: deal?.periodStartDate ?? '',
-    endDate: deal?.periodEndDate ?? '',
-  });
+  const newRow = (key: number): ProductRow => ({ key, productId: '', startDate: '', endDate: '' });
   const [rows, setRows] = useState<ProductRow[]>(() => [newRow(1)]);
 
   const amountInvalid = amount !== '' && !/^\d+$/.test(amount);
@@ -89,6 +82,7 @@ export function AdContractCreateModal({
     create.mutate(
       {
         companyName: companyName.trim(),
+        contractName: recruitmentTitle.trim(),
         recruitmentTitle: recruitmentTitle.trim(),
         promotionTarget,
         recruitmentUrl: recruitmentUrl.trim() || null,

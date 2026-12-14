@@ -17,7 +17,7 @@ import {
   totalsByOption,
 } from '@/entities/sales-deal/model/aggregate';
 import { dealProductName } from '@/entities/sales-deal/model/board';
-import { type SalesDeal, revenueDate } from '@/entities/sales-deal/model/types';
+import { type SalesDeal, dealAmount, revenueDate } from '@/entities/sales-deal/model/types';
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
 import { formatCount } from '@/shared/lib/format';
 
@@ -70,7 +70,7 @@ export function RevenueDashboard({
   const scoped = inPeriod(paid, period, today);
   const headline = revenueHeadline(paid, today);
   const scopedHeadline = revenueHeadline(scoped, today);
-  const scopedTotal = scoped.reduce((sum, deal) => sum + (deal.payment.amount ?? 0), 0);
+  const scopedTotal = scoped.reduce((sum, deal) => sum + (dealAmount(deal) ?? 0), 0);
   const monthly = monthlyTotals(paid, periodMonths(paid, 'last12', today));
   const periodLabel = REVENUE_PERIOD_OPTIONS.find((option) => option.value === period)?.label ?? '';
 
@@ -354,7 +354,6 @@ function PaidDealList({
                 >
                   <td className="px-3 py-2 whitespace-nowrap text-gray-700 [font-variant-numeric:tabular-nums]">
                     {revenueDate(deal) ?? '-'}
-                    {deal.payment.paidDate ? '' : revenueDate(deal) ? ' (시작일)' : ''}
                   </td>
                   <td className="px-3 py-2 break-words text-gray-900">{deal.name}</td>
                   <td className="px-3 py-2 break-words text-gray-700">
@@ -364,7 +363,7 @@ function PaidDealList({
                     {dealProductName(deal, properties) ?? '-'}
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap text-gray-900 [font-variant-numeric:tabular-nums]">
-                    {deal.payment.amount == null ? '-' : won(deal.payment.amount)}
+                    {dealAmount(deal) == null ? '-' : won(dealAmount(deal)!)}
                   </td>
                 </tr>
               ))}

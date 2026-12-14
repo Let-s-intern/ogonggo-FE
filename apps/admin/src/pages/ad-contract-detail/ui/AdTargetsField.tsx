@@ -129,7 +129,7 @@ function EmptyHint({
   const isBootcamp = contract.promotionTarget === 'BOOTCAMP';
   const common = {
     page: 1,
-    keyword: contract.recruitmentTitle,
+    keyword: contract.recruitmentTitle ?? '',
     visibility: '',
     source: '',
     reviewStatus: '',

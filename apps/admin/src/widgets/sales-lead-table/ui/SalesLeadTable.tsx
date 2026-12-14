@@ -101,7 +101,7 @@ export function SalesLeadTable({
   const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
 
   const { properties, view } = table;
-  const rollups = rollupDeals(deals, dealOptions);
+  const rollups = rollupDeals(deals);
   const columns = orderColumns<LeadColumn>(
     [
       ...builtInColumns({

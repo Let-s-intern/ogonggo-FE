@@ -14,13 +14,18 @@ export interface AdminSalesBoardAdvertisementPeriodResponse {
   contractId: number;
   contractProductId: number;
   productName: string;
-  recruitmentTitle: string;
+  /** 계약 이름. 화면이 공고명 대신 보입니다. */
+  contractName: string;
+  /** 공고명. 어드민 계약은 null일 수 있습니다. */
+  recruitmentTitle?: string;
   /**
      * | 값 | code | 설명 |
      * | --- | --- | --- |
      * | `REQUESTED` | 1 | 신청 |
      * | `NEGOTIATING` | 2 | 협의 중 |
      * | `APPROVED` | 3 | 승인 |
+     * | `IN_PROGRESS` | 5 | 진행 중 |
+     * | `COMPLETED` | 6 | 완료 |
      * | `REJECTED` | 4 | 반려 |
      */
   contractStatus: AdminSalesBoardAdvertisementPeriodResponseContractStatus;

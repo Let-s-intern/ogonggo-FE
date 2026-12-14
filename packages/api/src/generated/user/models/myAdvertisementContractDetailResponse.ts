@@ -33,6 +33,8 @@ export interface MyAdvertisementContractDetailResponse {
      * | `REQUESTED` | 1 | 신청 |
      * | `NEGOTIATING` | 2 | 협의 중 |
      * | `APPROVED` | 3 | 승인 |
+     * | `IN_PROGRESS` | 5 | 진행 중 |
+     * | `COMPLETED` | 6 | 완료 |
      * | `REJECTED` | 4 | 반려 |
      */
   status: MyAdvertisementContractDetailResponseStatus;

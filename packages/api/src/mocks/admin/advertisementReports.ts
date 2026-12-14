@@ -124,7 +124,7 @@ export function contractTargets(contract: StoredContract): AdminContractTarget[]
     const content = findContent(key.targetType, key.targetId);
     return {
       ...key,
-      title: content?.title ?? contract.recruitmentTitle,
+      title: content?.title ?? contract.recruitmentTitle ?? contract.contractName,
       companyName: content?.companyName ?? contract.companyName,
     };
   });

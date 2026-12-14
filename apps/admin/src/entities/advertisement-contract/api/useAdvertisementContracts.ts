@@ -14,6 +14,7 @@ import {
   listAdvertisementExposures,
   updateAdvertisementContractPaymentAmount,
   updateAdvertisementContractStatus,
+  type ChangeAdminAdvertisementContractPaymentAmountRequest,
   type ChangeAdminAdvertisementContractStatusRequestStatus,
   type CreateAdminAdvertisementContractRequest,
   type ListAdvertisementContractsParams,
@@ -162,12 +163,15 @@ export function useChangeContractStatus(contractId: number) {
   });
 }
 
-/** 협의 금액. `null` 은 금액 없음, 0 은 0원이다. */
-export function useChangePaymentAmount(contractId: number) {
+/**
+ * 결제(LC-3740). 결제 금액·결제 완료·결제일을 한 번에 보낸다(셋 다 필수). 금액 `null` 은 금액 없음, 0 은 0원이고 결제일
+ * `null` 은 지우기다.
+ */
+export function useChangePayment(contractId: number) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (paymentAmount: number | null) =>
-      unwrapData(updateAdvertisementContractPaymentAmount(contractId, { paymentAmount })),
+    mutationFn: (payment: ChangeAdminAdvertisementContractPaymentAmountRequest) =>
+      unwrapData(updateAdvertisementContractPaymentAmount(contractId, payment)),
     onSuccess: invalidate,
   });
 }

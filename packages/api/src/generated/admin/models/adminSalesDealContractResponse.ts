@@ -4,6 +4,7 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { AdminSalesDealContractProductResponse } from './adminSalesDealContractProductResponse';
 import type { AdminSalesDealContractResponseStatus } from './adminSalesDealContractResponseStatus';
 
 /**
@@ -14,15 +15,36 @@ export type AdminSalesDealContractResponse = {
   /** 광고 계약 식별자(advertisement_contracts.id). 계약 상세 경로에 씁니다. */
   id: number;
   companyName: string;
-  /** 공고명(광고명) */
-  recruitmentTitle: string;
+  /** 계약 이름. 화면이 공고명 대신 보입니다. */
+  contractName: string;
+  /**
+     * 공고명(광고명). 어드민 계약은 없을 수 있습니다.
+     * @nullable
+     */
+  recruitmentTitle?: string | null;
   /**
      * | 값 | code | 설명 |
      * | --- | --- | --- |
      * | `REQUESTED` | 1 | 신청 |
      * | `NEGOTIATING` | 2 | 협의 중 |
      * | `APPROVED` | 3 | 승인 |
+     * | `IN_PROGRESS` | 5 | 진행 중 |
+     * | `COMPLETED` | 6 | 완료 |
      * | `REJECTED` | 4 | 반려 |
      */
   status: AdminSalesDealContractResponseStatus;
+  /**
+     * 결제 금액(원). 없으면 null입니다.
+     * @nullable
+     */
+  paymentAmount?: number | null;
+  /** 결제 완료. 결제 완료인 계약의 금액이 매출입니다. */
+  paid: boolean;
+  /**
+     * 결제일. 결제 완료가 아니어도 둘 수 있습니다.
+     * @nullable
+     */
+  paidDate?: string | null;
+  /** 계약에 붙인 광고 상품을 붙인 순서로 줍니다. 계약에서 뺀 상품은 없습니다. */
+  products: AdminSalesDealContractProductResponse[];
 } | null;

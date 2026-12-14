@@ -15,7 +15,8 @@ import { cleanCell, splitNameTitle } from '@/shared/lib/csvCleanup';
  * 표 문서 계획 → 변환 → 리드 연결 → 요청 행이다.
  *
  * 열 매핑의 값(가져올 곳)은 글자 하나로 적는다.
- * - `field:<칸>` 고정 칸(딜 이름·금액·결제 완료·결제일·단계·기간·메모·옛 딜 id). 한 칸에 원본 열 하나.
+ * - `field:<칸>` 고정 칸(딜 이름·단계·메모·옛 딜 id). 한 칸에 원본 열 하나. 금액·결제·기간은 딜에 없고 광고 계약이 가진다
+ *   (LC-3740).
  * - `link:<칸>` 연결용(회사명·담당자 이름·이메일). 기존 리드·고객사 행을 찾거나 새 고객사를 만들 때만 쓰고 딜에는 들지 않는다.
  * - `prop:<속성 id>` 딜 표 문서의 기존 사용자 속성. `new` 는 새 속성이고 이름·타입은 `newProperties` 에 둔다.
  * - `memo+` 메모 끝에 `열 이름: 값` 한 줄로 덧붙이기. 여러 열이 같이 고른다.
@@ -33,26 +34,12 @@ export const MEMO_APPEND = 'memo+';
 /** 값 매핑의 특별한 값. 가져올 때 원본 값 이름으로 선택지를 만든다. */
 export const NEW_OPTION = '+new';
 
-export type FixedField =
-  | 'name'
-  | 'amount'
-  | 'paid'
-  | 'paidDate'
-  | 'stage'
-  | 'periodStartDate'
-  | 'periodEndDate'
-  | 'memo'
-  | 'legacyId';
+export type FixedField = 'name' | 'stage' | 'memo' | 'legacyId';
 export type LinkField = 'company' | 'contact' | 'email';
 
 export const FIXED_FIELDS: readonly { key: FixedField; label: string; aliases: string[] }[] = [
   { key: 'name', label: '딜 이름', aliases: ['name', '이름', '건명', '매출명'] },
-  { key: 'amount', label: '금액', aliases: ['amount', '매출액', '결제 금액'] },
-  { key: 'paid', label: '결제 완료', aliases: ['paid', '결제 여부'] },
-  { key: 'paidDate', label: '결제일', aliases: ['paid_date', 'paid_at'] },
   { key: 'stage', label: '단계', aliases: ['status', '상태'] },
-  { key: 'periodStartDate', label: '기간 시작일', aliases: ['period_start', '시작일'] },
-  { key: 'periodEndDate', label: '기간 종료일', aliases: ['period_end', '종료일'] },
   { key: 'memo', label: '메모', aliases: ['memo', '비고', 'comm_notes'] },
   { key: 'legacyId', label: '옛 딜 id', aliases: ['legacy_id'] },
 ];
@@ -241,10 +228,6 @@ const LEGACY_FIELDS: Record<string, string> = {
   id: fieldTarget('legacyId'),
   name: fieldTarget('name'),
   status: fieldTarget('stage'),
-  amount: fieldTarget('amount'),
-  paid: fieldTarget('paid'),
-  period_start: fieldTarget('periodStartDate'),
-  period_end: fieldTarget('periodEndDate'),
   comm_notes: fieldTarget('memo'),
   statement: MEMO_APPEND,
   quote: MEMO_APPEND,
@@ -254,9 +237,9 @@ const LEGACY_FIELDS: Record<string, string> = {
 };
 
 /**
- * 처음 열 매핑. 옛 딜 파일이면 프리셋(`paid` 는 결제 완료, 유형·구분·계산서 상태·분기·옛 담당자는 속성으로, 이름이 비면
- * `유형 분기`)이고,
- * 아니면 헤더 이름이 칸 이름·별칭·기존 속성 이름과 같은 열만 짝짓는다(대소문자·공백·`_`·`-` 무시).
+ * 처음 열 매핑. 옛 딜 파일이면 프리셋(유형·구분·계산서 상태·분기·옛 담당자는 속성으로, 이름이 비면 `유형 분기`)이고, 옛 딜의
+ * 금액·결제·기간 열은 딜에 칸이 없어 가져오지 않는다. 옛 딜 파일이 아니면 헤더 이름이 칸 이름·별칭·기존 속성 이름과 같은
+ * 열만 짝짓는다(대소문자·공백·`_`·`-` 무시).
  */
 export function guessDealMapping(headers: string[], table: SalesTable): DealCsvMapping {
   const mapping: DealCsvMapping = {
@@ -495,8 +478,6 @@ function propertyValue(
 /**
  * 매핑대로 바꾼 행. 계획한 표(`planTable`)와 그 매핑으로 부른다.
  * - 딜 이름이 비면 `nameFallback` 열 값을 띄어 잇는다(`광고 대행 2026-4Q`). 첫 열도 비면 `이름 없음`.
- * - 금액은 쉼표·`원` 을 뗀 0 이상의 정수다. 0 은 0 이고 빈 칸은 `null`.
- * - 결제 완료는 참·거짓 글자(`true`, `예` 등)이고 빈 칸은 거짓이다. 결제일은 날짜다.
  * - 단계가 빈 칸이면 첫 딜 단계, 열이 없어도 첫 단계다.
  * - 메모는 메모 칸 아래에 덧붙이기 열을 한 줄씩 잇는다.
  */
@@ -535,38 +516,12 @@ export function convertDealRows(
       name = parts[0] ? parts.filter(Boolean).join(' ') : '이름 없음';
     }
 
-    const rawAmount = cell(fixed.amount).replace(/[,\s원]/g, '');
-    let amount: number | null = null;
-    if (rawAmount) {
-      if (/^\d+$/.test(rawAmount)) amount = Number(rawAmount);
-      else errors.push('금액이 0 이상의 정수가 아님');
-    }
-
-    const rawPaid = cell(fixed.paid);
-    const paid = rawPaid ? readBoolean(rawPaid) : false;
-    if (paid === null) errors.push('결제 완료 참·거짓 아님');
-
     const rawStage = cell(fixed.stage);
     let stage = stages[0]?.id ?? '';
     if (rawStage) {
       const id = mapping.values[stageHeader]?.[rawStage] ?? null;
       if (id && stages.some((option) => option.id === id)) stage = id;
       else errors.push('단계 값을 고르지 못함');
-    }
-
-    const date = (column: number, label: string) => {
-      const raw = cell(column);
-      if (!raw) return null;
-      const value = normalizeDate(raw, thisYear);
-      if (isCalendarDate(value)) return value;
-      errors.push(`${label} 날짜 아님`);
-      return null;
-    };
-    const periodStartDate = date(fixed.periodStartDate, '기간 시작일');
-    const periodEndDate = date(fixed.periodEndDate, '기간 종료일');
-    const paidDate = date(fixed.paidDate, '결제일');
-    if (periodStartDate && periodEndDate && periodEndDate < periodStartDate) {
-      errors.push('기간 종료일이 시작일보다 앞');
     }
 
     const memo = [
@@ -600,11 +555,8 @@ export function convertDealRows(
       row: {
         name,
         stageId: stage,
-        periodStartDate,
-        periodEndDate,
         memo: memo || null,
         legacyId: cell(fixed.legacyId) || null,
-        payment: { amount, paid: paid === true, paidDate },
         customFields,
       },
       errors,

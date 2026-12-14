@@ -22,7 +22,7 @@ import {
 } from '@ogonggo/api/src/admin';
 import {
   useChangeContractStatus,
-  useChangePaymentAmount,
+  useChangePayment,
   useContract,
   useContractExposures,
   useIssueBusinessAccount,
@@ -450,7 +450,9 @@ function StatusCard({ contract }: { contract: AdminAdvertisementContractDetailRe
 
 /** 협의 금액. 비우고 저장하거나 `지우기` 를 누르면 금액 없음(`null`)이고, 0 은 0원이다. */
 function PaymentAmountCard({ contract }: { contract: AdminAdvertisementContractDetailResponse }) {
-  const change = useChangePaymentAmount(contract.id);
+  const change = useChangePayment(contract.id);
+  const save = (paymentAmount: number | null) =>
+    change.mutate({ paymentAmount, paid: contract.paid, paidDate: contract.paidDate ?? null });
   const [draft, setDraft] = useState(
     contract.paymentAmount == null ? '' : String(contract.paymentAmount),
   );
@@ -474,7 +476,7 @@ function PaymentAmountCard({ contract }: { contract: AdminAdvertisementContractD
             size="sm"
             className="shrink-0 whitespace-nowrap"
             disabled={change.isPending || invalid}
-            onClick={() => change.mutate(draft === '' ? null : Number(draft))}
+            onClick={() => save(draft === '' ? null : Number(draft))}
           >
             저장
           </Button>
@@ -483,7 +485,7 @@ function PaymentAmountCard({ contract }: { contract: AdminAdvertisementContractD
             variant="secondary"
             className="shrink-0 whitespace-nowrap"
             disabled={change.isPending || contract.paymentAmount == null}
-            onClick={() => change.mutate(null)}
+            onClick={() => save(null)}
           >
             지우기
           </Button>

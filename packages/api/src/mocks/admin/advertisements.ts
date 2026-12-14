@@ -482,7 +482,8 @@ const MAX_PRODUCTS = 20;
 const optionalText = (value: string | null | undefined) => value?.trim() || undefined;
 
 /**
- * 어드민이 만드는 계약(`ADMIN`, LC-3730). 협의를 마친 뒤 만들어 처음부터 승인이다. 회사명·공고명이 필수이고 신청서에서만 받는 칸
+ * 어드민이 만드는 계약(`ADMIN`, LC-3730). 협의를 마친 뒤 만들어 처음부터 승인이다. 회사명·계약 이름이 필수이고(LC-3740 부터
+ * 공고명은 선택이다) 결제 완료·결제일을 함께 받는다. 신청서에서만 받는 칸
  * (마감일, 광고 목적, 카테고리, 세금계산서 등)은 없다. 상품은 상품 추가와 같은 규칙이다. `salesDealId` 를 주면 그 딜에 연결하고
  * 딜 변경 메모를 남긴다(`./salesDeals.ts`). 딜에 이미 계약이 있으면 409 이고 아무것도 만들지 않는다. 응답은 `{ id }`(201).
  */
@@ -492,12 +493,16 @@ const createContractHandler = http.post(CONTRACTS, async ({ request }) => {
     .catch(() => null)) as Partial<CreateAdminAdvertisementContractRequest> | null;
   if (body === null || typeof body !== 'object') return badRequest('본문을 JSON 으로 보내 주세요.');
   const companyName = typeof body.companyName === 'string' ? body.companyName : '';
+  const contractName = typeof body.contractName === 'string' ? body.contractName : '';
   const recruitmentTitle = typeof body.recruitmentTitle === 'string' ? body.recruitmentTitle : '';
   if (!companyName.trim() || companyName.length > COMPANY_NAME_MAX) {
     return badRequest(`companyName: 1~${COMPANY_NAME_MAX}자로 보내 주세요.`);
   }
-  if (!recruitmentTitle.trim() || recruitmentTitle.length > TITLE_MAX) {
-    return badRequest(`recruitmentTitle: 1~${TITLE_MAX}자로 보내 주세요.`);
+  if (!contractName.trim() || contractName.length > TITLE_MAX) {
+    return badRequest(`contractName: 1~${TITLE_MAX}자로 보내 주세요.`);
+  }
+  if (recruitmentTitle.length > TITLE_MAX) {
+    return badRequest(`recruitmentTitle: ${TITLE_MAX}자 이하로 보내 주세요.`);
   }
   const amount = body.paymentAmount;
   if (amount != null && (!Number.isInteger(amount) || amount < 0)) {
@@ -535,13 +540,16 @@ const createContractHandler = http.post(CONTRACTS, async ({ request }) => {
     promotionTarget: body.promotionTarget ?? 'JOB',
     userId: deal?.userId,
     companyName,
-    recruitmentTitle,
+    contractName: contractName.trim(),
+    recruitmentTitle: optionalText(recruitmentTitle) ?? null,
     recruitmentUrl: optionalText(body.recruitmentUrl),
     managerName: optionalText(body.managerName),
     email: optionalText(body.email),
     phoneNumber: optionalText(body.phoneNumber),
     categories: [],
     paymentAmount: amount ?? undefined,
+    paid: body.paid === true,
+    paidDate: body.paidDate ?? null,
     registeredAt: now,
     updatedAt: now,
     products: items.map((item) => {
@@ -579,7 +587,13 @@ const getContractHandler = http.get(`${CONTRACTS}/:contractId`, ({ params }) => 
   return HttpResponse.json(ok(contract), { status: 200 });
 });
 
-/** 신청 폼·어드민 등록 계약만 바꾼다. 비즈니스 공고 계약은 공고 검수를 따라가 409 다. */
+/** 집행 단계 상태. 비즈니스 공고 계약도 이 셋 사이에서는 운영자가 바꾼다(LC-3740). */
+const EXECUTION_STATUSES: readonly string[] = ['APPROVED', 'IN_PROGRESS', 'COMPLETED'];
+
+/**
+ * 신청 폼·어드민 등록 계약은 아무 상태로나 바꾼다. 비즈니스 공고 계약은 공고 검수를 따라가 409 이고, 지금 상태와 바꿀 상태가
+ * 둘 다 승인·진행 중·완료일 때만 바꾼다(LC-3740).
+ */
 const changeStatusHandler = http.patch(
   `${CONTRACTS}/:contractId/status`,
   async ({ params, request }) => {
@@ -589,7 +603,10 @@ const changeStatusHandler = http.patch(
     if (typeof body?.status !== 'string' || !STATUSES.includes(body.status)) {
       return badRequest('status: 계약 상태를 보내 주세요.');
     }
-    if (contract.source === 'COMPANY_POSTING') {
+    if (
+      contract.source === 'COMPANY_POSTING' &&
+      !(EXECUTION_STATUSES.includes(contract.status) && EXECUTION_STATUSES.includes(body.status))
+    ) {
       return error(
         409,
         'ADVERTISEMENT_CONTRACT_FOLLOWS_REVIEW',
@@ -603,13 +620,17 @@ const changeStatusHandler = http.patch(
   },
 );
 
-/** `null` 이면 금액을 지운다. 0 은 0원이다. */
+/** 결제 금액·결제 완료·결제일(LC-3740, 셋 다 필수). 금액 `null` 이면 금액을 지운다. 0 은 0원이다. 결제일 `null` 은 지우기다. */
 const changePaymentAmountHandler = http.patch(
   `${CONTRACTS}/:contractId/payment-amount`,
   async ({ params, request }) => {
     const contract = findContract(params.contractId);
     if (!contract) return contractNotFound();
-    const body = (await request.json().catch(() => null)) as { paymentAmount?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as {
+      paymentAmount?: unknown;
+      paid?: unknown;
+      paidDate?: unknown;
+    } | null;
     const amount = body?.paymentAmount;
     if (
       amount !== null &&
@@ -617,7 +638,17 @@ const changePaymentAmountHandler = http.patch(
     ) {
       return badRequest('paymentAmount: 0 이상의 정수이거나 null 이어야 합니다.');
     }
+    if (typeof body?.paid !== 'boolean') return badRequest('paid: 참·거짓을 보내 주세요.');
+    const paidDate = body.paidDate;
+    if (
+      paidDate !== null &&
+      (typeof paidDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(paidDate))
+    ) {
+      return badRequest('paidDate: yyyy-MM-dd 이거나 null 이어야 합니다.');
+    }
     contract.paymentAmount = amount ?? undefined;
+    contract.paid = body.paid;
+    contract.paidDate = paidDate;
     contract.updatedAt = nowKst();
     saveAdvertisementStore();
     return HttpResponse.json(ok(null), { status: 200 });

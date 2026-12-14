@@ -31,7 +31,7 @@ export function DealListView({
   const tableReady = useSalesDealTable().isSuccess;
   const [isImporting, setIsImporting] = useState(false);
   const month = todayInSeoul().slice(0, 7);
-  const summary = summarizeMonth(rows, options, month);
+  const summary = summarizeMonth(rows, month);
 
   return (
     <>

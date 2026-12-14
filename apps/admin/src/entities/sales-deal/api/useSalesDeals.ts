@@ -130,10 +130,10 @@ function useReplaceInList() {
     );
 }
 
-/** 낙관적으로 칸을 바꾼 딜. 결제는 보낸 칸만 합친다. 서버가 채우는 칸(담당자 이름, 리드 요약)은 성공 뒤 바뀐다. */
+/** 낙관적으로 칸을 바꾼 딜. 서버가 채우는 칸(담당자 이름, 리드 요약)은 성공 뒤 바뀐다. */
 const applyFields = (deal: SalesDeal, fields: SalesDealFields): SalesDeal => {
-  const { payment, managerUserId: _managerUserId, salesLeadId: _salesLeadId, ...rest } = fields;
-  return { ...deal, ...rest, payment: { ...deal.payment, ...payment } };
+  const { managerUserId: _managerUserId, salesLeadId: _salesLeadId, ...rest } = fields;
+  return { ...deal, ...rest };
 };
 
 /** 만들기. 만든 딜을 목록 끝에 바로 붙이고 목록을 다시 읽는다. */
@@ -279,7 +279,7 @@ export function useDeleteSalesDeals() {
 
 /**
  * CSV 가져오기. 딜을 한 번에 만든다. 한 행이라도 틀리면 아무것도 만들지 않고 400 의 message 에 어긴 칸을 준다. 필수·길이·형식
- * 문제는 그것만 칸 이름 순으로 `, ` 로 이어 먼저 주고, 단계·담당자·기간·리드·사용자 속성 문제는 행 순서대로 한 줄씩 준다. 옛
+ * 문제는 그것만 칸 이름 순으로 `, ` 로 이어 먼저 주고, 단계·담당자·리드·사용자 속성 문제는 행 순서대로 한 줄씩 준다. 옛
  * 딜 id 가 이미 있는 행은 건너뛴다.
  */
 export function useImportSalesDeals() {

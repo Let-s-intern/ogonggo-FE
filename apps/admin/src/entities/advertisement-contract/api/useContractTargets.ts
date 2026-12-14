@@ -33,7 +33,7 @@ export function quickTargetsOf(
   const fixed: ContractTarget = {
     targetType: contract.promotionTarget === 'BOOTCAMP' ? 'BOOTCAMP' : 'JOB',
     targetId: contract.targetId,
-    title: contract.recruitmentTitle,
+    title: contract.recruitmentTitle ?? contract.contractName,
     companyName: contract.companyName,
   };
   const listed = targets.find((target) => isFixedTarget(contract, target));

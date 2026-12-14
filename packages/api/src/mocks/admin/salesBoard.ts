@@ -53,6 +53,7 @@ function contractOf(
   const ends = products.flatMap((product) => product.endDate ?? []).sort();
   return {
     contractId: contract.contractId,
+    contractName: contract.contractName,
     recruitmentTitle: contract.recruitmentTitle,
     status: contract.status,
     source: contract.source,
@@ -232,6 +233,7 @@ function periodsOf(
         contractId: contract.contractId,
         contractProductId: product.contractProductId,
         productName: product.productName,
+        contractName: contract.contractName,
         recruitmentTitle: contract.recruitmentTitle,
         contractStatus: contract.status,
         startDate,
