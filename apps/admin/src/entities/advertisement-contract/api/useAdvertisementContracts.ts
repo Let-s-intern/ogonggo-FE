@@ -85,17 +85,27 @@ export function usePendingApplicationCount() {
 }
 
 /**
- * 회사명으로 찾은 광고 계약(최신 신청 순 20건). 배너 노출의 `연결 계약` 고르기와 딜의 `기존 계약 연결` 이 쓴다. 경로를 거르지
- * 않아 어드민 등록 계약도 나온다. 회사명이 비면 최근 계약이다.
+ * 회사명으로 찾은 광고 계약(최신 신청 순 20건). 배너 노출의 `연결 계약` 고르기와 딜의 `기존 계약 연결` 이 쓴다. 회사명이 비면
+ * 최근 계약이다.
+ *
+ * `sources` 를 주면 그 경로만 찾는다. 딜은 유료 계약 경로(`PAID_CONTRACT_SOURCES`)만 넘긴다. 배너는 넘기지 않아 경로를 거르지
+ * 않고 예전처럼 모든 경로가 나온다.
  */
-export function useContractSearch(companyName: string) {
+export function useContractSearch(
+  companyName: string,
+  sources?: ListAdvertisementContractsSourceItem[],
+) {
   const keyword = companyName.trim();
   return useQuery({
-    queryKey: [...LIST_KEY, 'search', keyword],
+    queryKey: [...LIST_KEY, 'search', keyword, sources ?? 'all'],
     queryFn: async () =>
       (
         await unwrapData(
-          listAdvertisementContracts({ companyName: keyword || undefined, size: 20 }),
+          listAdvertisementContracts({
+            companyName: keyword || undefined,
+            source: sources,
+            size: 20,
+          }),
         )
       )?.items ?? [],
   });

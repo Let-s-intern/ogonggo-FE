@@ -31,3 +31,31 @@ export const CONTRACT_STATUS_TONE: Record<
 export function formatPaymentAmount(amount: number | null | undefined): string {
   return amount == null ? '미정' : `${amount.toLocaleString('ko-KR')}원`;
 }
+
+/** 딜에 고를 계약의 상태 차례. 이미 승인된 계약을 붙이는 일이 가장 많고 반려는 끝난 것이라 맨 뒤다. */
+const PICK_STATUS_ORDER: Record<AdminAdvertisementContractSummaryResponseStatus, number> = {
+  APPROVED: 0,
+  NEGOTIATING: 1,
+  REQUESTED: 2,
+  REJECTED: 3,
+};
+
+/**
+ * 딜의 `기존 계약 연결` 목록 차례(`prd-deal-contract-picker.md` 결정 C). 다른 딜에 붙지 않은 계약 → 상태(승인, 협의 중, 신청,
+ * 반려) → 신청일 최신 순이다. 신청일이 같으면 id 가 큰 것(나중에 만든 것)이 먼저다. 받은 배열은 바꾸지 않는다.
+ */
+export function sortPickableContracts<
+  T extends {
+    id: number;
+    status: AdminAdvertisementContractSummaryResponseStatus;
+    registeredAt: string;
+  },
+>(contracts: readonly T[], isLinkedElsewhere: (contractId: number) => boolean): T[] {
+  return [...contracts].sort(
+    (a, b) =>
+      Number(isLinkedElsewhere(a.id)) - Number(isLinkedElsewhere(b.id)) ||
+      PICK_STATUS_ORDER[a.status] - PICK_STATUS_ORDER[b.status] ||
+      b.registeredAt.localeCompare(a.registeredAt) ||
+      b.id - a.id,
+  );
+}
