@@ -7,6 +7,7 @@ import {
   Callout,
   Card,
   CardTitle,
+  Checkbox,
   DataTable,
   Input,
   Select,
@@ -31,6 +32,7 @@ import {
 import {
   CONTRACT_STATUS_TONE,
   formatPaymentAmount,
+  isContractedStatus,
 } from '@/entities/advertisement-contract/lib/contract';
 import { reportProductsOf } from '@/entities/advertisement-contract/api/useContractReport';
 import type { AdvertisementExposure } from '@/entities/advertisement-exposure/api/useAdvertisementExposures';
@@ -137,17 +139,21 @@ function nextDay(date: string): string {
 const isBannerProduct = (product: AdvertisementProduct): product is BannerProduct =>
   product.category === 'BANNER' && product.position != null;
 
-/** 승인된 계약은 `광고 계약`, 나머지는 `유료 광고 신청` 목록으로 돌아간다. 상태를 모르면(불러오는 중·실패) 광고 신청이다. */
+/**
+ * 승인·진행 중·완료 계약은 `광고 계약`, 나머지는 `유료 광고 신청` 목록으로 돌아간다. 상태를 모르면(불러오는 중·실패) 광고
+ * 신청이다.
+ */
 const backTo = (status?: string) =>
-  status === 'APPROVED'
+  status !== undefined && isContractedStatus(status)
     ? { to: '/business/advertisement-contracts', label: '광고 계약' }
     : { to: '/business/advertisement-applications', label: '유료 광고 신청' };
 
 /**
- * 광고 계약 상세(PRD 4절). 신청 원문을 보고, 상태·협의 금액을 정하고, 판매한 상품을 붙이고, 이 계약에 걸린 노출을 본다.
+ * 광고 계약 상세(PRD 4절). 신청 원문을 보고, 상태·결제(금액, 결제 완료, 결제일)를 정하고, 판매한 상품을 붙이고, 이 계약에 걸린
+ * 노출을 본다. 제목과 `계약 이름` 칸은 계약 이름이다(LC-3740).
  *
- * 비즈니스 공고 계약(`COMPANY_POSTING`)은 상태가 공고 검수를 따라가 여기서 바꿀 수 없다(BE 409). 상태 변경 대신 공고로 가는
- * 링크를 둔다.
+ * 비즈니스 공고 계약(`COMPANY_POSTING`)은 상태가 공고 검수를 따라간다. 승인된 뒤에는 승인·진행 중·완료 사이에서만 바꾸고
+ * (LC-3740), 그 전에는 바꾸지 못해 공고로 가는 링크를 둔다(BE 409).
  *
  * 어드민 등록 계약(`ADMIN`, LC-3730)은 세일즈가 딜에서 만든 것이라 신청서가 없다. 신청서에서만 받는 칸(마감일, 사업자 번호,
  * 세금계산서, 소재 방식)은 `-` 로 보이고 신청 메모 카드와 비즈니스 계정 카드는 그리지 않는다. 상태는 신청 폼 계약처럼 바꾼다.
@@ -198,7 +204,7 @@ export function AdContractDetailPage() {
   return (
     <>
       <PageHeader
-        title={`${contract.companyName} · ${contract.recruitmentTitle}`}
+        title={`${contract.companyName} · ${contract.contractName}`}
         backTo={backTo(contract.status)}
       />
       {/*
@@ -210,7 +216,10 @@ export function AdContractDetailPage() {
           <ContractInfoCard contract={contract} />
           <div className="flex flex-col gap-6">
             <StatusCard contract={contract} />
-            <PaymentAmountCard key={contract.paymentAmount ?? 'none'} contract={contract} />
+            <PaymentCard
+              key={`${contract.paymentAmount ?? 'none'}-${contract.paid}-${contract.paidDate ?? ''}`}
+              contract={contract}
+            />
             {contract.source === 'APPLICATION_FORM' ? (
               <BusinessAccountCard contract={contract} />
             ) : null}
@@ -288,6 +297,7 @@ function ContractInfoCard({ contract }: { contract: AdminAdvertisementContractDe
             contract.companyName
           )}
         </Row>
+        <Row label="계약 이름">{contract.contractName}</Row>
         <Row label="공고명">
           {href ? (
             <Link to={href} className="text-blue-500 hover:underline">
@@ -398,7 +408,15 @@ function StatusCard({ contract }: { contract: AdminAdvertisementContractDetailRe
     contract.status,
   );
   const href = targetHref(contract);
-  const followsReview = contract.source === 'COMPANY_POSTING';
+  // 비즈니스 공고 계약은 검수 전 상태를 여기서 바꾸지 못하고, 승인된 뒤에는 승인·진행 중·완료 사이에서만 바꾼다.
+  const followsReview =
+    contract.source === 'COMPANY_POSTING' && !isContractedStatus(contract.status);
+  const options =
+    contract.source === 'COMPANY_POSTING'
+      ? enumOptions('AdvertisementContractStatus').filter((option) =>
+          isContractedStatus(option.value),
+        )
+      : enumOptions('AdvertisementContractStatus');
 
   return (
     <Card>
@@ -423,7 +441,7 @@ function StatusCard({ contract }: { contract: AdminAdvertisementContractDetailRe
           <div className="flex gap-2">
             <Select
               aria-label="바꿀 상태"
-              options={enumOptions('AdvertisementContractStatus')}
+              options={options}
               value={status}
               onChange={(event) =>
                 setStatus(event.target.value as ChangeAdminAdvertisementContractStatusRequestStatus)
@@ -448,52 +466,72 @@ function StatusCard({ contract }: { contract: AdminAdvertisementContractDetailRe
   );
 }
 
-/** 협의 금액. 비우고 저장하거나 `지우기` 를 누르면 금액 없음(`null`)이고, 0 은 0원이다. */
-function PaymentAmountCard({ contract }: { contract: AdminAdvertisementContractDetailResponse }) {
+/**
+ * 결제(LC-3740). 결제 금액·결제 완료·결제일을 고쳐 한 번에 저장한다(서버는 셋을 함께 받는다). 금액을 비우면 금액 없음
+ * (`null`)이고 0 은 0원이다. 승인·진행 중·완료이고 결제 완료인 계약의 금액이 매출이며, 매출 월은 결제일의 달이다.
+ */
+function PaymentCard({ contract }: { contract: AdminAdvertisementContractDetailResponse }) {
   const change = useChangePayment(contract.id);
-  const save = (paymentAmount: number | null) =>
-    change.mutate({ paymentAmount, paid: contract.paid, paidDate: contract.paidDate ?? null });
-  const [draft, setDraft] = useState(
-    contract.paymentAmount == null ? '' : String(contract.paymentAmount),
-  );
-  const invalid = draft !== '' && !/^\d+$/.test(draft);
+  const savedAmount = contract.paymentAmount == null ? '' : String(contract.paymentAmount);
+  const savedDate = contract.paidDate ?? '';
+  const [amount, setAmount] = useState(savedAmount);
+  const [paid, setPaid] = useState(contract.paid);
+  const [paidDate, setPaidDate] = useState(savedDate);
+  const invalid = amount !== '' && !/^\d+$/.test(amount);
+  const dirty = amount !== savedAmount || paid !== contract.paid || paidDate !== savedDate;
 
   return (
     <Card>
-      <CardTitle>협의 금액</CardTitle>
+      <CardTitle>결제</CardTitle>
       <div className="mt-3 flex flex-col gap-3">
-        <p className="text-sm text-gray-900">{formatPaymentAmount(contract.paymentAmount)}</p>
-        <div className="flex gap-2">
+        <p className="text-sm text-gray-900">
+          {formatPaymentAmount(contract.paymentAmount)} ·{' '}
+          <span className={contract.paid ? 'text-blue-600' : 'text-gray-500'}>
+            {contract.paid ? '결제 완료' : '결제 전'}
+          </span>
+          {contract.paidDate ? ` · ${contract.paidDate}` : ''}
+        </p>
+        <Input
+          aria-label="결제 금액(원)"
+          inputMode="numeric"
+          placeholder="금액(원), 비우면 미정"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value.trim())}
+          className="h-9 text-sm"
+        />
+        <div className="flex items-center gap-3">
+          <Checkbox label="결제 완료" checked={paid} onChange={setPaid} />
           <Input
-            aria-label="협의 금액(원)"
-            inputMode="numeric"
-            placeholder="금액(원)"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value.trim())}
-            className="h-9 min-w-0 flex-1 text-sm"
+            type="date"
+            aria-label="결제일"
+            value={paidDate}
+            onChange={(event) => setPaidDate(event.target.value)}
+            className="h-9 min-w-0 flex-1 px-2 text-sm"
           />
-          <Button
-            size="sm"
-            className="shrink-0 whitespace-nowrap"
-            disabled={change.isPending || invalid}
-            onClick={() => save(draft === '' ? null : Number(draft))}
-          >
-            저장
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="shrink-0 whitespace-nowrap"
-            disabled={change.isPending || contract.paymentAmount == null}
-            onClick={() => save(null)}
-          >
-            지우기
-          </Button>
         </div>
         {invalid ? <p className="text-xs text-error">0 이상의 숫자로 입력해 주세요.</p> : null}
+        {paid && paidDate === '' ? (
+          <p className="text-xs text-gray-500">
+            결제일이 없으면 월별 매출에서 결제일 없음으로 따로 세요.
+          </p>
+        ) : null}
+        <Button
+          size="sm"
+          className="self-end whitespace-nowrap"
+          disabled={change.isPending || invalid || !dirty}
+          onClick={() =>
+            change.mutate({
+              paymentAmount: amount === '' ? null : Number(amount),
+              paid,
+              paidDate: paidDate || null,
+            })
+          }
+        >
+          {change.isPending ? '저장 중' : '저장'}
+        </Button>
         {change.isError ? (
           <Callout tone="error">
-            {advertisementErrorMessage(change.error, '금액을 저장하지 못했습니다.')}
+            {advertisementErrorMessage(change.error, '결제를 저장하지 못했습니다.')}
           </Callout>
         ) : null}
       </div>

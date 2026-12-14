@@ -179,7 +179,7 @@ function ContractPicker({ deal, onClose }: { deal: SalesDeal; onClose: () => voi
               >
                 <span className="flex w-full min-w-0 items-center gap-1.5">
                   <span className="min-w-0 flex-1 truncate font-medium text-gray-900">
-                    {candidate.recruitmentTitle}
+                    {candidate.contractName}
                   </span>
                   <Badge
                     tone={CONTRACT_STATUS_TONE[candidate.status]}

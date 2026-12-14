@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Callout, Field, Input, Modal, Select } from '@ogonggo/ui';
+import { Button, Callout, Checkbox, Field, Input, Modal, Select } from '@ogonggo/ui';
 import {
   enumOptions,
   type CreateAdminAdvertisementContractRequestPromotionTarget,
@@ -12,6 +12,7 @@ import { advertisementErrorMessage } from '@/shared/api/advertisementErrors';
 
 /** 서버 한도(`CreateAdminAdvertisementContractRequest`). */
 const COMPANY_NAME_MAX = 150;
+const CONTRACT_NAME_MAX = 255;
 const TITLE_MAX = 255;
 const MAX_PRODUCTS = 20;
 
@@ -27,12 +28,13 @@ interface ProductRow {
  * 광고 계약 만들기(PRD `prd-ad-contract-from-deal.md` 프론트 1번, LC-3730). 협의를 마친 뒤 만드는 계약이라 처음부터
  * 승인이다. 상품은 여럿 붙일 수 있고(같은 상품을 기간을 나눠 여러 번도) 없어도 된다.
  *
- * 딜에서 열면 회사명은 리드 회사, 공고명은 딜 이름, 결제 금액은 딜 결제 금액, 상품 기간은 딜 기간으로 미리 채우고, 저장하면
- * 계약을 만들고 이 딜에 연결한다. 광고 계약 목록에서는 딜 없이 연다(`prd-ad-contract-list-create.md`). 모든 칸이 빈 값으로
- * 시작하고 딜에 연결하지 않는다. 딜 연결은 딜의 `기존 계약 연결` 로 한다.
+ * 딜에서 열면 회사명은 리드 회사, 계약 이름은 딜 이름, 담당자는 리드로 미리 채우고, 저장하면 계약을 만들고 이 딜에 연결한다.
+ * 딜에는 금액·기간이 없어(LC-3740) 결제와 상품 기간은 여기서 넣는다. 광고 계약 목록에서는 딜 없이 연다
+ * (`prd-ad-contract-list-create.md`). 모든 칸이 빈 값으로 시작하고 딜에 연결하지 않는다. 딜 연결은 딜의 `기존 계약 연결` 로
+ * 한다.
  *
- * 계약의 결제 금액은 광고 리포트용이고 매출은 여전히 딜 결제로 센다. 배너·광고 공고 노출 세팅과 광고할 공고 연결은 만든 뒤
- * 계약 상세에서 한다.
+ * 계약 이름은 필수이고 목록·상세·딜의 계약 줄에 보인다. 공고명은 고른다(빈 값이면 서버가 없는 값으로 둔다). 매출은 승인·진행
+ * 중·완료이고 결제 완료인 계약의 금액이다. 배너·광고 공고 노출 세팅과 광고할 공고 연결은 만든 뒤 계약 상세에서 한다.
  */
 export function AdContractCreateModal({
   deal,
@@ -48,10 +50,13 @@ export function AdContractCreateModal({
   const create = useCreateContract();
   const products = useAdvertisementProducts();
   const [companyName, setCompanyName] = useState(deal?.salesLead.companyName ?? '');
-  const [recruitmentTitle, setRecruitmentTitle] = useState(deal?.name ?? '');
+  const [contractName, setContractName] = useState(deal?.name ?? '');
+  const [recruitmentTitle, setRecruitmentTitle] = useState('');
   const [promotionTarget, setPromotionTarget] =
     useState<NonNullable<CreateAdminAdvertisementContractRequestPromotionTarget>>('JOB');
   const [amount, setAmount] = useState('');
+  const [paid, setPaid] = useState(false);
+  const [paidDate, setPaidDate] = useState('');
   const [recruitmentUrl, setRecruitmentUrl] = useState('');
   const [managerName, setManagerName] = useState(deal?.salesLead.name ?? '');
   const [email, setEmail] = useState(deal?.salesLead.email ?? '');
@@ -61,7 +66,7 @@ export function AdContractCreateModal({
 
   const amountInvalid = amount !== '' && !/^\d+$/.test(amount);
   const nameMissing = companyName.trim() === '';
-  const titleMissing = recruitmentTitle.trim() === '';
+  const contractNameMissing = contractName.trim() === '';
   const rowProblem = (row: ProductRow) => {
     if (!row.productId) return '상품을 고르거나 이 줄을 빼 주세요.';
     if (!row.startDate || !row.endDate) return '게시 시작일과 종료일을 넣어 주세요.';
@@ -70,7 +75,7 @@ export function AdContractCreateModal({
   };
   const canSave =
     !nameMissing &&
-    !titleMissing &&
+    !contractNameMissing &&
     !amountInvalid &&
     rows.every((row) => rowProblem(row) === null) &&
     !create.isPending;
@@ -82,14 +87,16 @@ export function AdContractCreateModal({
     create.mutate(
       {
         companyName: companyName.trim(),
-        contractName: recruitmentTitle.trim(),
-        recruitmentTitle: recruitmentTitle.trim(),
+        contractName: contractName.trim(),
+        recruitmentTitle: recruitmentTitle.trim() || null,
         promotionTarget,
         recruitmentUrl: recruitmentUrl.trim() || null,
         managerName: managerName.trim() || null,
         email: email.trim() || null,
         phoneNumber: phoneNumber.trim() || null,
         paymentAmount: amount === '' ? null : Number(amount),
+        paid,
+        paidDate: paidDate || null,
         products: rows.map((row) => ({
           productId: Number(row.productId),
           startDate: row.startDate,
@@ -140,14 +147,23 @@ export function AdContractCreateModal({
           />
         </Field>
         <Field
-          label="공고명(광고명)"
-          htmlFor="ad-contract-create-title"
+          label="계약 이름"
+          htmlFor="ad-contract-create-name"
           required
-          error={titleMissing ? '공고명을 넣어 주세요.' : undefined}
+          error={contractNameMissing ? '계약 이름을 넣어 주세요.' : undefined}
         >
+          <Input
+            id="ad-contract-create-name"
+            maxLength={CONTRACT_NAME_MAX}
+            value={contractName}
+            onChange={(event) => setContractName(event.target.value)}
+          />
+        </Field>
+        <Field label="공고명" htmlFor="ad-contract-create-title">
           <Input
             id="ad-contract-create-title"
             maxLength={TITLE_MAX}
+            placeholder="없으면 비워 두세요"
             value={recruitmentTitle}
             onChange={(event) => setRecruitmentTitle(event.target.value)}
           />
@@ -168,7 +184,6 @@ export function AdContractCreateModal({
         <Field
           label="결제 금액(원)"
           htmlFor="ad-contract-create-amount"
-          hint="광고 리포트용이에요. 매출은 딜 결제로 세요."
           error={amountInvalid ? '0 이상의 숫자로 입력해 주세요.' : undefined}
         >
           <Input
@@ -178,6 +193,22 @@ export function AdContractCreateModal({
             value={amount}
             onChange={(event) => setAmount(event.target.value.trim())}
           />
+        </Field>
+        <Field
+          label="결제일"
+          htmlFor="ad-contract-create-paid-date"
+          hint="결제 완료인 계약의 금액이 매출이고, 결제일의 달로 셉니다."
+        >
+          <div className="flex items-center gap-3">
+            <Checkbox label="결제 완료" checked={paid} onChange={setPaid} />
+            <Input
+              id="ad-contract-create-paid-date"
+              type="date"
+              value={paidDate}
+              onChange={(event) => setPaidDate(event.target.value)}
+              className="min-w-0 flex-1"
+            />
+          </div>
         </Field>
         <Field label="공고 링크" htmlFor="ad-contract-create-url" className="sm:col-span-2">
           <Input

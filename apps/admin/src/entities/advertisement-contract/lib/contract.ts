@@ -29,6 +29,19 @@ export const CONTRACT_STATUS_TONE: Record<
   REJECTED: 'neutral',
 };
 
+/**
+ * 계약이 성사된 상태(승인, 진행 중, 완료, LC-3740). `광고 계약` 목록이 보는 상태이고, 리드 상세는 이 상태의 계약에 결제 금액과
+ * 게시 기간을 보인다. 매출 집계(`entities/sales-deal/model/aggregate.ts`)도 같은 상태를 센다.
+ */
+export const CONTRACTED_STATUSES = [
+  'APPROVED',
+  'IN_PROGRESS',
+  'COMPLETED',
+] as const satisfies readonly AdminAdvertisementContractSummaryResponseStatus[];
+
+export const isContractedStatus = (status: string) =>
+  (CONTRACTED_STATUSES as readonly string[]).includes(status);
+
 /** 협의 금액. 없으면(`undefined`·`null`) 아직 정하지 않은 것이고 0 은 0원이다. */
 export function formatPaymentAmount(amount: number | null | undefined): string {
   return amount == null ? '미정' : `${amount.toLocaleString('ko-KR')}원`;

@@ -34,7 +34,7 @@ export function ContractField({
       : []),
     ...data.map((contract) => ({
       value: String(contract.id),
-      label: `#${contract.id} ${contract.companyName} · ${contract.recruitmentTitle} (${enumLabel('AdvertisementContractStatus', contract.status)})`,
+      label: `#${contract.id} ${contract.companyName} · ${contract.contractName} (${enumLabel('AdvertisementContractStatus', contract.status)})`,
     })),
   ];
 
