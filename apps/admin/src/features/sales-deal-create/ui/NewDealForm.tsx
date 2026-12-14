@@ -8,6 +8,8 @@ import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 const INPUT =
   'h-[30px] rounded border border-gray-300 px-2 text-sm outline-none focus:border-blue-500';
 const SELECT = 'h-[30px] px-2 text-sm';
+/** 딜 설명 한도(서버 `memo` 2,000자). */
+const DESCRIPTION_MAX = 2000;
 
 /**
  * 딜 만들기 한 줄(PRD `prd-sales-deal.md` 3장). 매출 탭 딜 표 맨 아래 `+ 새로 만들기`, 리드 상세의 `+ 딜 추가`, 칸반 칸 맨 위의
@@ -15,8 +17,8 @@ const SELECT = 'h-[30px] px-2 text-sm';
  *
  * - 리드: 딜은 리드·고객사 행 없이 만들 수 없어 먼저 고른다. 상세에서는 그 행으로 정해져 있고(`salesLeadId`), 표에서는
  *   회사명·이름을 적어 찾고 고른다.
- * - 딜 이름은 필수다. 단계(기본은 첫 단계)는 고른다. 담당자·메모는 표에서 고친다. 금액·결제·기간은 딜에 연결하는 광고
- *   계약이 가진다.
+ * - 딜 이름은 필수다. 단계(기본은 첫 단계)와 설명은 고른다(PRD `prd-sales-deal-contract-split.md` 1.2). 설명은 딜의 메모
+ *   칸(`memo`)이고 화면 이름만 `설명` 이다. 담당자는 표에서 고친다. 금액·결제·기간은 딜에 연결하는 광고 계약이 가진다.
  *
  * 만들면 칸을 비우고 열어 둬 이어서 더할 수 있다. Esc 는 닫기다.
  */
@@ -37,6 +39,7 @@ export function NewDealForm({
   const [name, setName] = useState('');
   // 고르기 전에는 비워 두고 첫 단계를 쓴다. 선택지가 늦게 와도 맞는 값이 된다.
   const [pickedStage, setStage] = useState(initialStage);
+  const [description, setDescription] = useState('');
   const leads = useSalesLeadSearch(fixedLeadId === undefined ? leadKeyword : '');
   const stageId = pickedStage || options.stages[0]?.id || '';
 
@@ -46,6 +49,7 @@ export function NewDealForm({
   const reset = () => {
     setName('');
     setStage(initialStage);
+    setDescription('');
   };
 
   return (
@@ -54,7 +58,10 @@ export function NewDealForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready || create.isPending || salesLeadId === undefined) return;
-        create.mutate({ salesLeadId, name: name.trim(), stageId }, { onSuccess: reset });
+        create.mutate(
+          { salesLeadId, name: name.trim(), stageId, memo: description.trim() || null },
+          { onSuccess: reset },
+        );
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose();
@@ -123,6 +130,15 @@ export function NewDealForm({
           닫기
         </button>
       </div>
+      <textarea
+        aria-label="설명"
+        placeholder="설명"
+        rows={2}
+        maxLength={DESCRIPTION_MAX}
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        className="rounded border border-gray-300 px-2 py-1 text-sm outline-none focus:border-blue-500"
+      />
       {create.isError ? (
         <p className="text-xs text-red-600">
           {serverErrorMessage(create.error) ?? '딜을 만들지 못했습니다.'}

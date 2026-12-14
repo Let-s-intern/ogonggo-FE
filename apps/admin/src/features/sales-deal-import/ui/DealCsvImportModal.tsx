@@ -413,12 +413,12 @@ function ColumnStep({
       label: `속성: ${property.name}`,
     })),
     { value: NEW_PROPERTY, label: '새 속성으로' },
-    { value: MEMO_APPEND, label: '메모 끝에 덧붙이기' },
+    { value: MEMO_APPEND, label: '설명 끝에 덧붙이기' },
   ];
 
   const change = (header: string, target: string | null) => {
     const columns = { ...mapping.columns };
-    // 한 칸에는 원본 열 하나만. 새 속성과 메모 덧붙이기는 여러 열이 같이 고른다.
+    // 한 칸에는 원본 열 하나만. 새 속성과 설명 덧붙이기는 여러 열이 같이 고른다.
     if (target && target !== NEW_PROPERTY && target !== MEMO_APPEND) {
       for (const [other, value] of Object.entries(columns)) {
         if (value === target) columns[other] = null;

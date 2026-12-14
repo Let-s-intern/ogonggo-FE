@@ -15,7 +15,8 @@ import type {
  * 딜 표의 컬럼. 필터·정렬·순서 규칙은 리드 표와 같은 `entities/sales-table/model/table` 이고, 여기는 딜의 고정 칸과 기본 순서만
  * 정한다(PRD `prd-sales-deal.md` 3장).
  *
- * 고정 칸(딜 이름, 리드, 단계, 담당자, 메모, 옛 딜 id)은 지우거나 타입을 바꿀 수 없고 숨기기만 된다. 금액·결제·기간은 딜에
+ * 고정 칸(딜 이름, 리드, 단계, 담당자, 설명, 옛 딜 id)은 지우거나 타입을 바꿀 수 없고 숨기기만 된다. 설명은 서버의 메모 칸
+ * (`memo`)이고 화면 이름만 바꿨다(키 `memo` 그대로라 저장한 뷰가 이어진다). 금액·결제·기간은 딜에
  * 없고 연결한 광고 계약이 가진다(LC-3740). 단계 선택지는 컬럼 메뉴와 선택 창에서 더하고 고친다(`/sales-deals/options`). 옛 딜 id 는 가져오기용이라 기본으로 숨기고
  * 읽기만 한다.
  */
@@ -58,7 +59,7 @@ export function dealColumns(
       (row) => (row.manager ? String(row.manager.userId) : null),
       managers,
     ),
-    column('memo', '메모', 'TEXT', true, (row) => row.memo),
+    column('memo', '설명', 'TEXT', true, (row) => row.memo),
     {
       ...column('legacyId', '옛 딜 id', 'TEXT', false, (row) => row.legacyId),
       defaultHidden: true,

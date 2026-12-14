@@ -10,6 +10,7 @@ import { summarize } from '@/entities/sales-deal/model/aggregate';
 import {
   type SalesDeal,
   type SalesDealOptions,
+  dealAmount,
   stageName,
 } from '@/entities/sales-deal/model/types';
 import { useSalesManagerOptions } from '@/entities/sales-lead/api/useSalesLeads';
@@ -24,19 +25,18 @@ import { DealContractRow } from './DealContractRow';
 const HIDDEN_KEYS = new Set([LEAD_KEY, 'legacyId']);
 
 /**
- * 상세의 딜 칸(PRD `prd-sales-deal.md` 3장, `prd-sales-deal-board.md` 6장). 이 리드·고객사 행에 붙은 딜(이름, 단계, 금액, 결제
- * 완료)과 매출·미결제 합계를 보이고, 작은 폼으로 이 행에 딜을 더한다.
+ * 상세의 딜 칸(PRD `prd-sales-deal.md` 3장, `prd-sales-deal-board.md` 6장). 이 리드·고객사 행에 붙은 딜(이름, 단계, 연결한
+ * 계약의 금액과 결제 완료)과 매출·미결제 합계를 보이고, 작은 폼으로 이 행에 딜을 더한다.
  *
- * 딜 상세 페이지는 따로 없다. 줄을 누르면 그 자리에서 펼쳐지고 이름, 단계, 기간, 담당자, 금액, 결제 완료, 결제일, 메모, 사용자
- * 속성을 노션 페이지 속성처럼 고친다. 저장 규칙은 딜 표와 같다(`useDealCellSaver`). 맨 아래 `광고 계약` 줄은 딜에 연결한 광고 계약이다
- * (`DealContractRow`, LC-3730). 칸반 카드나 딜 표의 `열기` 로 들어오면
+ * 딜 상세 페이지는 따로 없다. 줄을 누르면 그 자리에서 펼쳐지고 이름, 단계, 담당자, 설명, 사용자 속성을 노션 페이지 속성처럼
+ * 고친다. 저장 규칙은 딜 표와 같다(`useDealCellSaver`). 금액·결제·기간은 딜에 없고(LC-3740) 맨 아래 `광고 계약` 줄의 계약이
+ * 가진다(`DealContractRow`, LC-3730). 칸반 카드나 딜 표의 `열기` 로 들어오면
  * (`openDealId`, 주소 `?deal=`) 그 딜이 펼쳐진 채 강조되고 보이는 곳으로 스크롤된다.
  *
  * 딜 보기(`dealOnly`, 주소 `?deal=` 만, 2026-12-09 사용자)에서는 그 딜 하나만 펼친 채 보이고 개수·합계·딜 추가를 감춘다. 펼친
  * 딜 아래 `딜 지우기` 로 지운다(지우면 `onDealDeleted`).
  *
- * 딜 목록 전체를 읽어 이 행의 것만 고른다. 매출은 결제 완료 딜, 미결제는 결제 완료가 아니고 미결제에서 빼는 단계도 아닌
- * 딜의 합이다.
+ * 딜 목록 전체를 읽어 이 행의 것만 고른다. 매출·미결제는 연결한 계약으로 센다(`entities/sales-deal/model/aggregate`).
  */
 export function DealSection({
   lead,
@@ -175,9 +175,27 @@ function DealItem({
             <Badge tone="neutral">{stageName(options, deal.stageId)}</Badge>
           </span>
         </span>
+        <DealContractSummary deal={deal} />
       </button>
       {expanded ? <DealProperties deal={deal} options={options} onDeleted={onDeleted} /> : null}
     </li>
+  );
+}
+
+/** 줄 오른쪽의 계약 금액과 결제 상태. 연결한 계약이 없으면 그리지 않는다. */
+function DealContractSummary({ deal }: { deal: SalesDeal }) {
+  if (!deal.advertisementContract) return null;
+  const amount = dealAmount(deal);
+  const { paid } = deal.advertisementContract;
+  return (
+    <span className="flex shrink-0 flex-col items-end gap-0.5">
+      <span className="text-sm text-gray-900">
+        {amount == null ? '금액 없음' : `${formatCount(amount)}원`}
+      </span>
+      <span className={paid ? 'text-xs text-blue-600' : 'text-xs text-gray-400'}>
+        {paid ? '결제 완료' : '결제 전'}
+      </span>
+    </span>
   );
 }
 
@@ -253,7 +271,7 @@ function DealProperties({
           disabled={remove.isPending}
           onClick={() => {
             if (
-              !window.confirm(`딜 '${deal.name}' 을(를) 지울까요? 결제 기록도 함께 지워집니다.`)
+              !window.confirm(`딜 '${deal.name}' 을(를) 지울까요? 연결한 광고 계약은 남습니다.`)
             ) {
               return;
             }

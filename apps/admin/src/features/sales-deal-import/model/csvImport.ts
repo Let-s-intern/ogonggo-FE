@@ -15,11 +15,11 @@ import { cleanCell, splitNameTitle } from '@/shared/lib/csvCleanup';
  * 표 문서 계획 → 변환 → 리드 연결 → 요청 행이다.
  *
  * 열 매핑의 값(가져올 곳)은 글자 하나로 적는다.
- * - `field:<칸>` 고정 칸(딜 이름·단계·메모·옛 딜 id). 한 칸에 원본 열 하나. 금액·결제·기간은 딜에 없고 광고 계약이 가진다
+ * - `field:<칸>` 고정 칸(딜 이름·단계·설명·옛 딜 id). 한 칸에 원본 열 하나. 금액·결제·기간은 딜에 없고 광고 계약이 가진다
  *   (LC-3740).
  * - `link:<칸>` 연결용(회사명·담당자 이름·이메일). 기존 리드·고객사 행을 찾거나 새 고객사를 만들 때만 쓰고 딜에는 들지 않는다.
  * - `prop:<속성 id>` 딜 표 문서의 기존 사용자 속성. `new` 는 새 속성이고 이름·타입은 `newProperties` 에 둔다.
- * - `memo+` 메모 끝에 `열 이름: 값` 한 줄로 덧붙이기. 여러 열이 같이 고른다.
+ * - `memo+` 설명(딜의 메모 칸) 끝에 `열 이름: 값` 한 줄로 덧붙이기. 여러 열이 같이 고른다.
  * - `null` 가져오지 않음.
  *
  * 값 매핑은 단계 열과 선택·다중 선택 속성 열에만 있다. 단계는 딜 단계 선택지 id(못 정하면 `null`, 그 행은 오류), 속성은 선택지
@@ -40,7 +40,7 @@ export type LinkField = 'company' | 'contact' | 'email';
 export const FIXED_FIELDS: readonly { key: FixedField; label: string; aliases: string[] }[] = [
   { key: 'name', label: '딜 이름', aliases: ['name', '이름', '건명', '매출명'] },
   { key: 'stage', label: '단계', aliases: ['status', '상태'] },
-  { key: 'memo', label: '메모', aliases: ['memo', '비고', 'comm_notes'] },
+  { key: 'memo', label: '설명', aliases: ['memo', '메모', '비고', 'comm_notes'] },
   { key: 'legacyId', label: '옛 딜 id', aliases: ['legacy_id'] },
 ];
 
@@ -391,11 +391,11 @@ export interface ConvertedDealRow {
   errors: string[];
 }
 
-/** 메모 끝에 붙이는 JSON 열의 이름. 옛 딜의 견적·거래명세다. */
+/** 설명 끝에 붙이는 JSON 열의 이름. 옛 딜의 견적·거래명세다. */
 const JSON_LABELS: Record<string, string> = { quote: '견적', statement: '거래명세' };
 
 /**
- * 메모 끝 덧붙이기 한 줄. 옛 대시보드의 견적·거래명세 JSON(`lines` 목록이 있는 객체)은 `견적: 항목 N개, 결제 방법 X` 로 줄인다.
+ * 설명 끝 덧붙이기 한 줄. 옛 대시보드의 견적·거래명세 JSON(`lines` 목록이 있는 객체)은 `견적: 항목 N개, 결제 방법 X` 로 줄인다.
  * 그 밖의 값은 `열 이름: 값` 이다.
  */
 export function memoLine(header: string, value: string): string {
@@ -479,7 +479,7 @@ function propertyValue(
  * 매핑대로 바꾼 행. 계획한 표(`planTable`)와 그 매핑으로 부른다.
  * - 딜 이름이 비면 `nameFallback` 열 값을 띄어 잇는다(`광고 대행 2026-4Q`). 첫 열도 비면 `이름 없음`.
  * - 단계가 빈 칸이면 첫 딜 단계, 열이 없어도 첫 단계다.
- * - 메모는 메모 칸 아래에 덧붙이기 열을 한 줄씩 잇는다.
+ * - 설명은 설명 칸 아래에 덧붙이기 열을 한 줄씩 잇는다.
  */
 export function convertDealRows(
   parsed: ParsedCsv,
