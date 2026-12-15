@@ -15,6 +15,7 @@ import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import { daysBetween } from '@/entities/sales-board/model/board';
+import { exposureBarTone } from './exposureBar';
 import { TimelineView } from './TimelineView';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -55,7 +56,7 @@ interface Bar {
  * 캘린더 보기(시안 ⑤, 월간·주간, 딜 중심 PRD `prd-sales-deal-board.md` 5장). 월간은 보이는 달의 칸(앞뒤 달 날짜 포함), 주간은
  * 일요일부터 7일이다. 주간은 한 주를 높은 한 줄로 그리고 메모를 접지 않으며 긴 글도 줄을 바꿔 다 보인다. 막대 규칙은 둘이 같다.
  * - 광고 노출: 보드 필터를 건 딜(`deals`)에 연결한 계약의 상품마다 노출 기간을 날짜 칸을 가로지르는 막대로 그리고 막대에
- *   상품 이름을 적는다(계산은 `dealPeriods`). 막대는
+ *   회사명(굵게)과 상품 이름을 적는다(계산은 `dealPeriods`). 색은 딜마다 다르다(`exposureBarTone`). 막대는
  *   접지 않는다 — 접은 `+N` 은 누를 수 없어 가려진 딜을 열 길이 없다. 막대가 많은 주는 그만큼 높아진다.
  * - 예정 메모: 파란 점, 날짜가 지났으면(`overdue`) 빨강. 딜이 붙은 메모는 딜 이름으로, 아니면 리드 이름으로 보인다.
  *   메모는 보이는 칸 기간으로 보드 캘린더 API 에서 받고 화면이 거른다(`calendarNotes`). 리드 단계 변경 메모는 그리지 않는다.
@@ -166,7 +167,9 @@ export function CalendarView({
         <span className="ml-auto flex items-center gap-3 text-xs text-gray-500">
           <Legend markClass="size-2 rounded-full bg-blue-500">예정</Legend>
           <Legend markClass="size-2 rounded-full bg-red-500">기한 지남</Legend>
-          <Legend markClass="h-2 w-4 rounded-sm bg-emerald-200">광고 노출</Legend>
+          <Legend markClass="h-2 w-4 rounded-sm bg-linear-to-r from-emerald-200 via-sky-200 to-amber-200">
+            광고 노출(딜마다 색)
+          </Legend>
         </span>
       </div>
 
@@ -241,18 +244,20 @@ export function CalendarView({
                   key={`bar-${deal.id}-${period.index}`}
                   type="button"
                   onClick={() => onOpen(deal.salesLeadId, deal.id)}
-                  title={`${period.productName} · ${deal.name} · ${salesLeadDisplayName(deal.salesLead)} (${period.startDate} ~ ${period.endDate})`}
+                  title={`${deal.salesLead.companyName} · ${period.productName} · 딜 ${deal.name} (${period.startDate} ~ ${period.endDate})`}
                   style={{
                     gridColumn: `${bar.start + 1} / ${bar.end + 2}`,
                     gridRow: bar.lane + 2,
                   }}
                   className={cn(
-                    'mx-1 mt-0.5 truncate rounded bg-emerald-100 px-1.5 text-left text-[11px] leading-4 text-emerald-800 hover:bg-emerald-200',
+                    'mx-1 mt-0.5 truncate rounded px-1.5 text-left text-[11px] leading-4',
+                    exposureBarTone(deal.id),
                     // 앞 주에서 이어지거나 다음 주로 넘어가는 막대는 그 쪽 끝을 둥글리지 않는다.
                     period.startDate < week[0]!.date && 'ml-0 rounded-l-none',
                     period.endDate > week[6]!.date && 'mr-0 rounded-r-none',
                   )}
                 >
+                  <span className="font-semibold">{deal.salesLead.companyName}</span>{' '}
                   {period.productName}
                 </button>
               );

@@ -8,6 +8,7 @@ import {
 } from '@/entities/sales-deal/model/calendar';
 import { daysBetween } from '@/entities/sales-board/model/board';
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
+import { exposureBarTone } from './exposureBar';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -186,7 +187,8 @@ function TimelineLine({
               title={`${period.productName} · ${period.deal.name} (${period.startDate} ~ ${period.endDate})`}
               style={{ gridColumn: `${start + 2} / ${end + 3}`, gridRow: laneIndex + 1 }}
               className={cn(
-                'mx-0.5 mt-1 truncate rounded bg-emerald-100 px-1.5 text-left text-[11px] leading-5 text-emerald-800 hover:bg-emerald-200',
+                'mx-0.5 mt-1 truncate rounded px-1.5 text-left text-[11px] leading-5',
+                exposureBarTone(period.deal.id),
                 period.startDate < from && 'ml-0 rounded-l-none',
                 period.endDate > to && 'mr-0 rounded-r-none',
               )}
