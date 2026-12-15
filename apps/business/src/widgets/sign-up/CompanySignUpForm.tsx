@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { HttpError, signUpCompany, type SuccessResponseAuthTokenResponse } from '@ogonggo/api';
-import { Button, Checkbox, Input, cn } from '@ogonggo/ui';
+import { Button, CheckAllGroup, Checkbox, Input, cn } from '@ogonggo/ui';
 import { trackCompanyAuth } from '@/shared/analytics/bizEvents';
 import { saveTokens } from '@/shared/api/authTokens';
 import { formatPhone } from '@/shared/lib/formatPhone';
@@ -27,6 +27,7 @@ import {
   toCompanySignUpRequest,
   validateStep,
 } from './companySignUp';
+import { MarketingConsentModal } from './MarketingConsentModal';
 import { SIGN_UP_INPUT_CLASS, SIGN_UP_SUBMIT_CLASS, SignUpField } from './SignUpField';
 import { SignUpSelect } from './SignUpSelect';
 
@@ -35,6 +36,9 @@ type Step = 1 | 2;
 const STEP_TITLES: Record<Step, string> = { 1: '기업 정보', 2: '담당자·계정 정보' };
 
 const ID = (field: CompanySignUpField) => `company-signup-${field}`;
+
+/** `보기` 링크. 일반 회원 가입(`apps/web/src/features/sign-up/ui/UserSignUpForm.tsx`) 과 같다. */
+const TERMS_LINK_CLASS = 'shrink-0 text-sm text-gray-400 hover:text-gray-600';
 
 /**
  * 기업 회원 가입 폼. 기준은 `apps/web/src/features/sign-up/ui/CompanySignUpForm.tsx` 다. 두 단계다: 1단계 기업 정보,
@@ -55,6 +59,7 @@ export function CompanySignUpForm({ returnPath }: CompanySignUpFormProps) {
   const [errors, setErrors] = useState<CompanySignUpErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [marketingModalOpen, setMarketingModalOpen] = useState(false);
 
   const filled = isStepFilled(step, values);
 
@@ -337,6 +342,27 @@ export function CompanySignUpForm({ returnPath }: CompanySignUpFormProps) {
           <SignUpField label="추천인" htmlFor={ID('recommender')} error={errors.recommender}>
             <Input {...text('recommender')} placeholder="추천인이 있으면 입력해 주세요." />
           </SignUpField>
+          <CheckAllGroup
+            allLabel="전체 동의"
+            items={[
+              {
+                value: 'marketing',
+                label: '[선택] 오늘의 공고 채용 서비스와 광고 소식을 받아볼래요.',
+                trailing: (
+                  <button
+                    type="button"
+                    className={TERMS_LINK_CLASS}
+                    onClick={() => setMarketingModalOpen(true)}
+                  >
+                    보기
+                  </button>
+                ),
+              },
+            ]}
+            checked={values.marketingAgreed ? ['marketing'] : []}
+            onCheckedChange={(checked) => set('marketingAgreed', checked.includes('marketing'))}
+            className="pt-7"
+          />
         </div>
       )}
 
@@ -363,6 +389,11 @@ export function CompanySignUpForm({ returnPath }: CompanySignUpFormProps) {
           </Button>
         </div>
       </div>
+
+      <MarketingConsentModal
+        open={marketingModalOpen}
+        onClose={() => setMarketingModalOpen(false)}
+      />
     </form>
   );
 }
