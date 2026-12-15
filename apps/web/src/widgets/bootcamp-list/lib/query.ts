@@ -24,7 +24,7 @@ export const TAB_CATEGORIES: Record<BootcampTab, ListPublicBootcampsCategory | u
 };
 
 /** 목업의 `최신순` 드롭다운. `listPublicBootcamps`의 `sort`에 대응한다. */
-export const BOOTCAMP_SORTS = ['LATEST', 'VIEW_COUNT'] as const;
+export const BOOTCAMP_SORTS = ['LATEST', 'VIEW_COUNT', 'DEADLINE'] as const;
 export type BootcampSort = (typeof BOOTCAMP_SORTS)[number];
 
 export interface BootcampListQuery {

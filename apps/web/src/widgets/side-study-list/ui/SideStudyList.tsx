@@ -16,7 +16,8 @@ const PAGE_SIZE = 12;
 
 /**
  * `getRecruitmentPosts`(`GET /api/v1/recruitment-posts`). 탭이 고른 구분은 `recruitmentTypes`
- * 배열 하나로 보내고, `전체` 탭은 생략한다. 정렬은 보내지 않는다 — 기본 `LATEST` 가 id 역순이다.
+ * 배열 하나로 보내고, `전체` 탭은 생략한다. 정렬은 고른 값을 그대로 보낸다. 백엔드는 어느 정렬이든
+ * 모집 중인 글을 먼저 두고 마감된 글을 뒤에 둔다(LC-3699).
  *
  * 언랩은 채용공고·부트캠프 목록과 같다. 생성 타입은 `{ data, status, headers }` 를 선언하지만
  * `httpClient` 는 응답 봉투를 그대로 준다.
@@ -24,11 +25,13 @@ const PAGE_SIZE = 12;
 async function fetchSideStudyPage({
   page,
   tab,
+  sort,
 }: SideStudyListQuery): Promise<{ items: SideStudySummary[]; pageInfo: PageInfo }> {
   const kind = TAB_KINDS[tab];
   const response = (await getRecruitmentPosts({
     page: String(page),
     size: String(PAGE_SIZE),
+    sort,
     ...(kind ? { recruitmentTypes: [kind] } : {}),
   })) as unknown as SuccessResponsePageResponseRecruitmentPostSummaryResponse;
 

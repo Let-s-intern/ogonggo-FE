@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { enumOptions, type GetRecruitmentPostsSort } from '@ogonggo/api';
 import { Button, MenuItem } from '@ogonggo/ui';
+import { SortToggle, type SortOption } from '@/shared/ui/SortToggle';
 import {
   buildSideStudyListHref,
   SIDE_STUDY_TABS,
@@ -14,20 +16,20 @@ const TAB_LABELS: Record<SideStudyTab, string> = {
   study: '스터디',
 };
 
+const SORT_OPTIONS: SortOption<GetRecruitmentPostsSort>[] = enumOptions('RecruitmentPostSortType');
+
 export interface SideStudyListControlsProps {
   query: SideStudyListQuery;
 }
 
 /**
- * `사이드스터디.png`의 카드 그리드 바로 위 한 줄 — 왼쪽에 탭 세 개. 자바스크립트 없이 URL
- * 쿼리 파라미터를 바꾸는 `<Link>`다(부트캠프 목록의 탭과 같은 방식).
- *
- * 부트캠프 목록과 달리 오른쪽에 정렬 드롭다운도 `모집 중만` 토글도 없다 — 목업의 그 자리에는
- * `모집글 쓰기` 버튼이 있다(PRD 4.3).
+ * `사이드스터디.png`의 카드 그리드 바로 위 한 줄 — 왼쪽에 탭 세 개, 오른쪽에 정렬 드롭다운과
+ * `모집글 쓰기` 버튼(PRD 4.3). 탭과 정렬은 자바스크립트 없이 URL 쿼리 파라미터를 바꾸는 `<Link>`다
+ * (부트캠프 목록과 같은 방식). 정렬 선택지는 백엔드 카탈로그(`RecruitmentPostSortType`) 그대로다.
  *
  * 탭 글자는 `BootcampListControls`와 같이 `MenuItem`이 그린다. v14 시안
  * (`docs/asset/v14 사이드스터디 디자인 업데이트`)은 밑줄 없이 현재 탭만 굵고 진하며 나머지는 옅은
- * 회색이라, 그 셋을 여기서 덮어쓴다. 모바일은 `모집글 쓰기`가 탭 아래 오른쪽으로 내려간다(취준 고민의 `고민 올리기`와 같은 쪽).
+ * 회색이라, 그 셋을 여기서 덮어쓴다. 모바일은 정렬과 `모집글 쓰기`가 탭 아래 오른쪽으로 내려간다(취준 고민의 `고민 올리기`와 같은 쪽).
  */
 export function SideStudyListControls({ query }: SideStudyListControlsProps) {
   return (
@@ -55,9 +57,16 @@ export function SideStudyListControls({ query }: SideStudyListControlsProps) {
       {/* 작성 화면은 마이페이지 안에 있다(`/mypage/posts/new`, v4 PRD 5 절). 이 목록에서 누르면
           `app/(site)/side-studies/@modal` 이 가로채 목록 위에 모달로 연다. 로그인 가드는 그
           모달(`SideStudyPostFormModal`)이 한다. */}
-      <Button size="sm" className="self-end rounded-full px-4 md:self-auto" asChild>
-        <Link href="/mypage/posts/new">모집글 쓰기</Link>
-      </Button>
+      <div className="flex items-center gap-2 self-end md:self-auto">
+        <SortToggle
+          options={SORT_OPTIONS}
+          current={query.sort}
+          buildHref={(sort) => buildSideStudyListHref(query, { sort })}
+        />
+        <Button size="sm" className="rounded-full px-4" asChild>
+          <Link href="/mypage/posts/new">모집글 쓰기</Link>
+        </Button>
+      </div>
     </div>
   );
 }

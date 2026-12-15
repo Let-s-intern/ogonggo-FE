@@ -5,6 +5,7 @@ import { buildSideStudyListHref, parseSideStudyListQuery } from '@/widgets/side-
 interface SideStudySearchParams {
   page?: string;
   tab?: string;
+  sort?: string;
 }
 
 /**
@@ -23,7 +24,7 @@ const metadata: Metadata = {
   },
 };
 
-/** 탭과 쪽은 다른 글을 보이므로 정식 주소에 남긴다. 모르는 쿼리는 파싱에서 떨어진다. */
+/** 탭·정렬·쪽은 다른 글을 보이므로 정식 주소에 남긴다. 모르는 쿼리는 파싱에서 떨어진다. */
 export async function generateMetadata({
   searchParams,
 }: {
