@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import type { DataTableColumn } from '@ogonggo/ui';
 import type { AdminCompanyMemberResponse } from '@ogonggo/api/src/admin';
-import {
-  businessNumberOf,
-  labelOrDash,
-  marketingConsentLabel,
-} from '@/entities/member/model/companySignupInfo';
+import { businessNumberOf, labelOrDash } from '@/entities/member/model/companySignupInfo';
 import { MemberStatusBadge } from '@/shared/config/labels';
 import { formatDate, formatDateTime } from '@/shared/lib/format';
 
@@ -129,7 +125,17 @@ export const MEMBER_COLUMNS: MemberColumn[] = [
     key: 'marketingAgreed',
     header: '마케팅 수신 동의',
     defaultHidden: true,
-    render: (row) => marketingConsentLabel(row.marketingAgreed),
+    // 동의만 체크로 보인다. 거부와 묻기 전 가입(null)은 빈 상자다. 둘을 가르려면 행을 눌러 여는 창을 본다.
+    render: (row) => (
+      <input
+        type="checkbox"
+        checked={row.marketingAgreed === true}
+        readOnly
+        tabIndex={-1}
+        aria-label={row.marketingAgreed === true ? '동의' : '동의 안 함'}
+        className="pointer-events-none size-4 align-middle accent-blue-600"
+      />
+    ),
   },
   {
     key: 'marketingAgreedAt',
