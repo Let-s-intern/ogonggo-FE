@@ -130,11 +130,11 @@ export function parseRegions(value: string | string[] | undefined): JobRegion[] 
 }
 
 /** 주소의 `q`. 같은 이름이 되풀이돼 배열로 와도 첫 값만 쓴다. */
-/** 주소의 `sort`. 조회순이 아니면 전부 최신순이다. */
+/** 주소의 `sort`. 모르는 값은 전부 최신순이다. */
 export function parseSort(value: string | undefined): ListPublicJobsSort {
-  return value === ListPublicJobsSort.VIEW_COUNT
-    ? ListPublicJobsSort.VIEW_COUNT
-    : ListPublicJobsSort.LATEST;
+  return (
+    Object.values(ListPublicJobsSort).find((sort) => sort === value) ?? ListPublicJobsSort.LATEST
+  );
 }
 
 export function parseKeywordParam(value: string | string[] | undefined): string | undefined {
