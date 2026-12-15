@@ -36,7 +36,7 @@ export const labelOrDash = (
 /**
  * 마케팅 수신 동의(LC-3727). 묻기 전에 가입한 회원은 서버가 null 을 주므로 거부와 나눠 `확인 안 됨` 이다.
  */
-export const marketingConsentLabel = (agreed: boolean | null | undefined) =>
+const marketingConsentLabel = (agreed: boolean | null | undefined) =>
   agreed == null ? '확인 안 됨' : agreed ? '동의' : '거부';
 
 /**
