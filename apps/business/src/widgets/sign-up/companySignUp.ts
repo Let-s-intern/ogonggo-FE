@@ -36,6 +36,8 @@ export interface CompanySignUpValues {
   password: string;
   passwordConfirm: string;
   recommender: string;
+  /** `[선택]` 마케팅 수신 동의. 체크하지 않아도 가입된다. */
+  marketingAgreed: boolean;
 }
 
 export type CompanySignUpField = keyof CompanySignUpValues;
@@ -59,6 +61,7 @@ export const EMPTY_COMPANY_SIGN_UP: CompanySignUpValues = {
   password: '',
   passwordConfirm: '',
   recommender: '',
+  marketingAgreed: false,
 };
 
 /** 백엔드 `@Size`. 입력칸 `maxLength` 로 막는다. */
@@ -236,5 +239,7 @@ export function toCompanySignUpRequest(values: CompanySignUpValues): CompanySign
     managerDuty: values.managerDuty || undefined,
     managerPhone: optional(values.managerPhone),
     recommender: optional(values.recommender),
+    // 이 화면은 동의를 묻는다. 체크하지 않은 것은 거부(false)로 보내 묻지 않은 기존 회원(null)과 가른다.
+    marketingAgreed: values.marketingAgreed,
   };
 }
