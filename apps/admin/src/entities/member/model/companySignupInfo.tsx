@@ -1,6 +1,7 @@
 import { enumLabel } from '@ogonggo/api';
 import type { AdminCompanyMemberResponse } from '@ogonggo/api/src/admin';
 import type { DescriptionItem } from '@ogonggo/ui';
+import { formatDateTime } from '@/shared/lib/format';
 
 /**
  * 기업 회원이 가입 때 낸 기업·담당자 정보(LC-3526)를 `DescriptionList` 줄로 바꾼다. 목록 모달과 상세 화면이
@@ -20,6 +21,8 @@ type CompanySignupInfo = Pick<
   | 'managerTitle'
   | 'managerDuty'
   | 'recommender'
+  | 'marketingAgreed'
+  | 'marketingAgreedAt'
 >;
 
 const orDash = (value: string | undefined) => value ?? '-';
@@ -29,6 +32,12 @@ const labelOrDash = (
   name: 'CompanyType' | 'CompanyEmployeeCountRange' | 'CompanyManagerDuty',
   value: string | undefined,
 ) => (value ? enumLabel(name, value) : '-');
+
+/**
+ * 마케팅 수신 동의(LC-3727). 묻기 전에 가입한 회원은 서버가 null 을 주므로 거부와 나눠 `확인 안 됨` 이다.
+ */
+const marketingConsentLabel = (agreed: boolean | null | undefined) =>
+  agreed == null ? '확인 안 됨' : agreed ? '동의' : '거부';
 
 /**
  * 사업자 번호 칸. 종류 라벨과 하이픈 넣은 번호(가입 화면과 같은 자리), 해외 기업은 종류 라벨만 보인다.
@@ -82,5 +91,8 @@ export function managerInfoItems(member: CompanySignupInfo): DescriptionItem[] {
     { label: '직책', value: orDash(member.managerTitle) },
     { label: '담당 업무', value: labelOrDash('CompanyManagerDuty', member.managerDuty) },
     { label: '추천인', value: orDash(member.recommender), full: true },
+    { label: '마케팅 수신 동의', value: marketingConsentLabel(member.marketingAgreed) },
+    // 동의했을 때만 시각이 있다. 거부·확인 안 됨은 `-` 다.
+    { label: '동의 시각', value: formatDateTime(member.marketingAgreedAt) },
   ];
 }
