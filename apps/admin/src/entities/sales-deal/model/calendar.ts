@@ -5,11 +5,39 @@ import type { SalesDeal } from './types';
  *
  * - 광고 노출 기간: 딜에 연결한 계약의 광고 상품마다 노출 시작일~종료일을 막대로 그린다. 한쪽만 있으면 그날 하루 막대다. 둘 다
  *   없으면 그리지 않는다. 종료일이 시작일보다 앞이면 둘을 바꿔 그린다.
- * - 예정 메모: 붙은 딜이 있으면 딜 이름으로, 없으면 리드 이름으로 보인다. 붙은 딜이 지워졌거나 다른 리드로 옮겨졌으면 딜이
- *   없는 메모로 본다.
+ * - 메모: 예정·딜 변경·기록을 그린다(2026-12-15 사용자, 리드 단계 변경은 그리지 않는다). 붙은 딜이 있으면 딜 이름으로, 없으면
+ *   리드 이름으로 보인다. 붙은 딜이 지워졌거나 다른 리드로 옮겨졌으면 딜이 없는 메모로 본다.
+ * - 무엇을 보일지는 범례에서 켜고 끄고, 딜 표 문서의 `view.calendar` 에 팀 공용으로 저장한다(`parseCalendarSettings`).
  */
 
-/** 캘린더 API 의 예정 메모에서 이 계산이 읽는 값. 서버는 없는 값을 `null` 로 준다. */
+/** 캘린더에서 켜고 끄는 층. 메모 종류(`type`) 셋과 광고 노출 막대다. 범례 순서다. */
+export const CALENDAR_LAYERS = ['SCHEDULED', 'DEAL_CHANGE', 'RECORD', 'ADVERTISEMENT'] as const;
+export type CalendarLayer = (typeof CALENDAR_LAYERS)[number];
+export type CalendarNoteType = Exclude<CalendarLayer, 'ADVERTISEMENT'>;
+
+export interface CalendarSettings {
+  /** 숨긴 층. */
+  hidden: CalendarLayer[];
+}
+
+/** 저장한 설정이 없을 때. 기록은 많아 예정 메모를 `+N건` 뒤로 밀어내므로 꺼 둔다. */
+const DEFAULT_HIDDEN: CalendarLayer[] = ['RECORD'];
+
+const isLayer = (value: unknown): value is CalendarLayer =>
+  (CALENDAR_LAYERS as readonly unknown[]).includes(value);
+
+/** 딜 표 문서의 `view.calendar` 를 읽는다. 없거나 모양이 틀리면 기본값(기록만 숨김)이다. */
+export function parseCalendarSettings(raw: unknown): CalendarSettings {
+  const hidden = (raw as { hidden?: unknown } | undefined)?.hidden;
+  return { hidden: Array.isArray(hidden) ? hidden.filter(isLayer) : DEFAULT_HIDDEN };
+}
+
+/** 하루 칸 안의 차례. 접혀도 예정이 먼저 보이게 예정, 딜 변경, 기록 순이다. */
+const NOTE_RANK: Record<CalendarNoteType, number> = { SCHEDULED: 0, DEAL_CHANGE: 1, RECORD: 2 };
+
+const isNoteType = (value: string): value is CalendarNoteType => value in NOTE_RANK;
+
+/** 캘린더 API 의 메모에서 이 계산이 읽는 값. 서버는 없는 값을 `null` 로 준다. */
 export interface CalendarNoteInput {
   id: number;
   type: string;
@@ -31,6 +59,7 @@ export interface DealPeriod {
 
 export interface CalendarNote {
   id: number;
+  type: CalendarNoteType;
   date: string;
   content: string;
   overdue: boolean;
@@ -62,7 +91,7 @@ export function dealPeriods(deals: SalesDeal[], from: string, to: string): DealP
 }
 
 /**
- * 캘린더에 그릴 예정 메모. 예정(`SCHEDULED`)만 남긴다.
+ * 캘린더에 그릴 메모. 예정·딜 변경·기록 중 `hidden` 에 없는 종류만 남기고, 날짜 순에 같은 날이면 `NOTE_RANK` 순이다.
  *
  * - 딜이 붙은 메모는 그 딜이 `shownDeals`(보드 필터를 건 딜)에 있을 때만 남긴다.
  * - 딜이 없는 메모는 `showLead(리드 id)` 가 참일 때만 남긴다.
@@ -73,19 +102,22 @@ export function calendarNotes(
   allDeals: SalesDeal[],
   shownDeals: SalesDeal[],
   showLead: (salesLeadId: number) => boolean,
+  hidden: readonly CalendarLayer[] = [],
 ): CalendarNote[] {
   const byId = new Map(allDeals.map((deal) => [deal.id, deal]));
   const shown = new Set(shownDeals.map((deal) => deal.id));
-  return notes.flatMap((note) => {
-    if (note.type !== 'SCHEDULED') return [];
+  const picked = notes.flatMap((note) => {
+    const { type } = note;
+    if (!isNoteType(type) || hidden.includes(type)) return [];
     const attached = note.salesDealId != null ? byId.get(note.salesDealId) : undefined;
     const deal = attached && attached.salesLeadId === note.card.id ? attached : null;
     if (deal ? !shown.has(deal.id) : !showLead(note.card.id)) return [];
     return [
       {
         id: note.id,
+        type,
         date: note.date,
-        content: note.content || '예정',
+        content: note.content || (type === 'SCHEDULED' ? '예정' : '내용 없음'),
         overdue: note.overdue,
         salesLeadId: note.card.id,
         card: note.card,
@@ -93,6 +125,9 @@ export function calendarNotes(
       },
     ];
   });
+  return picked.sort(
+    (a, b) => a.date.localeCompare(b.date) || NOTE_RANK[a.type] - NOTE_RANK[b.type],
+  );
 }
 
 /** 타임라인의 딜 한 줄. 같은 딜의 상품 막대가 겹치면 아래 줄(`lanes`)로 나눠 놓는다. */
