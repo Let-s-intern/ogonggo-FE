@@ -14,26 +14,71 @@ import {
   useSalesDeals,
   useUnlinkSalesDealContract,
 } from '@/entities/sales-deal/api/useSalesDeals';
-import type { SalesDeal } from '@/entities/sales-deal/model/types';
+import type { SalesDeal, SalesDealContract } from '@/entities/sales-deal/model/types';
 import { AdContractCreateModal } from '@/features/ad-contract-create';
 import { advertisementErrorMessage, errorCode } from '@/shared/api/advertisementErrors';
 import { formatDate } from '@/shared/lib/format';
 
-/** 연결한 계약 한 줄 글. 배너의 `연결 계약` 고르기(`ContractField`)와 같은 모양이다. */
-const contractText = (contract: {
-  id: number;
-  companyName: string;
-  contractName: string;
-  status: string;
-}) =>
-  `#${contract.id} ${contract.companyName} · ${contract.contractName} (${enumLabel('AdvertisementContractStatus', contract.status)})`;
+/** 노출 기간. 정하지 않은 상품은 `기간 미정` 이고 한쪽만 있으면 빈쪽을 비워 둔다. */
+const periodText = (startDate: string | null, endDate: string | null) =>
+  startDate || endDate
+    ? `${startDate ? formatDate(startDate) : ''} ~ ${endDate ? formatDate(endDate) : ''}`
+    : '기간 미정';
+
+/**
+ * 연결한 계약 미리보기(2026-12-15 사용자). 계약 상세로 가지 않아도 내용이 보이게 계약명·상태·공고명·결제일·광고 상품별 노출 기간을
+ * 적는다. 딜 줄이 이미 보이는 회사명(리드)·금액·결제 완료 여부는 다시 적지 않는다. 계약명은 계약 상세 링크다.
+ */
+function ContractPreview({ contract }: { contract: SalesDealContract }) {
+  const recruitmentTitle =
+    contract.recruitmentTitle && contract.recruitmentTitle !== contract.contractName
+      ? contract.recruitmentTitle
+      : null;
+  return (
+    <div className="flex w-full flex-col gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Link
+          to={`/business/advertisement-contracts/${contract.id}`}
+          target="_blank"
+          className="min-w-0 truncate font-medium text-blue-500 hover:underline"
+        >
+          {contract.contractName}
+        </Link>
+        <span className="shrink-0 text-xs text-gray-400">#{contract.id}</span>
+        <Badge tone={CONTRACT_STATUS_TONE[contract.status]} className="shrink-0 py-0.5 text-xs">
+          {enumLabel('AdvertisementContractStatus', contract.status)}
+        </Badge>
+      </span>
+      {recruitmentTitle || contract.paidDate ? (
+        <span className="flex flex-wrap gap-x-3 text-xs text-gray-600">
+          {recruitmentTitle ? <span>공고 {recruitmentTitle}</span> : null}
+          {contract.paidDate ? <span>결제일 {formatDate(contract.paidDate)}</span> : null}
+        </span>
+      ) : null}
+      {contract.products.length === 0 ? (
+        <span className="text-xs text-gray-500">붙인 광고 상품이 없습니다.</span>
+      ) : (
+        <ul className="flex flex-col gap-0.5 text-xs">
+          {contract.products.map((product, index) => (
+            <li key={index} className="flex min-w-0 gap-2">
+              <span className="min-w-0 truncate text-gray-900">{product.productName}</span>
+              <span className="shrink-0 text-gray-500">
+                {periodText(product.startDate, product.endDate)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /**
  * 펼친 딜의 `광고 계약` 줄(PRD `prd-ad-contract-from-deal.md` 프론트 1번, LC-3730). 딜 하나에 계약 하나다.
  *
  * - 연결한 계약이 없으면 `광고 계약 만들기`(딜 값을 채운 모달, `features/ad-contract-create`)와 `기존 계약 연결`(회사명으로 찾은
  *   유료 계약 카드에서 고르기, `ContractPicker`)을 둔다.
- * - 연결되어 있으면 `#id 회사명 · 공고명 (상태)` 를 계약 상세 링크로 보이고 옆에 `연결 해제` 를 둔다. 해제는 다시 연결할 수 있어
+ * - 연결되어 있으면 계약 미리보기(`ContractPreview`)를 보이고 아래에 `연결 해제` 를 둔다. 해제는 다시 연결할 수 있어
  *   확인 창을 띄우지 않는다.
  *
  * 계약 하나는 지우지 않은 딜 하나에만 붙는다. 고르기 목록은 다른 딜에 붙은 계약에 그 딜 이름을 달고 고를 수 없게 한다. 딜 목록이
@@ -50,14 +95,8 @@ export function DealContractRow({ deal }: { deal: SalesDeal }) {
       <dt className="truncate px-2 py-[7px] text-sm text-gray-500">광고 계약</dt>
       <dd className="flex min-w-0 flex-col gap-2 px-2 py-1 text-sm">
         {contract ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to={`/business/advertisement-contracts/${contract.id}`}
-              target="_blank"
-              className="min-w-0 text-blue-500 hover:underline"
-            >
-              {contractText(contract)}
-            </Link>
+          <div className="flex flex-col items-start gap-1">
+            <ContractPreview contract={contract} />
             <Button
               size="sm"
               variant="ghost"
