@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Button, Checkbox, Field, Input, Modal, Select } from '@ogonggo/ui';
+import { Button, Callout, Checkbox, Field, Input, Modal, Select } from '@ogonggo/ui';
 import {
   type DealKanban,
   type KanbanColumn,
   NO_VALUE,
+  STAGE_GROUP,
   groupByOptions,
   orderedColumns,
 } from '@/entities/sales-deal/model/kanban';
@@ -12,8 +13,11 @@ import type { SalesTableProperty } from '@/entities/sales-table/model/types';
 const NAME_MAX = 30;
 
 /**
- * 커스텀 칸반 설정 창(PRD `prd-sales-deal-contract-split.md` 4장). 탭 이름, 칸을 나눌 기준, 칸 순서와 숨김, 탭 순서를 정하고
+ * 칸반 설정 창(PRD `prd-sales-deal-contract-split.md` 4장). 탭 이름, 칸을 나눌 기준, 칸 순서와 숨김, 탭 순서를 정하고
  * 지운다. 새 칸반이면 `kanban` 이 없고 지우기·탭 순서가 없다(맨 뒤에 붙는다).
+ *
+ * 기본 칸반(`base`)도 이 창으로 이름·칸 순서·숨김을 바꾼다(2026-12-14 사용자). 기준은 딜 단계로 고정이라 바꿀 수 없게 보이고,
+ * 늘 첫 탭이라 탭 순서가 없고 지울 수 없다. 리드 카드가 놓이는 단계 칸을 숨기면 리드 카드도 안 보인다고 알린다.
  *
  * 기준을 바꾸면 칸이 달라져 칸 순서·숨김을 비운다. 저장하면 부르는 쪽이 딜 표 문서에 칸반 목록을 통째로 저장한다.
  */
@@ -23,6 +27,7 @@ export function KanbanSettingsModal({
   count,
   properties,
   columnsOf,
+  base,
   onSave,
   onDelete,
   onClose,
@@ -36,11 +41,13 @@ export function KanbanSettingsModal({
   properties: SalesTableProperty[];
   /** 기준의 모든 칸(기본 순서). 지운 속성이면 `null`. */
   columnsOf: (groupBy: string) => KanbanColumn[] | null;
+  /** 기본 칸반을 고칠 때. 리드 카드가 놓이는 단계 id(단계 선택지의 첫 단계)를 받는다. */
+  base?: { leadStageId: string | undefined };
   onSave: (kanban: Omit<DealKanban, 'id'>, position: number) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const choices = groupByOptions(properties);
+  const choices = base ? [{ key: STAGE_GROUP, name: '딜 단계' }] : groupByOptions(properties);
   const [name, setName] = useState(kanban?.name ?? '새 칸반');
   const [groupBy, setGroupBy] = useState(kanban?.groupBy ?? 'manager');
   const [order, setOrder] = useState<string[]>(kanban?.order ?? []);
@@ -48,6 +55,7 @@ export function KanbanSettingsModal({
   const [tabPosition, setTabPosition] = useState(position);
   const columns = orderedColumns(columnsOf(groupBy) ?? [], order);
   const nameMissing = name.trim() === '';
+  const leadColumn = base ? columns.find((column) => column.key === base.leadStageId) : undefined;
 
   const move = (index: number, offset: number) => {
     const keys = columns.map((column) => column.key);
@@ -88,10 +96,15 @@ export function KanbanSettingsModal({
         <Field
           label="칸 나누기"
           htmlFor="kanban-group-by"
-          hint="딜 단계, 딜 담당자, 딜 표의 선택 속성 중에서 골라요."
+          hint={
+            base
+              ? '기본 칸반은 딜 단계로 칸을 나눠요. 칸 순서는 이 칸반에만 걸려요.'
+              : '딜 단계, 딜 담당자, 딜 표의 선택 속성 중에서 골라요.'
+          }
         >
           <Select
             id="kanban-group-by"
+            disabled={!!base}
             options={[
               ...(choices.some((choice) => choice.key === groupBy)
                 ? []
@@ -149,8 +162,13 @@ export function KanbanSettingsModal({
               ))}
             </ul>
           )}
+          {leadColumn && hidden.includes(leadColumn.key) ? (
+            <Callout tone="warning" className="mt-1">
+              '{leadColumn.name}' 칸을 숨기면 그 칸의 리드·고객사 카드도 칸반에 안 보여요.
+            </Callout>
+          ) : null}
         </section>
-        {kanban && count > 1 ? (
+        {kanban && !base && count > 1 ? (
           <Field label="탭 순서" htmlFor="kanban-position" hint="기본 칸반은 늘 맨 앞이에요.">
             <Select
               id="kanban-position"

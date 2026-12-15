@@ -12,6 +12,7 @@ import {
   sortBoardDeals,
   sortLeadCards,
 } from '@/entities/sales-deal/model/board';
+import { type DefaultKanbanSettings, visibleStages } from '@/entities/sales-deal/model/kanban';
 import {
   type SalesDeal,
   type SalesDealOptions,
@@ -53,11 +54,14 @@ const LEAD_GROUPS = [
  * - 첫 칸(`시작 전`)에는 딜 카드 아래에 리드 카드와 고객사 카드를 묶음을 나눠 둔다(2026-12-09 사용자). 리드 카드를 다른 단계 칸에 놓으면 딜 이름을
  *   적는 작은 창이 뜨고, 확인하면 그 리드에 놓은 칸 단계의 딜을 만든다. 리드 카드는 딜을 만든 뒤에도 남는다(리드 하나에 딜 여럿).
  *   누르면 리드 상세가 열린다. 묶음마다 마지막 컨택이 늦은 순으로 30장씩 그리고 `더 보기` 로 늘린다.
+ * - 칸 순서와 숨김은 기본 칸반 설정(`settings`, 2026-12-14 사용자)을 따른다. 리드 카드는 순서와 상관없이 단계 선택지의 첫
+ *   단계 칸에 놓이고, 그 칸을 숨기면 보이지 않는다. 카드의 단계 드롭다운은 숨긴 단계까지 모두 보인다.
  */
 export function KanbanView({
   deals,
   leads,
   options,
+  settings,
   today,
   onOpen,
   onOpenLead,
@@ -66,6 +70,8 @@ export function KanbanView({
   /** `시작 전` 칸의 리드 카드. 보드 필터를 건 뒤다. */
   leads: BoardLeadCard[];
   options: SalesDealOptions;
+  /** 기본 칸반 설정(칸 순서·숨김). */
+  settings: DefaultKanbanSettings;
   today: string;
   onOpen: (deal: SalesDeal) => void;
   onOpenLead: (salesLeadId: number) => void;
@@ -82,6 +88,7 @@ export function KanbanView({
   const properties = useSalesDealTable().data?.properties ?? [];
   const stages = options.stages;
   const firstStageId = stages[0]?.id;
+  const shown = visibleStages(stages, settings);
   const leadCards = sortLeadCards(leads);
 
   const move = (deal: SalesDeal, stageId: string) => {
@@ -114,9 +121,14 @@ export function KanbanView({
             '단계를 바꾸지 못했습니다. 원래 칸으로 되돌렸습니다.'}
         </Callout>
       ) : null}
+      {shown.length === 0 ? (
+        <p className="py-10 text-center text-sm text-gray-500">
+          보이는 칸이 없어요. 칸반 설정에서 칸을 켜 주세요.
+        </p>
+      ) : null}
       {/* 높이는 판 위(제목·입력줄·필터)를 뺀 화면 높이쯤이다. 위가 더 길어져도 판이 화면보다 작아 한 번에 다 보인다. */}
       <div className="flex h-[calc(100vh-15rem)] min-h-96 gap-2 overflow-x-auto pb-4">
-        {stages.map((stage) => {
+        {shown.map((stage) => {
           const cards = sortBoardDeals(deals.filter((deal) => deal.stageId === stage.id));
           const stageLeads = stage.id === firstStageId ? leadCards : [];
           const isTarget = dragOver === stage.id;

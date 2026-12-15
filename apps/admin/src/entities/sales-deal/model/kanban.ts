@@ -1,6 +1,6 @@
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
 import { customValue } from '@/entities/sales-table/model/value';
-import type { SalesDeal, SalesDealOptions } from './types';
+import type { SalesDeal, SalesDealOptions, SalesDealStageOption } from './types';
 
 /**
  * 커스텀 칸반(PRD `prd-sales-deal-contract-split.md` 4장). 세일즈 보드 칸반 위 탭으로, 기본 칸반(딜 단계, 리드 카드 포함) 뒤에
@@ -116,9 +116,49 @@ export function orderedColumns(columns: KanbanColumn[], order: string[]): Kanban
   return [...first, ...columns.filter((column) => !listed.has(column.key))];
 }
 
-/** 보드에 그릴 칸(순서를 걸고 숨긴 칸을 뺀 것). */
-export const visibleColumns = (kanban: DealKanban, columns: KanbanColumn[]) =>
-  orderedColumns(columns, kanban.order).filter((column) => !kanban.hidden.includes(column.key));
+/** 보드에 그릴 칸(순서를 걸고 숨긴 칸을 뺀 것). 커스텀 칸반과 기본 칸반이 같이 쓴다. */
+export const visibleColumns = (
+  kanban: Pick<DealKanban, 'order' | 'hidden'>,
+  columns: KanbanColumn[],
+) => orderedColumns(columns, kanban.order).filter((column) => !kanban.hidden.includes(column.key));
+
+/**
+ * 기본 칸반(첫 탭, 딜 단계, 리드 카드 포함)의 설정. 딜 표 문서의 `view.defaultKanban` 에 팀 공용으로 둔다. 이름이 비면
+ * `기본 칸반` 이다. 칸은 딜 단계 id 이고 기준은 딜 단계로 고정이다. 칸 순서는 칸반에만 걸리고 딜 단계 선택지 순서(다른 화면이
+ * 쓰는 값)는 바꾸지 않는다. 숨긴 칸의 딜과 리드 카드(첫 단계 칸)는 칸반에 보이지 않을 뿐이다.
+ */
+export interface DefaultKanbanSettings {
+  name: string;
+  order: string[];
+  hidden: string[];
+}
+
+export const DEFAULT_KANBAN_NAME = '기본 칸반';
+
+/** 표 문서의 `view.defaultKanban` 을 읽는다. 없거나 모양이 틀린 칸은 기본값(이름 없음, 단계 순서 그대로, 숨김 없음)이다. */
+export function parseDefaultKanban(raw: unknown): DefaultKanbanSettings {
+  if (!isRecord(raw)) return { name: '', order: [], hidden: [] };
+  return {
+    name: typeof raw.name === 'string' ? raw.name.trim() : '',
+    order: strings(raw.order),
+    hidden: strings(raw.hidden),
+  };
+}
+
+export const defaultKanbanName = (settings: DefaultKanbanSettings) =>
+  settings.name || DEFAULT_KANBAN_NAME;
+
+/** 기본 칸반에 그릴 단계. 설정에 없는 새 단계는 선택지 순서대로 뒤에 붙고, 지운 단계 id 는 무시한다. */
+export function visibleStages(
+  stages: SalesDealStageOption[],
+  settings: DefaultKanbanSettings,
+): SalesDealStageOption[] {
+  const byId = new Map(stages.map((stage) => [stage.id, stage]));
+  return visibleColumns(
+    settings,
+    stages.map((stage) => ({ key: stage.id, name: stage.name })),
+  ).flatMap((column) => byId.get(column.key) ?? []);
+}
 
 /** 딜이 놓일 칸의 키. 없는 칸이면 `값 없음` 이다(단계 기준이면 칸이 없는 단계도 그 단계 키 그대로). */
 export function dealColumnKey(

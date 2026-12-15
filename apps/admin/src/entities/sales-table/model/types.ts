@@ -76,6 +76,8 @@ export interface SalesTableView {
    * 해서 여기서는 받은 그대로 들고 다닌다.
    */
   kanbans?: unknown[];
+  /** 딜 표 문서만 쓰는 기본 칸반 설정(이름·칸 순서·숨김, 같은 파일이 해석한다). `kanbans` 와 같은 이유로 받은 그대로 들고 다닌다. */
+  defaultKanban?: Record<string, unknown>;
 }
 
 export interface SalesTable {
@@ -155,6 +157,7 @@ export function parseView(raw: unknown): SalesTableView {
     filters,
     ...(Object.keys(widths).length > 0 ? { widths } : {}),
     ...(Array.isArray(raw.kanbans) ? { kanbans: raw.kanbans as unknown[] } : {}),
+    ...(isRecord(raw.defaultKanban) ? { defaultKanban: raw.defaultKanban } : {}),
   };
 }
 

@@ -3,6 +3,7 @@ import { Button, Select, cn } from '@ogonggo/ui';
 import { useSalesLeadSearch } from '@/entities/sales-lead/api/useSalesLeads';
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { useCreateSalesDeal, useSalesDealOptions } from '@/entities/sales-deal/api/useSalesDeals';
+import type { CreateSalesDealRequest } from '@/entities/sales-deal/model/types';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 
 const INPUT =
@@ -13,7 +14,8 @@ const DESCRIPTION_MAX = 2000;
 
 /**
  * 딜 만들기 한 줄(PRD `prd-sales-deal.md` 3장). 매출 탭 딜 표 맨 아래 `+ 새로 만들기`, 리드 상세의 `+ 딜 추가`, 칸반 칸 맨 위의
- * `+ 딜 추가`(그 칸의 단계로 시작, `stageId`)가 함께 쓴다.
+ * `+ 딜 추가`(그 칸의 단계로 시작, `stageId`)가 함께 쓴다. 커스텀 칸반의 칸에서 열면 그 칸의 담당자·속성 값을 함께 보낸다
+ * (`values`, 2026-12-14 사용자). 만들기 API 가 그 값을 받아 따로 고치지 않는다.
  *
  * - 리드: 딜은 리드·고객사 행 없이 만들 수 없어 먼저 고른다. 상세에서는 그 행으로 정해져 있고(`salesLeadId`), 표에서는
  *   회사명·이름을 적어 찾고 고른다.
@@ -25,11 +27,14 @@ const DESCRIPTION_MAX = 2000;
 export function NewDealForm({
   salesLeadId: fixedLeadId,
   stageId: initialStage = '',
+  values,
   onClose,
 }: {
   salesLeadId?: number;
   /** 처음 고른 단계. 없으면 첫 단계다. */
   stageId?: string;
+  /** 만들 때 함께 보낼 값(담당자, 사용자 정의 값). 단계는 폼에서 고른 값이 이긴다. */
+  values?: Omit<CreateSalesDealRequest, 'salesLeadId' | 'name' | 'memo'>;
   onClose: () => void;
 }) {
   const create = useCreateSalesDeal();
@@ -59,7 +64,7 @@ export function NewDealForm({
         event.preventDefault();
         if (!ready || create.isPending || salesLeadId === undefined) return;
         create.mutate(
-          { salesLeadId, name: name.trim(), stageId, memo: description.trim() || null },
+          { ...values, salesLeadId, name: name.trim(), stageId, memo: description.trim() || null },
           { onSuccess: reset },
         );
       }}

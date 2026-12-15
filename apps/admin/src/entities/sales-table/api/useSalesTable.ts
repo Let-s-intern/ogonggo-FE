@@ -114,12 +114,20 @@ export function useTableDocumentEditor(
   const latest = () => queryClient.getQueryData<SalesTable>(queryKey) ?? table;
   const commit = (next: SalesTable) => save.mutate(next, { onError });
 
-  // 커스텀 칸반(`view.kanbans`)은 표 뷰와 같은 문서에 산다. 표 뷰만 바꾸는 저장(보기 초기화 포함)이 칸반을 지우지 않게, 칸반을
-  // 보내지 않으면 지금 것을 그대로 둔다.
+  // 칸반 설정(커스텀 칸반 `view.kanbans`, 기본 칸반 `view.defaultKanban`)은 표 뷰와 같은 문서에 산다. 표 뷰만 바꾸는 저장(보기
+  // 초기화 포함)이 칸반 설정을 지우지 않게, 보내지 않으면 지금 것을 그대로 둔다.
   const saveView = (view: SalesTableView) => {
     const current = latest();
     const kanbans = view.kanbans ?? current.view.kanbans;
-    commit({ ...current, view: { ...view, ...(kanbans ? { kanbans } : {}) } });
+    const defaultKanban = view.defaultKanban ?? current.view.defaultKanban;
+    commit({
+      ...current,
+      view: {
+        ...view,
+        ...(kanbans ? { kanbans } : {}),
+        ...(defaultKanban ? { defaultKanban } : {}),
+      },
+    });
   };
   const addProperty = (name: string, type: PropertyType) => {
     const current = latest();
@@ -151,6 +159,7 @@ export function useTableDocumentEditor(
         filters: view.filters.filter((filter) => filter.key !== id),
         widths,
         ...(view.kanbans ? { kanbans: view.kanbans } : {}),
+        ...(view.defaultKanban ? { defaultKanban: view.defaultKanban } : {}),
       },
     });
   };

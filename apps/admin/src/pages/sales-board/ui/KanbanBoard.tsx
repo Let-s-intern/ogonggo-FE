@@ -5,7 +5,10 @@ import type { BoardLeadCard } from '@/entities/sales-deal/model/board';
 import {
   type DealKanban,
   type KanbanColumn,
+  STAGE_GROUP,
   allColumns,
+  defaultKanbanName,
+  parseDefaultKanban,
   parseKanbans,
 } from '@/entities/sales-deal/model/kanban';
 import type { SalesDeal, SalesDealOptions } from '@/entities/sales-deal/model/types';
@@ -18,6 +21,7 @@ import { KanbanView } from './KanbanView';
 /**
  * 칸반 보기의 탭(PRD `prd-sales-deal-contract-split.md` 4장). 첫 탭은 기본 칸반(딜 단계, 리드 카드 포함)이고 지울 수 없다. 그
  * 뒤로 운영자가 만든 칸반이 저장한 순서대로 놓이고, 끝에 `+ 칸반 추가` 가 있다. 고른 탭은 주소(`?kanban=<id>`)에 남는다.
+ * 기본 칸반도 설정 창에서 이름·칸 순서·숨김을 바꾼다(`view.defaultKanban`, 2026-12-14 사용자).
  *
  * 칸반 목록은 딜 표 문서의 뷰(`view.kanbans`)다. 저장은 표 문서 통째 교체라 지금 속성과 표 뷰를 함께 보내고, 실패하면
  * 되돌린다(`useSalesDealTableEditor`).
@@ -49,11 +53,16 @@ export function KanbanBoard({
   const { properties, view } = editor.table;
   const kanbans = parseKanbans(view.kanbans);
   const active = kanbans.find((kanban) => kanban.id === kanbanId);
-  const [editing, setEditing] = useState<'new' | DealKanban | null>(null);
+  const base = parseDefaultKanban(view.defaultKanban);
+  const [editing, setEditing] = useState<'new' | 'default' | DealKanban | null>(null);
 
   const saveKanbans = (next: DealKanban[]) => {
     setError(null);
     editor.saveView({ ...view, kanbans: next });
+  };
+  const saveBase = (next: Pick<DealKanban, 'name' | 'order' | 'hidden'>) => {
+    setError(null);
+    editor.saveView({ ...view, defaultKanban: { ...next } });
   };
   const columnsOf = (groupBy: string) =>
     allColumns(groupBy, { options, properties, managers, deals });
@@ -66,10 +75,10 @@ export function KanbanBoard({
       aria-selected={(active?.id ?? '') === id}
       onClick={() => onKanbanChange(id)}
       className={cn(
-        'h-8 max-w-48 shrink-0 truncate rounded-md px-3 text-[13px] transition-colors',
+        'h-11 max-w-48 shrink-0 truncate rounded-t-md border-b-2 px-3 text-base transition-colors',
         (active?.id ?? '') === id
-          ? 'bg-blue-50 font-bold text-blue-700'
-          : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
+          ? 'border-blue-500 font-semibold text-blue-500'
+          : 'border-transparent font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900',
       )}
     >
       {label}
@@ -78,32 +87,34 @@ export function KanbanBoard({
 
   return (
     <>
-      <div className="mb-3 flex items-center gap-2">
+      {/* 탭 줄은 `@ogonggo/ui` 의 `Tabs` 모양(고른 탭 파란 밑줄)이고 아래 구분선으로 판과 나눈다. 위의 보기 고르기(알약 모양)와
+          헷갈리지 않게 했다(2026-12-14 사용자). `+ 칸반 추가` 는 탭이 아니라 점선 보조 버튼이고, 설정은 고른 탭의 것이라 하나만 오른쪽
+          끝에 둔다(탭이 많아 옆으로 넘겨도 겹치지 않는다). */}
+      <div className="mb-3 flex items-center gap-3 border-b border-gray-200">
         <div
           role="tablist"
           aria-label="칸반"
-          className="flex min-w-0 items-center gap-1 overflow-x-auto"
+          className="-mb-px flex min-w-0 items-end gap-1 overflow-x-auto"
         >
-          {tab('', '기본 칸반')}
+          {tab('', defaultKanbanName(base))}
           {kanbans.map((kanban) => tab(kanban.id, kanban.name))}
-          <button
-            type="button"
-            onClick={() => setEditing('new')}
-            className="h-8 shrink-0 rounded-md px-3 text-[13px] text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-          >
-            + 칸반 추가
-          </button>
         </div>
-        {active ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="ml-auto shrink-0"
-            onClick={() => setEditing(active)}
-          >
-            칸반 설정
-          </Button>
-        ) : null}
+        <Button
+          size="sm"
+          variant="secondary"
+          className="shrink-0 border-dashed font-medium text-gray-700"
+          onClick={() => setEditing('new')}
+        >
+          + 칸반 추가
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="ml-auto shrink-0"
+          onClick={() => setEditing(active ?? 'default')}
+        >
+          칸반 설정
+        </Button>
       </div>
       {error ? (
         <Callout tone="error" className="mb-3">
@@ -125,13 +136,28 @@ export function KanbanBoard({
           deals={deals}
           leads={leads}
           options={options}
+          settings={base}
           today={today}
           onOpen={onOpen}
           onOpenLead={onOpenLead}
         />
       )}
 
-      {editing ? (
+      {editing === 'default' ? (
+        <KanbanSettingsModal
+          kanban={{ ...base, id: '', name: defaultKanbanName(base), groupBy: STAGE_GROUP }}
+          position={0}
+          count={kanbans.length}
+          properties={properties}
+          columnsOf={columnsOf}
+          base={{ leadStageId: options.stages[0]?.id }}
+          onClose={() => setEditing(null)}
+          onSave={({ name, order, hidden }) => {
+            saveBase({ name, order, hidden });
+            setEditing(null);
+          }}
+        />
+      ) : editing ? (
         <KanbanSettingsModal
           kanban={editing === 'new' ? undefined : editing}
           position={
