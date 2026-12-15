@@ -28,7 +28,7 @@ type CompanySignupInfo = Pick<
 const orDash = (value: string | undefined) => value ?? '-';
 
 /** 카탈로그 라벨. 값이 없으면 `-` 다. */
-const labelOrDash = (
+export const labelOrDash = (
   name: 'CompanyType' | 'CompanyEmployeeCountRange' | 'CompanyManagerDuty',
   value: string | undefined,
 ) => (value ? enumLabel(name, value) : '-');
@@ -36,7 +36,7 @@ const labelOrDash = (
 /**
  * 마케팅 수신 동의(LC-3727). 묻기 전에 가입한 회원은 서버가 null 을 주므로 거부와 나눠 `확인 안 됨` 이다.
  */
-const marketingConsentLabel = (agreed: boolean | null | undefined) =>
+export const marketingConsentLabel = (agreed: boolean | null | undefined) =>
   agreed == null ? '확인 안 됨' : agreed ? '동의' : '거부';
 
 /**
