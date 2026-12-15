@@ -14402,8 +14402,8 @@ export const getGetSalesBoardCalendarUrl = (params: GetSalesBoardCalendarParams,
 
 /**
  *
- *             from부터 to까지(당일 포함, 62일까지)의 예정·상태변경 메모와, 그 기간과 겹치는 광고 기간(카드 사람의 광고 계약 상품)을 줍니다.
- *             예정 메모는 날짜가 오늘보다 앞이면 overdue=true입니다. 칸반과 같은 필터를 받습니다.
+ *             from부터 to까지(당일 포함, 62일까지)의 메모(기록·예정·상태변경·딜 변경, type으로 구분)와, 그 기간과 겹치는 광고 기간
+ *             (카드 사람의 광고 계약 상품)을 줍니다. 어느 종류를 보일지는 화면이 정합니다. 예정 메모는 날짜가 오늘보다 앞이면 overdue=true입니다. 칸반과 같은 필터를 받습니다.
  *
  *     필터: stageOptionId(칸, 단계 옵션), kind(LEAD 리드·CUSTOMER 고객사), sourceOptionId(리드·고객사의 첫 연락 수단 옵션, 종류 SOURCE), categoryOptionId(카테고리 옵션, 종류 CATEGORY),
  *     managerUserId(담당 관리자), quarter(`2026-Q4` 모양. 그 분기에 등록됐거나 그 분기 날짜의 메모가 있는 카드),

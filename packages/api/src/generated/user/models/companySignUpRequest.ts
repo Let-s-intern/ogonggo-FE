@@ -117,6 +117,12 @@ export interface CompanySignUpRequest {
      */
   managerPhone?: string;
   /**
+     * 알림 이메일(선택). 로그인 이메일과 따로 받는 정보 수신용 이메일이다. 보내지 않으면 비워 둔다.
+     * @minLength 0
+     * @maxLength 320
+     */
+  notificationEmail?: string;
+  /**
      * 추천인
      * @minLength 0
      * @maxLength 100
