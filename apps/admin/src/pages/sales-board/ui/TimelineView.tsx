@@ -8,6 +8,7 @@ import {
 } from '@/entities/sales-deal/model/calendar';
 import { daysBetween } from '@/entities/sales-board/model/board';
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
+import { noteMarkClass, noteText } from './calendarNoteMark';
 import { exposureBarTone } from './exposureBar';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -207,24 +208,18 @@ function TimelineLine({
             className="flex min-h-5 flex-col items-center gap-0.5 py-1"
           >
             {dayNotes.map((note) => {
-              const owner = note.deal ? note.deal.name : salesLeadDisplayName(note.card);
+              const text = `${note.date} ${noteText(note)}`;
               return (
                 <button
                   key={note.id}
                   type="button"
                   data-note-id={note.id}
-                  aria-label={`${note.date} ${owner} · ${note.content}`}
-                  title={`${note.date} ${owner} · ${note.content}`}
+                  aria-label={text}
+                  title={text}
                   onClick={() => onOpen(note.salesLeadId, note.deal?.id)}
                   className="flex size-4 items-center justify-center rounded-full hover:bg-gray-200"
                 >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'size-2 rounded-full',
-                      note.overdue ? 'bg-red-500' : 'bg-blue-500',
-                    )}
-                  />
+                  <span aria-hidden className={cn('size-2', noteMarkClass(note))} />
                 </button>
               );
             })}

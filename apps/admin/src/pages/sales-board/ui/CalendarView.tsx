@@ -4,17 +4,22 @@ import {
   type SalesBoardFilters,
   useSalesBoardCalendar,
 } from '@/entities/sales-board/api/useSalesBoard';
+import { useSalesDealTableEditor } from '@/entities/sales-deal/api/useSalesDeals';
 import {
+  CALENDAR_LAYERS,
+  type CalendarLayer,
   type CalendarNote,
   type DealPeriod,
   calendarNotes,
   dealPeriods,
+  parseCalendarSettings,
 } from '@/entities/sales-deal/model/calendar';
 import type { SalesDeal } from '@/entities/sales-deal/model/types';
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SegmentedToggle } from '@/shared/ui/SegmentedToggle';
 import { daysBetween } from '@/entities/sales-board/model/board';
+import { LAYER_LEGEND, noteMarkClass, noteText, noteTextClass } from './calendarNoteMark';
 import { exposureBarTone } from './exposureBar';
 import { TimelineView } from './TimelineView';
 
@@ -58,8 +63,11 @@ interface Bar {
  * - 광고 노출: 보드 필터를 건 딜(`deals`)에 연결한 계약의 상품마다 노출 기간을 날짜 칸을 가로지르는 막대로 그리고 막대에
  *   회사명(굵게)과 상품 이름을 적는다(계산은 `dealPeriods`). 색은 딜마다 다르다(`exposureBarTone`). 막대는
  *   접지 않는다 — 접은 `+N` 은 누를 수 없어 가려진 딜을 열 길이 없다. 막대가 많은 주는 그만큼 높아진다.
- * - 예정 메모: 파란 점, 날짜가 지났으면(`overdue`) 빨강. 딜이 붙은 메모는 딜 이름으로, 아니면 리드 이름으로 보인다.
- *   메모는 보이는 칸 기간으로 보드 캘린더 API 에서 받고 화면이 거른다(`calendarNotes`). 리드 단계 변경 메모는 그리지 않는다.
+ * - 메모: 예정은 파란 점(날짜가 지났으면 빨강), 딜 변경은 회색 점, 기록은 회색 테두리 점이다. 딜이 붙은 메모는 딜 이름으로,
+ *   아니면 리드 이름으로 보인다. 메모는 보이는 칸 기간으로 보드 캘린더 API 에서 받고 화면이 거른다(`calendarNotes`). 리드 단계
+ *   변경 메모는 그리지 않는다.
+ * - 범례가 켜고 끄는 버튼이다. 예정·딜 변경·기록·광고 노출 중 무엇을 보일지 딜 표 문서의 `view.calendar` 에 팀 공용으로 저장하고,
+ *   저장한 것이 없으면 기록만 숨긴다(2026-12-15 사용자).
  *
  * 막대나 딜이 붙은 메모를 누르면 그 딜의 딜 보기(`onOpen` 에 딜 id)가, 딜이 없는 메모는 리드 상세가 열린다.
  *
@@ -103,10 +111,21 @@ export function CalendarView({
   const from = cells[0]!.date;
   const to = cells[cells.length - 1]!.date;
   const { data, isPending, isError, error } = useSalesBoardCalendar({ ...NO_FILTERS, from, to });
-  const periods = dealPeriods(deals, from, to);
+  // 무엇을 보일지는 팀 공용 설정이다. 딜 표 문서의 뷰(`view.calendar`)에 칸 숨김처럼 저장한다.
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const editor = useSalesDealTableEditor(setSaveError);
+  const { hidden } = parseCalendarSettings(editor.table.view.calendar);
+  const toggleLayer = (layer: CalendarLayer) => {
+    setSaveError(null);
+    const next = hidden.includes(layer)
+      ? hidden.filter((item) => item !== layer)
+      : [...hidden, layer];
+    editor.saveView({ ...editor.table.view, calendar: { hidden: next } });
+  };
+  const periods = hidden.includes('ADVERTISEMENT') ? [] : dealPeriods(deals, from, to);
 
   const notesByDate = new Map<string, CalendarNote[]>();
-  const notes = calendarNotes(data?.notes ?? [], allDeals, deals, showLead);
+  const notes = calendarNotes(data?.notes ?? [], allDeals, deals, showLead, hidden);
   for (const note of notes) {
     notesByDate.set(note.date, [...(notesByDate.get(note.date) ?? []), note]);
   }
@@ -164,14 +183,51 @@ export function CalendarView({
           onChange={changeScale}
         />
         {isPending ? <span className="text-xs text-gray-400">불러오는 중</span> : null}
-        <span className="ml-auto flex items-center gap-3 text-xs text-gray-500">
-          <Legend markClass="size-2 rounded-full bg-blue-500">예정</Legend>
-          <Legend markClass="size-2 rounded-full bg-red-500">기한 지남</Legend>
-          <Legend markClass="h-2 w-4 rounded-sm bg-linear-to-r from-emerald-200 via-sky-200 to-amber-200">
-            광고 노출(딜마다 색)
-          </Legend>
+        <span
+          role="group"
+          aria-label="캘린더에 보일 것"
+          className="ml-auto flex flex-wrap items-center gap-1 text-xs"
+        >
+          {CALENDAR_LAYERS.map((layer) => {
+            const shown = !hidden.includes(layer);
+            return (
+              <button
+                key={layer}
+                type="button"
+                aria-pressed={shown}
+                title={shown ? '누르면 숨깁니다' : '누르면 보입니다'}
+                onClick={() => toggleLayer(layer)}
+                className={cn(
+                  'flex items-center gap-1 rounded-full border px-2 py-0.5 transition-colors',
+                  shown
+                    ? 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    : 'border-dashed border-gray-200 text-gray-400 line-through hover:bg-gray-50',
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(LAYER_LEGEND[layer].markClass, !shown && 'opacity-40')}
+                />
+                {LAYER_LEGEND[layer].label}
+              </button>
+            );
+          })}
+          {hidden.includes('SCHEDULED') ? null : (
+            <span className="ml-1 flex items-center gap-1 text-gray-500">
+              <span aria-hidden className="size-2 rounded-full bg-red-500" />
+              기한 지남
+            </span>
+          )}
         </span>
       </div>
+
+      {saveError ? (
+        <div className="border-b border-gray-100 p-3">
+          <Callout tone="error">
+            {serverErrorMessage(saveError) ?? '보기 설정을 저장하지 못했습니다.'}
+          </Callout>
+        </div>
+      ) : null}
 
       {isError ? (
         <div className="border-b border-gray-100 p-3">
@@ -272,7 +328,7 @@ export function CalendarView({
                   className="flex min-w-0 flex-col gap-0.5 p-1.5 pt-0.5"
                 >
                   {(isWeek ? notes : notes.slice(0, MAX_PER_DAY)).map((note) => {
-                    const text = `${note.deal ? note.deal.name : salesLeadDisplayName(note.card)} · ${note.content}`;
+                    const text = noteText(note);
                     return (
                       <button
                         key={note.id}
@@ -283,15 +339,15 @@ export function CalendarView({
                         className={cn(
                           'flex gap-1 rounded px-1 text-left text-[11px] leading-5 hover:bg-gray-100',
                           isWeek ? 'items-start' : 'items-center truncate',
-                          note.overdue ? 'font-semibold text-red-700' : 'text-gray-800',
+                          noteTextClass(note),
                         )}
                       >
                         <span
                           aria-hidden
                           className={cn(
-                            'size-1.5 shrink-0 rounded-full',
+                            'size-1.5 shrink-0',
                             isWeek && 'mt-[7px]',
-                            note.overdue ? 'bg-red-500' : 'bg-blue-500',
+                            noteMarkClass(note),
                           )}
                         />
                         <span className={isWeek ? 'min-w-0 break-words' : 'truncate'}>{text}</span>
@@ -308,15 +364,6 @@ export function CalendarView({
         );
       })}
     </div>
-  );
-}
-
-function Legend({ markClass, children }: { markClass: string; children: string }) {
-  return (
-    <span className="flex items-center gap-1">
-      <span aria-hidden className={markClass} />
-      {children}
-    </span>
   );
 }
 
