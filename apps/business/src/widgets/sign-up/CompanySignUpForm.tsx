@@ -318,6 +318,28 @@ export function CompanySignUpForm({ returnPath }: CompanySignUpFormProps) {
               placeholder="업무용 이메일을 입력해 주세요."
             />
           </SignUpField>
+          <SignUpField
+            label="오늘의 공고 정보 수신용 이메일"
+            htmlFor={ID('notificationEmail')}
+            error={errors.notificationEmail}
+            hint="공고 관련 알림을 받아볼 담당자 이메일 주소예요."
+            labelAside={
+              <Checkbox
+                checked={values.notificationSameAsEmail}
+                onChange={(checked) => set('notificationSameAsEmail', checked)}
+                label="가입한 이메일과 동일"
+              />
+            }
+          >
+            <Input
+              {...text('notificationEmail')}
+              value={values.notificationSameAsEmail ? values.email : values.notificationEmail}
+              disabled={values.notificationSameAsEmail}
+              type="email"
+              autoComplete="email"
+              placeholder="알림을 받을 이메일을 입력해 주세요."
+            />
+          </SignUpField>
           <SignUpField label="비밀번호" htmlFor={ID('password')} required error={errors.password}>
             <Input
               {...text('password')}

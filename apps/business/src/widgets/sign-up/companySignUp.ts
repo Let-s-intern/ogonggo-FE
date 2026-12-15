@@ -33,6 +33,10 @@ export interface CompanySignUpValues {
   managerDuty: CompanySignUpRequestManagerDuty | '';
   managerPhone: string;
   email: string;
+  /** `[선택]` 알림 이메일(오늘의 공고 정보 수신용). `notificationSameAsEmail` 이 켜져 있으면 쓰지 않는다. */
+  notificationEmail: string;
+  /** 알림 이메일을 가입 이메일과 같게 둔다. 처음에 켜져 있다(기업 정보 페이지의 같은 체크박스). */
+  notificationSameAsEmail: boolean;
   password: string;
   passwordConfirm: string;
   recommender: string;
@@ -58,6 +62,8 @@ export const EMPTY_COMPANY_SIGN_UP: CompanySignUpValues = {
   managerDuty: '',
   managerPhone: '',
   email: '',
+  notificationEmail: '',
+  notificationSameAsEmail: true,
   password: '',
   passwordConfirm: '',
   recommender: '',
@@ -73,6 +79,7 @@ export const COMPANY_SIGN_UP_MAX_LENGTH = {
   managerTitle: 50,
   managerPhone: 20,
   email: 255,
+  notificationEmail: 320,
   password: 64,
   passwordConfirm: 64,
   recommender: 100,
@@ -206,6 +213,14 @@ export function validateStep(step: 1 | 2, values: CompanySignUpValues): CompanyS
   if (!EMAIL_PATTERN.test(values.email.trim())) {
     errors.email = '이메일 형식이 올바르지 않습니다.';
   }
+  const notificationEmail = values.notificationEmail.trim();
+  if (
+    !values.notificationSameAsEmail &&
+    notificationEmail !== '' &&
+    !EMAIL_PATTERN.test(notificationEmail)
+  ) {
+    errors.notificationEmail = '이메일 형식이 올바르지 않습니다.';
+  }
   if (values.password.length < PASSWORD_MIN) {
     errors.password = `비밀번호는 ${PASSWORD_MIN}~${COMPANY_SIGN_UP_MAX_LENGTH.password}자로 입력해 주세요.`;
   }
@@ -238,6 +253,10 @@ export function toCompanySignUpRequest(values: CompanySignUpValues): CompanySign
     managerTitle: optional(values.managerTitle),
     managerDuty: values.managerDuty || undefined,
     managerPhone: optional(values.managerPhone),
+    // 가입 이메일과 같게 두면 가입 이메일을 그대로 보낸다. 끄고 비우면 보내지 않는다.
+    notificationEmail: values.notificationSameAsEmail
+      ? values.email.trim()
+      : optional(values.notificationEmail),
     recommender: optional(values.recommender),
     // 이 화면은 동의를 묻는다. 체크하지 않은 것은 거부(false)로 보내 묻지 않은 기존 회원(null)과 가른다.
     marketingAgreed: values.marketingAgreed,
