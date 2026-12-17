@@ -7,7 +7,7 @@ import {
   type LeadKanbanSources,
   allLeadColumns,
   groupLeads,
-  leadColumnKey,
+  leadColumnKeys,
   leadMoveChange,
 } from '@/entities/sales-deal/model/leadKanban';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
@@ -22,8 +22,10 @@ const LEAD_PAGE = 30;
  * 구분, 담당자, 카테고리, 첫 연락 수단, 리드 표 선택 속성)의 값이다(`entities/sales-deal/model/leadKanban.ts`). 보드 필터를 건
  * 카드를 받는다. 칸 순서·숨김은 딜 칸반과 같은 설정이다.
  *
- * 카드를 다른 칸에 끌어 놓으면 그 리드의 기준 값을 바꾼다(`useMoveLeadCard`). `값 없음` 칸에 놓으면 그 값을 비운다. 저장하는
- * 동안 카드는 놓은 칸에 깜빡이며 있고, 실패하면 원래 칸으로 돌아가고 위에 오류가 뜬다. 카드를 누르면 리드 상세가 열린다.
+ * 카드를 다른 칸에 끌어 놓으면 그 리드의 기준 값을 바꾼다(`useMoveLeadCard`). `값 없음` 칸에 놓으면 그 값을 비운다. 다중 선택
+ * 속성이면 카드가 고른 값마다 그 칸에 보이고, 끌어 온 칸의 값만 놓은 칸의 값으로 바뀐다. 저장하는 동안 카드는 놓은 칸에
+ * 깜빡이며 있고(다중 선택은 캐시를 바로 고쳐 그대로 보인다), 실패하면 원래 칸으로 돌아가고 위에 오류가 뜬다. 카드를 누르면 리드
+ * 상세가 열린다.
  * 칸 안은 마지막 컨택이 늦은 순이고 30장씩 그린다.
  */
 export function LeadKanbanView({
@@ -37,7 +39,7 @@ export function LeadKanbanView({
   onOpenLead: (salesLeadId: number) => void;
 }) {
   const [dragOver, setDragOver] = useState<string | null>(null);
-  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<{ id: number; from: string } | null>(null);
   const [moving, setMoving] = useState<Record<number, string>>({});
   const [limits, setLimits] = useState<Record<string, number>>({});
   const { move, error } = useMoveLeadCard();
@@ -54,21 +56,30 @@ export function LeadKanbanView({
   const shown = visibleColumns(kanban, columns);
   const groups = groupLeads(leads, kanban.groupBy, shown, properties, moving);
 
-  const moveTo = (lead: BoardLead, key: string) => {
-    if (leadColumnKey(lead, kanban.groupBy, properties) === key) return;
-    const change = leadMoveChange(kanban.groupBy, key);
+  const multiple =
+    properties.find((property) => property.id === kanban.groupBy)?.type === 'MULTI_SELECT';
+
+  const moveTo = (lead: BoardLead, from: string, key: string) => {
+    const current = leadColumnKeys(lead, kanban.groupBy, properties);
+    if (from === key || (!multiple && current.includes(key))) return;
+    const change = leadMoveChange(kanban.groupBy, key, multiple ? { from, current } : undefined);
     if (!change) return;
-    setMoving((current) => ({ ...current, [lead.id]: key }));
+    if (multiple) {
+      void move(lead.id, change);
+      return;
+    }
+    setMoving((state) => ({ ...state, [lead.id]: key }));
     void move(lead.id, change).finally(() => setMoving(({ [lead.id]: _done, ...rest }) => rest));
   };
   const drop = (event: DragEvent, key: string) => {
     event.preventDefault();
     setDragOver(null);
-    setDraggingId(null);
+    const from = dragging?.from ?? NO_VALUE;
+    setDragging(null);
     const lead = leads.find(
       (card) => card.id === Number(event.dataTransfer.getData(LEAD_DRAG_TYPE)),
     );
-    if (lead) moveTo(lead, key);
+    if (lead) moveTo(lead, from, key);
   };
 
   return (
@@ -123,11 +134,11 @@ export function LeadKanbanView({
                     <LeadCard
                       key={lead.id}
                       lead={lead}
-                      dragging={draggingId === lead.id}
+                      dragging={dragging?.id === lead.id && dragging.from === column.key}
                       saving={lead.id in moving}
-                      onDragStart={() => setDraggingId(lead.id)}
+                      onDragStart={() => setDragging({ id: lead.id, from: column.key })}
                       onDragEnd={() => {
-                        setDraggingId(null);
+                        setDragging(null);
                         setDragOver(null);
                       }}
                       onOpen={() => onOpenLead(lead.id)}

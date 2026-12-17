@@ -12,8 +12,9 @@ import { type KanbanColumn, MANAGER_GROUP, NO_VALUE, NO_VALUE_LABEL, STAGE_GROUP
  * - `stage` 리드 영업 단계(세일즈 옵션 `STAGE`). 딜 단계와 다른 목록이다. 비어 있을 수 없어 `값 없음` 칸이 없다.
  * - `kind` 구분(리드·고객사). 같은 이유로 `값 없음` 칸이 없다.
  * - `manager` 담당자, `category` 카테고리, `source` 첫 연락 수단. 비어 있을 수 있어 값이 없는 카드는 `값 없음` 칸이다.
- * - 리드 표(`GET /api/v1/admin/sales-board/table`)의 선택 속성 id(`c_...`). 값이 없거나 지운 선택지면 `값 없음` 칸이다. 다중
- *   선택·글자·숫자·날짜·URL·체크박스는 카드 하나가 한 칸에 놓이지 않거나 칸이 정해지지 않아 고르지 않는다.
+ * - 리드 표(`GET /api/v1/admin/sales-board/table`)의 선택·다중 선택 속성 id(`c_...`). 값이 없거나 지운 선택지면 `값 없음`
+ *   칸이다. 다중 선택이면 카드가 고른 값마다 그 칸에 하나씩 놓인다(운영자가 더한 `컨택 단계` 열, 2026-12-17 사용자). 글자·숫자·
+ *   날짜·URL·체크박스는 칸이 정해지지 않아 고르지 않는다.
  *
  * 단계·담당자·카테고리·첫 연락 수단은 목록에 없는 값(지운 옵션, 관리자가 아닌 담당자)의 카드가 있으면 그 값의 칸을 목록 뒤에
  * 붙인다. 딜 담당자 칸처럼 카드가 갑자기 사라지지 않게 한다. React 를 쓰지 않는 순수 함수만 두어 노드에서 바로 돌려 볼 수 있다.
@@ -29,7 +30,11 @@ const KIND_COLUMNS: KanbanColumn[] = enumOptions('SalesLeadKind').map((option) =
   name: option.label,
 }));
 
-/** 리드 칸반의 칸을 나눌 수 있는 기준(리드 고정 칸 다섯과 리드 표의 선택 속성). */
+/** 칸을 나눌 수 있는 리드 표 속성(선택·다중 선택). */
+const isGroupable = (property: SalesTableProperty) =>
+  property.type === 'SELECT' || property.type === 'MULTI_SELECT';
+
+/** 리드 칸반의 칸을 나눌 수 있는 기준(리드 고정 칸 다섯과 리드 표의 선택·다중 선택 속성). */
 export function leadGroupByOptions(properties: SalesTableProperty[]): KanbanColumn[] {
   return [
     { key: STAGE_GROUP, name: '영업 단계' },
@@ -38,7 +43,7 @@ export function leadGroupByOptions(properties: SalesTableProperty[]): KanbanColu
     { key: CATEGORY_GROUP, name: '카테고리' },
     { key: SOURCE_GROUP, name: '첫 연락 수단' },
     ...properties
-      .filter((property) => property.type === 'SELECT')
+      .filter(isGroupable)
       .map((property) => ({ key: property.id, name: property.name })),
   ];
 }
@@ -102,7 +107,8 @@ function fixedValue(lead: BoardLead, groupBy: string): KanbanColumn | null | und
 }
 
 /**
- * 기준의 모든 칸(순서·숨김을 걸기 전, 기본 순서). 기준이 된 리드 표 속성이 지워졌거나 선택 속성이 아니면 `null` 이다.
+ * 기준의 모든 칸(순서·숨김을 걸기 전, 기본 순서). 기준이 된 리드 표 속성이 지워졌거나 선택·다중 선택 속성이 아니면 `null`
+ * 이다.
  */
 export function allLeadColumns(groupBy: string, sources: LeadKanbanSources): KanbanColumn[] | null {
   const listed = listedColumns(groupBy, sources);
@@ -117,30 +123,35 @@ export function allLeadColumns(groupBy: string, sources: LeadKanbanSources): Kan
       : [...columns, { key: NO_VALUE, name: NO_VALUE_LABEL }];
   }
   const property = sources.properties.find((item) => item.id === groupBy);
-  if (!property || property.type !== 'SELECT') return null;
+  if (!property || !isGroupable(property)) return null;
   return [
     ...property.options.map((option) => ({ key: option.id, name: option.name })),
     { key: NO_VALUE, name: NO_VALUE_LABEL },
   ];
 }
 
-/** 리드 카드가 놓일 칸의 키. 값이 없거나 지운 선택지면 `값 없음` 이다. */
-export function leadColumnKey(
+/**
+ * 리드 카드가 놓일 칸의 키들. 다중 선택 속성이면 고른 값마다 하나씩이고, 그 밖에는 하나다. 값이 없거나 지운 선택지면
+ * `[값 없음]` 이다.
+ */
+export function leadColumnKeys(
   lead: BoardLead,
   groupBy: string,
   properties: SalesTableProperty[],
-): string {
+): string[] {
   const fixed = fixedValue(lead, groupBy);
-  if (fixed !== undefined) return fixed?.key ?? NO_VALUE;
+  if (fixed !== undefined) return [fixed?.key ?? NO_VALUE];
   const property = properties.find((item) => item.id === groupBy);
-  if (!property) return NO_VALUE;
+  if (!property) return [NO_VALUE];
   const value = customValue(property, lead.customFields[groupBy]);
-  return typeof value === 'string' ? value : NO_VALUE;
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value) ? value : [NO_VALUE];
 }
 
 /**
- * 칸 키마다 리드 카드. 칸이 없는 키의 카드는 `값 없음` 칸이 있으면 거기, 없으면 빠진다(숨긴 칸). `moving` 은 저장 중인 카드의
- * 놓은 칸 키(카드 id 마다)이고, 저장이 끝나 카드를 다시 읽을 때까지 그 칸에 둔다.
+ * 칸 키마다 리드 카드. 칸이 없는 키의 카드는 `값 없음` 칸이 있으면 거기, 없으면 빠진다(숨긴 칸). 다중 선택이면 한 카드가
+ * 여러 칸에 놓인다(`값 없음` 에는 한 번만). `moving` 은 저장 중인 카드의 놓은 칸 키(카드 id 마다)이고, 저장이 끝나 카드를 다시
+ * 읽을 때까지 그 칸에만 둔다.
  */
 export function groupLeads(
   leads: BoardLead[],
@@ -151,8 +162,10 @@ export function groupLeads(
 ): Map<string, BoardLead[]> {
   const groups = new Map(columns.map((column) => [column.key, [] as BoardLead[]]));
   for (const lead of leads) {
-    const key = moving[lead.id] ?? leadColumnKey(lead, groupBy, properties);
-    (groups.get(key) ?? groups.get(NO_VALUE))?.push(lead);
+    const movingKey = moving[lead.id];
+    const keys = movingKey === undefined ? leadColumnKeys(lead, groupBy, properties) : [movingKey];
+    const targets = new Set(keys.map((key) => (groups.has(key) ? key : NO_VALUE)));
+    for (const key of targets) groups.get(key)?.push(lead);
   }
   return groups;
 }
@@ -171,7 +184,7 @@ export type LeadMoveChange =
   | { kind: 'stage'; stageOptionId: number }
   | { kind: 'leadKind'; value: AdminSalesLeadKindRequestKind }
   | { kind: 'replace'; field: LeadReplaceField; value: string }
-  | { kind: 'custom'; values: Record<string, string | null> };
+  | { kind: 'custom'; values: Record<string, string | string[] | null> };
 
 const REPLACE_FIELDS: Record<string, LeadReplaceField> = {
   [MANAGER_GROUP]: 'managerUserId',
@@ -180,10 +193,17 @@ const REPLACE_FIELDS: Record<string, LeadReplaceField> = {
 };
 
 /**
- * 카드를 `key` 칸에 놓았을 때 바꿀 값. `값 없음` 칸이면 담당자·카테고리·첫 연락 수단·속성을 비운다. 단계·구분은 비울 수
- * 없어 `null` 을 준다(옮기지 않음). 모르는 구분 값도 `null` 이다.
+ * 카드를 `from` 칸에서 `key` 칸에 놓았을 때 바꿀 값. `값 없음` 칸이면 담당자·카테고리·첫 연락 수단·속성을 비운다. 단계·구분은
+ * 비울 수 없어 `null` 을 준다(옮기지 않음). 모르는 구분 값도 `null` 이다.
+ *
+ * 다중 선택 속성이면 지금 고른 값(`current`)에서 `from` 값을 빼고 `key` 값을 더한다. 다른 값은 그대로다. `값 없음` 칸에서
+ * 끌어 오면 더하기만, `값 없음` 칸에 놓으면 빼기만 한다. 남는 값이 없으면 비운다.
  */
-export function leadMoveChange(groupBy: string, key: string): LeadMoveChange | null {
+export function leadMoveChange(
+  groupBy: string,
+  key: string,
+  multi?: { from: string; current: string[] },
+): LeadMoveChange | null {
   if (groupBy === STAGE_GROUP) {
     return key === NO_VALUE ? null : { kind: 'stage', stageOptionId: Number(key) };
   }
@@ -192,5 +212,10 @@ export function leadMoveChange(groupBy: string, key: string): LeadMoveChange | n
   }
   const field = REPLACE_FIELDS[groupBy];
   if (field) return { kind: 'replace', field, value: key };
+  if (multi) {
+    const next = multi.current.filter((value) => value !== multi.from && value !== NO_VALUE);
+    if (key !== NO_VALUE && !next.includes(key)) next.push(key);
+    return { kind: 'custom', values: { [groupBy]: next.length > 0 ? next : null } };
+  }
   return { kind: 'custom', values: { [groupBy]: key === NO_VALUE ? null : key } };
 }
