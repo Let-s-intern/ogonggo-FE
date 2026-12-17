@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   changeSalesLeadKind,
+  changeSalesLeadStage,
   createSalesLead,
   createSalesLeadTimelineNote,
   deleteSalesLead,
@@ -20,6 +21,7 @@ import {
   type AdminSalesLeadDetailResponse,
   type AdminSalesLeadKindRequest,
   type AdminSalesLeadMemberImportResponse,
+  type AdminSalesLeadStageRequest,
   type CreateAdminSalesLeadRequest,
   type GetSalesLeadStageCountsParams,
   type ImportSalesLeadCsvDuplicatePolicy,
@@ -102,7 +104,7 @@ export function useCreateSalesLead() {
 
 /**
  * 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). 구분은 `useChangeSalesLeadKind` 로 바꾼다. 리드
- * 단계는 화면에서 바꾸지 않는다(딜로 옮김).
+ * 단계는 세일즈 보드 리드 칸반의 끌어 놓기만 바꾼다(`useChangeSalesLeadStageById`).
  */
 export function useReplaceSalesLead(salesLeadId: number) {
   return useSalesLeadMutation((body: ReplaceAdminSalesLeadRequest) =>
@@ -176,6 +178,28 @@ export function useDeleteSalesLeads() {
 export function useChangeSalesLeadKind(salesLeadId: number) {
   return useSalesLeadMutation((body: AdminSalesLeadKindRequest) =>
     unwrapData(changeSalesLeadKind(salesLeadId, body)),
+  );
+}
+
+/**
+ * 구분 바꾸기를 행 id 를 호출할 때 받아 한다. 세일즈 보드 리드 칸반에서 카드를 구분 칸에 끌어 놓을 때 쓴다. 끌어 놓기 전에는
+ * 어느 행인지 몰라 `useChangeSalesLeadKind` 처럼 훅을 만들 때 id 를 받을 수 없다.
+ */
+export function useChangeSalesLeadKindById() {
+  return useSalesLeadMutation(
+    ({ salesLeadId, ...body }: AdminSalesLeadKindRequest & { salesLeadId: number }) =>
+      unwrapData(changeSalesLeadKind(salesLeadId, body)),
+  );
+}
+
+/**
+ * 리드 영업 단계 바꾸기(`PATCH /sales-leads/{id}/stage`). 세일즈 보드 리드 칸반에서 카드를 단계 칸에 끌어 놓을 때 쓰고, 행
+ * id 를 호출할 때 받는다. 서버가 그 리드 타임라인에 상태변경 메모를 남긴다.
+ */
+export function useChangeSalesLeadStageById() {
+  return useSalesLeadMutation(
+    ({ salesLeadId, ...body }: AdminSalesLeadStageRequest & { salesLeadId: number }) =>
+      unwrapData(changeSalesLeadStage(salesLeadId, body)),
   );
 }
 
