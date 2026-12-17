@@ -27,6 +27,7 @@ import {
 } from '@/entities/sales-table/api/useSalesTable';
 import type { PropertyOption } from '@/entities/sales-table/model/types';
 import type { CellValue } from '@/entities/sales-table/model/value';
+import { OptionChip } from '@/entities/sales-table/ui/PropertyCell';
 import {
   isDealChangeNote,
   salesTimelineNoteTypeLabel,
@@ -194,7 +195,13 @@ export function SalesLeadTable({
   const displayOf = (row: BoardLead, column: LeadColumn): ReactNode => {
     switch (column.key) {
       case 'stage':
-        return <ClampText text={row.stage.name} />;
+        // 딜 표 단계 칸처럼 태그로 보인다(2026-12-17 사용자). 선택지를 아직 못 받아도 행의 단계 이름으로 그린다.
+        return (
+          <OptionChip
+            option={{ id: String(row.stage.id), name: row.stage.name }}
+            options={column.options ?? []}
+          />
+        );
       case 'category':
         return row.category ? <ClampText text={row.category.name} /> : null;
       case 'manager':
