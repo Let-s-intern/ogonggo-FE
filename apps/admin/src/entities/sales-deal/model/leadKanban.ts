@@ -138,16 +138,20 @@ export function leadColumnKey(
   return typeof value === 'string' ? value : NO_VALUE;
 }
 
-/** 칸 키마다 리드 카드. 칸이 없는 키의 카드는 `값 없음` 칸이 있으면 거기, 없으면 빠진다(숨긴 칸). */
+/**
+ * 칸 키마다 리드 카드. 칸이 없는 키의 카드는 `값 없음` 칸이 있으면 거기, 없으면 빠진다(숨긴 칸). `moving` 은 저장 중인 카드의
+ * 놓은 칸 키(카드 id 마다)이고, 저장이 끝나 카드를 다시 읽을 때까지 그 칸에 둔다.
+ */
 export function groupLeads(
   leads: BoardLead[],
   groupBy: string,
   columns: KanbanColumn[],
   properties: SalesTableProperty[],
+  moving: Record<number, string> = {},
 ): Map<string, BoardLead[]> {
   const groups = new Map(columns.map((column) => [column.key, [] as BoardLead[]]));
   for (const lead of leads) {
-    const key = leadColumnKey(lead, groupBy, properties);
+    const key = moving[lead.id] ?? leadColumnKey(lead, groupBy, properties);
     (groups.get(key) ?? groups.get(NO_VALUE))?.push(lead);
   }
   return groups;

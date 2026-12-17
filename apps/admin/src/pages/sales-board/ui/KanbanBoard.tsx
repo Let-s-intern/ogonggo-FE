@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Callout, cn } from '@ogonggo/ui';
+import type { BoardLead } from '@/entities/sales-board/model/board';
 import { useSalesDealTableEditor } from '@/entities/sales-deal/api/useSalesDeals';
-import type { BoardLeadCard } from '@/entities/sales-deal/model/board';
 import {
   type DealKanban,
   type KanbanColumn,
@@ -11,17 +11,26 @@ import {
   parseDefaultKanban,
   parseKanbans,
 } from '@/entities/sales-deal/model/kanban';
+import type { LeadKanbanSources } from '@/entities/sales-deal/model/leadKanban';
 import type { SalesDeal, SalesDealOptions } from '@/entities/sales-deal/model/types';
+import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
+import type { SalesOption } from '@/entities/sales-option/model/options';
+import { useSalesTable } from '@/entities/sales-table/api/useSalesTable';
 import { newId } from '@/entities/sales-table/model/types';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { CustomKanbanView } from './CustomKanbanView';
 import { KanbanSettingsModal } from './KanbanSettingsModal';
 import { KanbanView } from './KanbanView';
+import { LeadKanbanView } from './LeadKanbanView';
+
+const optionColumns = (options: SalesOption[] | undefined): KanbanColumn[] =>
+  (options ?? []).map((option) => ({ key: String(option.id), name: option.name }));
 
 /**
  * 칸반 보기의 탭(PRD `prd-sales-deal-contract-split.md` 4장). 첫 탭은 기본 칸반(딜 단계, 리드 카드 포함)이고 지울 수 없다. 그
  * 뒤로 운영자가 만든 칸반이 저장한 순서대로 놓이고, 끝에 `+ 칸반 추가` 가 있다. 고른 탭은 주소(`?kanban=<id>`)에 남는다.
- * 기본 칸반도 설정 창에서 이름·칸 순서·숨김을 바꾼다(`view.defaultKanban`, 2026-12-14 사용자).
+ * 기본 칸반도 설정 창에서 이름·칸 순서·숨김을 바꾼다(`view.defaultKanban`, 2026-12-14 사용자). 운영자가 만든 칸반은 카드
+ * 종류가 딜이면 `CustomKanbanView`, 리드·고객사면 `LeadKanbanView` 로 그린다(2026-12-17 사용자).
  *
  * 칸반 목록은 딜 표 문서의 뷰(`view.kanbans`)다. 저장은 표 문서 통째 교체라 지금 속성과 표 뷰를 함께 보내고, 실패하면
  * 되돌린다(`useSalesDealTableEditor`).
@@ -38,7 +47,8 @@ export function KanbanBoard({
   onOpenLead,
 }: {
   deals: SalesDeal[];
-  leads: BoardLeadCard[];
+  /** 리드·고객사 카드. 보드 필터를 건 뒤다. 기본 칸반의 `시작 전` 칸과 리드 칸반이 쓴다. */
+  leads: BoardLead[];
   options: SalesDealOptions;
   managers: KanbanColumn[];
   today: string;
@@ -55,6 +65,19 @@ export function KanbanBoard({
   const active = kanbans.find((kanban) => kanban.id === kanbanId);
   const base = parseDefaultKanban(view.defaultKanban);
   const [editing, setEditing] = useState<'new' | 'default' | DealKanban | null>(null);
+  // 리드 칸반의 칸. 단계·카테고리·첫 연락 수단은 리드의 세일즈 옵션이고(딜 단계와 다르다), 속성은 리드 표의 것이다.
+  const { data: leadStages } = useSalesOptions('STAGE');
+  const { data: categories } = useSalesOptions('CATEGORY');
+  const { data: leadSources } = useSalesOptions('SOURCE');
+  const { data: leadTable } = useSalesTable();
+  const lead: LeadKanbanSources = {
+    stages: optionColumns(leadStages),
+    categories: optionColumns(categories),
+    sources: optionColumns(leadSources),
+    managers,
+    properties: leadTable?.properties ?? [],
+    leads,
+  };
 
   const saveKanbans = (next: DealKanban[]) => {
     setError(null);
@@ -122,7 +145,9 @@ export function KanbanBoard({
         </Callout>
       ) : null}
 
-      {active ? (
+      {active?.target === 'lead' ? (
+        <LeadKanbanView kanban={active} sources={lead} onOpenLead={onOpenLead} />
+      ) : active ? (
         <CustomKanbanView
           kanban={active}
           deals={deals}

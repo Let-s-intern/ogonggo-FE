@@ -26,7 +26,8 @@ import { formatCount } from '@/shared/lib/format';
 
 /** 끌어 놓을 때 옮기는 값의 종류. 다른 곳에서 끌어온 글자·파일을 카드로 받지 않으려고 따로 둔다. 커스텀 칸반도 쓴다. */
 export const DRAG_TYPE = 'application/x-ogonggo-sales-deal';
-const LEAD_DRAG_TYPE = 'application/x-ogonggo-sales-lead';
+/** 리드·고객사 카드를 끌 때 옮기는 값의 종류. 리드 칸반(`LeadKanbanView`)도 쓴다. */
+export const LEAD_DRAG_TYPE = 'application/x-ogonggo-sales-lead';
 /** `시작 전` 칸에 한 번에 그리는 리드 카드 수. `더 보기` 로 이만큼씩 늘린다. */
 const LEAD_PAGE = 30;
 
@@ -314,16 +315,21 @@ function NameDealModal({
   );
 }
 
-/** `시작 전` 칸의 리드·고객사 카드. `회사 - 이름` 과 구분을 보이고, 누르면 리드 상세가 열린다. 끌어 단계 칸에 놓으면 딜을 만든다. */
-function LeadCard({
+/**
+ * `시작 전` 칸의 리드·고객사 카드. `회사 - 이름` 과 구분을 보이고, 누르면 리드 상세가 열린다. 끌어 단계 칸에 놓으면 딜을 만든다.
+ * 리드 칸반(`LeadKanbanView`)도 같은 카드를 쓰고, 거기서는 놓은 칸의 값으로 리드를 바꾼다(저장 중이면 `saving`).
+ */
+export function LeadCard({
   lead,
   dragging,
+  saving = false,
   onDragStart,
   onDragEnd,
   onOpen,
 }: {
   lead: BoardLeadCard;
   dragging: boolean;
+  saving?: boolean;
   onDragStart: () => void;
   onDragEnd: () => void;
   onOpen: () => void;
@@ -344,6 +350,7 @@ function LeadCard({
         'flex shrink-0 cursor-grab flex-col gap-1 rounded-lg border border-dashed border-gray-300 bg-white/70 p-2.5 text-left',
         'transition-shadow hover:shadow-sm active:cursor-grabbing',
         dragging && 'opacity-40',
+        saving && 'animate-pulse',
       )}
     >
       <p className="text-xs leading-snug text-gray-800">
