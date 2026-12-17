@@ -20,6 +20,7 @@ import {
 } from '@/entities/sales-timeline/model/deal';
 import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
+import { SalesStageEditor } from '@/entities/sales-option/ui/SalesStageEditor';
 import {
   useSalesTableEditor,
   useUpdateCustomFields,
@@ -69,6 +70,7 @@ import { NotesModal } from './NotesModal';
  *   바꾸기(`PATCH .../stage`)로 저장하고, 서버가 그 리드 타임라인에 상태변경 메모를 남긴다. 비울 수 없다. 구분은
  *   상세 모달에서 바꾼다. 카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·다음 예정은 누르면
  *   타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
+ * - 단계 선택지(영업 단계)는 단계 컬럼 메뉴에서 더하고, 이름·순서를 바꾸고, 지운다(`SalesStageEditor`, 2026-12-17 사용자).
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
  *
@@ -324,6 +326,7 @@ export function SalesLeadTable({
         }
         onSaveCell={saveCell}
         optionCreator={optionCreator}
+        columnSettings={(column) => (column.key === 'stage' ? <SalesStageEditor /> : undefined)}
         onOpen={(row) => onOpen(row.id)}
         deletion={{
           noun: kindLabel,
