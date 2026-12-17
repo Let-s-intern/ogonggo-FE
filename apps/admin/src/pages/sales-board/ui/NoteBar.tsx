@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Button, Callout, Input, Textarea, cn } from '@ogonggo/ui';
+import { Button, Callout, Input, Select, Textarea, cn } from '@ogonggo/ui';
 import { useSaveSalesNote } from '@/entities/sales-lead/api/useSalesLeads';
 import { salesLeadDisplayName } from '@/entities/sales-lead/model/labels';
+import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
+import { type SalesOption, salesOptionChoices } from '@/entities/sales-option/model/options';
 import { requestSalesNote } from '@/shared/api/salesNote';
 import type { BoardLead } from '@/entities/sales-board/model/board';
 
@@ -15,6 +17,9 @@ interface Draft {
   nextOn: boolean;
   nextDate: string;
   nextText: string;
+  /** 리드 단계 바꾸기. AI 가 단계 변화를 뽑았을 때만 처음에 켜진다. 값은 단계 옵션 id 글자다. */
+  stageOn: boolean;
+  stageOptionId: string;
   reason: string;
   /** AI 를 못 써서 메모를 그대로 기록으로 둔 초안인가. */
   fallback: string | null;
@@ -27,8 +32,9 @@ const squash = (value: string) => value.toLowerCase().replace(/\s/g, '');
  * 세일즈 보드 맨 위 입력줄(시안 v13 ②③④). 한 일을 적고 Enter 하면 AI 가 기록·다음 액션으로 나눠 미리보기를 띄우고, 한 번
  * 더 Enter(확정)하면 저장한다. Esc 는 취소. `/` 로 어디서든 입력줄로 온다.
  *
- * 대상은 보드 카드라 리드와 고객사를 함께 고른다. 리드 단계는 바꾸지 않고 AI 에도 보내지 않는다 — 단계는 딜에 있다(PRD
- * `prd-sales-deal-board.md`).
+ * 대상은 보드 카드라 리드와 고객사를 함께 고른다. AI 가 메모에서 리드 단계 변화를 뽑으면(예: "콜드메일 보냄" 이면 컨택)
+ * 미리보기에 켜진 `단계 바꾸기` 줄이 뜨고, 확정하면 단계도 바꾼다(2026-12-17 사용자). AI 에는 단계 이름 목록과 그 리드의 지금
+ * 단계 이름만 보낸다.
  *
  * 누구의 기록인지는 화면이 정한다 — AI 에 리드 목록을 보내지 않는다.
  * - `@` 를 치면 `회사 - 사람` 자동완성이 뜬다(②).
@@ -48,6 +54,7 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
   const [saved, setSaved] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const save = useSaveSalesNote();
+  const stages = useSalesOptions('STAGE').data ?? [];
 
   // `/` 로 입력줄에 온다(다른 입력칸에 있을 때는 그 칸의 글자다).
   useEffect(() => {
@@ -115,6 +122,7 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
       contactedDate: today,
       nextDate: lead.scheduledNote?.date ?? '',
       nextText: lead.scheduledNote?.content ?? '',
+      stageOptionId: String(lead.stage.id),
     };
     try {
       const reply = await requestSalesNote({
@@ -124,7 +132,10 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
           nextActionDate: lead.scheduledNote?.date,
           nextAction: lead.scheduledNote?.content,
         },
+        stages: stages.map((option) => option.name),
+        currentStage: lead.stage.name,
       });
+      const stage = stages.find((option) => option.name === reply.stage);
       setDraft({
         ...base,
         activityOn: reply.activity !== null,
@@ -133,6 +144,8 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
         nextOn: reply.nextAction !== null,
         nextDate: reply.nextAction?.date ?? '',
         nextText: reply.nextAction?.text ?? '',
+        stageOn: stage !== undefined,
+        stageOptionId: stage ? String(stage.id) : base.stageOptionId,
         reason: reply.reason,
         fallback: null,
       });
@@ -142,6 +155,7 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
         activityOn: true,
         content: note,
         nextOn: false,
+        stageOn: false,
         reason: '',
         fallback: error instanceof Error ? error.message : 'AI 정리를 받지 못했습니다.',
       });
@@ -176,6 +190,7 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
           draft.nextOn && draft.nextText.trim()
             ? { date: draft.nextDate || null, text: draft.nextText.trim() }
             : null,
+        stageOptionId: stageChanged(draft) ? Number(draft.stageOptionId) : null,
       },
       {
         onSuccess: () => {
@@ -335,6 +350,7 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
       {draft ? (
         <DraftPanel
           draft={draft}
+          stages={stages}
           today={today}
           onChange={setDraft}
           onConfirm={confirm}
@@ -347,8 +363,13 @@ export function NoteBar({ leads, today }: { leads: BoardLead[]; today: string })
   );
 }
 
+/** 단계 바꾸기를 켜고 지금 단계와 다른 단계를 골랐는지. */
+const stageChanged = (draft: Draft) =>
+  draft.stageOn && draft.stageOptionId !== String(draft.lead.stage.id);
+
 function DraftPanel({
   draft,
+  stages,
   today,
   onChange,
   onConfirm,
@@ -357,6 +378,7 @@ function DraftPanel({
   error,
 }: {
   draft: Draft;
+  stages: SalesOption[];
   today: string;
   onChange: (draft: Draft) => void;
   onConfirm: () => void;
@@ -366,7 +388,7 @@ function DraftPanel({
 }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     onChange({ ...draft, [key]: value });
-  const nothing = !draft.activityOn && !draft.nextOn;
+  const nothing = !draft.activityOn && !draft.nextOn && !stageChanged(draft);
   // 예정 메모는 날짜가 필수라(서버 규칙) 내용만 있고 날짜가 없으면 저장할 수 없다.
   const needsDate = draft.nextOn && draft.nextText.trim() !== '' && !draft.nextDate;
 
@@ -445,6 +467,24 @@ function DraftPanel({
           placeholder="예: 비대면 미팅"
           className="h-9 flex-1 text-sm"
         />
+      </label>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={draft.stageOn}
+          onChange={(event) => set('stageOn', event.target.checked)}
+        />
+        <span className="w-24 text-xs font-semibold text-gray-600">단계 바꾸기</span>
+        <Select
+          aria-label="바꿀 단계"
+          value={draft.stageOptionId}
+          disabled={!draft.stageOn}
+          onChange={(event) => set('stageOptionId', event.target.value)}
+          options={salesOptionChoices(stages)}
+          className="h-9 w-40 text-sm"
+        />
+        <span className="text-xs text-gray-500">지금 {draft.lead.stage.name}</span>
       </label>
 
       {needsDate ? (
