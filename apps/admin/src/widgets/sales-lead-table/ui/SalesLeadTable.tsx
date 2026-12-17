@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button, cn } from '@ogonggo/ui';
 import {
+  useChangeSalesLeadStageById,
   useCreateSalesLead,
   useDeleteSalesLead,
   useDeleteSalesLeads,
@@ -60,10 +61,10 @@ import { NotesModal } from './NotesModal';
  * 고르기 삭제, 뷰 막대)는 딜 표와 함께 쓰는 `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
  *
  * - 회사명 칸의 `열기` 는 상세 모달을 띄운다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
- * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈)으로 저장한다. 구분은
+ * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈)으로 저장한다. 단계는 단계
+ *   바꾸기(`PATCH .../stage`)로 저장하고, 서버가 그 리드 타임라인에 상태변경 메모를 남긴다. 비울 수 없다. 구분은
  *   상세 모달에서 바꾼다. 카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·다음 예정은 누르면
  *   타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
- * - 단계 칸은 없다. 단계는 딜에 있다(PRD `prd-sales-deal-board.md`).
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
  *
@@ -88,12 +89,14 @@ export function SalesLeadTable({
   const [error, setError] = useState<unknown>(null);
   const editor = useSalesTableEditor(setError);
   const { table } = editor;
+  const stages = useSalesOptions('STAGE').data ?? [];
   const categories = useSalesOptions('CATEGORY').data ?? [];
   const { data: managers } = useSalesManagerOptions();
   const updateCustom = useUpdateCustomFields();
   const { data: deals = [] } = useSalesDeals();
   const { options: dealOptions } = useSalesDealOptions();
   const replace = useReplaceSalesLeadFromDetail();
+  const changeStage = useChangeSalesLeadStageById();
   const createLead = useCreateSalesLead();
   const createOption = useCreateSalesOption();
   const remove = useDeleteSalesLead();
@@ -105,6 +108,7 @@ export function SalesLeadTable({
   const columns = orderColumns<LeadColumn>(
     [
       ...builtInColumns({
+        stages: stages.map((option) => ({ id: String(option.id), name: option.name })),
         categories: categories.map((option) => ({ id: String(option.id), name: option.name })),
         managers: (managers ?? []).map((option) => ({ id: option.value, name: option.label })),
       }),
@@ -114,7 +118,8 @@ export function SalesLeadTable({
     view,
   );
   const rows = applyView(leads, columns, view);
-  const saving = replace.isPending || updateCustom.isPending || createOption.isPending;
+  const saving =
+    replace.isPending || changeStage.isPending || updateCustom.isPending || createOption.isPending;
   const onError = { onError: (cause: unknown) => setError(cause) };
 
   const replaceField = (row: BoardLead, field: keyof SalesLeadFormValues, value: string) =>
@@ -145,6 +150,13 @@ export function SalesLeadTable({
       case 'title':
         replaceField(row, column.key, textValue);
         return;
+      case 'stage':
+        if (!textValue) {
+          setError(new Error('단계는 비울 수 없어요.'));
+          return;
+        }
+        changeStage.mutate({ salesLeadId: row.id, stageOptionId: Number(textValue) }, onError);
+        return;
       case 'category':
         replaceField(row, 'categoryOptionId', textValue);
         return;
@@ -173,6 +185,8 @@ export function SalesLeadTable({
   /** 기본 컬럼 중 값만 보이면 부족한 칸의 모양. 나머지는 타입대로 그린다. */
   const displayOf = (row: BoardLead, column: LeadColumn): ReactNode => {
     switch (column.key) {
+      case 'stage':
+        return <ClampText text={row.stage.name} />;
       case 'category':
         return row.category ? <ClampText text={row.category.name} /> : null;
       case 'manager':

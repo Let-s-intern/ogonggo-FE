@@ -1,7 +1,7 @@
 import { type AdminSalesLeadKindRequestKind, enumOptions } from '@ogonggo/api/src/admin';
 import type { BoardLead } from '@/entities/sales-board/model/board';
 import type { SalesTableProperty } from '@/entities/sales-table/model/types';
-import { customValue } from '@/entities/sales-table/model/value';
+import { type CellValue, customValue } from '@/entities/sales-table/model/value';
 import { type KanbanColumn, MANAGER_GROUP, NO_VALUE, NO_VALUE_LABEL, STAGE_GROUP } from './kanban';
 
 /**
@@ -165,13 +165,14 @@ export type LeadReplaceField = 'managerUserId' | 'categoryOptionId' | 'sourceOpt
  * - `stage` 단계 바꾸기(`PATCH /sales-leads/{id}/stage`), `leadKind` 구분 바꾸기(`PATCH .../kind`)
  * - `replace` 담당자·카테고리·첫 연락 수단. 단일 칸 PATCH 가 없어 상세를 읽어 통째로 바꾼다(PUT). 값은 폼 값처럼 id 글자이고
  *   빈 글자는 비운다.
- * - `custom` 리드 표 속성(`PATCH .../custom-fields`). `null` 은 비운다.
+ * - `custom` 리드 표 속성(`PATCH .../custom-fields`). `null` 은 비운다. 칸반은 선택 속성의 선택지 id 하나를 넣고, 리드 표의
+ *   여러 행 바꾸기는 속성 타입의 값(다중 선택이면 선택지 id 목록)을 넣는다.
  */
 export type LeadMoveChange =
   | { kind: 'stage'; stageOptionId: number }
   | { kind: 'leadKind'; value: AdminSalesLeadKindRequestKind }
   | { kind: 'replace'; field: LeadReplaceField; value: string }
-  | { kind: 'custom'; values: Record<string, string | null> };
+  | { kind: 'custom'; values: Record<string, CellValue> };
 
 const REPLACE_FIELDS: Record<string, LeadReplaceField> = {
   [MANAGER_GROUP]: 'managerUserId',

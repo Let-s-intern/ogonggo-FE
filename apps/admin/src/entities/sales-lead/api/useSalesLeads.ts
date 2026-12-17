@@ -29,6 +29,7 @@ import {
   type ReplaceAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
 import { companyCandidates } from '@/entities/sales-lead/model/companyCandidates';
+import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { omitEmpty } from '@/shared/api/omitEmpty';
 import { unwrapData } from '@/shared/api/unwrapData';
 import { companySearchKeyword, normalizeCompanyName } from '@/shared/lib/companyName';
@@ -104,7 +105,7 @@ export function useCreateSalesLead() {
 
 /**
  * 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). 구분은 `useChangeSalesLeadKind` 로 바꾼다. 리드
- * 단계는 세일즈 보드 리드 칸반의 끌어 놓기만 바꾼다(`useChangeSalesLeadStageById`).
+ * 단계는 수정이 받지 않아 단계 바꾸기(`useChangeSalesLeadStageById`)로 바꾼다.
  */
 export function useReplaceSalesLead(salesLeadId: number) {
   return useSalesLeadMutation((body: ReplaceAdminSalesLeadRequest) =>
@@ -173,6 +174,50 @@ export function useDeleteSalesLeads() {
 }
 
 /**
+ * 여러 건을 차례로 바꾸는 한 번의 최대 행 수. 여러 건 삭제의 서버 한도와 같다. 백엔드에 일괄 변경 API 가 없어 화면이 행마다
+ * 부르므로 한 번에 너무 많이 보내지 않게 막는다(2026-12-17).
+ */
+export const MAX_SALES_LEADS_PER_BULK = 500;
+
+/** 여러 건 차례로 바꾸기의 결과. 실패는 행 id 와 서버 문구다. */
+export interface SalesLeadBulkResult {
+  succeeded: number;
+  failed: { salesLeadId: number; message: string }[];
+}
+
+/**
+ * 행마다 `save` 를 하나씩 차례로 부른다. 백엔드에 여러 건을 한 번에 바꾸는 경로가 없어서다 — 단계 바꾸기는 행마다 그 리드
+ * 타임라인에 상태변경 메모가 남는 기존 동작을 그대로 쓴다. 한 행이 실패해도 멈추지 않고 실패 목록에 적은 뒤 다음 행으로
+ * 간다. 한 행이 끝날 때마다 끝낸 수를 `onProgress` 로 알린다. `MAX_SALES_LEADS_PER_BULK` 를 넘으면 아무것도 보내지 않고 던진다.
+ *
+ * 훅 밖에서도 쓴다(AI 비서 `features/ai-assistant`). 캐시 갱신은 부르는 쪽이 끝난 뒤 한 번 한다.
+ */
+export async function changeSalesLeadsOneByOne(
+  salesLeadIds: readonly number[],
+  save: (salesLeadId: number) => Promise<unknown>,
+  onProgress?: (done: number) => void,
+): Promise<SalesLeadBulkResult> {
+  if (salesLeadIds.length > MAX_SALES_LEADS_PER_BULK) {
+    throw new Error(`한 번에 ${MAX_SALES_LEADS_PER_BULK}건까지 바꿀 수 있습니다.`);
+  }
+  const result: SalesLeadBulkResult = { succeeded: 0, failed: [] };
+  for (const [index, salesLeadId] of salesLeadIds.entries()) {
+    try {
+      await save(salesLeadId);
+      result.succeeded += 1;
+    } catch (error) {
+      result.failed.push({
+        salesLeadId,
+        message:
+          serverErrorMessage(error) ?? (error instanceof Error ? error.message : String(error)),
+      });
+    }
+    onProgress?.(index + 1);
+  }
+  return result;
+}
+
+/**
  * 구분 바꾸기(리드 ↔ 고객사). 같은 행의 구분만 바뀌고 단계·메모·회원 연결은 그대로다. 응답은 바뀐 상세다.
  */
 export function useChangeSalesLeadKind(salesLeadId: number) {
@@ -193,8 +238,8 @@ export function useChangeSalesLeadKindById() {
 }
 
 /**
- * 리드 영업 단계 바꾸기(`PATCH /sales-leads/{id}/stage`). 세일즈 보드 리드 칸반에서 카드를 단계 칸에 끌어 놓을 때 쓰고, 행
- * id 를 호출할 때 받는다. 서버가 그 리드 타임라인에 상태변경 메모를 남긴다.
+ * 리드 영업 단계 바꾸기(`PATCH /sales-leads/{id}/stage`). 세일즈 보드 리드 칸반에서 카드를 단계 칸에 끌어 놓을 때와 리드 표의
+ * 단계 칸을 고칠 때 쓰고, 행 id 를 호출할 때 받는다. 서버가 그 리드 타임라인에 상태변경 메모를 남긴다.
  */
 export function useChangeSalesLeadStageById() {
   return useSalesLeadMutation(
