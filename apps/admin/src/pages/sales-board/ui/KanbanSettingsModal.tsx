@@ -76,7 +76,10 @@ export function KanbanSettingsModal({
         onSubmit={(event) => {
           event.preventDefault();
           if (nameMissing) return;
-          onSave({ name: name.trim(), groupBy, order, hidden }, tabPosition);
+          onSave(
+            { name: name.trim(), target: kanban?.target ?? 'deal', groupBy, order, hidden },
+            tabPosition,
+          );
         }}
       >
         <Field

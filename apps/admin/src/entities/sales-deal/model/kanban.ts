@@ -4,7 +4,8 @@ import type { SalesDeal, SalesDealOptions, SalesDealStageOption } from './types'
 
 /**
  * 커스텀 칸반(PRD `prd-sales-deal-contract-split.md` 4장). 세일즈 보드 칸반 위 탭으로, 기본 칸반(딜 단계, 리드 카드 포함) 뒤에
- * 운영자가 만든 칸반이 놓인다. 카드는 모두 딜이고 칸은 고른 기준의 값이다.
+ * 운영자가 만든 칸반이 놓인다. 칸은 고른 기준의 값이다. 카드 종류(`target`)는 딜 또는 리드·고객사다(2026-12-17 사용자).
+ * 종류가 없는 예전 칸반은 딜 칸반으로 읽는다. 아래 기준과 칸 계산은 딜 칸반의 것이고, 리드 칸반은 `leadKanban.ts` 가 정한다.
  *
  * 설정은 딜 표 문서의 뷰(`view.kanbans`, 서버 `sales_deal_table.view_settings`)에 팀 공용으로 둔다. 서버는 뷰 모양을 보지
  * 않아 스키마를 바꾸지 않는다. 문서 통째 교체라 마지막 저장이 이긴다. 배열 순서가 탭 순서다.
@@ -21,10 +22,14 @@ import type { SalesDeal, SalesDealOptions, SalesDealStageOption } from './types'
 export interface DealKanban {
   id: string;
   name: string;
+  target: KanbanTarget;
   groupBy: string;
   order: string[];
   hidden: string[];
 }
+
+/** 커스텀 칸반의 카드 종류. `deal` 은 딜 카드, `lead` 는 리드·고객사 카드다. */
+export type KanbanTarget = 'deal' | 'lead';
 
 export const STAGE_GROUP = 'stage';
 export const MANAGER_GROUP = 'manager';
@@ -43,7 +48,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const strings = (value: unknown) =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 
-/** 표 문서의 `view.kanbans` 를 읽는다. 모양이 틀린 항목은 버린다. */
+/** 표 문서의 `view.kanbans` 를 읽는다. 모양이 틀린 항목은 버린다. 카드 종류가 `lead` 가 아니면 딜 칸반이다. */
 export function parseKanbans(raw: unknown): DealKanban[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item): DealKanban[] =>
@@ -55,6 +60,7 @@ export function parseKanbans(raw: unknown): DealKanban[] {
           {
             id: item.id,
             name: item.name,
+            target: item.target === 'lead' ? 'lead' : 'deal',
             groupBy: item.groupBy,
             order: strings(item.order),
             hidden: strings(item.hidden),

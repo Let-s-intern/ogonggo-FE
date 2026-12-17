@@ -145,7 +145,13 @@ export function KanbanBoard({
 
       {editing === 'default' ? (
         <KanbanSettingsModal
-          kanban={{ ...base, id: '', name: defaultKanbanName(base), groupBy: STAGE_GROUP }}
+          kanban={{
+            ...base,
+            id: '',
+            name: defaultKanbanName(base),
+            target: 'deal',
+            groupBy: STAGE_GROUP,
+          }}
           position={0}
           count={kanbans.length}
           properties={properties}
