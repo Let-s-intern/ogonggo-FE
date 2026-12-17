@@ -143,7 +143,7 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const visible = followUpOnly
     ? matched.filter((deal) => dueLeadIds.has(deal.salesLeadId))
     : matched;
-  // `시작 전` 칸과 리드 칸반의 리드 카드. 검색·구분·카테고리만 건다(담당자·분기는 딜의 값이다). 팔로업 보기면 팔로업 리드만 남긴다.
+  // `시작 전` 칸과 리드 칸반의 리드 카드. 검색·구분만 건다(담당자·분기는 딜의 값이다). 팔로업 보기면 팔로업 리드만 남긴다.
   const leadCards = leads.filter(
     (card) => matchesLeadCard(card, filters) && (!followUpOnly || dueLeadIds.has(card.id)),
   );
