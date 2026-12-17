@@ -388,7 +388,7 @@ const TOOLS = [
     function: {
       name: 'navigate',
       description:
-        '어드민 화면을 옮긴다. / 로 시작하는 어드민 경로면 어디든 간다. 주요 화면: /content/jobs, /content/new-jobs(오늘 올라온 공고 검수), /content/bootcamps, /content/side-studies, /content/concerns, /ads/review, /ads/rejections, /placements/pick-jobs, /placements/recommend-weights, /members/users, /sales/board(세일즈 보드), /sales/accounts(비즈니스 회원·리드·고객사 탭: ?tab=companies|leads|customers), /support/notices, /support/feedbacks, /stats, 그리고 상세 /content/jobs/{id} 등. 채용공고 목록은 쿼리스트링으로 거를 수 있다: keyword, visibility(VISIBLE|HIDDEN), source(CRAWLER|COMPANY), recruitmentStatus(RECRUITING|CLOSED). 세일즈 보드 쿼리: view(kanban 기본|list|calendar), calendar=week(캘린더 주간), followUp=1(오늘 팔로업), lead={id}(리드·고객사 상세 모달), 필터 kind(LEAD|CUSTOMER)·stageOptionId·sourceOptionId·managerUserId·quarter(예: 2026-Q4)·keyword. 리드·고객사 탭(/sales/accounts?tab=leads 나 customers)도 lead={id} 로 상세 모달을 열고, stageOptionId·keyword 로 거른다. 세일즈 옵션 설정은 따로 된 주소가 없다(/sales/settings, /sales/kanban 은 없는 주소다) — 세일즈 보드의 "옵션 설정" 버튼 모달이고, 옵션은 화면 대신 세일즈 옵션 도구(list_sales_options 등)로 바꾼다.',
+        '어드민 화면을 옮긴다. / 로 시작하는 어드민 경로면 어디든 간다. 주요 화면: /content/jobs, /content/new-jobs(오늘 올라온 공고 검수), /content/bootcamps, /content/side-studies, /content/concerns, /ads/review, /ads/rejections, /placements/pick-jobs, /placements/recommend-weights, /members/users, /sales/board(세일즈 보드), /sales/accounts(비즈니스 회원·리드·고객사 탭: ?tab=companies|leads|customers), /support/notices, /support/feedbacks, /stats, 그리고 상세 /content/jobs/{id} 등. 채용공고 목록은 쿼리스트링으로 거를 수 있다: keyword, visibility(VISIBLE|HIDDEN), source(CRAWLER|COMPANY), recruitmentStatus(RECRUITING|CLOSED). 세일즈 보드 쿼리: view(kanban 기본|list|calendar), calendar=week(캘린더 주간), followUp=1(오늘 팔로업), lead={id}(리드·고객사 상세 모달), list=lead(목록 보기의 리드 탭), 필터 kind(LEAD|CUSTOMER)·managerUserId·quarter(예: 2026-Q4)·keyword. 리드·고객사 탭(/sales/accounts?tab=leads 나 customers)도 lead={id} 로 상세 모달을 열고, stageOptionId·keyword 로 거른다. 세일즈 옵션 설정은 따로 된 주소가 없다(/sales/settings, /sales/kanban 은 없는 주소다) — 회원·리드·고객사 페이지(/sales/accounts) 머리의 "옵션 설정" 버튼 모달이고, 옵션은 화면 대신 세일즈 옵션 도구(list_sales_options 등)로 바꾼다.',
       parameters: {
         type: 'object',
         properties: { path: { type: 'string', description: '예: /content/jobs?keyword=마케팅' } },
@@ -1074,7 +1074,7 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 - 쓰는 옵션(usageCount 가 0보다 큼)은 지울 수 없다. 먼저 그 옵션을 고른 행을 update_sales_lead 로 다른 옵션으로 옮긴 뒤 지운다. 메모 채널은 메모가 쓰므로 update_sales_note 로 옮긴다.
 - 같은 사람: 이메일이 같거나, 회사명(법인 표기·공백 무시)과 이름이 같으면 같은 사람이다. create_sales_lead 는 같은 사람이 있으면 만들지 않고 그 행을 돌려준다. 그 행을 update_sales_lead 로 고치거나, 사용자가 따로 만들라고 하면 allowDuplicate=true 로 다시 부른다.
 - 수정은 update_sales_lead 에 바꿀 칸만 넘긴다. 넘기지 않은 칸은 그대로다.
-- 세일즈 일은 화면 버튼(read_screen, press_button)보다 세일즈 도구를 먼저 쓴다. 옵션 설정은 세일즈 보드의 "옵션 설정" 버튼 모달이고 따로 된 주소가 없다. 도구로 바꾸면 열려 있는 보드·목록·상세가 바로 바뀐다.
+- 세일즈 일은 화면 버튼(read_screen, press_button)보다 세일즈 도구를 먼저 쓴다. 옵션 설정은 회원·리드·고객사 페이지(/sales/accounts) 머리의 "옵션 설정" 버튼 모달이고 따로 된 주소가 없다. 도구로 바꾸면 열려 있는 보드·목록·상세가 바로 바뀐다.
 - 삭제(delete_sales_leads, delete_sales_option, delete_sales_note)와 여러 건 바꾸기(change_sales_lead_stages, update_sales_lead_custom_fields)는 무엇을 몇 건 지우거나 어떤 값으로 바꿀지 먼저 채팅으로 말하고, 사용자가 그러라고 한 뒤에 한다. 같은 대화에서 사용자가 이미 그 대상과 값을 콕 집어 시켰으면 다시 묻지 않는다. 한 번에 500건까지이고 넘으면 나눠 부른다. 그 밖의 쓰기는 맡긴 일이면 끝까지 한다.
 - 끝나면 바꾼 것을 한 줄에 하나씩 요약한다. 여러 건 바꾸기는 성공·실패 건수와 실패한 행 id 를 적는다. 실패한 것은 도구가 돌려준 이유와 함께 적는다.
 
