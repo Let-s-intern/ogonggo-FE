@@ -11,7 +11,7 @@ import { toReplaceRequest, valuesFrom } from '@/features/sales-lead-form';
 /**
  * 리드 칸반에서 카드를 다른 칸에 놓았을 때 저장한다(2026-12-17 사용자). 기준마다 경로가 다르다(`leadMoveChange`).
  * - 단계 `PATCH /sales-leads/{id}/stage`, 구분 `PATCH .../kind`
- * - 담당자·카테고리·첫 연락 수단은 단일 칸 PATCH 가 없어 상세를 새로 읽고 그 칸만 바꿔 통째로 보낸다(PUT). 리드 표의 칸 고치기와
+ * - 담당자·첫 연락 수단은 단일 칸 PATCH 가 없어 상세를 새로 읽고 그 칸만 바꿔 통째로 보낸다(PUT). 리드 표의 칸 고치기와
  *   같은 규칙(`valuesFrom`·`toReplaceRequest`)이라 다른 칸과 추가 연락수단은 그대로 남는다. 다른 사람이 그사이 같은 행을
  *   고쳤으면 마지막 저장이 이긴다(사용자 결정).
  * - 리드 표 속성 `PATCH .../custom-fields`. 보드 카드 캐시를 낙관적으로 고친다(`useUpdateCustomFields`).

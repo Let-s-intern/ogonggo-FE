@@ -11,17 +11,19 @@ import { type KanbanColumn, MANAGER_GROUP, NO_VALUE, NO_VALUE_LABEL, STAGE_GROUP
  * 칸을 나누는 기준(`groupBy`)은 이렇다.
  * - `stage` 리드 영업 단계(세일즈 옵션 `STAGE`). 딜 단계와 다른 목록이다. 비어 있을 수 없어 `값 없음` 칸이 없다.
  * - `kind` 구분(리드·고객사). 같은 이유로 `값 없음` 칸이 없다.
- * - `manager` 담당자, `category` 카테고리, `source` 첫 연락 수단. 비어 있을 수 있어 값이 없는 카드는 `값 없음` 칸이다.
+ * - `manager` 담당자, `source` 첫 연락 수단. 비어 있을 수 있어 값이 없는 카드는 `값 없음` 칸이다.
  * - 리드 표(`GET /api/v1/admin/sales-board/table`)의 선택·다중 선택 속성 id(`c_...`). 값이 없거나 지운 선택지면 `값 없음`
  *   칸이다. 다중 선택이면 카드가 고른 값마다 그 칸에 하나씩 놓인다(운영자가 더한 `컨택 단계` 열, 2026-12-17 사용자). 글자·숫자·
  *   날짜·URL·체크박스는 칸이 정해지지 않아 고르지 않는다.
  *
- * 단계·담당자·카테고리·첫 연락 수단은 목록에 없는 값(지운 옵션, 관리자가 아닌 담당자)의 카드가 있으면 그 값의 칸을 목록 뒤에
+ * 리드 기본 카테고리(`category`)는 기준에서 뺐다. 리드 표 사용자 열 `카테고리`(`c_category`)로 옮겨 그 열을 고른다
+ * (2026-12-17 사용자). 이미 `category` 로 만든 칸반은 기준을 찾지 못해 `기준을 다시 골라 주세요` 안내가 뜬다.
+ *
+ * 단계·담당자·첫 연락 수단은 목록에 없는 값(지운 옵션, 관리자가 아닌 담당자)의 카드가 있으면 그 값의 칸을 목록 뒤에
  * 붙인다. 딜 담당자 칸처럼 카드가 갑자기 사라지지 않게 한다. React 를 쓰지 않는 순수 함수만 두어 노드에서 바로 돌려 볼 수 있다.
  */
 
 export const KIND_GROUP = 'kind';
-export const CATEGORY_GROUP = 'category';
 export const SOURCE_GROUP = 'source';
 
 /** 구분 칸. 서버 enum 순서(리드, 고객사)다. */
@@ -34,13 +36,12 @@ const KIND_COLUMNS: KanbanColumn[] = enumOptions('SalesLeadKind').map((option) =
 const isGroupable = (property: SalesTableProperty) =>
   property.type === 'SELECT' || property.type === 'MULTI_SELECT';
 
-/** 리드 칸반의 칸을 나눌 수 있는 기준(리드 고정 칸 다섯과 리드 표의 선택·다중 선택 속성). */
+/** 리드 칸반의 칸을 나눌 수 있는 기준(리드 고정 칸 넷과 리드 표의 선택·다중 선택 속성). */
 export function leadGroupByOptions(properties: SalesTableProperty[]): KanbanColumn[] {
   return [
     { key: STAGE_GROUP, name: '영업 단계' },
     { key: KIND_GROUP, name: '구분' },
     { key: MANAGER_GROUP, name: '담당자' },
-    { key: CATEGORY_GROUP, name: '카테고리' },
     { key: SOURCE_GROUP, name: '첫 연락 수단' },
     ...properties
       .filter(isGroupable)
@@ -51,8 +52,6 @@ export function leadGroupByOptions(properties: SalesTableProperty[]): KanbanColu
 export interface LeadKanbanSources {
   /** 리드 영업 단계(세일즈 옵션 `STAGE`), 선택지 순서. 키는 옵션 id 글자다. */
   stages: KanbanColumn[];
-  /** 카테고리(세일즈 옵션 `CATEGORY`). */
-  categories: KanbanColumn[];
   /** 첫 연락 수단(세일즈 옵션 `SOURCE`). */
   sources: KanbanColumn[];
   /** 관리자 회원(`{ key: userId, name }`). */
@@ -71,8 +70,6 @@ function listedColumns(groupBy: string, sources: LeadKanbanSources): KanbanColum
       return KIND_COLUMNS;
     case MANAGER_GROUP:
       return sources.managers;
-    case CATEGORY_GROUP:
-      return sources.categories;
     case SOURCE_GROUP:
       return sources.sources;
     default:
@@ -97,8 +94,6 @@ function fixedValue(lead: BoardLead, groupBy: string): KanbanColumn | null | und
             name: lead.manager.name ?? `회원 ${lead.manager.userId}`,
           }
         : null;
-    case CATEGORY_GROUP:
-      return lead.category ? { key: String(lead.category.id), name: lead.category.name } : null;
     case SOURCE_GROUP:
       return lead.source ? { key: String(lead.source.id), name: lead.source.name } : null;
     default:
@@ -171,12 +166,12 @@ export function groupLeads(
 }
 
 /** 리드 수정(PUT)으로 바꾸는 칸. 이름은 리드 폼 값(`SalesLeadFormValues`)의 칸 이름이다. */
-export type LeadReplaceField = 'managerUserId' | 'categoryOptionId' | 'sourceOptionId';
+export type LeadReplaceField = 'managerUserId' | 'sourceOptionId';
 
 /**
  * 리드 카드를 칸에 놓았을 때 저장할 값.
  * - `stage` 단계 바꾸기(`PATCH /sales-leads/{id}/stage`), `leadKind` 구분 바꾸기(`PATCH .../kind`)
- * - `replace` 담당자·카테고리·첫 연락 수단. 단일 칸 PATCH 가 없어 상세를 읽어 통째로 바꾼다(PUT). 값은 폼 값처럼 id 글자이고
+ * - `replace` 담당자·첫 연락 수단. 단일 칸 PATCH 가 없어 상세를 읽어 통째로 바꾼다(PUT). 값은 폼 값처럼 id 글자이고
  *   빈 글자는 비운다.
  * - `custom` 리드 표 속성(`PATCH .../custom-fields`). `null` 은 비운다. 칸반의 선택 속성은 선택지 id 하나를 넣고, 리드 표의
  *   여러 행 바꾸기는 속성 타입의 값(다중 선택이면 선택지 id 목록)을 넣는다. 칸반의 다중 선택 속성은 옮긴 뒤의 선택지 id 목록을
@@ -190,12 +185,11 @@ export type LeadMoveChange =
 
 const REPLACE_FIELDS: Record<string, LeadReplaceField> = {
   [MANAGER_GROUP]: 'managerUserId',
-  [CATEGORY_GROUP]: 'categoryOptionId',
   [SOURCE_GROUP]: 'sourceOptionId',
 };
 
 /**
- * 카드를 `from` 칸에서 `key` 칸에 놓았을 때 바꿀 값. `값 없음` 칸이면 담당자·카테고리·첫 연락 수단·속성을 비운다. 단계·구분은
+ * 카드를 `from` 칸에서 `key` 칸에 놓았을 때 바꿀 값. `값 없음` 칸이면 담당자·첫 연락 수단·속성을 비운다. 단계·구분은
  * 비울 수 없어 `null` 을 준다(옮기지 않음). 모르는 구분 값도 `null` 이다.
  *
  * 다중 선택 속성이면 지금 고른 값(`current`)에서 `from` 값을 빼고 `key` 값을 더한다. 다른 값은 그대로다. `값 없음` 칸에서

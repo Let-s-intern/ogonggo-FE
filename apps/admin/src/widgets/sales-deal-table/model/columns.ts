@@ -89,7 +89,6 @@ export function leadColumns(leadProperties: SalesTableProperty[]): DealColumn[] 
   });
   return [
     column('kind', '리드 구분', (row) => salesLeadKindLabel(row.salesLead.kind)),
-    column('category', '리드 카테고리', (row) => row.salesLead.category?.name ?? null),
     column('manager', '리드 담당자', (row) => row.salesLead.manager?.name ?? null),
     column('title', '리드 직함', (row) => row.salesLead.title),
     column('email', '리드 이메일', (row) => row.salesLead.email),
