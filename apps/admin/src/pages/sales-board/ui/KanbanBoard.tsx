@@ -5,13 +5,14 @@ import { useSalesDealTableEditor } from '@/entities/sales-deal/api/useSalesDeals
 import {
   type DealKanban,
   type KanbanColumn,
+  type KanbanTarget,
   STAGE_GROUP,
   allColumns,
   defaultKanbanName,
   parseDefaultKanban,
   parseKanbans,
 } from '@/entities/sales-deal/model/kanban';
-import type { LeadKanbanSources } from '@/entities/sales-deal/model/leadKanban';
+import { type LeadKanbanSources, allLeadColumns } from '@/entities/sales-deal/model/leadKanban';
 import type { SalesDeal, SalesDealOptions } from '@/entities/sales-deal/model/types';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import type { SalesOption } from '@/entities/sales-option/model/options';
@@ -87,8 +88,10 @@ export function KanbanBoard({
     setError(null);
     editor.saveView({ ...view, defaultKanban: { ...next } });
   };
-  const columnsOf = (groupBy: string) =>
-    allColumns(groupBy, { options, properties, managers, deals });
+  const columnsOf = (target: KanbanTarget, groupBy: string) =>
+    target === 'lead'
+      ? allLeadColumns(groupBy, lead)
+      : allColumns(groupBy, { options, properties, managers, deals });
 
   const tab = (id: string, label: string) => (
     <button
@@ -180,6 +183,7 @@ export function KanbanBoard({
           position={0}
           count={kanbans.length}
           properties={properties}
+          leadProperties={lead.properties}
           columnsOf={columnsOf}
           base={{ leadStageId: options.stages[0]?.id }}
           onClose={() => setEditing(null)}
@@ -198,6 +202,7 @@ export function KanbanBoard({
           }
           count={kanbans.length}
           properties={properties}
+          leadProperties={lead.properties}
           columnsOf={columnsOf}
           onClose={() => setEditing(null)}
           onSave={(fields, position) => {
