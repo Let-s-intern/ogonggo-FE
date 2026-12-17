@@ -15,7 +15,6 @@ import { FollowUpChip } from '@/entities/sales-lead/ui/FollowUpChip';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { salesOptionChoices } from '@/entities/sales-option/model/options';
 import { SalesLeadFormModal } from '@/features/sales-lead-form';
-import { SalesOptionSettingsModal } from '@/features/sales-option-settings';
 import { SearchBox } from '@/widgets/list-toolbar';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
 import { CALENDAR_SCALES, CalendarView, type CalendarScale } from './CalendarView';
@@ -87,7 +86,6 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   // 팔로업 보기는 주소에 둔다. 리드 목록의 `오늘 팔로업` 칩이 이 보기로 바로 온다.
   const followUpOnly = searchParams.get('followUp') === '1';
   const [isAdding, setIsAdding] = useState(false);
-  const [isSettingOptions, setIsSettingOptions] = useState(false);
 
   // 보드 카드는 리드마다 하나다. 입력줄의 대상 고르기와 팔로업(리드의 예정)에 쓰여 필터 없이 전부 받는다.
   const { data: board } = useSalesBoard(ALL_LEADS);
@@ -199,9 +197,6 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
               </button>
             ))}
           </div>
-          <Button size="sm" variant="secondary" onClick={() => setIsSettingOptions(true)}>
-            옵션 설정
-          </Button>
           <Button size="sm" onClick={() => setIsAdding(true)}>
             + 리드 추가
           </Button>
@@ -289,9 +284,6 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
         </Modal>
       ) : null}
       {isAdding ? <SalesLeadFormModal onClose={() => setIsAdding(false)} onSaved={open} /> : null}
-      {isSettingOptions ? (
-        <SalesOptionSettingsModal onClose={() => setIsSettingOptions(false)} />
-      ) : null}
     </>
   );
 }

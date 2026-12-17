@@ -16,20 +16,26 @@ import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SALES_OPTION_NAME_MAX_LENGTH, SalesOptionRow } from './SalesOptionRow';
 
 /**
- * 탭 순서. 딜 단계, 리드 칸(카테고리) 다음에 메모·연락 칸을 둔다. 서버 목록의 종류 순서와는 다르다. 첫 연락 수단(`SOURCE`)은
- * 세일즈 화면에서 숨겨 탭도 두지 않는다(2026-12-08 사용자). 리드 단계(`STAGE`)도 탭을 두지 않는다 — 단계는 딜로 옮겼다(PRD
- * `prd-sales-deal-board.md`). 두 옵션은 서버에 그대로 있다.
+ * 탭 순서. 딜 단계, 리드 영업 단계(`STAGE`), 리드 칸(카테고리) 다음에 메모·연락 칸을 둔다. 서버 목록의 종류 순서와는 다르다.
+ * 영업 단계는 리드 칸반과 리드 표 단계 칸이 다시 써서 탭을 되살렸다(2026-12-17 사용자). 첫 연락 수단(`SOURCE`)은 세일즈 화면에서
+ * 숨겨 탭도 두지 않는다(2026-12-08 사용자). 옵션은 서버에 그대로 있다.
  */
-const KINDS: readonly SalesOptionKind[] = ['CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+const KINDS: readonly SalesOptionKind[] = ['STAGE', 'CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
 
 /** 딜 단계 탭. 세일즈 옵션이 아니라 딜 옵션(`/sales-deals/options`)이다. */
 const DEAL_STAGE = 'DEAL_STAGE';
 type Tab = SalesOptionKind | typeof DEAL_STAGE;
 
-/** 종류 이름은 enum 카탈로그(codegen 스냅숏)에서 읽는다(`첫 연락 수단`, `추가 연락수단`). */
+/**
+ * 종류 이름은 enum 카탈로그(codegen 스냅숏)에서 읽는다(`첫 연락 수단`, `추가 연락수단`). 단계만 카탈로그가 `단계` 라 딜 단계와
+ * 갈리게 `영업 단계` 로 적는다.
+ */
+const kindLabel = (kind: SalesOptionKind) =>
+  kind === 'STAGE' ? '영업 단계' : enumLabel('SalesOptionKind', kind);
+
 const TAB_ITEMS: { value: Tab; label: string }[] = [
   { value: DEAL_STAGE, label: '딜 단계' },
-  ...KINDS.map((kind) => ({ value: kind, label: enumLabel('SalesOptionKind', kind) })),
+  ...KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) })),
 ];
 
 export interface SalesOptionSettingsModalProps {
@@ -37,8 +43,9 @@ export interface SalesOptionSettingsModalProps {
 }
 
 /**
- * 세일즈 옵션 설정. 딜 단계·카테고리·메모 채널·추가 연락수단을 종류별 탭에서 추가, 이름 수정, 순서 변경, 삭제한다. 딜
- * 단계의 순서가 칸반의 칸 순서다.
+ * 세일즈 옵션 설정. 딜 단계·영업 단계·카테고리·메모 채널·추가 연락수단을 종류별 탭에서 추가, 이름 수정, 순서 변경, 삭제한다.
+ * 딜 단계의 순서가 기본 칸반의, 영업 단계의 순서가 영업 단계 리드 칸반의 칸 순서다. 회원·리드·고객사 페이지 머리의 `옵션 설정`
+ * 버튼이 연다(2026-12-17 사용자, 세일즈 보드에서 옮김).
  *
  * 저장 버튼을 따로 두지 않고 누를 때마다 바로 서버에 보낸다. 순서 변경 API 가 그 종류의 id 전부를 받고, 삭제는 쓰는 수를
  * 서버가 그때 보고 막아서, 모아 뒀다가 한꺼번에 보내면 어느 동작이 거절됐는지 운영자에게 짚어 줄 수 없다. 그래서 맨 위에
@@ -160,7 +167,7 @@ function SalesOptionList({ kind }: { kind: SalesOptionKind }) {
 function AddSalesOptionRow({ kind }: { kind: SalesOptionKind }) {
   const create = useCreateSalesOption();
   const [name, setName] = useState('');
-  const label = `새 ${enumLabel('SalesOptionKind', kind)} 이름`;
+  const label = `새 ${kindLabel(kind)} 이름`;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
