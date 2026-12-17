@@ -12,7 +12,13 @@ import {
   sortBoardDeals,
   sortLeadCards,
 } from '@/entities/sales-deal/model/board';
-import { type DefaultKanbanSettings, visibleStages } from '@/entities/sales-deal/model/kanban';
+import {
+  type DefaultKanbanSettings,
+  MANAGER_GROUP,
+  STAGE_GROUP,
+  visibleStages,
+} from '@/entities/sales-deal/model/kanban';
+import { CATEGORY_GROUP, KIND_GROUP } from '@/entities/sales-deal/model/leadKanban';
 import {
   type SalesDeal,
   type SalesDealOptions,
@@ -20,6 +26,7 @@ import {
   dealAmount,
 } from '@/entities/sales-deal/model/types';
 import { salesLeadKindLabel } from '@/entities/sales-lead/model/labels';
+import { type BoardLead, nextActionState, shortDate } from '@/entities/sales-board/model/board';
 import { NewDealForm } from '@/features/sales-deal-create';
 import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { formatCount } from '@/shared/lib/format';
@@ -69,7 +76,7 @@ export function KanbanView({
 }: {
   deals: SalesDeal[];
   /** `시작 전` 칸의 리드 카드. 보드 필터를 건 뒤다. */
-  leads: BoardLeadCard[];
+  leads: BoardLead[];
   options: SalesDealOptions;
   /** 기본 칸반 설정(칸 순서·숨김). */
   settings: DefaultKanbanSettings;
@@ -201,6 +208,8 @@ export function KanbanView({
                         <LeadCard
                           key={lead.id}
                           lead={lead}
+                          today={today}
+                          dashed
                           dragging={draggingId === -lead.id}
                           onDragStart={() => setDraggingId(-lead.id)}
                           onDragEnd={() => {
@@ -316,24 +325,43 @@ function NameDealModal({
 }
 
 /**
- * `시작 전` 칸의 리드·고객사 카드. `회사 - 이름` 과 구분을 보이고, 누르면 리드 상세가 열린다. 끌어 단계 칸에 놓으면 딜을 만든다.
- * 리드 칸반(`LeadKanbanView`)도 같은 카드를 쓰고, 거기서는 놓은 칸의 값으로 리드를 바꾼다(저장 중이면 `saving`).
+ * 리드·고객사 카드. 딜 카드처럼 흰 바탕에 회사명을 굵게 두고(2026-12-17 사용자), 아래에 이름·직함, 구분·영업 단계·카테고리 칩,
+ * 다음 예정(없으면 최근 상황) 한 토막, 담당자와 마지막 컨택일을 둔다. 다음 예정이 지났으면 빨강, 오늘이면 주황이다(목록 표의
+ * 다음 예정 칸과 같다). 누르면 리드 상세가 열린다.
+ *
+ * - 기본 칸반의 `시작 전` 칸(`dashed`): 딜 카드 사이에서 딜을 만들 리드라는 것이 보이게 테두리를 점선으로 둔다. 끌어 단계 칸에
+ *   놓으면 딜을 만든다.
+ * - 리드 칸반(`LeadKanbanView`): 실선이고, 놓은 칸의 값으로 리드를 바꾼다(저장 중이면 `saving`). 칸을 나누는 기준(`groupBy`)의
+ *   값은 칸 머리에 있어 카드에서 뺀다.
  */
 export function LeadCard({
   lead,
+  today,
+  dashed = false,
+  groupBy,
   dragging,
   saving = false,
   onDragStart,
   onDragEnd,
   onOpen,
 }: {
-  lead: BoardLeadCard;
+  lead: BoardLead;
+  today: string;
+  dashed?: boolean;
+  /** 리드 칸반의 칸 기준. 같은 값의 칩·담당자를 카드에서 뺀다. */
+  groupBy?: string;
   dragging: boolean;
   saving?: boolean;
   onDragStart: () => void;
   onDragEnd: () => void;
   onOpen: () => void;
 }) {
+  const person = [lead.name, lead.title].filter(Boolean).join(' · ');
+  const manager = groupBy === MANAGER_GROUP ? undefined : lead.manager?.name;
+  const footer = [
+    manager,
+    lead.lastContactedDate ? `컨택 ${shortDate(lead.lastContactedDate)}` : undefined,
+  ].filter(Boolean);
   return (
     <button
       type="button"
@@ -347,26 +375,63 @@ export function LeadCard({
       onDragEnd={onDragEnd}
       onClick={onOpen}
       className={cn(
-        'flex shrink-0 cursor-grab flex-col gap-1 rounded-lg border border-dashed border-gray-300 bg-white/70 p-2.5 text-left',
+        'flex shrink-0 cursor-grab flex-col gap-1.5 rounded-lg border bg-white p-2.5 text-left',
+        dashed ? 'border-dashed border-gray-300' : 'border-gray-200',
         'transition-shadow hover:shadow-sm active:cursor-grabbing',
         dragging && 'opacity-40',
         saving && 'animate-pulse',
       )}
     >
-      <p className="text-xs leading-snug text-gray-800">
-        {lead.companyName}
-        {lead.name ? ` - ${lead.name}` : ''}
-      </p>
-      <span className="flex">
-        <Chip
-          className={
-            lead.kind === 'CUSTOMER' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'
-          }
-        >
-          {salesLeadKindLabel(lead.kind)}
-        </Chip>
+      <span className="flex flex-col gap-0.5">
+        <span className="text-[13px] leading-snug font-bold text-gray-900">{lead.companyName}</span>
+        {person ? <span className="text-xs leading-snug text-gray-600">{person}</span> : null}
       </span>
+      <span className="flex flex-wrap items-center gap-1">
+        {groupBy === KIND_GROUP ? null : (
+          <Chip
+            className={
+              lead.kind === 'CUSTOMER' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'
+            }
+          >
+            {salesLeadKindLabel(lead.kind)}
+          </Chip>
+        )}
+        {groupBy === STAGE_GROUP ? null : (
+          <Chip className="bg-white text-gray-700 ring-1 ring-gray-200 ring-inset">
+            {lead.stage.name}
+          </Chip>
+        )}
+        {lead.category && groupBy !== CATEGORY_GROUP ? <Chip>{lead.category.name}</Chip> : null}
+      </span>
+      <LeadCardNote lead={lead} today={today} />
+      {footer.length > 0 ? (
+        <span className="text-[11px] text-gray-500">{footer.join(' · ')}</span>
+      ) : null}
     </button>
+  );
+}
+
+/** 리드 카드의 메모 한 토막. 다음 예정이 있으면 그것을, 없으면 최근 상황을 두 줄까지 보인다. */
+function LeadCardNote({ lead, today }: { lead: BoardLead; today: string }) {
+  const state = nextActionState(lead, today);
+  const note = lead.scheduledNote ?? lead.latestNote;
+  if (!note) return null;
+  const label = lead.scheduledNote
+    ? `다음 ${shortDate(note.date)}${state === 'overdue' ? ' 지남' : state === 'today' ? ' 오늘' : ''}`
+    : `최근 ${shortDate(note.date)}`;
+  return (
+    <span className="line-clamp-2 text-xs leading-snug text-gray-700">
+      <span
+        className={cn(
+          'mr-1 text-gray-400',
+          state === 'overdue' && 'font-semibold text-red-600',
+          state === 'today' && 'font-semibold text-orange-700',
+        )}
+      >
+        {label}
+      </span>
+      {note.content}
+    </span>
   );
 }
 

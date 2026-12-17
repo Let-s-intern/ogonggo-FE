@@ -149,7 +149,7 @@ export function KanbanBoard({
       ) : null}
 
       {active?.target === 'lead' ? (
-        <LeadKanbanView kanban={active} sources={lead} onOpenLead={onOpenLead} />
+        <LeadKanbanView kanban={active} sources={lead} today={today} onOpenLead={onOpenLead} />
       ) : active ? (
         <CustomKanbanView
           kanban={active}
