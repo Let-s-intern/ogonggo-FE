@@ -39,6 +39,7 @@ import { useAdvertisementProducts } from '@/entities/advertisement-product/api/u
 import { advertisementErrorMessage } from '@/shared/api/advertisementErrors';
 import { AdPostingFormModal } from '@/widgets/ad-posting-form';
 import { PageHeader } from '@/widgets/page-header';
+import { useLinkContract } from '../model/useLinkContract';
 
 const POSITION_TABS = AD_POSTING_POSITIONS.map((value) => ({
   value,
@@ -75,6 +76,7 @@ export function AdPostingSettingsPage() {
   const { data, isPending, isError } = useAdvertisementExposures(product?.id ?? null);
   const move = useMoveExposure();
   const deleteMutation = useDeleteExposure();
+  const linkContract = useLinkContract();
   const allRows: AdPostingExposure[] = data ?? [];
   // 리스트 상단 고정은 탭(`전체`·직무)으로 거를 수 있다(`?jobField=`, `전체` 탭은 `ALL`). 순서는 거른 뒤에도 자리 전체의
   // 순서다.
@@ -346,6 +348,7 @@ export function AdPostingSettingsPage() {
           position={position}
           exposure={editing.exposure}
           taken={allRows}
+          onContractLinked={linkContract}
           onClose={closeEdit}
         />
       ) : null}

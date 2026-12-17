@@ -63,9 +63,23 @@ interface AdPostingFormModalProps {
    * 계약 상세에서 열 때만 넘긴다.
    */
   onRegisterTarget?: (target: ContentTarget) => Promise<void>;
+  /**
+   * 넘기면 연결 계약을 골라 저장했을 때(새 노출, 또는 연결 계약을 바꾼 수정) 계약 쪽도 맞춘다 — 계약 상품과 광고할 공고.
+   * 실패한 단계의 문구를 돌려준다. 광고 공고 세팅에서 열 때만 넘긴다.
+   */
+  onContractLinked?: (link: ContractLink) => Promise<string[]>;
   /** 같은 계약·상품의 노출이 여럿일 때 수정 모달 안에서 고른다. */
   siblings?: AdPostingExposure[];
   onSwitch?: (exposure: AdPostingExposure) => void;
+}
+
+/** 저장한 노출의 계약 연결. 노출 기간은 서버 값(KST `YYYY-MM-DDTHH:mm:ss`)이고 상시면 `null` 이다. */
+export interface ContractLink {
+  contractId: number;
+  productId: number;
+  target: ContentTarget;
+  startAt: string | null;
+  endAt: string | null;
 }
 
 /** 탭 이름. `전체` 탭 값은 직무가 없는 것과 같다. */
@@ -122,6 +136,7 @@ export function AdPostingFormModal({
   quickTargets = [],
   initialPeriod,
   onRegisterTarget,
+  onContractLinked,
   siblings = [],
   onSwitch,
 }: AdPostingFormModalProps) {
@@ -159,6 +174,7 @@ export function AdPostingFormModal({
   const timeMissing = Boolean(start.date && !start.time) || Boolean(end.date && !end.time);
   const [registerTarget, setRegisterTarget] = useState(true);
   const [registerError, setRegisterError] = useState<string | null>(null);
+  const [linkProblems, setLinkProblems] = useState<string[]>([]);
   // 광고 공고는 돈을 받고 싣는 자리라 광고 표시를 켠 채로 시작한다.
   const [adLabel, setAdLabel] = useState(exposure?.adLabel ?? true);
   const [exposed, setExposed] = useState(exposure?.exposed ?? true);
@@ -213,6 +229,20 @@ export function AdPostingFormModal({
       }
     : {};
 
+  // 연결 계약을 골라 저장했으면 계약 쪽도 맞춘다. 실패한 단계가 있으면 알리고 모달을 닫지 않는다.
+  const linkContract = async (picked: ContentTarget) => {
+    if (!onContractLinked || contractId === null) return true;
+    const problems = await onContractLinked({
+      contractId,
+      productId: product.id,
+      target: picked,
+      startAt: toServerValue(startAt),
+      endAt: toServerValue(endAt),
+    });
+    setLinkProblems(problems);
+    return problems.length === 0;
+  };
+
   const save = () => {
     setSubmitted(true);
     if (
@@ -245,6 +275,10 @@ export function AdPostingFormModal({
         onSuccess: async () => {
           // 켜기는 교체 본문에 칸이 없어 바뀌었을 때만 따로 보낸다.
           if (exposed !== exposure.exposed) await toggle.mutateAsync(exposed);
+          // 연결 계약을 바꿨을 때만 계약 쪽을 맞춘다.
+          if (contractId !== (exposure.contractId ?? null) && !(await linkContract(target))) {
+            return;
+          }
           onClose();
         },
       });
@@ -304,6 +338,7 @@ export function AdPostingFormModal({
         return;
       }
     }
+    if (!(await linkContract(picked))) return;
     if (failed.length === 0) onClose();
   };
 
@@ -339,6 +374,11 @@ export function AdPostingFormModal({
       {registerError ? (
         <Callout tone="error" className="mb-4">
           광고 공고는 저장했지만 {registerError} 계약 정보의 광고할 공고에서 다시 연결해 주세요.
+        </Callout>
+      ) : null}
+      {linkProblems.length > 0 ? (
+        <Callout tone="error" className="mb-4">
+          광고 공고는 저장했지만 {linkProblems.join(' ')} 광고 계약 상세에서 확인해 주세요.
         </Callout>
       ) : null}
 
@@ -461,6 +501,11 @@ export function AdPostingFormModal({
             : (initialContract?.companyName ?? null)
         }
         onChange={setContractId}
+        hint={
+          onContractLinked
+            ? '돈을 받고 싣는 노출은 그 광고 계약을 고릅니다. 저장하면 계약에 이 자리 상품(노출 기간)이 없을 때 넣고, 띄울 공고를 광고할 공고로 연결해요. 오공고 자체 홍보는 비워 둡니다.'
+            : undefined
+        }
       />
 
       <div className="grid grid-cols-1 gap-x-3 md:grid-cols-2">
