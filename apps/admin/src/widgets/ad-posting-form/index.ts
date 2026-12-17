@@ -1,1 +1,1 @@
-export { AdPostingFormModal } from './ui/AdPostingFormModal';
+export { AdPostingFormModal, type ContractLink } from './ui/AdPostingFormModal';
