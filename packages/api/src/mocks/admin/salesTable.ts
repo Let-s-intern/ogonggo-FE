@@ -46,7 +46,10 @@ const VALUE_RULES: Record<PropertyType, string> = {
   URL: '2048자 이하의 글자여야 합니다.',
 };
 
-/** 화면이 어떻게 그리는지 바로 보이도록 사용자 정의 컬럼 둘과 그 값 몇 개를 심어 둔다. */
+/**
+ * 화면이 어떻게 그리는지 바로 보이도록 사용자 정의 컬럼 셋과 그 값 몇 개를 심어 둔다. `카테고리`(`c_category`)는 리드 기본
+ * 카테고리를 옮긴 운영 SQL(2026-12-17, `o_category_<세일즈 옵션 id>`)과 같은 모양이고, 값은 목 리드의 카테고리 이름을 따른다.
+ */
 function seed(): { table: AdminSalesBoardTableResponse; values: Map<number, CustomFields> } {
   return {
     table: {
@@ -62,14 +65,29 @@ function seed(): { table: AdminSalesBoardTableResponse; values: Map<number, Cust
           ],
         },
         { id: 'c_budget_checked', name: '예산 확인', type: 'CHECKBOX', options: [] },
+        {
+          id: 'c_category',
+          name: '카테고리',
+          type: 'SELECT',
+          options: [
+            { id: 'o_category_32', name: '교육 플랫폼' },
+            { id: 'o_category_33', name: '기업 인하우스' },
+            { id: 'o_category_34', name: '대행사' },
+            { id: 'o_category_35', name: '부트캠프' },
+            { id: 'o_category_36', name: '기타' },
+          ],
+        },
       ],
       // 저장한 적이 없는 서버처럼 빈 객체다. 화면이 없는 키를 기본값으로 읽는다.
       view: {},
     },
     values: new Map<number, CustomFields>([
-      [1, { c_priority: 'o_high', c_budget_checked: true }],
+      [1, { c_priority: 'o_high', c_budget_checked: true, c_category: 'o_category_32' }],
       [2, { c_priority: 'o_mid' }],
-      [3, { c_priority: 'o_low', c_budget_checked: false }],
+      [3, { c_priority: 'o_low', c_budget_checked: false, c_category: 'o_category_32' }],
+      [4, { c_category: 'o_category_36' }],
+      [11, { c_category: 'o_category_32' }],
+      [17, { c_category: 'o_category_36' }],
     ]),
   };
 }

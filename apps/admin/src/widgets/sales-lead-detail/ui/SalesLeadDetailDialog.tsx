@@ -106,7 +106,6 @@ function DetailDialog({
   onOpenLead,
 }: SalesLeadDetailDialogProps) {
   const { data: lead, isPending, isError } = useSalesLeadDetail(salesLeadId);
-  const { data: categories } = useSalesOptions('CATEGORY');
   const { data: contactChannels } = useSalesOptions('CONTACT_CHANNEL');
   const { data: managerOptions } = useSalesManagerOptions();
   const remove = useDeleteSalesLead();
@@ -266,7 +265,6 @@ function DetailDialog({
               {salesLeadKindLabel(lead.kind)}
             </Badge>
             <SalesLeadJoinedBadge joined={lead.joined} />
-            {lead.category ? <Badge tone="neutral">{lead.category.name}</Badge> : null}
             <span className="flex-1" />
             <Button
               size="sm"
@@ -338,19 +336,6 @@ function DetailDialog({
                     label: '전화번호',
                     value: inline(lead, 'phone', <ContactValue value={lead.phone} />, (props) => (
                       <InlineInput {...props} label="전화번호" maxLength={20} />
-                    )),
-                  },
-                  {
-                    label: '카테고리',
-                    value: inline(lead, 'categoryOptionId', lead.category?.name ?? '-', (props) => (
-                      <InlineSelect
-                        {...props}
-                        label="카테고리"
-                        options={withEmpty(
-                          '선택 안 함',
-                          optionChoices(categories, lead.category ?? undefined),
-                        )}
-                      />
                     )),
                   },
                   {

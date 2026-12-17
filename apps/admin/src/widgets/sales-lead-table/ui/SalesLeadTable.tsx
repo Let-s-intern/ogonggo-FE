@@ -18,7 +18,6 @@ import {
   noteSalesDealId,
   noteSalesDealName,
 } from '@/entities/sales-timeline/model/deal';
-import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOptionMutations';
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { SalesStageEditor } from '@/entities/sales-option/ui/SalesStageEditor';
 import {
@@ -69,12 +68,11 @@ import { NotesModal } from './NotesModal';
  * `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
  *
  * - 회사명 칸의 `열기` 는 상세 모달을 띄운다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
- * - 고른 행 막대의 `값 바꾸기` 로 고른 행 모두의 단계·구분·담당자·카테고리·사용자 열을 한 값으로 바꾼다(2026-12-17 사용자,
+ * - 고른 행 막대의 `값 바꾸기` 로 고른 행 모두의 단계·구분·담당자·사용자 열을 한 값으로 바꾼다(2026-12-17 사용자,
  *   `BulkChangeModal`). 한 번에 500건까지다.
- * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈)으로 저장한다. 단계는 단계
+ * - 기본 컬럼 중 회사명·이름·직함·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈)으로 저장한다. 단계는 단계
  *   바꾸기(`PATCH .../stage`)로 저장하고, 서버가 그 리드 타임라인에 상태변경 메모를 남긴다. 비울 수 없다. 구분은
- *   상세 모달에서 바꾼다. 카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·다음 예정은 누르면
- *   타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
+ *   상세 모달에서 바꾼다. 최근 상황·다음 예정은 누르면 타임라인 모달이 떠 메모를 고친다. 그 밖에 메모·계약에서 계산되는 칸은 읽기만 하고 옅은 회색으로 둔다.
  * - 단계 선택지(영업 단계)는 단계 컬럼 메뉴에서 더하고, 이름·순서를 바꾸고, 지운다(`SalesStageEditor`, 2026-12-17 사용자).
  * - 사용자 컬럼 값은 행마다 JSON(`customFields`)이고, 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀
  *   모두에게 같게 보인다. 상세 모달의 속성 줄도 같은 값이다.
@@ -107,7 +105,6 @@ export function SalesLeadTable({
   };
   const { table } = editor;
   const stages = useSalesOptions('STAGE').data ?? [];
-  const categories = useSalesOptions('CATEGORY').data ?? [];
   const { data: managers } = useSalesManagerOptions();
   const updateCustom = useUpdateCustomFields();
   const { data: deals = [] } = useSalesDeals();
@@ -115,7 +112,6 @@ export function SalesLeadTable({
   const replace = useReplaceSalesLeadFromDetail();
   const changeStage = useChangeSalesLeadStageById();
   const createLead = useCreateSalesLead();
-  const createOption = useCreateSalesOption();
   const remove = useDeleteSalesLead();
   const removeMany = useDeleteSalesLeads();
   const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
@@ -128,7 +124,6 @@ export function SalesLeadTable({
     [
       ...builtInColumns({
         stages: stages.map((option) => ({ id: String(option.id), name: option.name })),
-        categories: categories.map((option) => ({ id: String(option.id), name: option.name })),
         managers: (managers ?? []).map((option) => ({ id: option.value, name: option.label })),
       }),
       ...customColumns(properties),
@@ -137,8 +132,7 @@ export function SalesLeadTable({
     view,
   );
   const rows = applyView(leads, columns, view);
-  const saving =
-    replace.isPending || changeStage.isPending || updateCustom.isPending || createOption.isPending;
+  const saving = replace.isPending || changeStage.isPending || updateCustom.isPending;
   const onError = { onError: (cause: unknown) => setError(cause) };
 
   const replaceField = (row: BoardLead, field: keyof SalesLeadFormValues, value: string) =>
@@ -176,30 +170,17 @@ export function SalesLeadTable({
         }
         changeStage.mutate({ salesLeadId: row.id, stageOptionId: Number(textValue) }, onError);
         return;
-      case 'category':
-        replaceField(row, 'categoryOptionId', textValue);
-        return;
       case 'manager':
         replaceField(row, 'managerUserId', textValue);
         return;
     }
   };
 
-  /**
-   * 선택 창의 `만들기`. 사용자 컬럼은 표 문서에 선택지를 더하고, 카테고리는 세일즈 옵션을 서버에 만든다. 담당자는
-   * 정해진 값이라 만들지 않는다.
-   */
+  /** 선택 창의 `만들기`. 사용자 컬럼은 표 문서에 선택지를 더한다. 단계·담당자는 여기서 만들지 않는다. */
   const optionCreator = (
     column: LeadColumn,
-  ): ((name: string) => Promise<PropertyOption> | PropertyOption) | undefined => {
-    if (!column.builtIn) return (name) => editor.createOption(column.key, name);
-    if (column.key !== 'category') return undefined;
-    return async (name) => {
-      const created = await createOption.mutateAsync({ kind: 'CATEGORY', name });
-      if (!created) throw new Error('옵션을 만들지 못했습니다.');
-      return { id: String(created.id), name: created.name };
-    };
-  };
+  ): ((name: string) => Promise<PropertyOption> | PropertyOption) | undefined =>
+    column.builtIn ? undefined : (name) => editor.createOption(column.key, name);
 
   /** 기본 컬럼 중 값만 보이면 부족한 칸의 모양. 나머지는 타입대로 그린다. */
   const displayOf = (row: BoardLead, column: LeadColumn): ReactNode => {
@@ -212,8 +193,6 @@ export function SalesLeadTable({
             options={column.options ?? []}
           />
         );
-      case 'category':
-        return row.category ? <ClampText text={row.category.name} /> : null;
       case 'manager':
         return row.manager ? <ClampText text={row.manager.name} /> : null;
       case 'latestNote':
