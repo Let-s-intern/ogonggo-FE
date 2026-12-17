@@ -22,7 +22,8 @@ import { type BoardLead, sortByNextAction } from '@/entities/sales-board/model/b
  *
  * 첫 연락 수단은 기본 컬럼에 두지 않는다(2026-12-08 사용자 요청으로 세일즈 화면에서 숨김). 값은 서버에 그대로 남아 있다.
  *
- * 단계도 기본 컬럼에 두지 않는다. 단계는 딜에 있다(PRD `prd-sales-deal-board.md`). 리드의 단계 값은 서버 모양에 남아 있다.
+ * 단계는 리드 영업 단계(세일즈 옵션 `STAGE`)다. 세일즈 보드 리드 칸반이 다시 쓰고, 여러 행을 한꺼번에 바꾼 뒤 목록에서 확인할
+ * 수 있게 선택 칸으로 둔다(2026-12-17 사용자). 비울 수 없다.
  */
 
 export interface LeadColumn extends TableColumn<BoardLead> {
@@ -37,6 +38,7 @@ const text = (value: string | null | undefined) => (value ? value : null);
 
 /** 기본 컬럼. 선택 칸의 선택지는 서버 옵션이라 화면이 넘긴다. */
 export function builtInColumns(choices: {
+  stages: PropertyOption[];
   categories: PropertyOption[];
   managers: PropertyOption[];
 }): LeadColumn[] {
@@ -52,6 +54,7 @@ export function builtInColumns(choices: {
     column(TITLE_KEY, '회사명', 'TEXT', true, (row) => row.companyName),
     column('name', '이름', 'TEXT', true, (row) => text(row.name)),
     column('title', '직함', 'TEXT', true, (row) => text(row.title)),
+    column('stage', '단계', 'SELECT', true, (row) => String(row.stage.id), choices.stages),
     column(
       'category',
       '카테고리',

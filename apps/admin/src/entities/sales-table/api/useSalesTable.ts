@@ -54,7 +54,8 @@ const putTable = async ({ properties, view }: SalesTable) =>
     ),
   );
 
-const patchCustomFields = (salesLeadId: number, values: CustomFields) =>
+/** 행 하나의 사용자 정의 값 합치기를 캐시 없이 보낸다. 여러 행을 차례로 바꾸는 쪽(리드 표 일괄 바꾸기, AI 비서)도 쓴다. */
+export const patchCustomFields = (salesLeadId: number, values: CustomFields) =>
   unwrapData(
     updateSalesLeadCustomFields(salesLeadId, {
       values: toWire<AdminSalesLeadCustomFieldsRequestValues>(values),

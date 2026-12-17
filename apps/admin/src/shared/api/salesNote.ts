@@ -2,8 +2,8 @@ import { getAccessToken } from './accessToken';
 
 /**
  * 세일즈 보드 메모 정리 AI 클라이언트(`POST /sales-note-api`). dev 는 `vite.config.ts` 미들웨어, 배포본은 `vercel.json`
- * rewrite 로 `api/sales-note.ts` 가 받는다. 보내는 것은 메모 문장, 오늘 날짜, 그 리드의 지금 다음 액션뿐이다. 단계는 딜에 있어
- * 다루지 않는다.
+ * rewrite 로 `api/sales-note.ts` 가 받는다. 보내는 것은 메모 문장, 오늘 날짜, 그 리드의 지금 다음 액션, 리드 단계 이름 목록과 그
+ * 리드의 지금 단계 이름뿐이다.
  */
 
 const PATH = '/sales-note-api';
@@ -12,11 +12,15 @@ export interface SalesNoteRequest {
   note: string;
   today: string;
   current: { nextActionDate?: string; nextAction?: string };
+  stages: string[];
+  currentStage?: string;
 }
 
 export interface SalesNoteReply {
   activity: { contactedDate: string; content: string } | null;
   nextAction: { date: string | null; text: string } | null;
+  /** 바꿀 리드 단계 이름. 없으면 null. */
+  stage: string | null;
   reason: string;
 }
 

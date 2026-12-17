@@ -29,6 +29,7 @@ import {
   type ReplaceAdminSalesLeadRequest,
 } from '@ogonggo/api/src/admin';
 import { companyCandidates } from '@/entities/sales-lead/model/companyCandidates';
+import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { omitEmpty } from '@/shared/api/omitEmpty';
 import { unwrapData } from '@/shared/api/unwrapData';
 import { companySearchKeyword, normalizeCompanyName } from '@/shared/lib/companyName';
@@ -104,7 +105,7 @@ export function useCreateSalesLead() {
 
 /**
  * 수정. 통째로 바꾸므로 보내지 않은 선택 칸은 지워진다(서버 규칙). 구분은 `useChangeSalesLeadKind` 로 바꾼다. 리드
- * 단계는 세일즈 보드 리드 칸반의 끌어 놓기만 바꾼다(`useChangeSalesLeadStageById`).
+ * 단계는 수정이 받지 않아 단계 바꾸기(`useChangeSalesLeadStageById`)로 바꾼다.
  */
 export function useReplaceSalesLead(salesLeadId: number) {
   return useSalesLeadMutation((body: ReplaceAdminSalesLeadRequest) =>
@@ -173,6 +174,50 @@ export function useDeleteSalesLeads() {
 }
 
 /**
+ * 여러 건을 차례로 바꾸는 한 번의 최대 행 수. 여러 건 삭제의 서버 한도와 같다. 백엔드에 일괄 변경 API 가 없어 화면이 행마다
+ * 부르므로 한 번에 너무 많이 보내지 않게 막는다(2026-12-17).
+ */
+export const MAX_SALES_LEADS_PER_BULK = 500;
+
+/** 여러 건 차례로 바꾸기의 결과. 실패는 행 id 와 서버 문구다. */
+export interface SalesLeadBulkResult {
+  succeeded: number;
+  failed: { salesLeadId: number; message: string }[];
+}
+
+/**
+ * 행마다 `save` 를 하나씩 차례로 부른다. 백엔드에 여러 건을 한 번에 바꾸는 경로가 없어서다 — 단계 바꾸기는 행마다 그 리드
+ * 타임라인에 상태변경 메모가 남는 기존 동작을 그대로 쓴다. 한 행이 실패해도 멈추지 않고 실패 목록에 적은 뒤 다음 행으로
+ * 간다. 한 행이 끝날 때마다 끝낸 수를 `onProgress` 로 알린다. `MAX_SALES_LEADS_PER_BULK` 를 넘으면 아무것도 보내지 않고 던진다.
+ *
+ * 훅 밖에서도 쓴다(AI 비서 `features/ai-assistant`). 캐시 갱신은 부르는 쪽이 끝난 뒤 한 번 한다.
+ */
+export async function changeSalesLeadsOneByOne(
+  salesLeadIds: readonly number[],
+  save: (salesLeadId: number) => Promise<unknown>,
+  onProgress?: (done: number) => void,
+): Promise<SalesLeadBulkResult> {
+  if (salesLeadIds.length > MAX_SALES_LEADS_PER_BULK) {
+    throw new Error(`한 번에 ${MAX_SALES_LEADS_PER_BULK}건까지 바꿀 수 있습니다.`);
+  }
+  const result: SalesLeadBulkResult = { succeeded: 0, failed: [] };
+  for (const [index, salesLeadId] of salesLeadIds.entries()) {
+    try {
+      await save(salesLeadId);
+      result.succeeded += 1;
+    } catch (error) {
+      result.failed.push({
+        salesLeadId,
+        message:
+          serverErrorMessage(error) ?? (error instanceof Error ? error.message : String(error)),
+      });
+    }
+    onProgress?.(index + 1);
+  }
+  return result;
+}
+
+/**
  * 구분 바꾸기(리드 ↔ 고객사). 같은 행의 구분만 바뀌고 단계·메모·회원 연결은 그대로다. 응답은 바뀐 상세다.
  */
 export function useChangeSalesLeadKind(salesLeadId: number) {
@@ -193,8 +238,8 @@ export function useChangeSalesLeadKindById() {
 }
 
 /**
- * 리드 영업 단계 바꾸기(`PATCH /sales-leads/{id}/stage`). 세일즈 보드 리드 칸반에서 카드를 단계 칸에 끌어 놓을 때 쓰고, 행
- * id 를 호출할 때 받는다. 서버가 그 리드 타임라인에 상태변경 메모를 남긴다.
+ * 리드 영업 단계 바꾸기(`PATCH /sales-leads/{id}/stage`). 세일즈 보드 리드 칸반에서 카드를 단계 칸에 끌어 놓을 때와 리드 표의
+ * 단계 칸을 고칠 때 쓰고, 행 id 를 호출할 때 받는다. 서버가 그 리드 타임라인에 상태변경 메모를 남긴다.
  */
 export function useChangeSalesLeadStageById() {
   return useSalesLeadMutation(
@@ -311,19 +356,21 @@ export interface SalesNoteSave {
   salesLeadId: number;
   activity: { contactedDate: string; content: string } | null;
   nextAction: { date: string | null; text: string } | null;
+  /** 바꿀 리드 단계. */
+  stageOptionId: number | null;
 }
 
 /**
- * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 다음 일정 추가를 차례로 보낸다. 리드 단계는 바꾸지 않는다(단계는 딜에 있다,
- * PRD `prd-sales-deal-board.md`). 리드와 고객사는 한 행이라 고객사 카드도 같은 리드 경로(`/sales-leads/{id}/...`)로 저장한다.
+ * 메모 확정(시안 ③의 Enter). 컨택 기록 추가, 다음 일정 추가, 리드 단계 바꾸기를 차례로 보낸다. 리드와 고객사는 한 행이라 고객사
+ * 카드도 같은 리드 경로(`/sales-leads/{id}/...`)로 저장한다.
  *
- * 서버에 둘을 한 번에 받는 경로가 없어 따로 부른다 — 기록(`RECORD`) 메모 `POST`, 예정(`SCHEDULED`) 메모 `POST`. 앞의
- * 것이 저장된 뒤 뒤의 것이 실패하면 앞의 것만 남는다. 그때는 오류에 그렇게 적어 운영자가 상세에서 직접 고치게 한다. 예정 메모는 날짜가 필수라(서버 규칙) 날짜 없는 다음 액션은 보내지 않고 오류로 알린다.
+ * 서버에 셋을 한 번에 받는 경로가 없어 따로 부른다 — 기록(`RECORD`) 메모 `POST`, 예정(`SCHEDULED`) 메모 `POST`, 단계
+ * `PATCH .../stage`(서버가 상태변경 메모를 남긴다). 앞의 것이 저장된 뒤 뒤의 것이 실패하면 앞의 것만 남는다. 그때는 오류에 그렇게 적어 운영자가 상세에서 직접 고치게 한다. 예정 메모는 날짜가 필수라(서버 규칙) 날짜 없는 다음 액션은 보내지 않고 오류로 알린다.
  */
 export function useSaveSalesNote() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ salesLeadId, activity, nextAction }: SalesNoteSave) => {
+    mutationFn: async ({ salesLeadId, activity, nextAction, stageOptionId }: SalesNoteSave) => {
       if (nextAction && !nextAction.date) {
         throw new Error('다음 액션은 날짜를 정해야 저장할 수 있습니다.');
       }
@@ -349,11 +396,15 @@ export function useSaveSalesNote() {
               content: nextAction.text,
             }),
           );
+          saved += 1;
+        }
+        if (stageOptionId !== null) {
+          await unwrapData(changeSalesLeadStage(salesLeadId, { stageOptionId }));
         }
       } catch (error) {
         if (saved === 0) throw error;
         throw new Error(
-          '일부만 저장했습니다. 상세에서 기록·다음 일정을 확인하고 빠진 것을 직접 고쳐 주세요.',
+          '일부만 저장했습니다. 상세에서 기록·다음 일정·단계를 확인하고 빠진 것을 직접 고쳐 주세요.',
           { cause: error },
         );
       }

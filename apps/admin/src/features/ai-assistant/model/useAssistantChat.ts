@@ -3,7 +3,14 @@ import { useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { type AssistantApiMessage, callAssistant } from '@/shared/api/assistant';
 import { fitRequestSize, imageParts } from './images';
-import { compactReviewedResults, describeToolCall, runTool, viewSourceImages } from './tools';
+import {
+  ASK_USER_TOOL,
+  compactReviewedResults,
+  describeToolCall,
+  parseAskUser,
+  runTool,
+  viewSourceImages,
+} from './tools';
 
 /** 채팅 창에 그리는 줄. 모델과 주고받는 메시지와 따로 둔다 — 도구 결과는 사람에게 보일 글이 아니다. */
 export type ChatLine =
@@ -11,7 +18,9 @@ export type ChatLine =
   | { kind: 'user'; text: string; images?: string[] }
   | { kind: 'assistant'; text: string }
   /** 도구를 부른 사실. "공고 검색: 마케팅" 같은 한 줄이다. 원문 이미지를 봤으면 모델이 본 그림을 함께 보인다. */
-  | { kind: 'activity'; text: string; images?: string[] };
+  | { kind: 'activity'; text: string; images?: string[] }
+  /** 비서가 되물은 질문(`ask_user`)과 고를 답. 답 버튼을 누르거나 입력창에 적은 글이 다음 질문으로 간다. */
+  | { kind: 'question'; text: string; options: string[] };
 
 /**
  * 한 질문에 도구를 부르고 다시 묻는 왕복의 최대 횟수. 모델이 같은 도구를 되풀이할 때 끊는다.
@@ -39,7 +48,8 @@ function parseArguments(raw: string): Record<string, unknown> {
 
 /**
  * 비서와의 대화. 질문을 보내고, 모델이 도구를 부르면 실행해 결과를 붙여 다시 묻기를 답이 나올 때까지
- * 되풀이한다. 대화는 레이아웃이 살아 있는 동안(화면을 옮겨도) 남고, 새로고침하면 사라진다. 저장소에 두지 않아
+ * 되풀이한다. 모델이 되묻기(`ask_user`)를 부르면 그 차례의 도구는 실행하지 않고 질문 줄을 그린 뒤 끝낸다 — 도구 호출마다 짝이
+ * 되는 결과를 붙여 두어, 사용자의 답이 다음 user 메시지로 그대로 이어진다. 대화는 레이아웃이 살아 있는 동안(화면을 옮겨도) 남고, 새로고침하면 사라진다. 저장소에 두지 않아
  * 이미지가 쌓여도 저장소 용량과 상관없다. 요청마다 실리는 크기는 `fitRequestSize` 가 맞춘다.
  */
 export function useAssistantChat() {
@@ -129,6 +139,28 @@ export function useAssistantChat() {
                 kind: 'assistant',
                 text: '요청을 처리하는 단계가 너무 많아 멈췄습니다. 이어서 하려면 "이어서 해줘" 라고 보내 주세요.',
               },
+            ]);
+            break;
+          }
+          const ask = reply.tool_calls.find((call) => call.function.name === ASK_USER_TOOL);
+          const asked = ask ? parseAskUser(parseArguments(ask.function.arguments)) : null;
+          if (ask && asked) {
+            for (const call of reply.tool_calls) {
+              messages.push({
+                role: 'tool',
+                tool_call_id: call.id,
+                content:
+                  call === ask
+                    ? '질문을 사용자에게 보였습니다. 답은 다음 사용자 메시지로 옵니다.'
+                    : '사용자에게 되묻는 중이라 실행하지 않았습니다. 답을 받은 뒤 필요하면 다시 부르세요.',
+              });
+            }
+            setLines((current) => [
+              ...current,
+              ...(reply.content?.trim()
+                ? [{ kind: 'assistant' as const, text: reply.content.trim() }]
+                : []),
+              { kind: 'question', text: asked.question, options: asked.options },
             ]);
             break;
           }

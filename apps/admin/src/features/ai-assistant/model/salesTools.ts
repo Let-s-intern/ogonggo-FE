@@ -1,6 +1,7 @@
 import { HttpError } from '@ogonggo/api';
 import {
   changeSalesLeadKind,
+  changeSalesLeadStage,
   createSalesLead,
   createSalesLeadTimelineNote,
   createSalesOption,
@@ -9,6 +10,7 @@ import {
   deleteSalesOption,
   getSalesBoard,
   getSalesBoardCalendar,
+  getSalesBoardTable,
   getSalesLead,
   getSalesLeadFilterCounts,
   getSalesLeadStageCounts,
@@ -22,6 +24,7 @@ import {
   replaceSalesOptionOrder,
   unlinkSalesLeadMember,
   updateSalesOption,
+  type AdminSalesBoardCardResponse,
   type AdminSalesLeadContractResponse,
   type AdminSalesLeadMemberCandidateResponse,
   type AdminSalesLeadSummaryResponse,
@@ -31,7 +34,12 @@ import {
   type ListSalesLeadsParams,
 } from '@ogonggo/api/src/admin';
 import { isPaidContractSource } from '@/entities/advertisement-contract/lib/contract';
-import { addSalesLeadsFromMembers } from '@/entities/sales-lead/api/useSalesLeads';
+import {
+  addSalesLeadsFromMembers,
+  changeSalesLeadsOneByOne,
+  MAX_SALES_LEADS_PER_BULK,
+  type SalesLeadBulkResult,
+} from '@/entities/sales-lead/api/useSalesLeads';
 import {
   SALES_LEADS_QUERY_KEY,
   SALES_OPTIONS_QUERY_KEY,
@@ -41,6 +49,9 @@ import {
   type SalesOption,
   type SalesOptionKind,
 } from '@/entities/sales-option/model/options';
+import { patchCustomFields } from '@/entities/sales-table/api/useSalesTable';
+import type { SalesTableProperty } from '@/entities/sales-table/model/types';
+import { type CellValue, customValue } from '@/entities/sales-table/model/value';
 import {
   MAX_ADDITIONAL_CONTACTS,
   toReplaceRequest,
@@ -70,8 +81,12 @@ const MAX_RESULT_LENGTH = 12_000;
 /** 메모·고정 메모 한 칸에서 넘길 최대 길이. */
 const MAX_NOTE_LENGTH = 400;
 
-/** 도구가 다루는 옵션 종류. 리드 단계(`STAGE`)는 뺀다 — 단계는 딜에 있다(PRD `prd-sales-deal-board.md`). */
+/**
+ * 도구가 다루는 옵션 종류. 리드 단계(`STAGE`)는 세일즈 보드 리드 칸반과 리드 표 단계 칸이 다시 써서 넣는다(2026-12-17).
+ * 딜 단계는 다른 목록이고 세일즈 도구로는 다루지 않는다.
+ */
 const SALES_OPTION_KINDS: readonly SalesOptionKind[] = [
+  'STAGE',
   'SOURCE',
   'CATEGORY',
   'NOTE_CHANNEL',
@@ -90,6 +105,8 @@ export const SALES_TOOL_NAMES: ReadonlySet<string> = new Set([
   'count_sales_leads',
   'get_sales_calendar',
   'list_unlinked_sales_members',
+  'get_sales_table_columns',
+  'filter_sales_leads',
   'create_sales_option',
   'rename_sales_option',
   'reorder_sales_options',
@@ -98,6 +115,8 @@ export const SALES_TOOL_NAMES: ReadonlySet<string> = new Set([
   'update_sales_lead',
   'change_sales_lead_kind',
   'delete_sales_leads',
+  'change_sales_lead_stages',
+  'update_sales_lead_custom_fields',
   'add_sales_note',
   'update_sales_note',
   'delete_sales_note',
@@ -132,6 +151,10 @@ export function describeSalesToolCall(name: string, args: Record<string, unknown
       return `세일즈 캘린더 읽기: ${String(args.from)} ~ ${String(args.to)}`;
     case 'list_unlinked_sales_members':
       return '리드에 없는 비즈니스 회원 읽기';
+    case 'get_sales_table_columns':
+      return '리드 표 열 목록 읽기';
+    case 'filter_sales_leads':
+      return '조건으로 리드·고객사 거르기';
     case 'create_sales_option':
       return `세일즈 옵션 추가: ${String(args.name)}`;
     case 'rename_sales_option':
@@ -148,6 +171,10 @@ export function describeSalesToolCall(name: string, args: Record<string, unknown
       return `리드·고객사 ${String(args.salesLeadId)} 를 ${args.kind === 'CUSTOMER' ? '고객사' : '리드'}로 바꾸기`;
     case 'delete_sales_leads':
       return `리드·고객사 ${Array.isArray(args.salesLeadIds) ? args.salesLeadIds.length : 0}건 삭제`;
+    case 'change_sales_lead_stages':
+      return `리드·고객사 ${Array.isArray(args.salesLeadIds) ? args.salesLeadIds.length : 0}건 단계 바꾸기`;
+    case 'update_sales_lead_custom_fields':
+      return `리드·고객사 ${Array.isArray(args.salesLeadIds) ? args.salesLeadIds.length : 0}건 리드 표 열 값 바꾸기`;
     case 'add_sales_note':
       return `리드·고객사 ${String(args.salesLeadId)} 에 ${args.type === 'SCHEDULED' ? '예정' : '기록'} 메모 추가`;
     case 'update_sales_note':
@@ -248,6 +275,7 @@ async function listOptions(args: Record<string, unknown>): Promise<string> {
             name: option.name,
             order: index + 1,
             usageCount: option.usageCount,
+            fixedFirst: option.fixedFirst || undefined,
           }),
         ),
       ]),
@@ -597,7 +625,7 @@ async function writeOptions(context: ToolContext, write: () => Promise<string>):
   }
 }
 
-/** 지금 옵션 목록(지우지 않은 것, 도구가 다루는 종류만). 리드 단계 옵션은 id 로 골라도 찾지 못한다. */
+/** 지금 옵션 목록(지우지 않은 것, 도구가 다루는 종류만). */
 async function currentOptions(): Promise<SalesOption[]> {
   return ((await unwrapData(listSalesOptions()))?.items ?? []).filter((option) =>
     SALES_OPTION_KINDS.includes(option.kind),
@@ -833,7 +861,7 @@ const EMPTY_FORM: SalesLeadFormValues = {
   memo: '',
 };
 
-/** 추가. 리드 단계는 받지 않는다 — 서버가 고정 첫 단계로 둔다(단계는 딜에 있다). */
+/** 추가. 리드 단계는 받지 않는다 — 서버가 고정 첫 단계로 둔다. 단계는 `change_sales_lead_stages` 로 바꾼다. */
 async function createLead(args: Record<string, unknown>, context: ToolContext): Promise<string> {
   const { kind, allowDuplicate, ...fields } = args;
   const { values, rejected } = formFields(fields);
@@ -949,6 +977,299 @@ async function deleteLeads(args: Record<string, unknown>, context: ToolContext):
   const result = await unwrapData(deleteSalesLeads({ salesLeadIds: ids }));
   await refreshLeads(context, ids);
   return `리드·고객사 ${result?.deletedCount ?? 0}건을 지웠습니다. 없거나 이미 지운 ${result?.skippedCount ?? 0}건은 건너뛰었습니다. 지운 행의 회원 연결도 끊겼습니다.`;
+}
+
+/** 리드 표 열 정의(`GET /sales-board/table`). 열의 값은 행마다 `customFields` 에 열 id 를 키로 있다. */
+async function tableProperties(): Promise<SalesTableProperty[]> {
+  return (await unwrapData(getSalesBoardTable()))?.properties ?? [];
+}
+
+async function readTableColumns(): Promise<string> {
+  const properties = await tableProperties();
+  return JSON.stringify({
+    columns: properties.map((property) =>
+      dropEmpty({
+        id: property.id,
+        name: property.name,
+        type: property.type,
+        options:
+          property.options.length > 0
+            ? property.options.map((option) => ({ id: option.id, name: option.name }))
+            : undefined,
+      }),
+    ),
+  });
+}
+
+/** 열 id 나 이름으로 리드 표 열을 찾는다. 없으면 있는 열을 적은 글. */
+function findProperty(properties: SalesTableProperty[], key: unknown): SalesTableProperty | string {
+  const wanted = text(key);
+  if (!wanted) {
+    return 'property(리드 표 열 id 나 이름, get_sales_table_columns)를 주세요.';
+  }
+  return (
+    properties.find((property) => property.id === wanted) ??
+    properties.find((property) => property.name === wanted) ??
+    `리드 표에 「${wanted}」 열이 없습니다. 있는 열: ${properties.map((property) => `${property.id} ${property.name}`).join(', ') || '없음'}`
+  );
+}
+
+/** 선택지 id 나 이름(하나 또는 목록)을 그 열의 선택지 id 로. 없는 선택지가 있으면 있는 선택지를 적은 글. */
+function optionIdsOf(property: SalesTableProperty, raw: unknown): string[] | string {
+  const wanted = (Array.isArray(raw) ? raw : [raw]).flatMap((item) => text(item) ?? []);
+  const ids: string[] = [];
+  const missing: string[] = [];
+  for (const name of wanted) {
+    const option =
+      property.options.find((item) => item.id === name) ??
+      property.options.find((item) => item.name === name);
+    if (option) ids.push(option.id);
+    else missing.push(name);
+  }
+  if (missing.length > 0) {
+    return `「${property.name}」 열에 없는 선택지: ${missing.join(', ')}. 있는 선택지: ${property.options.map((option) => `${option.id} ${option.name}`).join(', ') || '없음'}`;
+  }
+  return [...new Set(ids)];
+}
+
+/** 선택지 id 목록을 이름으로. 결과 글에 쓴다. */
+const optionNames = (property: SalesTableProperty, ids: readonly string[]) =>
+  ids.map((id) => property.options.find((option) => option.id === id)?.name ?? id);
+
+/** 행의 열 값을 모델에게 보일 모양으로. 선택 열은 선택지 이름이다. */
+function shownValue(property: SalesTableProperty, value: CellValue): unknown {
+  if (value === null) return undefined;
+  if (Array.isArray(value)) return optionNames(property, value);
+  return property.type === 'SELECT' && typeof value === 'string'
+    ? optionNames(property, [value])[0]
+    : value;
+}
+
+/** 첫 연락 수단 옵션 id 나 이름이 카드에 맞는지. */
+const sourceMatches = (card: AdminSalesBoardCardResponse, wanted: string) =>
+  card.source != null && (String(card.source.id) === wanted || card.source.name === wanted);
+
+/**
+ * 보드 카드를 첫 연락 수단·리드 표 열 값으로 거른다. 보드 필터(구분·단계·카테고리·담당자·검색어)는 서버가 걸고, 첫 연락 수단과
+ * 열 값은 카드의 `source`·`customFields` 로 브라우저에서 건다. 선택 열은 선택지 중 하나라도 가지면 맞다(다중 선택 포함).
+ * 다른 타입의 열은 값이 넘긴 글자와 같으면 맞다. `empty=true` 면 그 열이 빈 행이다.
+ *
+ * 바로 여러 건 바꾸기에 넘길 수 있게 맞는 행 id 를 500건까지 모두 싣고, 행 요약은 상한에 맞춰 줄인다.
+ */
+async function filterLeads(args: Record<string, unknown>): Promise<string> {
+  const source = args.source == null ? undefined : String(args.source).trim() || undefined;
+  const [board, properties] = await Promise.all([
+    unwrapData(getSalesBoard(boardFilters({ ...args, sourceOptionId: undefined }))),
+    args.property == null ? Promise.resolve([]) : tableProperties(),
+  ]);
+  let property: SalesTableProperty | undefined;
+  let wanted: string[] = [];
+  if (args.property != null) {
+    const found = findProperty(properties, args.property);
+    if (typeof found === 'string') return found;
+    property = found;
+    if (args.empty !== true) {
+      if (property.type === 'SELECT' || property.type === 'MULTI_SELECT') {
+        const ids = optionIdsOf(property, args.values);
+        if (typeof ids === 'string') return ids;
+        wanted = ids;
+      } else {
+        wanted = (Array.isArray(args.values) ? args.values : [args.values]).flatMap((item) =>
+          item == null ? [] : [String(item).trim()],
+        );
+      }
+      if (wanted.length === 0) {
+        return 'values(맞출 선택지 id·이름이나 값)를 주거나, 빈 행을 찾으려면 empty=true 를 주세요.';
+      }
+    }
+  }
+  const cards = (board?.cards ?? []).filter((card) => {
+    if (source && !sourceMatches(card, source)) return false;
+    if (!property) return true;
+    const value = customValue(property, card.customFields[property.id]);
+    if (args.empty === true) return value === null;
+    if (Array.isArray(value)) return value.some((id) => wanted.includes(id));
+    return value !== null && wanted.includes(String(value));
+  });
+  const ids = cards.map((card) => card.id);
+  return fitList(cards, (shown, cut) => ({
+    boardTotal: board?.total ?? 0,
+    matched: cards.length,
+    salesLeadIds: ids.slice(0, MAX_SALES_LEADS_PER_BULK),
+    ...(ids.length > MAX_SALES_LEADS_PER_BULK
+      ? { salesLeadIdsNote: `맞는 행이 ${MAX_SALES_LEADS_PER_BULK}건을 넘어 앞의 것만 실었습니다.` }
+      : {}),
+    ...cut,
+    items: shown.map((card) =>
+      dropEmpty({
+        id: card.id,
+        kind: card.kind,
+        company: card.companyName,
+        name: card.name,
+        stage: card.stage.name,
+        source: optionName(card.source),
+        ...(property
+          ? {
+              [property.name]: shownValue(
+                property,
+                customValue(property, card.customFields[property.id]),
+              ),
+            }
+          : {}),
+      }),
+    ),
+  }));
+}
+
+/** 여러 건 바꾸기의 행 id. 없거나 한도를 넘으면 그렇다고 적은 글. */
+function bulkIds(raw: unknown): number[] | string {
+  const ids = [...new Set((Array.isArray(raw) ? raw : []).map(int))].filter(
+    (id): id is number => id !== undefined,
+  );
+  if (ids.length === 0) {
+    return 'salesLeadIds 를 주세요.';
+  }
+  if (ids.length > MAX_SALES_LEADS_PER_BULK) {
+    return `한 번에 ${MAX_SALES_LEADS_PER_BULK}건까지 바꿉니다(지금 ${ids.length}건). 나눠서 부르세요.`;
+  }
+  return ids;
+}
+
+/** 실패 이유를 적는 최대 행 수. 실패 id 는 모두 적는다. */
+const MAX_FAILURE_REASONS = 20;
+
+/** 여러 건 바꾸기의 결과 글. 한 일(`done`), 성공·실패 건수, 실패 id 전부, 앞의 실패 이유. */
+function bulkResultText(done: string, result: SalesLeadBulkResult): string {
+  const { failed } = result;
+  return [
+    `${done}: 성공 ${result.succeeded}건, 실패 ${failed.length}건.`,
+    ...(failed.length > 0
+      ? [
+          `실패 id: ${failed.map((item) => item.salesLeadId).join(', ')}`,
+          ...failed
+            .slice(0, MAX_FAILURE_REASONS)
+            .map((item) => `- ${item.salesLeadId}: ${item.message}`),
+        ]
+      : []),
+  ].join('\n');
+}
+
+async function changeStages(args: Record<string, unknown>, context: ToolContext): Promise<string> {
+  const ids = bulkIds(args.salesLeadIds);
+  if (typeof ids === 'string') {
+    return ids;
+  }
+  const stageOptionId = int(args.stageOptionId);
+  if (!stageOptionId) {
+    return 'stageOptionId(리드 단계 옵션 id, list_sales_options 의 STAGE)를 주세요.';
+  }
+  const options = await currentOptions();
+  const stage = options.find((option) => option.kind === 'STAGE' && option.id === stageOptionId);
+  if (!stage) {
+    return `리드 단계 옵션 ${stageOptionId} 가 없습니다. 지금 단계: ${orderText(options, 'STAGE')}`;
+  }
+  const content = text(args.content);
+  return writeLeads(context, async () =>
+    bulkResultText(
+      `리드·고객사 ${ids.length}건의 단계를 「${stage.name}」(으)로 바꾸기(바꾼 행마다 상태변경 메모가 남음)`,
+      await changeSalesLeadsOneByOne(ids, (salesLeadId) =>
+        unwrapData(changeSalesLeadStage(salesLeadId, { stageOptionId, content })),
+      ),
+    ),
+  );
+}
+
+/** 모델이 넘긴 값을 열 타입의 값으로. `null`·빼기는 비움이다. 맞지 않으면 `error`. */
+function propertyValue(
+  property: SalesTableProperty,
+  raw: unknown,
+): { value: CellValue } | { error: string } {
+  if (raw === null || raw === undefined) {
+    return { value: null };
+  }
+  const wrong = {
+    error: `「${property.name}」(${property.type}) 열에 맞지 않는 값: ${JSON.stringify(raw)}`,
+  };
+  switch (property.type) {
+    case 'SELECT':
+    case 'MULTI_SELECT': {
+      if (property.type === 'SELECT' && Array.isArray(raw) && raw.length > 1) {
+        return { error: `「${property.name}」 열은 선택지 하나만 넣습니다.` };
+      }
+      const ids = optionIdsOf(property, raw);
+      if (typeof ids === 'string') return { error: ids };
+      if (ids.length === 0) return { value: null };
+      return { value: property.type === 'SELECT' ? ids[0]! : ids };
+    }
+    case 'NUMBER':
+      return typeof raw === 'number' && Number.isFinite(raw) ? { value: raw } : wrong;
+    case 'CHECKBOX':
+      return typeof raw === 'boolean' ? { value: raw } : wrong;
+    case 'DATE':
+      return isDate(raw) ? { value: raw } : wrong;
+    default:
+      return typeof raw === 'string' ? { value: raw.trim() || null } : wrong;
+  }
+}
+
+/**
+ * 여러 행의 리드 표 열 값 하나를 바꾼다. `set` 은 넘긴 값으로 바꾸고(`null` 은 비움), 다중 선택 열의 `add`·`remove` 는 행마다
+ * 지금 값을 상세에서 읽어 선택지를 더하거나 뺀다 — 값 합치기(`PATCH .../custom-fields`)는 열 하나를 통째로 바꿔서다.
+ */
+async function updateCustomFields(
+  args: Record<string, unknown>,
+  context: ToolContext,
+): Promise<string> {
+  const ids = bulkIds(args.salesLeadIds);
+  if (typeof ids === 'string') {
+    return ids;
+  }
+  const property = findProperty(await tableProperties(), args.property);
+  if (typeof property === 'string') {
+    return property;
+  }
+  const mode = oneOf(args.mode, ['set', 'add', 'remove'] as const) ?? 'set';
+  if (mode !== 'set' && property.type !== 'MULTI_SELECT') {
+    return 'mode add·remove 는 다중 선택 열에만 씁니다. 다른 열은 set 으로 값을 넘깁니다.';
+  }
+  const parsed = propertyValue(property, args.value);
+  if ('error' in parsed) {
+    return parsed.error;
+  }
+  const { value } = parsed;
+  if (mode !== 'set' && !Array.isArray(value)) {
+    return 'add·remove 는 value 에 더하거나 뺄 선택지(id 나 이름)를 주세요.';
+  }
+  const picked = Array.isArray(value) ? value : [];
+  const save = async (salesLeadId: number) => {
+    if (mode === 'set') {
+      return patchCustomFields(salesLeadId, { [property.id]: value });
+    }
+    const lead = await unwrapData(getSalesLead(salesLeadId));
+    if (!lead) throw new Error('리드·고객사를 찾을 수 없습니다.');
+    const current = customValue(
+      property,
+      (lead.customFields as Record<string, unknown>)[property.id],
+    );
+    const before = Array.isArray(current) ? current : [];
+    const next =
+      mode === 'add'
+        ? [...new Set([...before, ...picked])]
+        : before.filter((id) => !picked.includes(id));
+    return patchCustomFields(salesLeadId, { [property.id]: next.length > 0 ? next : null });
+  };
+  const shown = JSON.stringify(shownValue(property, value) ?? null);
+  const done =
+    mode === 'add'
+      ? `리드·고객사 ${ids.length}건의 「${property.name}」 열에 ${shown} 더하기`
+      : mode === 'remove'
+        ? `리드·고객사 ${ids.length}건의 「${property.name}」 열에서 ${shown} 빼기`
+        : value === null
+          ? `리드·고객사 ${ids.length}건의 「${property.name}」 열 비우기`
+          : `리드·고객사 ${ids.length}건의 「${property.name}」 열을 ${shown}(으)로 바꾸기`;
+  return writeLeads(context, async () =>
+    bulkResultText(done, await changeSalesLeadsOneByOne(ids, save)),
+  );
 }
 
 const NOTE_TYPE_LABELS: Record<string, string> = {
@@ -1095,6 +1416,10 @@ export async function runSalesTool(
         return await readCalendar(args);
       case 'list_unlinked_sales_members':
         return await unlinkedMembers(args);
+      case 'get_sales_table_columns':
+        return await readTableColumns();
+      case 'filter_sales_leads':
+        return await filterLeads(args);
       case 'create_sales_option':
         return await createOption(args, context);
       case 'rename_sales_option':
@@ -1111,6 +1436,10 @@ export async function runSalesTool(
         return await changeKind(args, context);
       case 'delete_sales_leads':
         return await deleteLeads(args, context);
+      case 'change_sales_lead_stages':
+        return await changeStages(args, context);
+      case 'update_sales_lead_custom_fields':
+        return await updateCustomFields(args, context);
       case 'add_sales_note':
         return await addNote(args, context);
       case 'update_sales_note':
