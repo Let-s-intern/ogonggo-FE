@@ -7,11 +7,8 @@ import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
  *
  * 선택지 칸은 두 가지다(LC-3705).
  * - 구분은 enum 이다. 서버가 화면 라벨과 enum 이름을 모두 받는다. 비우면 리드다.
- * - 첫 연락 수단·추가 연락수단·카테고리는 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum
- *   이름은 행 오류). 선택지는 옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로
- *   선택지를 만든다.
- * - 카테고리는 enum 이던 때(LC-3706 전)의 이름(`EDUCATION_PLATFORM`·`ETC`)도 서버가 받는다. 화면도 `legacyValues` 로 같은
- *   이름의 옵션에 짝짓는다.
+ * - 첫 연락 수단·추가 연락수단은 운영자가 바꾸는 세일즈 옵션이다. 서버가 옵션 이름만 받는다(예전 enum 이름은 행 오류).
+ *   선택지는 옵션 목록에서 오므로 여기서는 옵션 종류만 적고, 화면(`pages/sales-lead-list`)이 옵션 훅으로 선택지를 만든다.
  *
  * `추가 연락수단`·`추가 연락처` 두 열이 추가 연락수단 한 줄이다(LC-3706). 한 행에 한 줄만 받는다. 종류가 비고 값만 있으면
  * 서버가 `기타` 로 넣고, 종류만 있고 값이 없으면 버린다.
@@ -21,7 +18,8 @@ import type { AdminSalesOptionResponseKind } from '@ogonggo/api/src/admin';
  *
  * 순서는 백엔드 `SalesLeadCsvParser.COLUMNS` 그대로다. 정적 양식 파일(`public/sales-lead-template.csv`)과 같다. 다만 서버의
  * `단계` 열은 두지 않는다 — 단계는 리드가 아니라 딜에 있다(PRD `prd-sales-deal-board.md`). 서버는 빠진 열을 받고 새로 넣는
- * 행의 리드 단계를 시작 전으로 둔다.
+ * 행의 리드 단계를 시작 전으로 둔다. 서버의 `카테고리` 열도 두지 않는다 — 카테고리는 리드 표 사용자 열 `카테고리`로
+ * 옮겼다(2026-12-17 사용자).
  */
 export interface CsvTemplateField {
   key: string;
@@ -33,15 +31,10 @@ export interface CsvTemplateField {
   date?: boolean;
   /** 헤더 자동 매칭에 쓰는 다른 이름. 소문자·공백 없이 견준다. */
   aliases: string[];
-  /** 예전 값 → 지금 선택지 이름. 옵션 칸에서 예전 enum 이름을 그 이름의 옵션으로 짝짓는다(대소문자 무시). */
-  legacyValues?: Record<string, string>;
 }
 
 /** CSV 에 쓰는 세일즈 옵션 종류. 메모 채널은 양식에 없다. */
-export type CsvOptionKind = Extract<
-  AdminSalesOptionResponseKind,
-  'SOURCE' | 'CONTACT_CHANNEL' | 'CATEGORY'
->;
+export type CsvOptionKind = Extract<AdminSalesOptionResponseKind, 'SOURCE' | 'CONTACT_CHANNEL'>;
 
 /** 선택지 칸의 선택지 하나. `value` 가 값 매핑에 남는 값이다(enum 이름이나 옵션 이름). */
 export interface CsvChoice {
@@ -96,13 +89,6 @@ export const CSV_TEMPLATE_FIELDS: readonly CsvTemplateField[] = [
     key: '첫 연락 수단',
     optionKind: 'SOURCE',
     aliases: ['출처', '유입', '유입경로', '경로', 'source', 'leadsource'],
-  },
-  {
-    key: '카테고리',
-    optionKind: 'CATEGORY',
-    // 서버 `SalesLeadCsvParser.LEGACY_CATEGORY_NAMES` 와 같다.
-    legacyValues: { EDUCATION_PLATFORM: '교육 플랫폼', ETC: '기타' },
-    aliases: ['분류', '업종', '산업', 'category', 'industry'],
   },
   { key: '웹사이트', aliases: ['홈페이지', '사이트', 'url', 'website', 'homepage', 'site', 'web'] },
   { key: '사업자등록번호', aliases: ['사업자번호', '사업자', 'businessnumber', 'brn', 'taxid'] },

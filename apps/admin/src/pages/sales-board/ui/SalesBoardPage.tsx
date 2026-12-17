@@ -12,8 +12,6 @@ import type { SalesDeal } from '@/entities/sales-deal/model/types';
 import { useSalesManagerOptions } from '@/entities/sales-lead/api/useSalesLeads';
 import { SALES_LEAD_KIND_OPTIONS, todayInSeoul } from '@/entities/sales-lead/model/labels';
 import { FollowUpChip } from '@/entities/sales-lead/ui/FollowUpChip';
-import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
-import { salesOptionChoices } from '@/entities/sales-option/model/options';
 import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { SearchBox } from '@/widgets/list-toolbar';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
@@ -48,7 +46,6 @@ const ALL_LEADS: SalesBoardFilters = {
   kind: '',
   stageOptionId: '',
   sourceOptionId: '',
-  categoryOptionId: '',
   managerUserId: '',
   quarter: '',
   keyword: '',
@@ -57,9 +54,9 @@ const ALL_LEADS: SalesBoardFilters = {
 /**
  * 비즈니스 > 세일즈 > 세일즈 보드(시안 v13 ①⑤). 딜 중심이다(PRD `prd-sales-deal-board.md`) — 칸반 카드 하나가 딜 하나이고 칸은
  * 딜 단계다. 첫 칸 `시작 전` 에는 리드·고객사 카드도 있다(`KanbanView`). 칸반 위 탭으로 운영자가 만든 칸반(딜 담당자·선택
- * 속성으로 나눔, `?kanban=`)을 고른다(`KanbanBoard`). 보기들이 필터(검색어·구분·카테고리·담당자·분기)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 딜은 한 번에 전부
+ * 속성으로 나눔, `?kanban=`)을 고른다(`KanbanBoard`). 보기들이 필터(검색어·구분·담당자·분기)와 `오늘 팔로업`(`?followUp=1`)을 함께 쓴다. 딜은 한 번에 전부
  * 받고(`entities/sales-deal`) 필터는 화면이 건다(`matchesDeal`). 팔로업은 리드의 예정 메모라 보드 카드(리드마다 하나, 보드 API)의
- * 예정이 오늘까지인 리드의 딜을 고른다. 보기·필터·열린 리드·딜은 주소(`?view=`·`?kind=`·`?categoryOptionId=`·`?managerUserId=`·
+ * 예정이 오늘까지인 리드의 딜을 고른다. 보기·필터·열린 리드·딜은 주소(`?view=`·`?kind=`·`?managerUserId=`·
  * `?quarter=`·`?keyword=`·`?lead=`·`?deal=`)에 둬서 새로고침해도 남는다. 캘린더의 주간·타임라인도 `?calendar=week`·`?calendar=timeline` 으로 남는다. 기본
  * 보기는 칸반, 캘린더는 월간이다. 단계 필터는 없다 — 칸반의 칸이 단계다.
  *
@@ -78,11 +75,10 @@ const ALL_LEADS: SalesBoardFilters = {
  */
 export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  // 예전 주소에 남은 단계·첫 연락 수단 값으로 몰래 거르지 않게 읽지 않는다.
+  // 예전 주소에 남은 단계·첫 연락 수단·카테고리 값으로 몰래 거르지 않게 읽지 않는다.
   const filters: DealBoardFilters = {
     keyword: searchParams.get('keyword') ?? '',
     kind: searchParams.get('kind') ?? '',
-    categoryOptionId: searchParams.get('categoryOptionId') ?? '',
     managerUserId: searchParams.get('managerUserId') ?? '',
     quarter: searchParams.get('quarter') ?? '',
   };
@@ -104,7 +100,6 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const { data: board, isPending: boardPending, isError: boardError } = useSalesBoard(ALL_LEADS);
   const { data: deals = [], isPending, isError } = useSalesDeals();
   const { options: dealOptions } = useSalesDealOptions();
-  const { data: categoryOptions } = useSalesOptions('CATEGORY');
   const { data: managerOptions } = useSalesManagerOptions();
   const today = todayInSeoul();
 
@@ -148,7 +143,7 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const visible = followUpOnly
     ? matched.filter((deal) => dueLeadIds.has(deal.salesLeadId))
     : matched;
-  // `시작 전` 칸과 리드 칸반의 리드 카드. 검색·구분·카테고리만 건다(담당자·분기는 딜의 값이다). 팔로업 보기면 팔로업 리드만 남긴다.
+  // `시작 전` 칸과 리드 칸반의 리드 카드. 검색·구분만 건다(담당자·분기는 딜의 값이다). 팔로업 보기면 팔로업 리드만 남긴다.
   const leadCards = leads.filter(
     (card) => matchesLeadCard(card, filters) && (!followUpOnly || dueLeadIds.has(card.id)),
   );
@@ -259,7 +254,6 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
           />
         </div>
         {filterSelect('kind', '구분', SALES_LEAD_KIND_OPTIONS, 'w-28')}
-        {filterSelect('categoryOptionId', '카테고리', salesOptionChoices(categoryOptions ?? []))}
         {filterSelect('managerUserId', '담당자', managerOptions ?? [])}
         {filterSelect('quarter', '분기', recentQuarters(today), 'w-36')}
         <FollowUpChip

@@ -66,14 +66,12 @@ export function KanbanBoard({
   const active = kanbans.find((kanban) => kanban.id === kanbanId);
   const base = parseDefaultKanban(view.defaultKanban);
   const [editing, setEditing] = useState<'new' | 'default' | DealKanban | null>(null);
-  // 리드 칸반의 칸. 단계·카테고리·첫 연락 수단은 리드의 세일즈 옵션이고(딜 단계와 다르다), 속성은 리드 표의 것이다.
+  // 리드 칸반의 칸. 단계·첫 연락 수단은 리드의 세일즈 옵션이고(딜 단계와 다르다), 속성은 리드 표의 것이다.
   const { data: leadStages } = useSalesOptions('STAGE');
-  const { data: categories } = useSalesOptions('CATEGORY');
   const { data: leadSources } = useSalesOptions('SOURCE');
   const { data: leadTable } = useSalesTable();
   const lead: LeadKanbanSources = {
     stages: optionColumns(leadStages),
-    categories: optionColumns(categories),
     sources: optionColumns(leadSources),
     managers,
     properties: leadTable?.properties ?? [],

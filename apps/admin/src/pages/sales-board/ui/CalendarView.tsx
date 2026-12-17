@@ -43,7 +43,6 @@ const NO_FILTERS: SalesBoardFilters = {
   kind: '',
   stageOptionId: '',
   sourceOptionId: '',
-  categoryOptionId: '',
   managerUserId: '',
   quarter: '',
   keyword: '',

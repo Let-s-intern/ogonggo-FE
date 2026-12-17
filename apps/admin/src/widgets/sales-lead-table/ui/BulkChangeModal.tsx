@@ -23,7 +23,7 @@ const KIND_COLUMN: LeadColumn = {
 };
 
 /** 여러 행을 함께 바꿀 수 있는 기본 칸. 단계·구분은 비울 수 없다. */
-const BUILT_IN_KEYS = ['stage', 'manager', 'category'];
+const BUILT_IN_KEYS = ['stage', 'manager'];
 const REQUIRED_KEYS = ['stage', 'kind'];
 
 /** 결과에 이름을 적을 실패 행의 최대 수. */
@@ -39,8 +39,6 @@ function changeOf(column: LeadColumn, value: CellValue): LeadMoveChange | null {
       return id === 'LEAD' || id === 'CUSTOMER' ? { kind: 'leadKind', value: id } : null;
     case 'manager':
       return { kind: 'replace', field: 'managerUserId', value: id };
-    case 'category':
-      return { kind: 'replace', field: 'categoryOptionId', value: id };
     default:
       return { kind: 'custom', values: { [column.key]: value } };
   }
@@ -48,7 +46,7 @@ function changeOf(column: LeadColumn, value: CellValue): LeadMoveChange | null {
 
 /**
  * 리드 표에서 고른 행의 `값 바꾸기`(2026-12-17 사용자). 칸을 고르고, 새 값을 고르고, 확인하면 고른 행 모두를 그 값으로
- * 바꾼다. 바꿀 수 있는 칸은 단계·구분·담당자·카테고리와 리드 표 사용자 열이다. 값은 표의 칸 편집기(`PropertyCell`)로
+ * 바꾼다. 바꿀 수 있는 칸은 단계·구분·담당자와 리드 표 사용자 열이다. 값은 표의 칸 편집기(`PropertyCell`)로
  * 고른다.
  *
  * 행마다 차례로 저장하므로(`useBulkChangeSalesLeads`) 도는 동안 끝낸 수를 보이고, 끝나면 성공·실패 건수와 실패한 행의

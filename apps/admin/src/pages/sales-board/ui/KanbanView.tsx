@@ -18,7 +18,7 @@ import {
   STAGE_GROUP,
   visibleStages,
 } from '@/entities/sales-deal/model/kanban';
-import { CATEGORY_GROUP, KIND_GROUP } from '@/entities/sales-deal/model/leadKanban';
+import { KIND_GROUP } from '@/entities/sales-deal/model/leadKanban';
 import {
   type SalesDeal,
   type SalesDealOptions,
@@ -325,7 +325,7 @@ function NameDealModal({
 }
 
 /**
- * 리드·고객사 카드. 딜 카드처럼 흰 바탕에 회사명을 굵게 두고(2026-12-17 사용자), 아래에 이름·직함, 구분·영업 단계·카테고리 칩,
+ * 리드·고객사 카드. 딜 카드처럼 흰 바탕에 회사명을 굵게 두고(2026-12-17 사용자), 아래에 이름·직함, 구분·영업 단계 칩,
  * 다음 예정(없으면 최근 상황) 한 토막, 담당자와 마지막 컨택일을 둔다. 다음 예정이 지났으면 빨강, 오늘이면 주황이다(목록 표의
  * 다음 예정 칸과 같다). 누르면 리드 상세가 열린다.
  *
@@ -401,7 +401,6 @@ export function LeadCard({
             {lead.stage.name}
           </Chip>
         )}
-        {lead.category && groupBy !== CATEGORY_GROUP ? <Chip>{lead.category.name}</Chip> : null}
       </span>
       <LeadCardNote lead={lead} today={today} />
       {footer.length > 0 ? (

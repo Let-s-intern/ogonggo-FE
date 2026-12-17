@@ -101,7 +101,6 @@ const ALL_BOARD_CARDS: SalesBoardFilters = {
   kind: '',
   stageOptionId: '',
   sourceOptionId: '',
-  categoryOptionId: '',
   managerUserId: '',
   quarter: '',
   keyword: '',

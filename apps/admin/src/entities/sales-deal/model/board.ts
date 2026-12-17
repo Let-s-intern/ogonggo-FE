@@ -13,7 +13,6 @@ import type { SalesDeal } from './types';
 export interface DealBoardFilters {
   keyword: string;
   kind: string;
-  categoryOptionId: string;
   managerUserId: string;
   quarter: string;
 }
@@ -54,8 +53,8 @@ export function earliestExposureStart(
 }
 
 /**
- * 딜 하나가 보드 필터에 맞는지. 검색은 딜 이름·회사·담당자(리드의 사람) 이름 부분 일치(대소문자 무시), 구분·카테고리는 딜이 붙은
- * 리드의 값, 담당자는 딜 담당자, 분기는 연결한 계약의 가장 이른 노출 시작일이다(`earliestExposureStart`). 계약이 없거나 노출
+ * 딜 하나가 보드 필터에 맞는지. 검색은 딜 이름·회사·담당자(리드의 사람) 이름 부분 일치(대소문자 무시), 구분은 딜이 붙은 리드의
+ * 값, 담당자는 딜 담당자, 분기는 연결한 계약의 가장 이른 노출 시작일이다(`earliestExposureStart`). 계약이 없거나 노출
  * 기간이 없는 딜은 분기를 고르면 빠진다.
  */
 export function matchesDeal(deal: SalesDeal, filters: DealBoardFilters): boolean {
@@ -63,7 +62,6 @@ export function matchesDeal(deal: SalesDeal, filters: DealBoardFilters): boolean
   return (
     includes([deal.name, lead.companyName, lead.name], filters.keyword) &&
     (!filters.kind || lead.kind === filters.kind) &&
-    (!filters.categoryOptionId || String(lead.category?.id ?? '') === filters.categoryOptionId) &&
     (!filters.managerUserId || String(deal.manager?.userId ?? '') === filters.managerUserId) &&
     inQuarter(earliestExposureStart(deal), filters.quarter)
   );
@@ -93,13 +91,12 @@ export interface BoardLeadCard {
   kind: string;
   companyName: string;
   name?: string | null;
-  category?: { id: number } | null;
   lastContactedDate?: string | null;
   registeredAt: string;
 }
 
 /**
- * 리드 카드에 거는 보드 필터. 검색(회사·담당자 이름), 구분, 카테고리만 건다(2026-12-09 사용자). 담당자·분기는 딜의 담당자와
+ * 리드 카드에 거는 보드 필터. 검색(회사·담당자 이름), 구분만 건다(2026-12-09 사용자). 담당자·분기는 딜의 담당자와
  * 기간이라 리드 카드에는 걸지 않는다.
  */
 export function matchesLeadCard(card: BoardLeadCard, filters: DealBoardFilters): boolean {
@@ -110,11 +107,7 @@ export function matchesLeadCard(card: BoardLeadCard, filters: DealBoardFilters):
   ) {
     return false;
   }
-  if (filters.kind && card.kind !== filters.kind) return false;
-  if (filters.categoryOptionId && String(card.category?.id ?? '') !== filters.categoryOptionId) {
-    return false;
-  }
-  return true;
+  return !filters.kind || card.kind === filters.kind;
 }
 
 /** 리드 카드 순서. 마지막 컨택이 늦은 순(없으면 뒤), 같으면 최근 등록 순, 그다음 id 큰 순이다. */
