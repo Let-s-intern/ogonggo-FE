@@ -83,12 +83,12 @@ const MAX_NOTE_LENGTH = 400;
 
 /**
  * 도구가 다루는 옵션 종류. 리드 단계(`STAGE`)는 세일즈 보드 리드 칸반과 리드 표 단계 칸이 다시 써서 넣는다(2026-12-17).
- * 딜 단계는 다른 목록이고 세일즈 도구로는 다루지 않는다.
+ * 딜 단계는 다른 목록이고 세일즈 도구로는 다루지 않는다. 카테고리(`CATEGORY`)는 리드 표 사용자 열 `카테고리`로 옮겨(2026-12-17
+ * 사용자) 빼고, 그 열은 리드 표 열 도구가 다룬다. 서버의 카테고리 옵션은 그대로 있어 목록·수정에서 걸러 낸다.
  */
 const SALES_OPTION_KINDS: readonly SalesOptionKind[] = [
   'STAGE',
   'SOURCE',
-  'CATEGORY',
   'NOTE_CHANNEL',
   'CONTACT_CHANNEL',
 ];
@@ -296,7 +296,6 @@ async function searchLeads(args: Record<string, unknown>): Promise<string> {
     kind: oneOf(args.kind, ['LEAD', 'CUSTOMER'] as const),
     keyword: text(args.keyword),
     stageOptionId: int(args.stageOptionId),
-    categoryOptionId: int(args.categoryOptionId),
     managerUserId: int(args.managerUserId),
     memberStatus: oneOf(args.memberStatus, [
       'LINKED',
@@ -322,7 +321,6 @@ async function searchLeads(args: Record<string, unknown>): Promise<string> {
         title: lead.title,
         stage: lead.stage.name,
         stageOptionId: lead.stage.id,
-        category: optionName(lead.category),
         nextScheduled: scheduled(lead.nextScheduledNote),
         lastContactedDate: lead.lastContactedDate,
       }),
@@ -388,7 +386,6 @@ async function readLead(args: Record<string, unknown>): Promise<string> {
         value: line.value,
       })),
       source: lead.source ?? undefined,
-      category: lead.category ?? undefined,
       websiteUrl: lead.websiteUrl,
       businessNumber: lead.businessNumber,
       stage: lead.stage,
@@ -451,7 +448,6 @@ function boardFilters(args: Record<string, unknown>): GetSalesBoardParams {
     kind: oneOf(args.kind, ['LEAD', 'CUSTOMER'] as const),
     stageOptionId: int(args.stageOptionId),
     sourceOptionId: int(args.sourceOptionId),
-    categoryOptionId: int(args.categoryOptionId),
     managerUserId: int(args.managerUserId),
     quarter: text(args.quarter),
     keyword: text(args.keyword),
@@ -484,7 +480,6 @@ async function readBoard(args: Record<string, unknown>): Promise<string> {
         stage: card.stage.name,
         stageOptionId: card.stage.id,
         source: optionName(card.source),
-        category: optionName(card.category),
         manager: card.manager?.name,
         lastContactedDate: card.lastContactedDate,
         scheduled: card.scheduledNote
@@ -504,7 +499,6 @@ async function readBoard(args: Record<string, unknown>): Promise<string> {
 async function countLeads(args: Record<string, unknown>): Promise<string> {
   const filters = dropEmpty({
     kind: oneOf(args.kind, ['LEAD', 'CUSTOMER'] as const),
-    categoryOptionId: int(args.categoryOptionId),
     keyword: text(args.keyword),
     managerUserId: int(args.managerUserId),
   });
@@ -748,13 +742,12 @@ const UPDATABLE_TEXT_KEYS: readonly SalesLeadTextKey[] = [
   'email',
   'phone',
   'sourceOptionId',
-  'categoryOptionId',
   'websiteUrl',
   'businessNumber',
   'managerUserId',
   'memo',
 ];
-const OPTION_ID_KEYS: readonly string[] = ['sourceOptionId', 'categoryOptionId', 'managerUserId'];
+const OPTION_ID_KEYS: readonly string[] = ['sourceOptionId', 'managerUserId'];
 
 /**
  * 모델이 넘긴 칸을 폼 값(`SalesLeadFormValues`) 모양으로. 폼과 같은 요청 규칙(`toRequest`·`toReplaceRequest`)을 쓰려고
@@ -903,7 +896,7 @@ const valueText = (values: SalesLeadFormValues, key: keyof SalesLeadFormValues) 
 
 /**
  * 수정. PUT 이 통째로 바꾸므로 서버에서 지금 상세를 새로 읽어 폼 값으로 바꾸고(`valuesFrom`), 넘긴 칸만 바꿔 폼과 같은
- * 규칙(`toReplaceRequest`)으로 보낸다. 넘기지 않은 칸(추가 연락수단·카테고리 포함)은 지금 값 그대로 간다.
+ * 규칙(`toReplaceRequest`)으로 보낸다. 넘기지 않은 칸(추가 연락수단, 화면에서 걷어낸 카테고리 포함)은 지금 값 그대로 간다.
  */
 async function updateLead(args: Record<string, unknown>, context: ToolContext): Promise<string> {
   const salesLeadId = int(args.salesLeadId);
@@ -1050,7 +1043,7 @@ const sourceMatches = (card: AdminSalesBoardCardResponse, wanted: string) =>
   card.source != null && (String(card.source.id) === wanted || card.source.name === wanted);
 
 /**
- * 보드 카드를 첫 연락 수단·리드 표 열 값으로 거른다. 보드 필터(구분·단계·카테고리·담당자·검색어)는 서버가 걸고, 첫 연락 수단과
+ * 보드 카드를 첫 연락 수단·리드 표 열 값으로 거른다. 보드 필터(구분·단계·담당자·검색어)는 서버가 걸고, 첫 연락 수단과
  * 열 값은 카드의 `source`·`customFields` 로 브라우저에서 건다. 선택 열은 선택지 중 하나라도 가지면 맞다(다중 선택 포함).
  * 다른 타입의 열은 값이 넘긴 글자와 같으면 맞다. `empty=true` 면 그 열이 빈 행이다.
  *

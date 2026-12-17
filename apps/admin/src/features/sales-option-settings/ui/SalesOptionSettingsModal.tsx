@@ -16,11 +16,12 @@ import { serverErrorMessage } from '@/shared/api/authErrorMessages';
 import { SALES_OPTION_NAME_MAX_LENGTH, SalesOptionRow } from './SalesOptionRow';
 
 /**
- * 탭 순서. 딜 단계, 리드 영업 단계(`STAGE`), 리드 칸(카테고리) 다음에 메모·연락 칸을 둔다. 서버 목록의 종류 순서와는 다르다.
+ * 탭 순서. 딜 단계, 리드 영업 단계(`STAGE`) 다음에 메모·연락 칸을 둔다. 서버 목록의 종류 순서와는 다르다.
  * 영업 단계는 리드 칸반과 리드 표 단계 칸이 다시 써서 탭을 되살렸다(2026-12-17 사용자). 첫 연락 수단(`SOURCE`)은 세일즈 화면에서
- * 숨겨 탭도 두지 않는다(2026-12-08 사용자). 옵션은 서버에 그대로 있다.
+ * 숨겨 탭도 두지 않는다(2026-12-08 사용자). 카테고리(`CATEGORY`)는 리드 표 사용자 열 `카테고리`로 옮겨 선택지를 그 열의 칸
+ * 메뉴에서 고치므로 탭을 두지 않는다(2026-12-17 사용자). 두 옵션은 서버에 그대로 있다.
  */
-const KINDS: readonly SalesOptionKind[] = ['STAGE', 'CATEGORY', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
+const KINDS: readonly SalesOptionKind[] = ['STAGE', 'NOTE_CHANNEL', 'CONTACT_CHANNEL'];
 
 /** 딜 단계 탭. 세일즈 옵션이 아니라 딜 옵션(`/sales-deals/options`)이다. */
 const DEAL_STAGE = 'DEAL_STAGE';
@@ -43,7 +44,7 @@ export interface SalesOptionSettingsModalProps {
 }
 
 /**
- * 세일즈 옵션 설정. 딜 단계·영업 단계·카테고리·메모 채널·추가 연락수단을 종류별 탭에서 추가, 이름 수정, 순서 변경, 삭제한다.
+ * 세일즈 옵션 설정. 딜 단계·영업 단계·메모 채널·추가 연락수단을 종류별 탭에서 추가, 이름 수정, 순서 변경, 삭제한다.
  * 딜 단계의 순서가 기본 칸반의, 영업 단계의 순서가 영업 단계 리드 칸반의 칸 순서다. 회원·리드·고객사 페이지 머리의 `옵션 설정`
  * 버튼이 연다(2026-12-17 사용자, 세일즈 보드에서 옮김).
  *
