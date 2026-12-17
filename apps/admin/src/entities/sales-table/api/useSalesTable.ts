@@ -115,13 +115,15 @@ export function useTableDocumentEditor(
   const latest = () => queryClient.getQueryData<SalesTable>(queryKey) ?? table;
   const commit = (next: SalesTable) => save.mutate(next, { onError });
 
-  // 칸반 설정(커스텀 칸반 `view.kanbans`, 기본 칸반 `view.defaultKanban`)과 캘린더 표시 설정(`view.calendar`)은 표 뷰와 같은
-  // 문서에 산다. 표 뷰만 바꾸는 저장(보기 초기화 포함)이 이 설정을 지우지 않게, 보내지 않으면 지금 것을 그대로 둔다.
+  // 칸반 설정(커스텀 칸반 `view.kanbans`, 기본 칸반 `view.defaultKanban`)과 캘린더 표시 설정(`view.calendar`), 리드 표의 탭별
+  // 숨김(`view.byKind`)은 표 뷰와 같은 문서에 산다. 표 뷰만 바꾸는 저장(보기 초기화 포함)이 이 설정을 지우지 않게, 보내지 않으면
+  // 지금 것을 그대로 둔다.
   const saveView = (view: SalesTableView) => {
     const current = latest();
     const kanbans = view.kanbans ?? current.view.kanbans;
     const defaultKanban = view.defaultKanban ?? current.view.defaultKanban;
     const calendar = view.calendar ?? current.view.calendar;
+    const byKind = view.byKind ?? current.view.byKind;
     commit({
       ...current,
       view: {
@@ -129,6 +131,7 @@ export function useTableDocumentEditor(
         ...(kanbans ? { kanbans } : {}),
         ...(defaultKanban ? { defaultKanban } : {}),
         ...(calendar ? { calendar } : {}),
+        ...(byKind ? { byKind } : {}),
       },
     });
   };
@@ -164,6 +167,19 @@ export function useTableDocumentEditor(
         ...(view.kanbans ? { kanbans: view.kanbans } : {}),
         ...(view.defaultKanban ? { defaultKanban: view.defaultKanban } : {}),
         ...(view.calendar ? { calendar: view.calendar } : {}),
+        ...(view.byKind
+          ? {
+              byKind: Object.fromEntries(
+                Object.entries(view.byKind).map(([kind, hiding]) => [
+                  kind,
+                  {
+                    hidden: hiding.hidden.filter((key) => key !== id),
+                    ...(hiding.shown ? { shown: hiding.shown.filter((key) => key !== id) } : {}),
+                  },
+                ]),
+              ),
+            }
+          : {}),
       },
     });
   };

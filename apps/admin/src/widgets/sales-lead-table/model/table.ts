@@ -1,6 +1,7 @@
 import type {
   PropertyOption,
   PropertyType,
+  SalesTableKind,
   SalesTableProperty,
   SalesTableView,
 } from '@/entities/sales-table/model/types';
@@ -104,3 +105,38 @@ export const orderColumns = <Column extends { key: string }>(
 /** 필터를 모두 건 뒤 정렬한다. 정렬이 없으면 다음 액션일이 가까운 순(보드의 기본)이다. */
 export const applyView = (rows: BoardLead[], columns: LeadColumn[], view: SalesTableView) =>
   applyTableView(rows, columns, view, sortByNextAction);
+
+/** 탭(구분)에서 보는 뷰. 그 탭이 숨김을 따로 저장했으면 그것을, 아니면 공용 숨김(`hidden`·`shown`)을 쓴다. */
+export function viewOfKind(view: SalesTableView, kind: SalesTableKind): SalesTableView {
+  const own = view.byKind?.[kind];
+  if (!own) return view;
+  const { shown: _common, ...rest } = view;
+  return { ...rest, hidden: own.hidden, ...(own.shown ? { shown: own.shown } : {}) };
+}
+
+const sameKeys = (a: string[] = [], b: string[] = []) =>
+  a.length === b.length && a.every((key, index) => key === b[index]);
+
+/**
+ * 탭에서 고친 뷰(`next`)를 저장할 문서 뷰로. 숨김·켬이 바뀌었으면 그 탭 것(`byKind`)에만 적고 공용 숨김과 다른 탭은 그대로
+ * 둔다. 순서·폭·정렬·필터는 공용이라 `next` 의 것을 그대로 쓴다.
+ */
+export function withKindView(
+  base: SalesTableView,
+  kind: SalesTableKind,
+  next: SalesTableView,
+): SalesTableView {
+  const current = viewOfKind(base, kind);
+  const { shown: _next, ...rest } = next;
+  const common = { ...rest, hidden: base.hidden, ...(base.shown ? { shown: base.shown } : {}) };
+  if (sameKeys(current.hidden, next.hidden) && sameKeys(current.shown, next.shown)) {
+    return { ...common, ...(base.byKind ? { byKind: base.byKind } : {}) };
+  }
+  return {
+    ...common,
+    byKind: {
+      ...base.byKind,
+      [kind]: { hidden: next.hidden, ...(next.shown ? { shown: next.shown } : {}) },
+    },
+  };
+}

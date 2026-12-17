@@ -22,6 +22,7 @@ import { useCreateSalesOption } from '@/entities/sales-option/api/useSalesOption
 import { useSalesOptions } from '@/entities/sales-option/api/useSalesOptions';
 import { SalesStageEditor } from '@/entities/sales-option/ui/SalesStageEditor';
 import {
+  type TableDocumentEditor,
   useSalesTableEditor,
   useUpdateCustomFields,
 } from '@/entities/sales-table/api/useSalesTable';
@@ -43,6 +44,8 @@ import {
   builtInColumns,
   customColumns,
   orderColumns,
+  viewOfKind,
+  withKindView,
   type LeadColumn,
 } from '../model/table';
 import {
@@ -61,8 +64,9 @@ import { NotesModal } from './NotesModal';
 /**
  * 리드·고객사 노션식 표(2026-12-08 사용자 요청). 회원·리드·고객사 페이지의 리드 탭과 고객사 탭이 쓴다(2026-12-09 사용자, 세일즈
  * 보드의 목록 보기에서 옮김). `kind` 가 탭의 구분이라 그 구분의 보드 카드만 받고, 새 행도 그 구분으로 만든다. 구분 칸은 없다.
- * 사용자 컬럼과 뷰 설정은 두 탭이 같은 표 문서를 쓴다. 칸반과 같은 보드 카드를 표로 보고 그 자리에서 고친다. 표 자체(칸 편집, 폭,
- * 고르기 삭제, 뷰 막대)는 딜 표와 함께 쓰는 `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
+ * 사용자 컬럼과 뷰 설정은 두 탭이 같은 표 문서를 쓰고, 칸 숨김·켬만 탭마다 따로 저장한다(2026-12-17 사용자, `viewOfKind`).
+ * 칸반과 같은 보드 카드를 표로 보고 그 자리에서 고친다. 표 자체(칸 편집, 폭, 고르기 삭제, 뷰 막대)는 딜 표와 함께 쓰는
+ * `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
  *
  * - 회사명 칸의 `열기` 는 상세 모달을 띄운다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
  * - 고른 행 막대의 `값 바꾸기` 로 고른 행 모두의 단계·구분·담당자·카테고리·사용자 열을 한 값으로 바꾼다(2026-12-17 사용자,
@@ -94,7 +98,13 @@ export function SalesLeadTable({
 }) {
   const kindLabel = kind === 'CUSTOMER' ? '고객사' : '리드';
   const [error, setError] = useState<unknown>(null);
-  const editor = useSalesTableEditor(setError);
+  const tableDocument = useSalesTableEditor(setError);
+  // 숨김·켬은 탭마다 따로다(2026-12-17 사용자). 표와 숨기기 메뉴는 이 탭의 뷰를 보고, 저장은 이 탭 숨김만 바꾼다.
+  const editor: TableDocumentEditor = {
+    ...tableDocument,
+    table: { ...tableDocument.table, view: viewOfKind(tableDocument.table.view, kind) },
+    saveView: (next) => tableDocument.saveView(withKindView(tableDocument.table.view, kind, next)),
+  };
   const { table } = editor;
   const stages = useSalesOptions('STAGE').data ?? [];
   const categories = useSalesOptions('CATEGORY').data ?? [];
