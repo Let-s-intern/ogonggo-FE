@@ -80,6 +80,21 @@ export interface SalesTableView {
   defaultKanban?: Record<string, unknown>;
   /** 딜 표 문서만 쓰는 캘린더 표시 설정(무엇을 숨길지, `entities/sales-deal/model/calendar.ts` 가 해석한다). 같은 이유로 그대로 든다. */
   calendar?: Record<string, unknown>;
+  /**
+   * 리드 표 문서만 쓰는 탭(구분)별 숨김(2026-12-17 사용자). 고객사 탭은 결제 정보, 리드 탭은 응답 여부를 보느라 보일 칸이 달라
+   * 숨김·켬만 탭마다 따로 둔다. 순서·폭·정렬·필터는 공용이다. 탭 것이 없으면 위의 공용 `hidden`·`shown` 을 이어받는다
+   * (`widgets/sales-lead-table/model/table.ts`).
+   */
+  byKind?: Partial<Record<SalesTableKind, SalesTableHiding>>;
+}
+
+/** 리드 표의 탭(구분). */
+export type SalesTableKind = 'LEAD' | 'CUSTOMER';
+
+/** 탭 하나의 숨김. 뜻은 뷰의 `hidden`·`shown` 과 같다. */
+export interface SalesTableHiding {
+  hidden: string[];
+  shown?: string[];
 }
 
 export interface SalesTable {
@@ -151,6 +166,7 @@ export function parseView(raw: unknown): SalesTableView {
         typeof entry[1] === 'number' && Number.isFinite(entry[1]),
     ),
   );
+  const byKind = parseByKind(raw.byKind);
   return {
     order: strings(raw.order),
     hidden: strings(raw.hidden),
@@ -161,7 +177,22 @@ export function parseView(raw: unknown): SalesTableView {
     ...(Array.isArray(raw.kanbans) ? { kanbans: raw.kanbans as unknown[] } : {}),
     ...(isRecord(raw.defaultKanban) ? { defaultKanban: raw.defaultKanban } : {}),
     ...(isRecord(raw.calendar) ? { calendar: raw.calendar } : {}),
+    ...(byKind ? { byKind } : {}),
   };
+}
+
+/** 뷰의 `byKind`. 모르는 탭과 모양이 틀린 칸은 버리고, 남는 것이 없으면 `undefined`. */
+function parseByKind(raw: unknown): SalesTableView['byKind'] {
+  if (!isRecord(raw)) return undefined;
+  const entries = (['LEAD', 'CUSTOMER'] as const).flatMap((kind) => {
+    const hiding = raw[kind];
+    if (!isRecord(hiding)) return [];
+    const shown = strings(hiding.shown);
+    return [
+      [kind, { hidden: strings(hiding.hidden), ...(shown.length > 0 ? { shown } : {}) }] as const,
+    ];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 /** 컬럼·선택지·필터 줄의 새 id. 서버가 아니라 화면이 정한다. 서버는 `c_`·`o_` 뒤 40자까지의 영문·숫자·`_`·`-` 만 받는다. */

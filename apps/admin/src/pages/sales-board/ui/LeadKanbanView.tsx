@@ -31,11 +31,14 @@ const LEAD_PAGE = 30;
 export function LeadKanbanView({
   kanban,
   sources,
+  today,
   onOpenLead,
 }: {
   kanban: DealKanban;
   /** 칸과 카드. `leads` 는 보드 필터를 건 리드·고객사 카드다. */
   sources: LeadKanbanSources;
+  /** 오늘(`YYYY-MM-DD`). 카드의 다음 예정이 지났는지 가린다. */
+  today: string;
   onOpenLead: (salesLeadId: number) => void;
 }) {
   const [dragOver, setDragOver] = useState<string | null>(null);
@@ -134,6 +137,8 @@ export function LeadKanbanView({
                     <LeadCard
                       key={lead.id}
                       lead={lead}
+                      today={today}
+                      groupBy={kanban.groupBy}
                       dragging={dragging?.id === lead.id && dragging.from === column.key}
                       saving={lead.id in moving}
                       onDragStart={() => setDragging({ id: lead.id, from: column.key })}
