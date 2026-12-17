@@ -17,6 +17,7 @@ import { salesOptionChoices } from '@/entities/sales-option/model/options';
 import { SalesLeadFormModal } from '@/features/sales-lead-form';
 import { SearchBox } from '@/widgets/list-toolbar';
 import { SalesLeadDetailDialog } from '@/widgets/sales-lead-detail';
+import { SalesLeadTable } from '@/widgets/sales-lead-table';
 import { CALENDAR_SCALES, CalendarView, type CalendarScale } from './CalendarView';
 import { DealListView } from './DealListView';
 import { KanbanBoard } from './KanbanBoard';
@@ -30,6 +31,13 @@ const VIEWS = [
   { value: 'revenue', label: '매출' },
 ] as const;
 type View = (typeof VIEWS)[number]['value'];
+
+/** `목록` 보기의 탭(2026-12-17 사용자). 딜이 기본이고 리드는 `?list=lead` 다. */
+const LIST_TABS = [
+  { value: 'deal', label: '세일즈(딜)' },
+  { value: 'lead', label: '리드' },
+] as const;
+type ListTab = (typeof LIST_TABS)[number]['value'];
 
 /** 값이 정해진 드롭다운은 파란 값으로, 아니면 회색 라벨로 둔다(리드·고객사 목록과 같다). */
 const SELECT_UNSET = 'text-gray-500';
@@ -58,8 +66,10 @@ const ALL_LEADS: SalesBoardFilters = {
  * 카드·행·일정을 누르면 리드 목록과 같은 상세 모달(⑦)이 뜬다. 딜 카드·딜 표 행·캘린더 딜 항목은 같은 상세의 딜 보기(`?deal=` 만, 리드 머리와 그 딜과 그 딜의 메모만)를 열고, 그 안 `크게 보기` 가 전체 상세(`?lead=&deal=`, 그 딜 펼침)로 바꾼다. 맨 위
  * 입력줄(②③④)은 메모를 AI 로 정리해 기록·다음 액션을 한 번에 저장한다(`NoteBar`). 대상은 리드다.
  *
- * `목록` 보기(`?view=list`)는 노션식 딜 표다(`DealListView`). 리드·고객사 노션 표는 회원·리드·고객사 페이지의 리드·고객사 탭에
- * 있다(2026-12-09 사용자). 이 주소가 리드 탭으로 넘어가던 것은 없앴다(PRD `prd-sales-deal-board.md` 4장).
+ * `목록` 보기(`?view=list`)는 `세일즈(딜)`·`리드` 두 탭이다(2026-12-17 사용자). 딜 탭은 노션식 딜 표(`DealListView`)이고, 리드
+ * 탭(`?list=lead`)은 회원·리드·고객사 페이지 리드 탭과 같은 리드 표(`SalesLeadTable`, 구분 리드)다. 리드 탭은 표의 필터·정렬을
+ * 쓰고 보드 필터를 걸지 않아 필터 막대와 딜 건수를 감춘다. 행의 `열기` 는 이 페이지의 리드 상세(`?lead=`)를 연다. 고객사 표는
+ * 회원·리드·고객사 페이지의 고객사 탭에만 있다.
  *
  * `매출` 탭(`?view=revenue`, 2026-12-09 사용자)은 결제 완료 딜의 실제 매출만 보는 대시보드다(딜 표와
  * CSV 가져오기는 `목록` 탭). 페이지가 페이지를 가져오지 않도록 라우트가
@@ -79,6 +89,9 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const view: View = VIEWS.some((item) => item.value === searchParams.get('view'))
     ? (searchParams.get('view') as View)
     : 'kanban';
+  const listTab: ListTab = searchParams.get('list') === 'lead' ? 'lead' : 'deal';
+  // 리드 목록은 보드 필터·딜 건수와 상관없다(매출 탭처럼 감춘다).
+  const leadList = view === 'list' && listTab === 'lead';
   const calendarScale: CalendarScale =
     CALENDAR_SCALES.find((item) => item.value === searchParams.get('calendar'))?.value ?? 'month';
   const openLeadId = Number(searchParams.get('lead'));
@@ -88,7 +101,7 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
   const [isAdding, setIsAdding] = useState(false);
 
   // 보드 카드는 리드마다 하나다. 입력줄의 대상 고르기와 팔로업(리드의 예정)에 쓰여 필터 없이 전부 받는다.
-  const { data: board } = useSalesBoard(ALL_LEADS);
+  const { data: board, isPending: boardPending, isError: boardError } = useSalesBoard(ALL_LEADS);
   const { data: deals = [], isPending, isError } = useSalesDeals();
   const { options: dealOptions } = useSalesDealOptions();
   const { data: categoryOptions } = useSalesOptions('CATEGORY');
@@ -174,7 +187,7 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900">세일즈 보드</h1>
         <span className="text-sm text-gray-500">
-          {!isPending && view !== 'revenue' ? `딜 ${visible.length}건` : ''}
+          {!isPending && view !== 'revenue' && !leadList ? `딜 ${visible.length}건` : ''}
         </span>
         <div className="ml-auto flex items-center gap-2">
           <div role="tablist" aria-label="보기" className="flex h-9 rounded-lg bg-gray-100 p-[3px]">
@@ -205,7 +218,39 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
 
       <NoteBar leads={leads} today={today} />
 
-      <div className={cn('mb-3 flex flex-wrap items-center gap-2', view === 'revenue' && 'hidden')}>
+      {view === 'list' ? (
+        <div
+          role="tablist"
+          aria-label="목록 종류"
+          className="mb-3 flex gap-1 border-b border-gray-200"
+        >
+          {LIST_TABS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              aria-selected={listTab === item.value}
+              onClick={() => setParam('list', item.value === 'deal' ? '' : item.value)}
+              className={cn(
+                // 칸반 탭(`KanbanBoard`)과 같은 모양이다.
+                '-mb-px h-11 shrink-0 rounded-t-md border-b-2 px-3 text-base transition-colors',
+                listTab === item.value
+                  ? 'border-blue-500 font-semibold text-blue-500'
+                  : 'border-transparent font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900',
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div
+        className={cn(
+          'mb-3 flex flex-wrap items-center gap-2',
+          (view === 'revenue' || leadList) && 'hidden',
+        )}
+      >
         <div className="w-80">
           <SearchBox
             value={filters.keyword}
@@ -227,6 +272,19 @@ export function SalesBoardPage({ revenuePanel }: { revenuePanel: ReactNode }) {
 
       {view === 'revenue' ? (
         revenuePanel
+      ) : leadList ? (
+        boardError ? (
+          <Callout tone="error">리드를 불러오지 못했습니다.</Callout>
+        ) : boardPending ? (
+          <p className="py-10 text-center text-sm text-gray-400">불러오는 중</p>
+        ) : (
+          <SalesLeadTable
+            kind="LEAD"
+            leads={leads.filter((card) => card.kind === 'LEAD')}
+            today={today}
+            onOpen={open}
+          />
+        )
       ) : isError ? (
         <Callout tone="error">딜을 불러오지 못했습니다.</Callout>
       ) : isPending ? (
