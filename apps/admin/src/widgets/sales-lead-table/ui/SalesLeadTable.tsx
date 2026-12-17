@@ -5,6 +5,7 @@ import {
   useCreateSalesLead,
   useDeleteSalesLead,
   useDeleteSalesLeads,
+  MAX_SALES_LEADS_PER_BULK,
   MAX_SALES_LEADS_PER_DELETE,
   useReplaceSalesLeadFromDetail,
   useSalesManagerOptions,
@@ -52,6 +53,7 @@ import {
   revenueColumns,
   rollupDeals,
 } from '../model/revenue';
+import { BulkChangeModal } from './BulkChangeModal';
 import { NotesModal } from './NotesModal';
 
 /**
@@ -61,6 +63,8 @@ import { NotesModal } from './NotesModal';
  * 고르기 삭제, 뷰 막대)는 딜 표와 함께 쓰는 `widgets/property-table` 이고, 여기는 리드 칸을 어떻게 그리고 저장하는지 정한다.
  *
  * - 회사명 칸의 `열기` 는 상세 모달을 띄운다. 맨 아래 `+ 새로 만들기` 로 행을 더한다.
+ * - 고른 행 막대의 `값 바꾸기` 로 고른 행 모두의 단계·구분·담당자·카테고리·사용자 열을 한 값으로 바꾼다(2026-12-17 사용자,
+ *   `BulkChangeModal`). 한 번에 500건까지다.
  * - 기본 컬럼 중 회사명·이름·직함·카테고리·담당자는 리드 수정(PUT, 상세를 새로 읽어 그 칸만 바꿈)으로 저장한다. 단계는 단계
  *   바꾸기(`PATCH .../stage`)로 저장하고, 서버가 그 리드 타임라인에 상태변경 메모를 남긴다. 비울 수 없다. 구분은
  *   상세 모달에서 바꾼다. 카테고리 선택 창에서 새 이름을 적으면 세일즈 옵션을 만들어 바로 고른다. 최근 상황·다음 예정은 누르면
@@ -102,6 +106,8 @@ export function SalesLeadTable({
   const remove = useDeleteSalesLead();
   const removeMany = useDeleteSalesLeads();
   const [notesRow, setNotesRow] = useState<BoardLead | null>(null);
+  // `값 바꾸기` 창의 대상. 구분을 바꾸면 행이 이 탭에서 빠지므로 막대가 아니라 여기서 창을 띄운다.
+  const [bulk, setBulk] = useState<{ rows: BoardLead[]; clearSelection: () => void } | null>(null);
 
   const { properties, view } = table;
   const rollups = rollupDeals(deals);
@@ -326,6 +332,21 @@ export function SalesLeadTable({
           one: (row) => remove.mutateAsync(row.id),
           many: (picked) => removeMany.mutateAsync(picked.map((row) => row.id)),
         }}
+        bulkActions={(picked, clearSelection) => (
+          <button
+            type="button"
+            onClick={() => setBulk({ rows: picked, clearSelection })}
+            disabled={picked.length > MAX_SALES_LEADS_PER_BULK}
+            title={
+              picked.length > MAX_SALES_LEADS_PER_BULK
+                ? `한 번에 ${MAX_SALES_LEADS_PER_BULK}건까지 바꿀 수 있어요.`
+                : undefined
+            }
+            className="rounded px-2 py-0.5 text-blue-700 hover:bg-white disabled:opacity-40"
+          >
+            값 바꾸기
+          </button>
+        )}
         footer={(width) => (
           <NewRow
             width={width}
@@ -339,6 +360,18 @@ export function SalesLeadTable({
           />
         )}
       />
+      {bulk ? (
+        <BulkChangeModal
+          rows={bulk.rows}
+          columns={columns}
+          noun={kindLabel}
+          optionCreator={optionCreator}
+          onClose={(ran) => {
+            if (ran) bulk.clearSelection();
+            setBulk(null);
+          }}
+        />
+      ) : null}
       {notesRow ? (
         <NotesModal
           salesLeadId={notesRow.id}

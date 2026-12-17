@@ -98,6 +98,11 @@ export interface PropertyTableProps<Row extends { id: number }, Column extends T
     one: (row: Row) => Promise<unknown>;
     many: (rows: Row[]) => Promise<unknown>;
   };
+  /**
+   * 고른 행 막대에서 삭제 앞에 둘 동작(리드 표의 `값 바꾸기` 등). 고른 행과 고르기를 푸는 함수를 받는다. 없으면 막대에 삭제만
+   * 있다.
+   */
+  bulkActions?: (picked: Row[], clearSelection: () => void) => ReactNode;
   /** 표 아래 새 행 칸. 표 폭을 받는다. */
   footer: (width: number) => ReactNode;
 }
@@ -106,7 +111,8 @@ export interface PropertyTableProps<Row extends { id: number }, Column extends T
  * 노션식 편집 표(2026-12-08 사용자 요청으로 세일즈 보드 목록 보기에 처음 만들고, 딜 표가 함께 쓴다).
  *
  * - 노션처럼 칸 사이에 옅은 세로선을 긋고, 칸 어디를 눌러도 고친다. 머리 오른쪽 끝을 끌어 폭을 바꾸고, 머리 끝 `+` 로 속성
- *   (컬럼)을 더한다. 제목 칸에 마우스를 올리면 `열기`·`⋯`(삭제)가 뜬다. 맨 왼쪽 체크박스로 여러 행을 골라 함께 지운다.
+ *   (컬럼)을 더한다. 제목 칸에 마우스를 올리면 `열기`·`⋯`(삭제)가 뜬다. 맨 왼쪽 체크박스로 여러 행을 골라 함께 지운다. 고른
+ *   행에 할 다른 동작은 부르는 쪽이 `bulkActions` 로 막대에 넣는다.
  * - 읽기만 하는 칸(계산되는 기본 컬럼)은 옅은 회색이다.
  * - 사용자 컬럼 정의와 뷰(순서·숨김·정렬·필터·폭)는 표 문서 하나로 저장되어 팀 모두에게 같게 보인다(`editor`).
  *
@@ -131,6 +137,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
   columnSettings,
   onOpen,
   deletion,
+  bulkActions,
   footer,
 }: PropertyTableProps<Row, Column>) {
   const { table, saveView } = editor;
@@ -232,6 +239,7 @@ export function PropertyTable<Row extends { id: number }, Column extends TableCo
       {picked.length > 0 ? (
         <div className="mb-1 flex items-center gap-2 rounded-md bg-blue-50 px-3 py-1.5 text-sm">
           <span className="font-semibold text-blue-700">{picked.length}개 선택됨</span>
+          {bulkActions?.(picked, () => setSelected(new Set()))}
           <button
             type="button"
             onClick={() => setConfirmingBulk(true)}
