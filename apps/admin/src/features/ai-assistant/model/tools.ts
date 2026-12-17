@@ -108,6 +108,30 @@ const STATS_TITLES: Record<number, string> = {
   [KPI_QUERY.searchLanding]: '검색 유입 랜딩 페이지 (GA4)',
 };
 
+/** 사용자에게 되묻는 도구. 실행기가 아니라 대화 흐름(`./useAssistantChat.ts`)이 받아 그 차례를 끝낸다. */
+export const ASK_USER_TOOL = 'ask_user';
+
+/** 되묻기 답 버튼 수. 서버 도구 설명(`api/assistant.ts`)과 같다. */
+const MIN_ASK_OPTIONS = 2;
+const MAX_ASK_OPTIONS = 6;
+
+/** `ask_user` 의 인자. 질문이 없거나 답이 2~6개가 아니면 `null` 이고, 그때는 `runTool` 이 고쳐 부르라는 글을 돌려준다. */
+export function parseAskUser(
+  args: Record<string, unknown>,
+): { question: string; options: string[] } | null {
+  const question = typeof args.question === 'string' ? args.question.trim() : '';
+  const options = [
+    ...new Set(
+      (Array.isArray(args.options) ? args.options : []).flatMap((option) =>
+        typeof option === 'string' && option.trim() ? [option.trim()] : [],
+      ),
+    ),
+  ];
+  return question && options.length >= MIN_ASK_OPTIONS && options.length <= MAX_ASK_OPTIONS
+    ? { question, options }
+    : null;
+}
+
 /** 사용자에게 보일 진행 문구. 모델이 무엇을 하고 있는지 채팅 창에 한 줄로 적는다. */
 export function describeToolCall(name: string, args: Record<string, unknown>): string {
   switch (name) {
@@ -153,6 +177,8 @@ export function describeToolCall(name: string, args: Record<string, unknown>): s
       return args.jobId
         ? `검수 화면에 공고 ${String(args.jobId)} 열기`
         : '검수 화면에 다음 미검수 공고 열기';
+    case ASK_USER_TOOL:
+      return '사용자에게 되묻기';
     default:
       // 세일즈 도구는 `./salesTools.ts` 가 적는다.
       return describeSalesToolCall(name, args) ?? name;
@@ -979,6 +1005,9 @@ export async function runTool(
         return leaveUninspected(args);
       case 'open_review_job':
         return await openReviewJob(args, context);
+      case ASK_USER_TOOL:
+        // 인자가 맞으면 대화 흐름이 받아 여기로 오지 않는다.
+        return `question 과 겹치지 않는 options ${MIN_ASK_OPTIONS}~${MAX_ASK_OPTIONS}개를 주세요. 이번에는 묻지 않았습니다.`;
       default:
         // 세일즈 도구는 `./salesTools.ts` 가 실행한다. 실패는 그쪽이 서버 오류 코드와 문구로 돌려준다.
         return SALES_TOOL_NAMES.has(name)

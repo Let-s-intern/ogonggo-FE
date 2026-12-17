@@ -318,6 +318,28 @@ const TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'ask_user',
+      description:
+        '사용자에게 되묻는다. 질문 한 줄과 고를 수 있는 답 2~6개를 넘기면 채팅 창에 질문과 답 버튼이 뜨고, 이 차례는 여기서 끝난다. 사용자가 고른 답이나 직접 적은 답이 다음 사용자 메시지로 온다. 같은 차례에 다른 도구를 함께 부르지 않는다(함께 부른 도구는 실행되지 않는다).',
+      parameters: {
+        type: 'object',
+        properties: {
+          question: { type: 'string', description: '질문 한 줄' },
+          options: {
+            type: 'array',
+            items: { type: 'string' },
+            minItems: 2,
+            maxItems: 6,
+            description: '고를 수 있는 답. 버튼 글자라 짧게, 건수가 있으면 함께 적는다.',
+          },
+        },
+        required: ['question', 'options'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'read_screen',
       description:
         '사용자가 지금 보고 있는 어드민 화면을 읽는다(열린 모달이 있으면 그 안). 화면의 글과 함께 입력 칸(fields: ref, label, type, value, options)과 버튼(buttons: ref, text, disabled)이 온다. 칸을 채우거나 버튼을 누르기 전에 먼저 부른다.',
@@ -1051,7 +1073,7 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 - 리드 단계·첫 연락 수단·카테고리·메모 채널·추가 연락수단은 운영자가 고치는 옵션이다. list_sales_options 로 id 와 이름, 사용 수(usageCount)를 본다.
 - 리드·고객사 행에는 리드 단계(stage, STAGE 옵션: 예 신규·컨택·응답)가 있다. 세일즈 보드의 리드 칸반과 리드 표의 단계 칸이 이 값이다. 리드 단계는 change_sales_lead_stages 로 바꾸고(한 행도 이것으로), 바꾼 행마다 상태변경 메모가 남는다. 딜 단계는 딜에 있는 다른 목록이다. 세일즈 도구로는 딜과 딜 단계를 읽거나 바꿀 수 없으니, 그 요청은 세일즈 보드 화면(/sales/board)에서 하도록 안내한다.
 - 리드 표에는 운영자가 만든 열(예: 컨택 단계 다중 선택)이 있다. get_sales_table_columns 로 열과 선택지를 보고, filter_sales_leads 로 열 값이나 첫 연락 수단으로 거르고, update_sales_lead_custom_fields 로 값을 바꾼다.
-- 여러 건을 바꿀 때: filter_sales_leads(또는 search_sales_leads)로 대상과 건수를 먼저 센다. "콜드메일 보낸 리드" 처럼 대상이 둘 이상으로 읽히면(첫 연락 수단 콜드 메일인 행 / 리드 표 컨택 단계 열에 콜드메일 1차 발송이 있는 행) 추측하지 말고 기준마다 건수를 세어 보여 주고 사용자가 고르게 한다.
+- 여러 건을 바꿀 때: filter_sales_leads(또는 search_sales_leads)로 대상과 건수를 먼저 센다. "콜드메일 보낸 리드" 처럼 대상이 둘 이상으로 읽히면(첫 연락 수단 콜드 메일인 행 / 리드 표 컨택 단계 열에 콜드메일 1차 발송이 있는 행) 추측하지 말고 기준마다 건수를 세어 ask_user 로 묻는다(예: 답 "첫 연락 수단 콜드 메일 57건", "컨택 단계 열 콜드메일 1차 발송 4건").
 - 옵션 이름을 바꾸면 그 옵션을 고른 행은 모두 새 이름으로 보인다. 뜻이 같은 옵션은 지우고 새로 만들지 말고 이름을 바꾼다.
 - 쓰는 옵션(usageCount 가 0보다 큼)은 지울 수 없다. 먼저 그 옵션을 고른 행을 update_sales_lead 로 다른 옵션으로 옮긴 뒤 지운다. 메모 채널은 메모가 쓰므로 update_sales_note 로 옮긴다.
 - 같은 사람: 이메일이 같거나, 회사명(법인 표기·공백 무시)과 이름이 같으면 같은 사람이다. create_sales_lead 는 같은 사람이 있으면 만들지 않고 그 행을 돌려준다. 그 행을 update_sales_lead 로 고치거나, 사용자가 따로 만들라고 하면 allowDuplicate=true 로 다시 부른다.
@@ -1061,6 +1083,7 @@ const SYSTEM_PROMPT = `너는 채용 공고 서비스 '오늘의 공고' 어드�
 - 끝나면 바꾼 것을 한 줄에 하나씩 요약한다. 여러 건 바꾸기는 성공·실패 건수와 실패한 행 id 를 적는다. 실패한 것은 도구가 돌려준 이유와 함께 적는다.
 
 [대화]
+- 대상·기준·값이 둘 이상으로 읽히거나 사용자만 정할 수 있는 것이 남으면 추측하지 말고 ask_user 로 묻는다. 세일즈든 공고 검수든 어느 화면에서나 같다. 질문은 한 줄, 답은 2~6개로 짧게 하고 건수를 알면 답에 붙인다. ask_user 를 부른 차례에는 다른 도구를 부르지 않는다. 사용자의 답이 오면 그 답대로 이어 간다.
 - "이 공고", "여기" 는 [현재 화면] 의 경로가 /content/jobs/{id} 이면 그 공고, /content/new-jobs?job={id} 나 /content/jobs?edit={id} 이면 그 공고다.
 - "이 리드", "이 고객사", "이 사람" 은 [현재 화면] 의 경로가 /sales/board 나 /sales/accounts 이고 lead={id} 가 있으면 그 행이다.
 - 공고를 나열할 때는 "ID 제목 (회사)" 꼴로 짧게. 리드·고객사는 "ID 회사 이름" 꼴로. 10건이 넘으면 상위 10건과 전체 건수만([한꺼번에 검수] 의 건너뜀은 예외).

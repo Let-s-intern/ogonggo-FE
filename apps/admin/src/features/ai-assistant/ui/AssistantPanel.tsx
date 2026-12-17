@@ -64,6 +64,8 @@ interface AssistantPanelProps {
  *
  * 이미지를 함께 보낼 수 있다 — `이미지 첨부`, 입력 칸에 붙여넣기, 패널에 끌어다 놓기. 올린 그림은 보내기 전에
  * 브라우저에서 줄인다(`../model/images.ts`). 한 번에 `MAX_IMAGES_PER_MESSAGE` 장이다.
+ *
+ * 비서가 되물으면(`ask_user`) 질문과 답 버튼이 대화에 뜬다. 버튼을 누르거나 입력창에 직접 적은 답이 다음 질문으로 간다.
  */
 export function AssistantPanel({ open, onOpenChange }: AssistantPanelProps) {
   const [draft, setDraft] = useState('');
@@ -254,23 +256,34 @@ export function AssistantPanel({ open, onOpenChange }: AssistantPanelProps) {
           </div>
         ) : null}
 
-        {lines.map((line, index) => (
-          <div
-            key={index}
-            className={cn(
-              'whitespace-pre-wrap',
-              line.kind === 'user' &&
-                'ml-10 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-900',
-              line.kind === 'activity' && 'text-xs text-gray-400',
-              line.kind === 'assistant' && 'text-sm leading-relaxed text-gray-900',
-            )}
-          >
-            {line.kind !== 'assistant' && line.images?.length ? (
-              <Thumbnails images={line.images} className={line.text ? 'pb-2' : undefined} />
-            ) : null}
-            {line.text ? <p>{line.text}</p> : null}
-          </div>
-        ))}
+        {lines.map((line, index) =>
+          line.kind === 'question' ? (
+            <QuestionLine
+              key={index}
+              question={line.text}
+              options={line.options}
+              // 마지막 줄의 질문에만 답한다. 그 뒤에 대화가 이어졌으면 지난 질문이다.
+              answerable={index === lines.length - 1 && !isBusy}
+              onAnswer={(answer) => void send(answer)}
+            />
+          ) : (
+            <div
+              key={index}
+              className={cn(
+                'whitespace-pre-wrap',
+                line.kind === 'user' &&
+                  'ml-10 rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-900',
+                line.kind === 'activity' && 'text-xs text-gray-400',
+                line.kind === 'assistant' && 'text-sm leading-relaxed text-gray-900',
+              )}
+            >
+              {line.kind !== 'assistant' && line.images?.length ? (
+                <Thumbnails images={line.images} className={line.text ? 'pb-2' : undefined} />
+              ) : null}
+              {line.text ? <p>{line.text}</p> : null}
+            </div>
+          ),
+        )}
 
         {isBusy ? <p className="text-sm text-gray-400">생각하는 중입니다.</p> : null}
         {error ? <Callout tone="error">{error}</Callout> : null}
@@ -331,6 +344,44 @@ export function AssistantPanel({ open, onOpenChange }: AssistantPanelProps) {
         </div>
       </form>
     </aside>
+  );
+}
+
+/**
+ * 비서가 되물은 질문과 답 버튼(2026-12-17 사용자). 버튼은 마지막 질문이고 답하는 중이 아닐 때만 누를 수 있다. 직접 적는 답은
+ * 아래 입력창 그대로다. 입력창에 적던 글은 버튼을 눌러도 지우지 않는다.
+ */
+function QuestionLine({
+  question,
+  options,
+  answerable,
+  onAnswer,
+}: {
+  question: string;
+  options: string[];
+  answerable: boolean;
+  onAnswer: (answer: string) => void;
+}) {
+  return (
+    <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
+      <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900">{question}</p>
+      <div className="flex flex-wrap gap-2 pt-2">
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            disabled={!answerable}
+            onClick={() => onAnswer(option)}
+            className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-left text-sm text-blue-700 transition-colors enabled:hover:bg-blue-100 disabled:cursor-default disabled:border-gray-200 disabled:text-gray-400"
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+      {answerable ? (
+        <p className="pt-2 text-xs text-gray-500">고르거나 아래 입력창에 직접 적어 답합니다.</p>
+      ) : null}
+    </div>
   );
 }
 
