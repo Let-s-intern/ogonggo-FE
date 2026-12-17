@@ -1,6 +1,7 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
-import { Tabs } from '@ogonggo/ui';
+import { Button, Tabs } from '@ogonggo/ui';
+import { SalesOptionSettingsModal } from '@/features/sales-option-settings';
 import { PageHeader } from '@/widgets/page-header';
 
 const TABS = [
@@ -28,11 +29,15 @@ export interface SalesAccountsPageProps {
  *
  * 리드와 고객사는 한 표라 두 탭의 상세가 모두 `?lead=<id>` 다. 고객사 상세가 따로 있던 때의 주소(`?customer=<id>`)는
  * `lead` 로 바꿔 기록을 바꿔 쓴다. 고객사는 리드 표로 옮기며 id 가 바뀌어, 옛 링크의 상세는 열리지 않을 수 있다.
+ *
+ * 머리의 `옵션 설정` 은 세일즈 옵션 설정 창(딜 단계·영업 단계·카테고리 등)을 연다(2026-12-17 사용자, 세일즈 보드에서 옮김). 탭과
+ * 상관없이 같은 창이고, 여닫음은 주소에 두지 않는다.
  */
 export function SalesAccountsPage({ panels }: SalesAccountsPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get('tab');
   const tab: SalesAccountsTab = isTab(requested) ? requested : 'companies';
+  const [isSettingOptions, setIsSettingOptions] = useState(false);
 
   const legacyCustomerId = searchParams.get('customer');
   if (legacyCustomerId !== null) {
@@ -50,7 +55,14 @@ export function SalesAccountsPage({ panels }: SalesAccountsPageProps) {
 
   return (
     <>
-      <PageHeader title="회원·리드·고객사" />
+      <PageHeader
+        title="회원·리드·고객사"
+        action={
+          <Button variant="secondary" onClick={() => setIsSettingOptions(true)}>
+            옵션 설정
+          </Button>
+        }
+      />
       <Tabs
         items={TABS}
         value={tab}
@@ -59,6 +71,9 @@ export function SalesAccountsPage({ panels }: SalesAccountsPageProps) {
         className="mb-4"
       />
       {panels[tab]}
+      {isSettingOptions ? (
+        <SalesOptionSettingsModal onClose={() => setIsSettingOptions(false)} />
+      ) : null}
     </>
   );
 }
