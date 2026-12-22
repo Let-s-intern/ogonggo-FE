@@ -70,11 +70,11 @@ function Stat({
   label: string;
   value: string;
   note?: ReactNode;
-  /** 두 칸을 다 쓴다. 칸이 홀수일 때 마지막 칸에 줘서 빈 자리를 남기지 않는다. */
-  wide?: boolean;
+  /** 2열 격자에서 두 칸을 다 쓴다. 칸이 홀수일 때 마지막 칸에 줘서 빈 자리를 남기지 않는다. */
+  wide?: boolean | string;
 }) {
   return (
-    <div className={cn('bg-gray-50 p-5 md:p-6', wide && 'col-span-2')}>
+    <div className={cn('bg-gray-50 p-5 md:p-6', wide)}>
       <dt className="text-xs text-gray-500 md:text-sm">{label}</dt>
       <dd className="mt-2 text-xl font-bold text-gray-900 md:text-2xl">{value}</dd>
       {note ? <dd className="mt-1.5 text-xs text-gray-500">{note}</dd> : null}
@@ -267,12 +267,22 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
           <Section id="company-info" title="기업정보">
             {statItems.length > 0 ? (
               <>
-                <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200">
+                <dl
+                  className={cn(
+                    'grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200',
+                    // 세 칸(매출이 없는 회사)은 한 줄에 셋을 놓는다. 좁은 화면에서는 2열에 마지막 칸이 한 줄을 쓴다.
+                    statItems.length === 3 && 'sm:grid-cols-3',
+                  )}
+                >
                   {statItems.map((item, index) => (
                     <Stat
                       key={item.label}
                       {...item}
-                      wide={statItems.length % 2 === 1 && index === statItems.length - 1}
+                      wide={
+                        statItems.length % 2 === 1 &&
+                        index === statItems.length - 1 &&
+                        (statItems.length === 3 ? 'col-span-2 sm:col-span-1' : 'col-span-2')
+                      }
                     />
                   ))}
                 </dl>
