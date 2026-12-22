@@ -244,10 +244,18 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
             {item.label}
           </a>
         ))}
+        {/* 시안 탭 줄 오른쪽의 `채용 중인 공고 N`. 2단이 풀리는 폭(md 미만)에서는 공고 카드가 본문 아래로 내려가
+            보이지 않으므로, 이 링크가 그 카드로 데려간다. */}
+        <a href="#company-jobs" className="ml-auto flex items-center gap-1 py-4 text-blue-500">
+          채용 중인 공고 {jobs.length}
+          {hasMore ? '+' : ''}
+          <span aria-hidden="true" className="icon-[lucide--arrow-up-right] size-3.5" />
+        </a>
       </nav>
 
-      {/* 2단 비율은 공고 상세(`JobDetailView`)와 같다. 좁은 화면에서는 공고 카드가 본문 아래로 내려간다. */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,739fr)_minmax(0,323fr)] lg:gap-15">
+      {/* lg 이상의 2단 비율은 공고 상세(`JobDetailView`)와 같다. 공고 상세는 lg 미만에서 2단을 풀지만, 여기는 오른쪽이
+          공고 카드 하나뿐이라 md 부터 280px 열로 옆에 둔다 — 풀면 카드가 긴 본문 맨 아래로 내려가 보이지 않는다. */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,739fr)_minmax(0,323fr)] lg:gap-15">
         <div className="min-w-0">
           <Section id="company-info" title="기업정보">
             {statItems.length > 0 ? (
@@ -495,8 +503,8 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
             </Section>
           ) : null}
         </div>
-        <aside className="lg:pt-10">
-          <div className="lg:sticky lg:top-6">
+        <aside id="company-jobs" className="scroll-mt-6 md:pt-10">
+          <div className="md:sticky md:top-6">
             <CompanyJobs companyName={company.name} jobs={jobs} hasMore={hasMore} />
           </div>
         </aside>
