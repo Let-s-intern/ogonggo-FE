@@ -67,6 +67,7 @@ import type {
   ListPublicAdvertisementProductsParams,
   ListPublicAnnouncementsParams,
   ListPublicBootcampsParams,
+  ListPublicCompaniesParams,
   ListPublicCompanyNamesParams,
   ListPublicConcernCommentRepliesParams,
   ListPublicConcernCommentsParams,
@@ -133,6 +134,7 @@ import type {
   SuccessResponsePageResponseRecruitmentPostSummaryResponse,
   SuccessResponsePageResponseUserAnnouncementSummaryResponse,
   SuccessResponsePageResponseUserBootcampSummaryResponse,
+  SuccessResponsePageResponseUserCompanySummaryResponse,
   SuccessResponsePageResponseUserJobSummaryResponse,
   SuccessResponseRecruitmentPostApplicationPageResponse,
   SuccessResponseRecruitmentPostDetailResponse,
@@ -140,6 +142,11 @@ import type {
   SuccessResponseUnit,
   SuccessResponseUserAnnouncementDetailResponse,
   SuccessResponseUserBootcampDetailResponse,
+  SuccessResponseUserCompanyDetailResponse,
+  SuccessResponseUserCompanyFinanceListResponse,
+  SuccessResponseUserCompanyHeadcountResponse,
+  SuccessResponseUserCompanyProductListResponse,
+  SuccessResponseUserCompanyStructureResponse,
   SuccessResponseUserFeatureFlagListResponse,
   SuccessResponseUserJobDetailResponse,
   SuccessResponseUserJobHeadlineCountResponse,
@@ -13267,6 +13274,751 @@ export function useListPublicCompanyNames<TData = Awaited<ReturnType<typeof list
 
 
 
+export type listPublicCompaniesResponse200 = {
+  data: SuccessResponsePageResponseUserCompanySummaryResponse
+  status: 200
+}
+
+export type listPublicCompaniesResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listPublicCompaniesResponseSuccess = (listPublicCompaniesResponse200) & {
+  headers: Headers;
+};
+export type listPublicCompaniesResponseError = (listPublicCompaniesResponse400) & {
+  headers: Headers;
+};
+
+export type listPublicCompaniesResponse = (listPublicCompaniesResponseSuccess | listPublicCompaniesResponseError)
+
+export const getListPublicCompaniesUrl = (params?: ListPublicCompaniesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/companies?${stringifiedParams}` : `/api/v1/companies`
+}
+
+/**
+ *
+ *             로그인 없이 조회할 수 있습니다. 운영자가 기업관에 등록한 회사를 이름순으로 반환합니다.
+ *             `keyword`를 보내면 이름에 그 글자가 든 회사만 반환합니다(대소문자 무시).
+ *             규모(`size`)는 저장해 둔 공공데이터로 조회할 때 계산합니다.
+ * @summary 기업관 회사 목록 조회
+ */
+export const listPublicCompanies = async (params?: ListPublicCompaniesParams, options?: Parameters<typeof httpClient>[1]): Promise<listPublicCompaniesResponse> => {
+
+  return httpClient<listPublicCompaniesResponse>(getListPublicCompaniesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicCompaniesQueryKey = (params?: ListPublicCompaniesParams,) => {
+    return [
+    `/api/v1/companies`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPublicCompaniesQueryOptions = <TData = Awaited<ReturnType<typeof listPublicCompanies>>, TError = ErrorResponse>(params?: ListPublicCompaniesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanies>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicCompaniesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicCompanies>>> = ({ signal }) => listPublicCompanies(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicCompaniesQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicCompanies>>>
+export type ListPublicCompaniesQueryError = ErrorResponse
+
+
+export function useListPublicCompanies<TData = Awaited<ReturnType<typeof listPublicCompanies>>, TError = ErrorResponse>(
+ params: undefined |  ListPublicCompaniesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicCompanies>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicCompanies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicCompanies<TData = Awaited<ReturnType<typeof listPublicCompanies>>, TError = ErrorResponse>(
+ params?: ListPublicCompaniesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicCompanies>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicCompanies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicCompanies<TData = Awaited<ReturnType<typeof listPublicCompanies>>, TError = ErrorResponse>(
+ params?: ListPublicCompaniesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanies>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 기업관 회사 목록 조회
+ */
+
+export function useListPublicCompanies<TData = Awaited<ReturnType<typeof listPublicCompanies>>, TError = ErrorResponse>(
+ params?: ListPublicCompaniesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanies>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicCompaniesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getPublicCompanyResponse200 = {
+  data: SuccessResponseUserCompanyDetailResponse
+  status: 200
+}
+
+export type getPublicCompanyResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type getPublicCompanyResponseSuccess = (getPublicCompanyResponse200) & {
+  headers: Headers;
+};
+export type getPublicCompanyResponseError = (getPublicCompanyResponse404) & {
+  headers: Headers;
+};
+
+export type getPublicCompanyResponse = (getPublicCompanyResponseSuccess | getPublicCompanyResponseError)
+
+export const getGetPublicCompanyUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}`
+}
+
+/**
+ *
+ *             로그인 없이 조회할 수 있습니다. 공공데이터(금융위·국민연금·창업진흥원)에서 받아 저장해 둔 값을 반환합니다.
+ *             아직 수집하지 않았거나 그 출처에 없는 값은 `null`입니다.
+ *             `avgSalarySource`가 `NPS_ESTIMATE`이면 국민연금 보험료로 추정한 값이라 실제보다 낮게 나올 수 있습니다.
+ * @summary 기업관 회사 상세 조회
+ */
+export const getPublicCompany = async (companyId: number, options?: Parameters<typeof httpClient>[1]): Promise<getPublicCompanyResponse> => {
+
+  return httpClient<getPublicCompanyResponse>(getGetPublicCompanyUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCompanyQueryKey = (companyId: number,) => {
+    return [
+    `/api/v1/companies/${companyId}`
+    ] as const;
+    }
+
+
+export const getGetPublicCompanyQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCompany>>, TError = ErrorResponse>(companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompany>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCompanyQueryKey(companyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCompany>>> = ({ signal }) => getPublicCompany(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCompany>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicCompanyQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCompany>>>
+export type GetPublicCompanyQueryError = ErrorResponse
+
+
+export function useGetPublicCompany<TData = Awaited<ReturnType<typeof getPublicCompany>>, TError = ErrorResponse>(
+ companyId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompany>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCompany>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCompany>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicCompany<TData = Awaited<ReturnType<typeof getPublicCompany>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompany>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCompany>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCompany>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicCompany<TData = Awaited<ReturnType<typeof getPublicCompany>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompany>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 기업관 회사 상세 조회
+ */
+
+export function useGetPublicCompany<TData = Awaited<ReturnType<typeof getPublicCompany>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompany>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicCompanyQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getPublicCompanyStructureResponse200 = {
+  data: SuccessResponseUserCompanyStructureResponse
+  status: 200
+}
+
+export type getPublicCompanyStructureResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type getPublicCompanyStructureResponseSuccess = (getPublicCompanyStructureResponse200) & {
+  headers: Headers;
+};
+export type getPublicCompanyStructureResponseError = (getPublicCompanyStructureResponse404) & {
+  headers: Headers;
+};
+
+export type getPublicCompanyStructureResponse = (getPublicCompanyStructureResponseSuccess | getPublicCompanyStructureResponseError)
+
+export const getGetPublicCompanyStructureUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/structure`
+}
+
+/**
+ *
+ *             자회사, 계열회사, 모회사를 반환합니다. 자회사와 계열회사는 금융위의 가장 최근 기준일 목록입니다.
+ *             모회사는 기업관에 등록된 회사 가운데 이 회사를 자회사로 둔 곳입니다.
+ * @summary 기업관 회사 지배 구조 조회
+ */
+export const getPublicCompanyStructure = async (companyId: number, options?: Parameters<typeof httpClient>[1]): Promise<getPublicCompanyStructureResponse> => {
+
+  return httpClient<getPublicCompanyStructureResponse>(getGetPublicCompanyStructureUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCompanyStructureQueryKey = (companyId: number,) => {
+    return [
+    `/api/v1/companies/${companyId}/structure`
+    ] as const;
+    }
+
+
+export const getGetPublicCompanyStructureQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError = ErrorResponse>(companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCompanyStructureQueryKey(companyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCompanyStructure>>> = ({ signal }) => getPublicCompanyStructure(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicCompanyStructureQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCompanyStructure>>>
+export type GetPublicCompanyStructureQueryError = ErrorResponse
+
+
+export function useGetPublicCompanyStructure<TData = Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError = ErrorResponse>(
+ companyId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCompanyStructure>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCompanyStructure>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicCompanyStructure<TData = Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCompanyStructure>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCompanyStructure>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicCompanyStructure<TData = Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 기업관 회사 지배 구조 조회
+ */
+
+export function useGetPublicCompanyStructure<TData = Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyStructure>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicCompanyStructureQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type listPublicCompanyProductsResponse200 = {
+  data: SuccessResponseUserCompanyProductListResponse
+  status: 200
+}
+
+export type listPublicCompanyProductsResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type listPublicCompanyProductsResponseSuccess = (listPublicCompanyProductsResponse200) & {
+  headers: Headers;
+};
+export type listPublicCompanyProductsResponseError = (listPublicCompanyProductsResponse404) & {
+  headers: Headers;
+};
+
+export type listPublicCompanyProductsResponse = (listPublicCompanyProductsResponseSuccess | listPublicCompanyProductsResponseError)
+
+export const getListPublicCompanyProductsUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/products`
+}
+
+/**
+ *
+ *             창업기업확인서에 적힌 제품·서비스를 반환합니다. 확인서가 없거나 제품 자료가 없는 회사는 `items`가 빈 배열입니다.
+ * @summary 기업관 회사 제품·서비스 조회
+ */
+export const listPublicCompanyProducts = async (companyId: number, options?: Parameters<typeof httpClient>[1]): Promise<listPublicCompanyProductsResponse> => {
+
+  return httpClient<listPublicCompanyProductsResponse>(getListPublicCompanyProductsUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicCompanyProductsQueryKey = (companyId: number,) => {
+    return [
+    `/api/v1/companies/${companyId}/products`
+    ] as const;
+    }
+
+
+export const getListPublicCompanyProductsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError = ErrorResponse>(companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicCompanyProductsQueryKey(companyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicCompanyProducts>>> = ({ signal }) => listPublicCompanyProducts(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicCompanyProductsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicCompanyProducts>>>
+export type ListPublicCompanyProductsQueryError = ErrorResponse
+
+
+export function useListPublicCompanyProducts<TData = Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError = ErrorResponse>(
+ companyId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicCompanyProducts>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicCompanyProducts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicCompanyProducts<TData = Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicCompanyProducts>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicCompanyProducts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicCompanyProducts<TData = Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 기업관 회사 제품·서비스 조회
+ */
+
+export function useListPublicCompanyProducts<TData = Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyProducts>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicCompanyProductsQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getPublicCompanyHeadcountResponse200 = {
+  data: SuccessResponseUserCompanyHeadcountResponse
+  status: 200
+}
+
+export type getPublicCompanyHeadcountResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type getPublicCompanyHeadcountResponseSuccess = (getPublicCompanyHeadcountResponse200) & {
+  headers: Headers;
+};
+export type getPublicCompanyHeadcountResponseError = (getPublicCompanyHeadcountResponse404) & {
+  headers: Headers;
+};
+
+export type getPublicCompanyHeadcountResponse = (getPublicCompanyHeadcountResponseSuccess | getPublicCompanyHeadcountResponseError)
+
+export const getGetPublicCompanyHeadcountUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/headcount`
+}
+
+/**
+ *
+ *             국민연금 가입자 수를 최근 12개월까지 오래된 달부터 반환합니다. 국민연금 자료가 없는 회사는 `items`가 빈 배열입니다.
+ * @summary 기업관 회사 인원 추이 조회
+ */
+export const getPublicCompanyHeadcount = async (companyId: number, options?: Parameters<typeof httpClient>[1]): Promise<getPublicCompanyHeadcountResponse> => {
+
+  return httpClient<getPublicCompanyHeadcountResponse>(getGetPublicCompanyHeadcountUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCompanyHeadcountQueryKey = (companyId: number,) => {
+    return [
+    `/api/v1/companies/${companyId}/headcount`
+    ] as const;
+    }
+
+
+export const getGetPublicCompanyHeadcountQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError = ErrorResponse>(companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCompanyHeadcountQueryKey(companyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCompanyHeadcount>>> = ({ signal }) => getPublicCompanyHeadcount(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicCompanyHeadcountQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCompanyHeadcount>>>
+export type GetPublicCompanyHeadcountQueryError = ErrorResponse
+
+
+export function useGetPublicCompanyHeadcount<TData = Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError = ErrorResponse>(
+ companyId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCompanyHeadcount>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCompanyHeadcount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicCompanyHeadcount<TData = Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicCompanyHeadcount>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicCompanyHeadcount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicCompanyHeadcount<TData = Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 기업관 회사 인원 추이 조회
+ */
+
+export function useGetPublicCompanyHeadcount<TData = Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicCompanyHeadcount>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicCompanyHeadcountQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type listPublicCompanyFinancesResponse200 = {
+  data: SuccessResponseUserCompanyFinanceListResponse
+  status: 200
+}
+
+export type listPublicCompanyFinancesResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type listPublicCompanyFinancesResponseSuccess = (listPublicCompanyFinancesResponse200) & {
+  headers: Headers;
+};
+export type listPublicCompanyFinancesResponseError = (listPublicCompanyFinancesResponse404) & {
+  headers: Headers;
+};
+
+export type listPublicCompanyFinancesResponse = (listPublicCompanyFinancesResponseSuccess | listPublicCompanyFinancesResponseError)
+
+export const getListPublicCompanyFinancesUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/v1/companies/${companyId}/finances`
+}
+
+/**
+ *
+ *             금융위 요약 재무를 최근 사업연도부터 반환합니다. 같은 해에 연결과 별도가 함께 있으면 연결만 있습니다.
+ *             금융위에 없는 회사는 `items`가 빈 배열입니다.
+ * @summary 기업관 회사 재무 조회
+ */
+export const listPublicCompanyFinances = async (companyId: number, options?: Parameters<typeof httpClient>[1]): Promise<listPublicCompanyFinancesResponse> => {
+
+  return httpClient<listPublicCompanyFinancesResponse>(getListPublicCompanyFinancesUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicCompanyFinancesQueryKey = (companyId: number,) => {
+    return [
+    `/api/v1/companies/${companyId}/finances`
+    ] as const;
+    }
+
+
+export const getListPublicCompanyFinancesQueryOptions = <TData = Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError = ErrorResponse>(companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicCompanyFinancesQueryKey(companyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicCompanyFinances>>> = ({ signal }) => listPublicCompanyFinances(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicCompanyFinancesQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicCompanyFinances>>>
+export type ListPublicCompanyFinancesQueryError = ErrorResponse
+
+
+export function useListPublicCompanyFinances<TData = Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError = ErrorResponse>(
+ companyId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicCompanyFinances>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicCompanyFinances>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicCompanyFinances<TData = Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicCompanyFinances>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicCompanyFinances>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicCompanyFinances<TData = Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 기업관 회사 재무 조회
+ */
+
+export function useListPublicCompanyFinances<TData = Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError = ErrorResponse>(
+ companyId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicCompanyFinances>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicCompanyFinancesQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type listPublicBootcampsResponse200 = {
   data: SuccessResponsePageResponseUserBootcampSummaryResponse
   status: 200
@@ -14805,7 +15557,7 @@ export const getListMyRecruitmentPostApplicationsResponseMock = (overrideRespons
 
 export const getGetMyPostingPerformanceResponseMock = (overrideResponse: Partial<Extract<SuccessResponseCompanyPostPerformanceResponse, object>> = {}): SuccessResponseCompanyPostPerformanceResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{from: faker.date.past().toISOString().slice(0, 10), to: faker.date.past().toISOString().slice(0, 10), impressionCollectedSince: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), null]), undefined]), jobs: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), impressions: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), views: faker.number.int(), ctaClicks: faker.number.int(), daily: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({date: faker.date.past().toISOString().slice(0, 10), impressions: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), views: faker.number.int(), ctaClicks: faker.number.int()}))})), bootcamps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), impressions: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), views: faker.number.int(), ctaClicks: faker.number.int(), daily: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({date: faker.date.past().toISOString().slice(0, 10), impressions: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), views: faker.number.int(), ctaClicks: faker.number.int()}))}))}, undefined]), ...overrideResponse})
 
-export const getListMyNotificationsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserNotificationPageResponse, object>> = {}): SuccessResponseUserNotificationPageResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), type: faker.helpers.arrayElement(['SIDE_STUDY_COMMENT_REPLY','CONCERN_COMMENT','ADMIN_NOTIFICATION'] as const), actorNickname: faker.string.alpha({length: {min: 10, max: 20}}), actorProfileImageUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), postTitle: faker.string.alpha({length: {min: 10, max: 20}}), preview: faker.string.alpha({length: {min: 10, max: 20}}), postId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), commentId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), isRead: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', url: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), batchId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), body: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), source: faker.string.alpha({length: {min: 10, max: 20}}), sourceId: faker.string.alpha({length: {min: 10, max: 20}})})), nextCursor: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), hasNext: faker.datatype.boolean()}, undefined]), ...overrideResponse})
+export const getListMyNotificationsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserNotificationPageResponse, object>> = {}): SuccessResponseUserNotificationPageResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), type: faker.helpers.arrayElement(['SIDE_STUDY_COMMENT_REPLY','CONCERN_COMMENT','ADMIN_NOTIFICATION'] as const), actorNickname: faker.string.alpha({length: {min: 10, max: 20}}), actorProfileImageUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), postTitle: faker.string.alpha({length: {min: 10, max: 20}}), preview: faker.string.alpha({length: {min: 10, max: 20}}), postId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), commentId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.number.int(), null]), undefined]), isRead: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', url: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), batchId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), body: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), sourceId: faker.string.alpha({length: {min: 10, max: 20}}), source: faker.string.alpha({length: {min: 10, max: 20}})})), nextCursor: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), hasNext: faker.datatype.boolean()}, undefined]), ...overrideResponse})
 
 export const getGetMyNotificationUnreadCountResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserNotificationUnreadCountResponse, object>> = {}): SuccessResponseUserNotificationUnreadCountResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{count: faker.number.int()}, undefined]), ...overrideResponse})
 
@@ -14856,6 +15608,18 @@ export const getListPublicConcernCommentRepliesResponseMock = (overrideResponse:
 export const getListPublicPopularConcernsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseListConcernSummaryResponse, object>> = {}): SuccessResponseListConcernSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), category: faker.helpers.arrayElement(['JOB_POSTING','CAREER','APPLICATION_INTERVIEW','SIDE_EXPERIENCE','ETC'] as const), title: faker.string.alpha({length: {min: 10, max: 20}}), content: faker.string.alpha({length: {min: 10, max: 20}}), images: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.string.alpha({length: {min: 10, max: 20}})})), author: {nickname: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), profileImageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', viewCount: faker.number.int(), commentCount: faker.number.int(), hasOfficialComment: faker.datatype.boolean()})), undefined]), ...overrideResponse})
 
 export const getListPublicCompanyNamesResponseMock = (overrideResponse: Partial<Extract<SuccessResponseListString, object>> = {}): SuccessResponseListString => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), ...overrideResponse})
+
+export const getListPublicCompaniesResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseUserCompanySummaryResponse, object>> = {}): SuccessResponsePageResponseUserCompanySummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({companyId: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), legalName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), size: faker.helpers.arrayElement([faker.helpers.arrayElement(['LARGE','MID_SIZED','STARTUP','SMALL'] as const), undefined])})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
+
+export const getGetPublicCompanyResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserCompanyDetailResponse, object>> = {}): SuccessResponseUserCompanyDetailResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{companyId: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), legalName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), crno: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), bzno: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), industry: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), establishedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), npsJoinedDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), homepageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), listedMarket: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), startupCertified: faker.datatype.boolean(), corporate: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), size: faker.helpers.arrayElement([faker.helpers.arrayElement(['LARGE','MID_SIZED','STARTUP','SMALL'] as const), undefined]), sizeBasis: faker.helpers.arrayElement([faker.helpers.arrayElement(['EMPLOYEE_COUNT','SALES','STARTUP_CERT','ESTABLISHED_WITHIN_7_YEARS'] as const), undefined]), employeeCount: faker.helpers.arrayElement([faker.number.int(), undefined]), employeeSource: faker.helpers.arrayElement([faker.helpers.arrayElement(['NPS','DISCLOSED'] as const), undefined]), employeeChange: faker.helpers.arrayElement([faker.number.int(), undefined]), employeeChangeMonths: faker.helpers.arrayElement([faker.number.int(), undefined]), avgSalary: faker.helpers.arrayElement([faker.number.int(), undefined]), avgSalarySource: faker.helpers.arrayElement([faker.helpers.arrayElement(['DISCLOSED','NPS_ESTIMATE'] as const), undefined]), latestFinance: faker.helpers.arrayElement([{year: faker.number.int(), sales: faker.helpers.arrayElement([faker.number.int(), undefined]), operatingProfit: faker.helpers.arrayElement([faker.number.int(), undefined])}, undefined]), intro: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), ...overrideResponse})
+
+export const getGetPublicCompanyStructureResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserCompanyStructureResponse, object>> = {}): SuccessResponseUserCompanyStructureResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{subsidiaryBaseDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), subsidiaries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), domestic: faker.datatype.boolean(), mainBusiness: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), main: faker.datatype.boolean(), assets: faker.helpers.arrayElement([faker.number.int(), undefined])})), affiliates: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), crno: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), parents: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({companyId: faker.number.int(), name: faker.string.alpha({length: {min: 10, max: 20}}), crno: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}))}, undefined]), ...overrideResponse})
+
+export const getListPublicCompanyProductsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserCompanyProductListResponse, object>> = {}): SuccessResponseUserCompanyProductListResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}))}, undefined]), ...overrideResponse})
+
+export const getGetPublicCompanyHeadcountResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserCompanyHeadcountResponse, object>> = {}): SuccessResponseUserCompanyHeadcountResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{workplaceName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), latestMonth: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), newCount: faker.helpers.arrayElement([faker.number.int(), undefined]), lostCount: faker.helpers.arrayElement([faker.number.int(), undefined]), items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({month: faker.string.alpha({length: {min: 10, max: 20}}), members: faker.number.int(), premium: faker.number.int(), avgMonthlyIncome: faker.helpers.arrayElement([faker.number.int(), undefined])}))}, undefined]), ...overrideResponse})
+
+export const getListPublicCompanyFinancesResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUserCompanyFinanceListResponse, object>> = {}): SuccessResponseUserCompanyFinanceListResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({year: faker.number.int(), consolidated: faker.datatype.boolean(), sales: faker.helpers.arrayElement([faker.number.int(), undefined]), operatingProfit: faker.helpers.arrayElement([faker.number.int(), undefined]), netIncome: faker.helpers.arrayElement([faker.number.int(), undefined]), assets: faker.helpers.arrayElement([faker.number.int(), undefined]), debt: faker.helpers.arrayElement([faker.number.int(), undefined]), equity: faker.helpers.arrayElement([faker.number.int(), undefined]), debtRatio: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), undefined])}))}, undefined]), ...overrideResponse})
 
 export const getListPublicBootcampsResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseUserBootcampSummaryResponse, object>> = {}): SuccessResponsePageResponseUserBootcampSummaryResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), companyName: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), programType: faker.string.alpha({length: {min: 10, max: 20}}), operationType: faker.helpers.arrayElement(['ONLINE','OFFLINE','HYBRID'] as const), recruitmentType: faker.helpers.arrayElement(['PERIOD','ALWAYS_OPEN'] as const), recruitmentStartAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), recruitmentEndAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), programStartDate: faker.date.past().toISOString().slice(0, 10), programEndDate: faker.date.past().toISOString().slice(0, 10), capacity: faker.helpers.arrayElement([faker.number.int(), undefined]), tuitionType: faker.helpers.arrayElement(['FREE','PAID','GOVERNMENT_FUNDED'] as const), tuitionAmount: faker.helpers.arrayElement([faker.number.int(), undefined]), representativeImageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), logoUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), shortDescription: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['DRAFT','RECRUITING','CLOSED'] as const), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), bookmarked: faker.datatype.boolean(), viewCount: faker.number.int(), bookmarkCount: faker.number.int(), commentCount: faker.number.int()})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
 
@@ -16193,6 +16957,78 @@ export const getListPublicCompanyNamesMockHandler = (overrideResponse?: SuccessR
   }, options)
 }
 
+export const getListPublicCompaniesMockHandler = (overrideResponse?: SuccessResponsePageResponseUserCompanySummaryResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponsePageResponseUserCompanySummaryResponse> | SuccessResponsePageResponseUserCompanySummaryResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/companies', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListPublicCompaniesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetPublicCompanyMockHandler = (overrideResponse?: SuccessResponseUserCompanyDetailResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseUserCompanyDetailResponse> | SuccessResponseUserCompanyDetailResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/companies/:companyId', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetPublicCompanyResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetPublicCompanyStructureMockHandler = (overrideResponse?: SuccessResponseUserCompanyStructureResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseUserCompanyStructureResponse> | SuccessResponseUserCompanyStructureResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/companies/:companyId/structure', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetPublicCompanyStructureResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListPublicCompanyProductsMockHandler = (overrideResponse?: SuccessResponseUserCompanyProductListResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseUserCompanyProductListResponse> | SuccessResponseUserCompanyProductListResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/companies/:companyId/products', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListPublicCompanyProductsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetPublicCompanyHeadcountMockHandler = (overrideResponse?: SuccessResponseUserCompanyHeadcountResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseUserCompanyHeadcountResponse> | SuccessResponseUserCompanyHeadcountResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/companies/:companyId/headcount', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetPublicCompanyHeadcountResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListPublicCompanyFinancesMockHandler = (overrideResponse?: SuccessResponseUserCompanyFinanceListResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseUserCompanyFinanceListResponse> | SuccessResponseUserCompanyFinanceListResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/companies/:companyId/finances', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListPublicCompanyFinancesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getListPublicBootcampsMockHandler = (overrideResponse?: SuccessResponsePageResponseUserBootcampSummaryResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponsePageResponseUserBootcampSummaryResponse> | SuccessResponsePageResponseUserBootcampSummaryResponse), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/bootcamps', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -16435,6 +17271,12 @@ export const getOgonggoUserAPIMock = () => [
   getListPublicConcernCommentRepliesMockHandler(),
   getListPublicPopularConcernsMockHandler(),
   getListPublicCompanyNamesMockHandler(),
+  getListPublicCompaniesMockHandler(),
+  getGetPublicCompanyMockHandler(),
+  getGetPublicCompanyStructureMockHandler(),
+  getListPublicCompanyProductsMockHandler(),
+  getGetPublicCompanyHeadcountMockHandler(),
+  getListPublicCompanyFinancesMockHandler(),
   getListPublicBootcampsMockHandler(),
   getGetPublicBootcampMockHandler(),
   getListMyBootcampBookmarksMockHandler(),
