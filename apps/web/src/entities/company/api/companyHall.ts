@@ -28,8 +28,10 @@ import type { JobSummary } from '@/entities/job/model/types';
 import { COMPANY_HALL_FLAG } from '../model/flag';
 
 /**
- * 기업관 화면을 서버에서 막는다. 플래그가 꺼져 있거나 읽지 못하면 404 다 — 메뉴만 숨기면 주소를 아는 사람에게는
- * 화면이 그대로 열린다. 헤더 메뉴는 브라우저에서 같은 플래그를 읽는다(`CompanyHallEntry`).
+ * 기업관 화면을 서버에서 막는다. 플래그가 꺼져 있거나 읽지 못하면 404 다.
+ *
+ * 헤더와 모바일 메뉴에는 기업관 항목을 두지 않는다(사용자 결정, 2026-12-22). 목록(`/companies`)은 내부 확인용으로
+ * 주소로만 열고, 상세도 지금은 주소로만 들어온다.
  *
  * 생성 함수는 봉투를 감싸 돌려준다고 선언하지만 `httpClient` 는 본문을 그대로 준다(`useFeatureFlag.ts` 와 같은 사정).
  */

@@ -4,8 +4,8 @@ import { CompanyListPage } from '@/views/company-list';
 import { parseCompanyListQuery } from '@/widgets/company-list';
 
 /**
- * 기능 플래그 `company_hall` 로 켜고 끄는 화면이라 검색엔진에 내지 않는다. `app/sitemap.ts` 에도 더하지 않는다.
- * 플래그가 꺼져 있으면 404 다(`requireCompanyHall`).
+ * 내부 확인용 목록이다. 메뉴 어디에도 걸지 않고 주소로만 연다(사용자 결정, 2026-12-22). 검색엔진에 내지 않고
+ * `app/sitemap.ts` 에도 더하지 않는다. 기능 플래그 `company_hall` 이 꺼져 있으면 404 다(`requireCompanyHall`).
  */
 export const metadata: Metadata = {
   title: '기업관',

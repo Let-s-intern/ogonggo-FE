@@ -191,14 +191,6 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
 
   return (
     <div className="flex w-full max-w-page flex-col">
-      <Link
-        href="/companies"
-        className="flex items-center gap-1 self-start text-sm text-gray-500 hover:text-gray-700"
-      >
-        <ChevronIcon direction="left" className="h-4 w-4" />
-        기업관 목록
-      </Link>
-
       <header className="flex items-start gap-4 py-6 md:gap-5 md:py-8">
         {/* 로고는 기업관 응답에 없다. 이 회사의 공고에 붙은 로고가 있으면 그것을 쓰고, 없으면 이름으로 찾는다(`CompanyLogo`). */}
         <CompanyLogo
