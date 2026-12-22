@@ -111,8 +111,11 @@ export async function fetchCompanyExtras(companyId: number): Promise<CompanyExtr
 
 const JOB_PAGE_SIZE = 100;
 const CLOSED_MAX_PAGES = 5;
-/** 회사별 공고 조회는 화면 하나에 여러 번 나간다(목록은 카드 수만큼). 10분 동안 같은 응답을 다시 쓴다. */
-const JOB_CACHE: RequestInit = { next: { revalidate: 600 } };
+/**
+ * 회사별 공고 조회는 화면 하나에 여러 번 나간다(목록은 카드 수만큼). 6시간 동안 같은 응답을 다시 쓴다(사용자 결정, 2026-12-22).
+ * 그 사이 새로 올라오거나 마감된 공고는 채용 중인 공고 카드와 건수에 최대 6시간 늦게 반영된다.
+ */
+const JOB_CACHE: RequestInit = { next: { revalidate: 6 * 60 * 60 } };
 
 /** 공백만 다른 회사명은 같은 회사로 본다(`현대 자동차` 와 `현대자동차`). */
 function sameName(a: string, b: string): boolean {
