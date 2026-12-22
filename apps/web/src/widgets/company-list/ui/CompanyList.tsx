@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { Badge, SearchInput } from '@ogonggo/ui';
-import { fetchCompanyPage } from '@/entities/company/api/companyHall';
+import { fetchCompanyJobs, fetchCompanyPage } from '@/entities/company/api/companyHall';
 import { COMPANY_SIZE_LABEL } from '@/entities/company/model/format';
-import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
+import { JobThumbnail } from '@/entities/job/ui/JobThumbnail';
 import { NumberedPagination } from '@/shared/ui/NumberedPagination';
 
 const PAGE_SIZE = 24;
@@ -32,47 +32,84 @@ export function buildCompanyListHref({ page, q }: CompanyListQuery): string {
 }
 
 /**
- * 기업관 회사 목록. 검색은 자바스크립트 없이도 되도록 `GET` 폼으로 보낸다 — 제출하면 `?q=` 가 붙은 1쪽이 열린다.
- * 목록 응답은 이름·법인명·규모뿐이라 카드에도 그것만 둔다.
+ * 기업관 회사 목록. 내부 확인용이고 카드 구성은 기업관 프로토타입(`company-hall-prototype/app/page.tsx`)의 목록을 따른다:
+ * 8:5 썸네일, 법인명과 배지(규모, 채용 중 건수), 회사 이름, 최근 공고 한 줄.
+ *
+ * 썸네일·로고·채용 중 건수는 목록 응답에 없어 카드마다 공고 목록을 회사 이름으로 찾아 채운다(`fetchCompanyJobs`,
+ * 10분 캐시). 프로토타입의 `채용 많은 순` 정렬은 두지 않았다 — 목록이 서버에서 쪽으로 나뉘어 와 전체를 줄 세울 수 없다.
+ * 검색은 자바스크립트 없이도 되도록 `GET` 폼으로 보낸다.
  */
 export async function CompanyList({ page, q }: CompanyListQuery) {
   const data = await fetchCompanyPage(page, q, PAGE_SIZE);
-  const items = data?.items ?? [];
+  const items = await Promise.all(
+    (data?.items ?? []).map(async (company) => ({
+      company,
+      jobs: (await fetchCompanyJobs(company.name)).jobs,
+    })),
+  );
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <form action="/companies" role="search" className="w-full md:max-w-sm">
-        <SearchInput
-          name="q"
-          defaultValue={q}
-          placeholder="기업명으로 검색"
-          aria-label="기업명 검색"
-          className="h-11"
-        />
-      </form>
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <form action="/companies" role="search" className="w-full md:max-w-sm">
+          <SearchInput
+            name="q"
+            defaultValue={q}
+            placeholder="기업 이름으로 검색"
+            aria-label="기업 이름 검색"
+            className="h-11"
+          />
+        </form>
+        <p className="text-sm text-gray-500">
+          전체{' '}
+          <b className="text-gray-900">
+            {(data?.pageInfo?.totalElements ?? 0).toLocaleString('ko-KR')}
+          </b>
+        </p>
+      </div>
       {items.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((company) => (
-            <li key={company.companyId}>
-              <Link
-                href={`/companies/${company.companyId}`}
-                className="flex h-full items-center gap-3 rounded-xl border border-gray-200 p-4 transition-colors hover:border-gray-400"
-              >
-                <CompanyLogo companyName={company.name} className="h-12 w-12" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-base font-semibold text-gray-900">{company.name}</p>
-                  {company.legalName ? (
-                    <p className="mt-0.5 truncate text-xs text-gray-500">{company.legalName}</p>
-                  ) : null}
-                </div>
-                {company.size ? (
-                  <Badge tone="main" className="shrink-0 px-1.5 py-0.5 text-xs">
-                    {COMPANY_SIZE_LABEL[company.size]}
-                  </Badge>
-                ) : null}
-              </Link>
-            </li>
-          ))}
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+          {items.map(({ company, jobs }) => {
+            const latest = jobs[0];
+            return (
+              <li key={company.companyId}>
+                <Link
+                  href={`/companies/${company.companyId}`}
+                  className="group flex flex-col gap-2"
+                >
+                  <JobThumbnail
+                    companyName={company.name}
+                    coverImageUrl={jobs.find((job) => job.coverImageUrl)?.coverImageUrl}
+                    logoUrl={jobs.find((job) => job.logoUrl)?.logoUrl}
+                  />
+                  <div className="flex min-h-7 items-center justify-between gap-2">
+                    <span className="truncate text-sm font-bold text-gray-600">
+                      {company.legalName ?? company.name}
+                    </span>
+                    <span className="flex shrink-0 gap-1">
+                      {company.size ? (
+                        <Badge className="px-2 py-0.5 text-xs font-bold">
+                          {COMPANY_SIZE_LABEL[company.size]}
+                        </Badge>
+                      ) : null}
+                      <Badge
+                        tone={jobs.length > 0 ? 'main' : 'neutral'}
+                        className="px-2 py-0.5 text-xs font-bold"
+                      >
+                        {jobs.length > 0 ? `채용 중 ${jobs.length}` : '공고 없음'}
+                      </Badge>
+                    </span>
+                  </div>
+                  <p className="line-clamp-2 text-base font-bold break-keep text-gray-900 transition-colors group-hover:text-blue-500">
+                    {company.name}
+                  </p>
+                  <p className="truncate text-xs text-gray-400">
+                    {latest ? `최근 공고 · ${latest.title}` : '오공고 공고 없음'}
+                  </p>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="rounded-xl bg-gray-50 py-16 text-center text-sm text-gray-500">

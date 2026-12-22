@@ -115,7 +115,30 @@ export async function fetchCompanyExtras(companyId: number): Promise<CompanyExtr
   };
 }
 
-const JOB_POOL_SIZE = 50;
+const JOB_PAGE_SIZE = 100;
+const CLOSED_MAX_PAGES = 5;
+/** 회사별 공고 조회는 화면 하나에 여러 번 나간다(목록은 카드 수만큼). 10분 동안 같은 응답을 다시 쓴다. */
+const JOB_CACHE: RequestInit = { next: { revalidate: 600 } };
+
+/** 공백만 다른 회사명은 같은 회사로 본다(`현대 자동차` 와 `현대자동차`). */
+function sameName(a: string, b: string): boolean {
+  return a.replace(/\s/g, '') === b.replace(/\s/g, '');
+}
+
+async function fetchJobsByName(
+  companyName: string,
+  recruitmentStatus: ListPublicJobsRecruitmentStatus,
+  page: number,
+): Promise<{ jobs: JobSummary[]; totalPages: number }> {
+  const body = (await listPublicJobs(
+    { keyword: companyName, size: JOB_PAGE_SIZE, page, recruitmentStatus },
+    JOB_CACHE,
+  )) as unknown as SuccessResponsePageResponseUserJobSummaryResponse;
+  return {
+    jobs: (body.data?.items ?? []).filter((job) => sameName(job.companyName, companyName)),
+    totalPages: body.data?.pageInfo?.totalPages ?? 1,
+  };
+}
 
 export interface CompanyJobsResult {
   jobs: JobSummary[];
@@ -124,20 +147,40 @@ export interface CompanyJobsResult {
 }
 
 /**
- * 이 회사의 모집 중인 공고. 공고 목록에는 회사로 거르는 조건이 없어 이름으로 검색한 뒤 회사명이 똑같은 것만 남긴다 —
+ * 이 회사의 모집 중인 공고. 공고 목록에는 회사로 거르는 조건이 없어 이름으로 검색한 뒤 회사명이 같은 것만 남긴다 —
  * 검색은 제목도 보므로 `토스` 로 찾으면 다른 회사의 공고도 섞여 온다. 목록 호출이라 조회 수는 오르지 않는다.
- * 받지 못하면 공고가 없는 것으로 그린다.
+ * 받지 못하면 공고가 없는 것으로 그린다. 기업관 프로토타입(`company-hall-prototype`)의 `getJobs` 와 같은 방식이다.
  */
 export async function fetchCompanyJobs(companyName: string): Promise<CompanyJobsResult> {
   try {
-    const body = (await listPublicJobs({
-      keyword: companyName,
-      size: JOB_POOL_SIZE,
-      recruitmentStatus: ListPublicJobsRecruitmentStatus.RECRUITING,
-    })) as unknown as SuccessResponsePageResponseUserJobSummaryResponse;
-    const jobs = (body.data?.items ?? []).filter((job) => job.companyName === companyName);
-    return { jobs, hasMore: jobs.length > 0 && (body.data?.pageInfo?.totalPages ?? 1) > 1 };
+    const { jobs, totalPages } = await fetchJobsByName(
+      companyName,
+      ListPublicJobsRecruitmentStatus.RECRUITING,
+      1,
+    );
+    return { jobs, hasMore: jobs.length > 0 && totalPages > 1 };
   } catch {
     return { jobs: [], hasMore: false };
   }
+}
+
+/** 이 회사의 마감된 공고. 채용 경향 집계에만 쓰고 최대 다섯 쪽(500건)까지 읽는다. 받지 못한 쪽부터는 버린다. */
+export async function fetchCompanyClosedJobs(companyName: string): Promise<JobSummary[]> {
+  const out: JobSummary[] = [];
+  try {
+    for (let page = 1; page <= CLOSED_MAX_PAGES; page += 1) {
+      const { jobs, totalPages } = await fetchJobsByName(
+        companyName,
+        ListPublicJobsRecruitmentStatus.CLOSED,
+        page,
+      );
+      out.push(...jobs);
+      if (page >= totalPages) {
+        break;
+      }
+    }
+  } catch {
+    return out;
+  }
+  return out;
 }

@@ -4,6 +4,7 @@ import type { UserCompanyDetailResponse, UserCompanyFinanceResponse } from '@ogo
 import { Badge } from '@ogonggo/ui';
 import {
   fetchCompany,
+  fetchCompanyClosedJobs,
   fetchCompanyExtras,
   fetchCompanyJobs,
 } from '@/entities/company/api/companyHall';
@@ -13,9 +14,11 @@ import {
   formatWonShort,
   formatYearMonth,
 } from '@/entities/company/model/format';
+import { buildCompanyJobStats } from '@/entities/company/model/jobStats';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
 import { formatDateDots } from '@/shared/lib/localDate';
 import { ChevronIcon } from '@/shared/ui/icons';
+import { CompanyHiringTrend } from './CompanyHiringTrend';
 import { CompanyJobs } from './CompanyJobs';
 import { CopyAddressButton } from './CopyAddressButton';
 import { FinanceChart } from './FinanceChart';
@@ -158,15 +161,20 @@ function stats(company: UserCompanyDetailResponse) {
  *
  * 오른쪽 `채용 중인 공고` 는 공고 목록을 회사 이름으로 찾아 채운다(`fetchCompanyJobs`).
  *
- * 시안에 있지만 API 없음으로 뺀 것: `채용 경향`, `기업 소식`,
- * `함께 살펴볼 기업`, 브랜드 메시지, `일하는 환경과 조직 문화`, `관심기업`, 조회 수.
+ * `채용 경향` 도 같은 방식으로 찾은 공고(모집 중 + 마감)를 집계한 것이다(`CompanyHiringTrend`).
+ *
+ * 시안에 있지만 API 없음으로 뺀 것: `기업 소식`, `함께 살펴볼 기업`, 브랜드 메시지, `일하는 환경과 조직 문화`, `관심기업`, 조회 수.
  */
 export async function CompanyDetailView({ companyId }: { companyId: number }) {
   const [company, extras] = await Promise.all([
     fetchCompany(companyId),
     fetchCompanyExtras(companyId),
   ]);
-  const { jobs, hasMore } = await fetchCompanyJobs(company.name);
+  const [{ jobs, hasMore }, closedJobs] = await Promise.all([
+    fetchCompanyJobs(company.name),
+    fetchCompanyClosedJobs(company.name),
+  ]);
+  const jobStats = buildCompanyJobStats(jobs, closedJobs, new Date());
   const { headcount, structure, products } = extras;
   const finances = recentFinances(extras.finances);
   const latestFinance = finances.at(-1);
@@ -185,6 +193,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
   const nav = [
     { href: '#company-info', label: '기업정보', show: true },
     { href: '#company-numbers', label: '인원·재무', show: hasNumbers },
+    { href: '#company-hiring', label: '채용 경향', show: true },
     { href: '#company-structure', label: '기업 구조', show: hasStructure },
     { href: '#company-location', label: '위치', show: Boolean(company.address) },
   ].filter((item) => item.show);
@@ -374,6 +383,14 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
               </div>
             </Section>
           ) : null}
+
+          <Section
+            id="company-hiring"
+            title="채용 경향"
+            description={`오공고에 등록된 공고를 기준으로 집계한 채용 특성이에요.${jobStats.total > 0 ? ` 공고 ${jobStats.total}건 기준` : ''}`}
+          >
+            <CompanyHiringTrend stats={jobStats} />
+          </Section>
 
           {hasStructure ? (
             <Section
