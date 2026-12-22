@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { UserCompanyDetailResponse, UserCompanyFinanceResponse } from '@ogonggo/api';
 import { Badge } from '@ogonggo/ui';
@@ -17,17 +16,14 @@ import {
 import { buildCompanyJobStats } from '@/entities/company/model/jobStats';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
 import { formatDateDots } from '@/shared/lib/localDate';
-import { ChevronIcon } from '@/shared/ui/icons';
 import { CompanyHiringTrend } from './CompanyHiringTrend';
 import { CompanyJobs } from './CompanyJobs';
-import { CopyAddressButton } from './CopyAddressButton';
+import { CompanyLocation } from './CompanyLocation';
+import { CompanyStructure } from './CompanyStructure';
 import { FinanceChart } from './FinanceChart';
 import { HeadcountChart } from './HeadcountChart';
 
 const FINANCE_YEARS = 5;
-const LINK_BUTTON_CLASS =
-  'flex h-8 items-center gap-1 rounded-md border border-gray-200 px-3 text-xs font-medium text-gray-700 transition-colors hover:border-gray-400';
-
 /** 같은 해에 연결과 별도가 함께 오면 연결을 쓴다. 최근 다섯 해를 오래된 해부터 돌려준다. */
 function recentFinances(items: UserCompanyFinanceResponse[]): UserCompanyFinanceResponse[] {
   const byYear = new Map<number, UserCompanyFinanceResponse>();
@@ -182,13 +178,12 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
   const subsidiaries = structure?.subsidiaries ?? [];
   const affiliates = structure?.affiliates ?? [];
   const parents = structure?.parents ?? [];
-  const domesticCount = subsidiaries.filter((item) => item.domestic).length;
   const hasStructure = subsidiaries.length + affiliates.length + parents.length > 0;
   const hasNumbers = months.length >= 2 || finances.length > 0;
   const statItems = stats(company);
   const sizeLabel = company.size ? COMPANY_SIZE_LABEL[company.size] : undefined;
   const subtitle = [company.legalName, company.industry].filter(Boolean).join(' · ');
-  const mapQuery = company.address ? encodeURIComponent(company.address) : undefined;
+  const logoUrl = jobs.find((job) => job.logoUrl)?.logoUrl;
 
   const nav = [
     { href: '#company-info', label: '기업정보', show: true },
@@ -204,7 +199,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
         {/* 로고는 기업관 응답에 없다. 이 회사의 공고에 붙은 로고가 있으면 그것을 쓰고, 없으면 이름으로 찾는다(`CompanyLogo`). */}
         <CompanyLogo
           companyName={company.name}
-          logoUrl={jobs.find((job) => job.logoUrl)?.logoUrl}
+          logoUrl={logoUrl}
           className="h-14 w-14 md:h-20 md:w-20"
         />
         <div className="min-w-0">
@@ -392,123 +387,23 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
             <CompanyHiringTrend stats={jobStats} />
           </Section>
 
-          {hasStructure ? (
+          {hasStructure && structure ? (
             <Section
               id="company-structure"
               title="기업 구조"
-              description="연결 대상 자회사 및 관계사를 확인할 수 있어요."
+              description="모회사, 자회사, 같은 기업집단의 계열회사를 확인할 수 있어요."
             >
-              {subsidiaries.length > 0 ? (
-                <>
-                  <div className="flex items-center gap-5 rounded-xl bg-gray-50 p-5">
-                    <p className="shrink-0">
-                      <span className="text-2xl font-bold text-gray-900">
-                        {subsidiaries.length}
-                      </span>
-                      <span className="text-sm text-gray-900">곳</span>
-                      <span className="block text-xs text-gray-500">연결 대상 자회사</span>
-                    </p>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex h-2 overflow-hidden rounded-full bg-blue-200">
-                        <span
-                          className="bg-blue-500"
-                          style={{ width: `${(domesticCount / subsidiaries.length) * 100}%` }}
-                        />
-                      </div>
-                      <ul className="mt-2 flex gap-4 text-xs text-gray-500">
-                        <li className="flex items-center gap-1.5">
-                          <span className="size-2 rounded-full bg-blue-500" />
-                          국내 {domesticCount}곳
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <span className="size-2 rounded-full bg-blue-200" />
-                          해외 {subsidiaries.length - domesticCount}곳
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                  <details className="group mt-3 rounded-xl border border-gray-200">
-                    <summary className="flex cursor-pointer list-none items-center gap-1 p-4 text-sm font-medium text-blue-500 [&::-webkit-details-marker]:hidden">
-                      자회사 {subsidiaries.length}곳 전체 보기
-                      <ChevronIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
-                    </summary>
-                    <ul className="divide-y divide-gray-100 border-t border-gray-100 px-4">
-                      {subsidiaries.map((item) => (
-                        <li
-                          key={item.name}
-                          className="flex items-center justify-between gap-3 py-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-gray-900">{item.name}</p>
-                            {item.mainBusiness ? (
-                              <p className="mt-0.5 text-xs text-gray-500">{item.mainBusiness}</p>
-                            ) : null}
-                          </div>
-                          <span className="shrink-0 text-xs text-gray-400">
-                            {item.domestic ? '국내' : '해외'}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                </>
-              ) : null}
-              {parents.length > 0 ? (
-                <p className="mt-4 text-sm text-gray-600">
-                  <span className="mr-3 text-gray-500">모회사</span>
-                  {parents.map((item) => (
-                    <Link
-                      key={item.companyId}
-                      href={`/companies/${item.companyId}`}
-                      className="mr-3 text-blue-500 hover:underline"
-                    >
-                      {item.name}
-                    </Link>
-                  ))}
-                </p>
-              ) : null}
-              {affiliates.length > 0 ? (
-                <p className="mt-4 text-sm text-gray-900">
-                  <span className="mr-3 text-gray-500">계열사</span>
-                  {affiliates.map((item) => item.name).join(', ')}
-                </p>
-              ) : null}
-              <p className="mt-3 text-xs text-gray-400">
-                금융위원회 기업기본정보
-                {structure?.subsidiaryBaseDate
-                  ? ` · ${formatDateDots(structure.subsidiaryBaseDate)} 기준`
-                  : ''}
-              </p>
+              <CompanyStructure
+                companyName={company.name}
+                logoUrl={logoUrl}
+                structure={structure}
+              />
             </Section>
           ) : null}
 
-          {company.address && mapQuery ? (
+          {company.address ? (
             <Section id="company-location" title="기업 위치">
-              <div className="rounded-xl border border-gray-200 p-5 md:p-6">
-                <p className="text-xs text-gray-500">본사 주소</p>
-                <p className="mt-2 text-base font-semibold text-gray-900">{company.address}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <CopyAddressButton address={company.address} className={LINK_BUTTON_CLASS} />
-                  <a
-                    href={`https://map.naver.com/p/search/${mapQuery}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={LINK_BUTTON_CLASS}
-                  >
-                    네이버 지도
-                    <span aria-hidden="true" className="icon-[lucide--arrow-up-right] size-3.5" />
-                  </a>
-                  <a
-                    href={`https://map.kakao.com/?q=${mapQuery}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={LINK_BUTTON_CLASS}
-                  >
-                    카카오맵
-                    <span aria-hidden="true" className="icon-[lucide--arrow-up-right] size-3.5" />
-                  </a>
-                </div>
-              </div>
+              <CompanyLocation address={company.address} />
             </Section>
           ) : null}
         </div>
