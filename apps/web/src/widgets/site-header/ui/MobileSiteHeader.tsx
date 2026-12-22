@@ -13,6 +13,7 @@ import { onAdminLinkClick } from '@/shared/api/adminHandoff';
 import { BIZ_DASHBOARD_PATH, bizUrl, onBizLinkClick } from '@/shared/api/bizHandoff';
 import type { CompanyJobRegisterLink } from '@/shared/lib/companyJobRegister';
 import { MenuIcon } from '@/shared/ui/icons';
+import { CompanyHallEntry } from '@/widgets/company-hall-entry';
 import { ReportEntry } from '@/widgets/report-entry';
 import { ReportNavLabel } from './ReportNavLabel';
 import { ServiceLogoToggle } from './ServiceLogoToggle';
@@ -220,6 +221,18 @@ function MobileMenu({
               </Link>
             </li>
           </ReportEntry>
+          {/* 데스크톱 헤더의 `기업관` 과 같은 플래그(`company_hall`)다. */}
+          <CompanyHallEntry>
+            <li>
+              <Link
+                href="/companies"
+                onClick={onClose}
+                className="flex h-[58px] items-center text-base text-gray-900"
+              >
+                기업관
+              </Link>
+            </li>
+          </CompanyHallEntry>
         </MenuSection>
         {/* 오공고 커뮤니티는 데스크톱에서 헤더 맨 위 띠의 알림 아이콘 왼쪽에 있다. 모바일 윗줄은 로고·앱 다운로드·알림·햄버거로
             차 있다. 취준 고민은 하단 내비게이션에도 있다. */}

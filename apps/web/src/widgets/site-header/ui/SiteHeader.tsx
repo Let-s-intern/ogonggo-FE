@@ -11,6 +11,7 @@ import { PushConsentBanner } from '@/features/push-notification';
 import { companyJobRegisterLink } from '@/shared/lib/companyJobRegister';
 import { myPageHomeFor, myPageMobileHeaderOf } from '@/widgets/mypage-sidebar';
 import { bizUrl, onBizLinkClick } from '@/shared/api/bizHandoff';
+import { CompanyHallEntry } from '@/widgets/company-hall-entry';
 import { ReportEntry } from '@/widgets/report-entry';
 import { AccountMenu } from './AccountMenu';
 import { CommunityMenu } from './CommunityMenu';
@@ -72,6 +73,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const calendarActive = pathname.startsWith('/calendar');
   const reportsActive = pathname.startsWith('/reports');
+  const companiesActive = pathname.startsWith('/companies');
   const signedIn = useSyncExternalStore(subscribeTokens, isSignedIn, () => false);
   const accountState = useMyAccount();
   const role = accountState.kind === 'ready' ? accountState.account.role : undefined;
@@ -189,6 +191,17 @@ export function SiteHeader() {
                 </MenuItem>
               </Link>
             </ReportEntry>
+            {/* 기업관 플래그(`company_hall`)가 켜졌을 때만 둔다. 화면은 서버에서 같은 플래그로 막는다(`requireCompanyHall`). */}
+            <CompanyHallEntry>
+              <Link href="/companies" aria-current={companiesActive ? 'page' : undefined}>
+                <MenuItem
+                  state={companiesActive ? 'current' : 'default'}
+                  className={cn('text-sm', companiesActive && 'font-semibold')}
+                >
+                  기업관
+                </MenuItem>
+              </Link>
+            </CompanyHallEntry>
           </nav>
         </div>
         <div className="flex items-center gap-4 text-sm font-medium text-gray-500 lg:gap-6">
