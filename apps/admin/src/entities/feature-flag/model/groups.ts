@@ -20,7 +20,6 @@ export const FEATURE_FLAG_GROUP_RULES: readonly FeatureFlagGroupRule[] = [
   { id: 'job-card', title: '공고 목록·카드', prefixes: ['job_card_'] },
   { id: 'ad-report', title: '광고 리포트', prefixes: ['ad_report_'] },
   { id: 'report-sale', title: '리포트 판매', prefixes: ['industry_trend_report_'] },
-  { id: 'company-hall', title: '기업관', prefixes: ['company_hall'] },
 ];
 
 const OTHER_GROUP = { id: 'other', title: '기타' } as const;
