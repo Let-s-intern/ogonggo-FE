@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { UserCompanyDetailResponse, UserCompanyFinanceResponse } from '@ogonggo/api';
-import { Badge } from '@ogonggo/ui';
+import { Badge, cn } from '@ogonggo/ui';
 import {
   fetchCompany,
   fetchCompanyClosedJobs,
@@ -61,9 +61,20 @@ function Section({
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note?: ReactNode }) {
+function Stat({
+  label,
+  value,
+  note,
+  wide,
+}: {
+  label: string;
+  value: string;
+  note?: ReactNode;
+  /** 두 칸을 다 쓴다. 칸이 홀수일 때 마지막 칸에 줘서 빈 자리를 남기지 않는다. */
+  wide?: boolean;
+}) {
   return (
-    <div className="bg-gray-50 p-5 md:p-6">
+    <div className={cn('bg-gray-50 p-5 md:p-6', wide && 'col-span-2')}>
       <dt className="text-xs text-gray-500 md:text-sm">{label}</dt>
       <dd className="mt-2 text-xl font-bold text-gray-900 md:text-2xl">{value}</dd>
       {note ? <dd className="mt-1.5 text-xs text-gray-500">{note}</dd> : null}
@@ -257,11 +268,13 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
             {statItems.length > 0 ? (
               <>
                 <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200">
-                  {statItems.map((item) => (
-                    <Stat key={item.label} {...item} />
+                  {statItems.map((item, index) => (
+                    <Stat
+                      key={item.label}
+                      {...item}
+                      wide={statItems.length % 2 === 1 && index === statItems.length - 1}
+                    />
                   ))}
-                  {/* 칸이 홀수면 마지막 줄의 빈 자리도 같은 회색으로 채운다. */}
-                  {statItems.length % 2 === 1 ? <div className="bg-gray-50" /> : null}
                 </dl>
                 <p className="mt-3 text-xs text-gray-400">
                   국민연금공단 · 금융위원회 공시정보 기준
