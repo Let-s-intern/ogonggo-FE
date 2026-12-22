@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { UserCompanyDetailResponse, UserCompanyFinanceResponse } from '@ogonggo/api';
-import { Badge } from '@ogonggo/ui';
+import { Badge, cn } from '@ogonggo/ui';
 import {
   fetchCompany,
   fetchCompanyClosedJobs,
@@ -61,9 +61,20 @@ function Section({
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note?: ReactNode }) {
+function Stat({
+  label,
+  value,
+  note,
+  wide,
+}: {
+  label: string;
+  value: string;
+  note?: ReactNode;
+  /** 2열 격자에서 두 칸을 다 쓴다. 칸이 홀수일 때 마지막 칸에 줘서 빈 자리를 남기지 않는다. */
+  wide?: boolean | string;
+}) {
   return (
-    <div className="bg-gray-50 p-5 md:p-6">
+    <div className={cn('bg-gray-50 p-5 md:p-6', wide)}>
       <dt className="text-xs text-gray-500 md:text-sm">{label}</dt>
       <dd className="mt-2 text-xl font-bold text-gray-900 md:text-2xl">{value}</dd>
       {note ? <dd className="mt-1.5 text-xs text-gray-500">{note}</dd> : null}
@@ -256,12 +267,24 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
           <Section id="company-info" title="기업정보">
             {statItems.length > 0 ? (
               <>
-                <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200">
-                  {statItems.map((item) => (
-                    <Stat key={item.label} {...item} />
+                <dl
+                  className={cn(
+                    'grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200',
+                    // 세 칸(매출이 없는 회사)은 한 줄에 셋을 놓는다. 좁은 화면에서는 2열에 마지막 칸이 한 줄을 쓴다.
+                    statItems.length === 3 && 'sm:grid-cols-3',
+                  )}
+                >
+                  {statItems.map((item, index) => (
+                    <Stat
+                      key={item.label}
+                      {...item}
+                      wide={
+                        statItems.length % 2 === 1 &&
+                        index === statItems.length - 1 &&
+                        (statItems.length === 3 ? 'col-span-2 sm:col-span-1' : 'col-span-2')
+                      }
+                    />
                   ))}
-                  {/* 칸이 홀수면 마지막 줄의 빈 자리도 같은 회색으로 채운다. */}
-                  {statItems.length % 2 === 1 ? <div className="bg-gray-50" /> : null}
                 </dl>
                 <p className="mt-3 text-xs text-gray-400">
                   국민연금공단 · 금융위원회 공시정보 기준
@@ -391,7 +414,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
             <Section
               id="company-structure"
               title="기업 구조"
-              description="모회사, 자회사, 같은 기업집단의 계열회사를 확인할 수 있어요."
+              description="모회사, 자회사, 계열사를 확인할 수 있어요."
             >
               <CompanyStructure
                 companyName={company.name}

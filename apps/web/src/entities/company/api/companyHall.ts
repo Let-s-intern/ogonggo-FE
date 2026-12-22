@@ -24,6 +24,25 @@ import {
 } from '@ogonggo/api';
 import type { JobSummary } from '@/entities/job/model/types';
 
+/**
+ * 응답의 `null` 을 걷어낸다. 기업관 API 는 값이 없는 필드를 빼지 않고 `null` 로 주는데(공공데이터라 회사마다 비는 칸이 많다),
+ * 생성 타입은 그 칸을 `?: T` 로만 적어 화면 코드가 `undefined` 만 거른다. 여기서 한 번 지우면 화면은 타입대로 읽으면 된다.
+ * 배열 안의 `null` 은 그대로 둔다 — 지우면 순서와 길이가 달라진다.
+ */
+function dropNulls<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => dropNulls(item)) as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, field]) => field !== null)
+        .map(([key, field]) => [key, dropNulls(field)]),
+    ) as T;
+  }
+  return value;
+}
+
 export async function fetchCompanyPage(
   page: number,
   keyword: string | undefined,
@@ -34,7 +53,7 @@ export async function fetchCompanyPage(
     size,
     keyword,
   })) as unknown as SuccessResponsePageResponseUserCompanySummaryResponse;
-  return body.data;
+  return dropNulls(body).data;
 }
 
 /** 404 는 `httpClient` 가 `... failed: 404` 로 던진다. 공고 상세(`fetchJobDetail`)와 같은 규칙으로 `notFound()` 로 바꾼다. */
@@ -53,7 +72,7 @@ export async function fetchCompany(companyId: number): Promise<UserCompanyDetail
   if (!body.data) {
     notFound();
   }
-  return body.data;
+  return dropNulls(body.data);
 }
 
 export interface CompanyExtras {
@@ -83,17 +102,20 @@ export async function fetchCompanyExtras(companyId: number): Promise<CompanyExtr
     ) as unknown as Promise<SuccessResponseUserCompanyProductListResponse>,
   ]);
   return {
-    headcount: headcount.status === 'fulfilled' ? headcount.value.data : undefined,
-    finances: finances.status === 'fulfilled' ? (finances.value.data?.items ?? []) : [],
-    structure: structure.status === 'fulfilled' ? structure.value.data : undefined,
-    products: products.status === 'fulfilled' ? (products.value.data?.items ?? []) : [],
+    headcount: headcount.status === 'fulfilled' ? dropNulls(headcount.value).data : undefined,
+    finances: finances.status === 'fulfilled' ? (dropNulls(finances.value).data?.items ?? []) : [],
+    structure: structure.status === 'fulfilled' ? dropNulls(structure.value).data : undefined,
+    products: products.status === 'fulfilled' ? (dropNulls(products.value).data?.items ?? []) : [],
   };
 }
 
 const JOB_PAGE_SIZE = 100;
 const CLOSED_MAX_PAGES = 5;
-/** 회사별 공고 조회는 화면 하나에 여러 번 나간다(목록은 카드 수만큼). 10분 동안 같은 응답을 다시 쓴다. */
-const JOB_CACHE: RequestInit = { next: { revalidate: 600 } };
+/**
+ * 회사별 공고 조회는 화면 하나에 여러 번 나간다(목록은 카드 수만큼). 6시간 동안 같은 응답을 다시 쓴다(사용자 결정, 2026-12-22).
+ * 그 사이 새로 올라오거나 마감된 공고는 채용 중인 공고 카드와 건수에 최대 6시간 늦게 반영된다.
+ */
+const JOB_CACHE: RequestInit = { next: { revalidate: 6 * 60 * 60 } };
 
 /** 공백만 다른 회사명은 같은 회사로 본다(`현대 자동차` 와 `현대자동차`). */
 function sameName(a: string, b: string): boolean {
