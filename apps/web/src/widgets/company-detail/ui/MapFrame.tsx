@@ -3,11 +3,11 @@
 import { useState } from 'react';
 
 /** 지도 위에서 페이지를 스크롤하다 지도가 확대·이동되지 않게, 한 번 눌러야 지도를 움직일 수 있게 한다. */
-export function MapFrame({ src, title }: { src: string; title: string }) {
+export function MapFrame({ src, title, note }: { src: string; title: string; note: string }) {
   const [active, setActive] = useState(false);
   return (
     <div
-      className="relative h-64 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200 ring-inset md:h-[340px]"
+      className="relative h-64 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200 ring-inset sm:h-full sm:min-h-72"
       onMouseLeave={() => setActive(false)}
     >
       <iframe
@@ -16,6 +16,9 @@ export function MapFrame({ src, title }: { src: string; title: string }) {
         loading="lazy"
         className="block h-[calc(100%+30px)] w-full border-0 contrast-[0.96] saturate-[0.7]"
       />
+      <p className="pointer-events-none absolute top-2 left-2 rounded-md bg-white/85 px-2 py-1 text-[11px] text-gray-500">
+        {note}
+      </p>
       {active ? null : (
         <button
           type="button"

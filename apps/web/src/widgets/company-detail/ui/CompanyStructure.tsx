@@ -15,8 +15,8 @@ const short = (name: string) =>
     .trim();
 const compact = (name: string) => short(name).replace(/\s/g, '');
 
-const ROW_PX = 58;
-const CHIP_CLASS = 'rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700';
+const ROW_PX = 48;
+const CHIP_CLASS = 'rounded-full bg-white px-3 py-1.5 text-xs font-medium text-gray-700';
 
 interface HubNode {
   key: string;
@@ -141,7 +141,7 @@ export function CompanyStructure({
     1,
   );
   const top = parents.length > 0 ? 90 : 0;
-  const height = top + Math.max(150, rows * ROW_PX + 30);
+  const height = top + Math.max(150, rows * ROW_PX + 24);
   const centerPx = top + (height - top) / 2;
   const pct = (px: number) => (px / height) * 100;
   const ys = (count: number) =>
@@ -193,8 +193,8 @@ export function CompanyStructure({
 
   return (
     <>
-      <div className="grid grid-cols-1 items-start gap-7 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="rounded-xl border border-gray-200 px-4 py-5">
           <div className="relative" style={{ height }}>
             <svg
               viewBox="0 0 100 100"
@@ -214,19 +214,19 @@ export function CompanyStructure({
               ))}
             </svg>
             <div
-              className="absolute left-1/2 z-10 flex max-w-36 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 rounded-xl bg-blue-500 px-4 py-3 text-center text-white shadow-lg"
+              className="absolute left-1/2 z-10 flex max-w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 rounded-xl bg-blue-500 px-3 py-2.5 text-center text-white shadow-md"
               style={{ top: `${centerY}%` }}
             >
               <CompanyLogo
                 companyName={companyName}
                 logoUrl={logoUrl}
-                className="size-10 rounded-full shadow-none"
+                className="size-8 rounded-full shadow-none"
               />
-              <b className="text-sm leading-tight">{companyName}</b>
+              <b className="text-xs leading-tight">{companyName}</b>
             </div>
             {nodes.map((node) => {
               const className = cn(
-                'absolute z-10 max-w-24 truncate rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm sm:max-w-36',
+                'absolute z-10 max-w-24 truncate rounded-full border px-2.5 py-1 text-xs font-medium sm:max-w-32',
                 NODE_CLASS[node.kind],
                 SIDE_CLASS[node.side],
               );
@@ -263,7 +263,7 @@ export function CompanyStructure({
               );
             })}
           </div>
-          <ul className="mt-1.5 flex justify-center gap-4 text-xs text-gray-500">
+          <ul className="mt-3 flex justify-center gap-4 text-xs text-gray-500">
             {parents.length > 0 ? (
               <li className="flex items-center gap-1.5">
                 <span className="w-4.5 border-t-[2.5px] border-gray-800" />
@@ -285,7 +285,7 @@ export function CompanyStructure({
           </ul>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 rounded-xl bg-gray-50 p-5">
           {parents.length > 0 ? (
             <Block>
               <p className="text-sm font-bold text-gray-900">모회사</p>
@@ -306,12 +306,10 @@ export function CompanyStructure({
           {subsidiaries.length > 0 ? (
             <Block>
               <p className="flex flex-wrap items-baseline gap-x-1 text-sm text-gray-700">
-                <b className="text-3xl font-extrabold tracking-tight text-gray-900">
-                  {subsidiaries.length}
-                </b>
-                곳<span className="w-full text-xs text-gray-500">자회사 (연결대상 종속기업)</span>
+                <b className="text-2xl font-bold text-gray-900">{subsidiaries.length}</b>곳
+                <span className="w-full text-xs text-gray-500">자회사 (연결대상 종속기업)</span>
               </p>
-              <div className="flex h-2.5 overflow-hidden rounded-full bg-gray-100">
+              <div className="flex h-2 overflow-hidden rounded-full bg-gray-200">
                 <span className="bg-blue-500" style={{ flex: domestic || 0.0001 }} />
                 <span
                   className="bg-blue-200"
@@ -346,7 +344,7 @@ export function CompanyStructure({
           ) : null}
 
           {affiliates.length > 0 ? (
-            <div className="flex flex-col gap-2.5 rounded-xl border border-dashed border-gray-200 bg-gray-50 p-4">
+            <div className="flex flex-col gap-2.5 border-t border-gray-200 pt-4 first:border-t-0 first:pt-0">
               <p className="text-sm font-bold text-gray-900">
                 {group ? `${group} 기업집단` : '같은 기업집단'}
                 <span className="font-normal text-gray-500"> 계열회사 {affiliates.length}곳</span>

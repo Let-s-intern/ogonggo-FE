@@ -10,25 +10,30 @@ const PRECISION_NOTE = {
   district: '정확한 위치를 못 찾아 시·군·구 기준으로 표시했어요. ',
 } as const;
 
+/** 지도 칸의 크기. `sm` 이상에서는 옆 주소 카드와 같은 높이로 늘어난다. `MapFrame` 의 상자와 같은 값이다. */
+const MAP_BOX_CLASS = 'h-64 rounded-xl sm:h-full sm:min-h-72';
+
 const MAP_LINK_CLASS =
   'flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-bold transition hover:brightness-95';
 
-/** 좌표를 찾아 지도를 그린다. 좌표 변환이 느릴 수 있어 `Suspense` 안에서 따로 기다린다. */
+/** 좌표를 찾아 지도를 그린다. 좌표 변환이 느릴 수 있어 `Suspense` 안에서 따로 기다린다. 출처 문구는 지도 안 왼쪽 위에 둔다. */
 async function LocationMap({ address }: { address: string }) {
   const point = await geocodeAddress(address);
+  if (!point) {
+    return (
+      <div
+        className={`${MAP_BOX_CLASS} grid place-items-center bg-gray-50 p-6 text-center text-sm text-gray-500`}
+      >
+        주소로 지도 위치를 찾지 못했어요. 지도 앱 버튼으로 확인해 주세요.
+      </div>
+    );
+  }
   return (
-    <>
-      {point ? (
-        <MapFrame src={osmEmbedUrl(point)} title={`${address} 지도`} />
-      ) : (
-        <div className="grid h-64 place-items-center rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-500 md:h-[340px]">
-          주소로 지도 위치를 찾지 못했어요. 지도 앱 버튼으로 확인해 주세요.
-        </div>
-      )}
-      <p className="mt-2 text-xs text-gray-400">
-        {point ? PRECISION_NOTE[point.precision] : ''}지도 © OpenStreetMap 기여자
-      </p>
-    </>
+    <MapFrame
+      src={osmEmbedUrl(point)}
+      title={`${address} 지도`}
+      note={`${PRECISION_NOTE[point.precision]}지도 © OpenStreetMap 기여자`}
+    />
   );
 }
 
@@ -43,13 +48,11 @@ export function CompanyLocation({ address }: { address: string }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.7fr)_minmax(220px,1fr)] sm:gap-5">
       <div className="min-w-0">
-        <Suspense
-          fallback={<div className="h-64 animate-pulse rounded-xl bg-gray-100 md:h-[340px]" />}
-        >
+        <Suspense fallback={<div className={`${MAP_BOX_CLASS} animate-pulse bg-gray-100`} />}>
           <LocationMap address={address} />
         </Suspense>
       </div>
-      <div className="flex flex-col self-start rounded-xl bg-gray-50 p-5">
+      <div className="flex flex-col rounded-xl bg-gray-50 p-5">
         <p className="text-xs font-semibold text-gray-500">주소</p>
         <p className="mt-1.5 text-lg leading-snug font-bold break-keep text-gray-900">{main}</p>
         {detail ? <p className="mt-1 text-sm break-keep text-gray-600">{detail}</p> : null}

@@ -7,10 +7,42 @@ import {
 } from '@/entities/job/model/labels';
 import type { JobSummary } from '@/entities/job/model/types';
 import { JobCardLink } from '@/entities/job/ui/JobCardLink';
-import { DdayBadge } from '@/shared/ui/DdayBadge';
+import { Badge } from '@ogonggo/ui';
+import { alwaysOpenLabel, computeDaysRemaining } from '@/shared/lib/dday';
+import { formatDateDots } from '@/shared/lib/localDate';
 import { ChevronIcon } from '@/shared/ui/icons';
 
 const VISIBLE_COUNT = 4;
+/** 마감까지 이보다 많이 남으면 `D-740` 같은 숫자 대신 마감일을 적는다. 세 자리 D-day 는 남은 기간으로 읽히지 않는다. */
+const DDAY_MAX_DAYS = 99;
+const BADGE_CLASS = 'shrink-0 rounded-lg px-2 py-1 text-xs font-bold';
+
+/**
+ * 공고 한 줄의 마감 배지. 크기와 색은 공고 카드(`JobCard`)의 배지와 같다 — 상세 헤더용 `DdayBadge` 는 이 좁은 카드에는
+ * 너무 크다. 상시 채용은 `상시채용`, 마감이 먼 공고는 마감일, 그 밖에는 `D-n` 이다.
+ */
+function DeadlineBadge({ job }: { job: JobSummary }) {
+  const days = computeDaysRemaining(job.recruitmentType, job.recruitmentEndAt);
+  if (days === null) {
+    return job.recruitmentType === 'ALWAYS_OPEN' || !job.recruitmentEndAt ? (
+      <Badge tone="main" className={BADGE_CLASS}>
+        {alwaysOpenLabel('job')}
+      </Badge>
+    ) : null;
+  }
+  if (days > DDAY_MAX_DAYS && job.recruitmentEndAt) {
+    return (
+      <Badge tone="neutral" className={BADGE_CLASS}>
+        ~{formatDateDots(job.recruitmentEndAt)}
+      </Badge>
+    );
+  }
+  return (
+    <Badge tone={days <= 1 ? 'urgent' : 'main'} className={BADGE_CLASS}>
+      {days === 0 ? 'D-DAY' : `D-${days}`}
+    </Badge>
+  );
+}
 
 /**
  * 시안 오른쪽의 `채용 중인 공고` 카드. 공고는 `fetchCompanyJobs` 가 회사 이름으로 찾아 준 것이고, 앞의 네 건만 보인다.
@@ -52,12 +84,9 @@ export function CompanyJobs({
                 tracking={{ listSource: 'company_hall', listPosition: index + 1, pageNumber: 1 }}
                 impressionSource="OTHER"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-h-6 items-center justify-between gap-2">
                   <span className="truncate text-xs text-gray-500">{job.companyName}</span>
-                  <DdayBadge
-                    recruitmentType={job.recruitmentType}
-                    recruitmentEndAt={job.recruitmentEndAt}
-                  />
+                  <DeadlineBadge job={job} />
                 </div>
                 <p className="mt-2 line-clamp-2 text-sm font-bold break-keep text-gray-900 transition-colors group-hover:text-blue-500">
                   {job.title}
