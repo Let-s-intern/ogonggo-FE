@@ -10,47 +10,65 @@ const PRECISION_NOTE = {
   district: '정확한 위치를 못 찾아 시·군·구 기준으로 표시했어요. ',
 } as const;
 
-/** 지도 칸의 크기. `sm` 이상에서는 옆 주소 카드와 같은 높이로 늘어난다. `MapFrame` 의 상자와 같은 값이다. */
-const MAP_BOX_CLASS = 'h-64 rounded-xl sm:h-full sm:min-h-72';
+const PLAIN_LINK_CLASS =
+  'flex h-8 items-center gap-1 rounded-md border border-gray-200 px-3 text-xs font-medium text-gray-700 transition-colors hover:border-gray-400';
 
 const MAP_LINK_CLASS =
   'flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-bold transition hover:brightness-95';
 
-/** 좌표를 찾아 지도를 그린다. 좌표 변환이 느릴 수 있어 `Suspense` 안에서 따로 기다린다. 출처 문구는 지도 안 왼쪽 위에 둔다. */
-async function LocationMap({ address }: { address: string }) {
-  const point = await geocodeAddress(address);
-  if (!point) {
-    return (
-      <div
-        className={`${MAP_BOX_CLASS} grid place-items-center bg-gray-50 p-6 text-center text-sm text-gray-500`}
-      >
-        주소로 지도 위치를 찾지 못했어요. 지도 앱 버튼으로 확인해 주세요.
-      </div>
-    );
-  }
+const naverMapUrl = (query: string) => `https://map.naver.com/p/search/${query}`;
+const kakaoMapUrl = (query: string) => `https://map.kakao.com/link/search/${query}`;
+
+/**
+ * 지도 없이 주소만 보이는 카드. 디자인 시안의 기업 위치 그대로다(본사 주소, 주소 복사, 네이버 지도, 카카오맵).
+ * 좌표를 기다리는 동안과, 좌표를 못 찾았거나 좌표 변환이 실패했을 때 이 카드를 보인다 — 빈 지도 칸과 안내 문구를 두지 않는다.
+ */
+function AddressCard({ full, query }: { full: string; query: string }) {
   return (
-    <MapFrame
-      src={osmEmbedUrl(point)}
-      title={`${address} 지도`}
-      note={`${PRECISION_NOTE[point.precision]}지도 © OpenStreetMap 기여자`}
-    />
+    <div className="rounded-xl border border-gray-200 p-5 md:p-6">
+      <p className="text-xs text-gray-500">본사 주소</p>
+      <p className="mt-2 text-base font-semibold break-keep text-gray-900">{full}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <CopyAddressButton address={full} className={PLAIN_LINK_CLASS} />
+        <a
+          href={naverMapUrl(query)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={PLAIN_LINK_CLASS}
+        >
+          네이버 지도
+          <span aria-hidden="true" className="icon-[lucide--arrow-up-right] size-3.5" />
+        </a>
+        <a
+          href={kakaoMapUrl(query)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={PLAIN_LINK_CLASS}
+        >
+          카카오맵
+          <span aria-hidden="true" className="icon-[lucide--arrow-up-right] size-3.5" />
+        </a>
+      </div>
+    </div>
   );
 }
 
-/**
- * 기업 위치. 기업관 프로토타입(`company-hall-prototype/app/components/LocationSection.tsx`)의 구성이다:
- * 왼쪽에 OpenStreetMap 지도, 오른쪽에 주소(도로명 주소와 층·건물명을 나눠서)와 주소 복사, 네이버 지도·카카오맵 바로가기.
- * 지도 앱은 층·건물명이 붙으면 검색을 못 하는 경우가 있어 도로명 주소까지만 넘긴다.
- */
-export function CompanyLocation({ address }: { address: string }) {
+/** 좌표를 찾았으면 왼쪽에 지도, 오른쪽에 주소 카드를 그린다. 못 찾았으면 시안의 주소 카드로 돌아간다. */
+async function LocationWithMap({ address }: { address: string }) {
   const { full, main, detail } = splitAddress(address);
   const query = encodeURIComponent(main);
+  const point = await geocodeAddress(address);
+  if (!point) {
+    return <AddressCard full={full} query={query} />;
+  }
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.7fr)_minmax(220px,1fr)] sm:gap-5">
       <div className="min-w-0">
-        <Suspense fallback={<div className={`${MAP_BOX_CLASS} animate-pulse bg-gray-100`} />}>
-          <LocationMap address={address} />
-        </Suspense>
+        <MapFrame
+          src={osmEmbedUrl(point)}
+          title={`${address} 지도`}
+          note={`${PRECISION_NOTE[point.precision]}지도 © OpenStreetMap 기여자`}
+        />
       </div>
       <div className="flex flex-col rounded-xl bg-gray-50 p-5">
         <p className="text-xs font-semibold text-gray-500">주소</p>
@@ -65,7 +83,7 @@ export function CompanyLocation({ address }: { address: string }) {
         <p className="text-xs font-semibold text-gray-500">지도 앱에서 위치 보기</p>
         <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-1">
           <a
-            href={`https://map.naver.com/p/search/${query}`}
+            href={naverMapUrl(query)}
             target="_blank"
             rel="noopener noreferrer"
             className={`${MAP_LINK_CLASS} bg-[#03c75a] text-white`}
@@ -77,7 +95,7 @@ export function CompanyLocation({ address }: { address: string }) {
             네이버 지도
           </a>
           <a
-            href={`https://map.kakao.com/link/search/${query}`}
+            href={kakaoMapUrl(query)}
             target="_blank"
             rel="noopener noreferrer"
             className={`${MAP_LINK_CLASS} bg-[#fee500] text-[#191919]`}
@@ -93,5 +111,20 @@ export function CompanyLocation({ address }: { address: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * 기업 위치. 기업관 프로토타입(`company-hall-prototype/app/components/LocationSection.tsx`)의 구성이다:
+ * 왼쪽에 OpenStreetMap 지도, 오른쪽에 주소(도로명 주소와 층·건물명을 나눠서)와 주소 복사, 네이버 지도·카카오맵 바로가기.
+ * 지도 앱은 층·건물명이 붙으면 검색을 못 하는 경우가 있어 도로명 주소까지만 넘긴다.
+ * 좌표 변환은 느리거나 실패할 수 있어 `Suspense` 안에서 기다리고, 그동안과 실패했을 때는 시안의 주소 카드를 보인다.
+ */
+export function CompanyLocation({ address }: { address: string }) {
+  const { full, main } = splitAddress(address);
+  return (
+    <Suspense fallback={<AddressCard full={full} query={encodeURIComponent(main)} />}>
+      <LocationWithMap address={address} />
+    </Suspense>
   );
 }

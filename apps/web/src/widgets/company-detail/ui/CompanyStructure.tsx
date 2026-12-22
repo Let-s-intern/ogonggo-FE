@@ -28,27 +28,6 @@ interface HubNode {
   y: number;
 }
 
-/** 계열회사 이름의 공통 앞부분으로 기업집단 이름을 어림한다(카카오엔터테인먼트·카카오게임즈 → 카카오). 절반 이상이 같아야 쓴다. */
-function guessGroup(names: string[]): string {
-  const list = names.map(compact).filter(Boolean);
-  if (list.length < 2) {
-    return '';
-  }
-  for (let length = 4; length >= 2; length -= 1) {
-    const counts = new Map<string, number>();
-    for (const name of list) {
-      if (name.length > length) {
-        counts.set(name.slice(0, length), (counts.get(name.slice(0, length)) ?? 0) + 1);
-      }
-    }
-    const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (best && best[1] >= 2 && best[1] * 2 >= list.length) {
-      return best[0];
-    }
-  }
-  return '';
-}
-
 /** 가운데(50, centerY)에서 노드까지 부드러운 곡선. 옆 노드는 가로 S자, 위 노드는 세로 S자다. */
 function branch(node: HubNode, centerY: number): string {
   if (node.side === 'top') {
@@ -93,7 +72,7 @@ function Block({ children, className }: { children: ReactNode; className?: strin
 /**
  * 기업 구조. 기업관 프로토타입(`company-hall-prototype/app/components/OwnershipTree.tsx`)의 구성이다:
  * 가운데 이 회사, 위에 모회사, 오른쪽에 주요 자회사, 왼쪽에 계열회사를 가지로 잇는 그림과 그 옆의 요약(모회사,
- * 자회사 수와 국내·해외 비율, 같은 기업집단의 계열회사). 계열회사가 없으면 자회사를 양쪽에 나눈다.
+ * 자회사 수와 국내·해외 비율, 계열사). 계열회사가 없으면 자회사를 양쪽에 나눈다.
  *
  * 프로토타입과 달리 자회사·계열회사 이름은 링크가 아니다 — 응답에 그 회사의 기업관 번호가 없다. 모회사만 번호가 있어 잇는다.
  */
@@ -118,11 +97,6 @@ export function CompanyStructure({
     (a, b) => Number(b.main) - Number(a.main) || (b.assets ?? 0) - (a.assets ?? 0),
   );
   const domestic = subsidiaries.filter((item) => item.domestic).length;
-  const group = guessGroup([
-    ...structure.affiliates.map((item) => item.name),
-    ...parents.map((item) => item.name),
-    companyName,
-  ]);
 
   const leftAffiliates = affiliates.slice(0, 5);
   const shownSubsidiaries = sorted.slice(0, leftAffiliates.length > 0 ? 5 : 10);
@@ -279,7 +253,7 @@ export function CompanyStructure({
             {affiliates.length > 0 ? (
               <li className="flex items-center gap-1.5">
                 <span className="w-4.5 border-t-2 border-dashed border-gray-300" />
-                계열회사
+                계열사
               </li>
             ) : null}
           </ul>
@@ -346,26 +320,23 @@ export function CompanyStructure({
           {affiliates.length > 0 ? (
             <div className="flex flex-col gap-2.5 border-t border-gray-200 pt-4 first:border-t-0 first:pt-0">
               <p className="text-sm font-bold text-gray-900">
-                {group ? `${group} 기업집단` : '같은 기업집단'}
-                <span className="font-normal text-gray-500"> 계열회사 {affiliates.length}곳</span>
+                계열사
+                <span className="font-normal text-gray-500"> {affiliates.length}곳</span>
               </p>
               <ul className="grid grid-cols-2 gap-2">
                 {affiliates.slice(0, 8).map((item, index) => (
                   <li
                     key={`${item.name}-${index}`}
-                    className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs font-semibold text-gray-800"
+                    className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-800"
                   >
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full border border-gray-200 bg-white text-[11px] font-extrabold text-blue-500">
-                      {short(item.name).slice(0, 1)}
-                    </span>
-                    <span className="truncate">{short(item.name)}</span>
+                    <span className="block truncate">{short(item.name)}</span>
                   </li>
                 ))}
               </ul>
               {affiliates.length > 8 ? (
                 <details>
                   <summary className="cursor-pointer text-sm font-semibold text-blue-500">
-                    계열회사 전체 {affiliates.length}곳 보기
+                    계열사 전체 {affiliates.length}곳 보기
                   </summary>
                   <div className="mt-2.5 flex max-h-56 flex-wrap gap-2 overflow-y-auto">
                     {affiliates.slice(8).map((item, index) => (
@@ -386,9 +357,8 @@ export function CompanyStructure({
         {structure.subsidiaryBaseDate
           ? ` · 자회사 ${formatDateDots(structure.subsidiaryBaseDate)} 기준`
           : ''}
-        . 모회사는 계열회사와 기업관에 등록된 회사의 자회사 목록에서 찾은 것이라 빠질 수 있어요.
-        기업집단 이름은 계열회사 이름의 공통 부분으로 추정했고, 계열회사 목록은 일부만 제공돼요.
-        지분율은 제공되지 않아요.
+        . 모회사는 계열사와 기업관에 등록된 회사의 자회사 목록에서 찾은 것이라 빠질 수 있어요.
+        계열사 목록은 일부만 제공돼요. 지분율은 제공되지 않아요.
       </p>
     </>
   );

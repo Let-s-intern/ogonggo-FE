@@ -391,7 +391,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
             <Section
               id="company-structure"
               title="기업 구조"
-              description="모회사, 자회사, 같은 기업집단의 계열회사를 확인할 수 있어요."
+              description="모회사, 자회사, 계열사를 확인할 수 있어요."
             >
               <CompanyStructure
                 companyName={company.name}
