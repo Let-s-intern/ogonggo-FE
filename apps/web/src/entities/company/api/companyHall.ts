@@ -7,8 +7,11 @@ import {
   listPublicCompanyFinances,
   listPublicCompanyProducts,
   listPublicFeatureFlags,
+  listPublicJobs,
+  ListPublicJobsRecruitmentStatus,
   type PageResponseUserCompanySummaryResponse,
   type SuccessResponsePageResponseUserCompanySummaryResponse,
+  type SuccessResponsePageResponseUserJobSummaryResponse,
   type SuccessResponseUserCompanyDetailResponse,
   type SuccessResponseUserCompanyFinanceListResponse,
   type SuccessResponseUserCompanyHeadcountResponse,
@@ -21,6 +24,7 @@ import {
   type UserCompanyProductResponse,
   type UserCompanyStructureResponse,
 } from '@ogonggo/api';
+import type { JobSummary } from '@/entities/job/model/types';
 import { COMPANY_HALL_FLAG } from '../model/flag';
 
 /**
@@ -107,4 +111,31 @@ export async function fetchCompanyExtras(companyId: number): Promise<CompanyExtr
     structure: structure.status === 'fulfilled' ? structure.value.data : undefined,
     products: products.status === 'fulfilled' ? (products.value.data?.items ?? []) : [],
   };
+}
+
+const JOB_POOL_SIZE = 50;
+
+export interface CompanyJobsResult {
+  jobs: JobSummary[];
+  /** 검색 결과가 한 쪽을 넘어 이 회사 공고가 더 있을 수 있다. */
+  hasMore: boolean;
+}
+
+/**
+ * 이 회사의 모집 중인 공고. 공고 목록에는 회사로 거르는 조건이 없어 이름으로 검색한 뒤 회사명이 똑같은 것만 남긴다 —
+ * 검색은 제목도 보므로 `토스` 로 찾으면 다른 회사의 공고도 섞여 온다. 목록 호출이라 조회 수는 오르지 않는다.
+ * 받지 못하면 공고가 없는 것으로 그린다.
+ */
+export async function fetchCompanyJobs(companyName: string): Promise<CompanyJobsResult> {
+  try {
+    const body = (await listPublicJobs({
+      keyword: companyName,
+      size: JOB_POOL_SIZE,
+      recruitmentStatus: ListPublicJobsRecruitmentStatus.RECRUITING,
+    })) as unknown as SuccessResponsePageResponseUserJobSummaryResponse;
+    const jobs = (body.data?.items ?? []).filter((job) => job.companyName === companyName);
+    return { jobs, hasMore: jobs.length > 0 && (body.data?.pageInfo?.totalPages ?? 1) > 1 };
+  } catch {
+    return { jobs: [], hasMore: false };
+  }
 }
