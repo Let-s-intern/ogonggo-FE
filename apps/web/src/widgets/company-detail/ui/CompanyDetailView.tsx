@@ -27,7 +27,7 @@ import { HeadcountChart } from './HeadcountChart';
 
 const FINANCE_YEARS = 5;
 /** 같은 해에 연결과 별도가 함께 오면 연결을 쓴다. 최근 다섯 해를 오래된 해부터 돌려준다. */
-function recentFinances(items: UserCompanyFinanceResponse[]): UserCompanyFinanceResponse[] {
+export function recentFinances(items: UserCompanyFinanceResponse[]): UserCompanyFinanceResponse[] {
   const byYear = new Map<number, UserCompanyFinanceResponse>();
   for (const item of items) {
     const kept = byYear.get(item.year);

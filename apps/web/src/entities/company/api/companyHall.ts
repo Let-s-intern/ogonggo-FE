@@ -117,6 +117,21 @@ export async function fetchCompanyHeadcount(
   }
 }
 
+/** 재무 정보(연도별, 연결·별도). 6시간 캐시. 받지 못하면 빈 배열이다 — 공고 상세 `기업 정보` 탭의 매출 그래프용. */
+export async function fetchCompanyFinances(
+  companyId: number,
+): Promise<UserCompanyFinanceResponse[]> {
+  try {
+    const body = (await listPublicCompanyFinances(
+      companyId,
+      JOB_CACHE,
+    )) as unknown as SuccessResponseUserCompanyFinanceListResponse;
+    return dropNulls(body).data?.items ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export interface CompanyExtras {
   headcount?: UserCompanyHeadcountResponse;
   finances: UserCompanyFinanceResponse[];
