@@ -10,6 +10,8 @@ import { openServiceFeedback } from '@/features/service-feedback';
 import { SignOutButton } from '@/features/sign-out';
 import { CONTACT_DIALOG_COPY, ContactEmailDialog } from '@/shared/ui/ContactEmailDialog';
 import { onAdminLinkClick } from '@/shared/api/adminHandoff';
+import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
+import { COMPANY_HALL_FLAG } from '@/entities/company/model/companyHallFlag';
 import { BIZ_DASHBOARD_PATH, bizUrl, onBizLinkClick } from '@/shared/api/bizHandoff';
 import type { CompanyJobRegisterLink } from '@/shared/lib/companyJobRegister';
 import { MenuIcon } from '@/shared/ui/icons';
@@ -142,6 +144,8 @@ function MobileMenu({
   onClose,
   onAdInquiry,
 }: Omit<MobileSiteHeaderProps, 'pathname'> & { onClose: () => void; onAdInquiry: () => void }) {
+  // 데스크톱 헤더와 같은 기업관 플래그다. 꺼져 있으면 `공고` 묶음에 `기업 탐색` 이 없다.
+  const companyHallEnabled = useFeatureFlag(COMPANY_HALL_FLAG);
   // 메뉴가 떠 있는 동안 뒤 화면이 스크롤되지 않게 한다. Esc 로도 닫는다.
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -208,15 +212,17 @@ function MobileMenu({
           />
         )}
         <MenuSection title="공고" links={postings} onNavigate={onClose}>
-          <li>
-            <Link
-              href="/companies"
-              onClick={onClose}
-              className="flex h-[58px] items-center text-base text-gray-900"
-            >
-              기업 탐색
-            </Link>
-          </li>
+          {companyHallEnabled && (
+            <li>
+              <Link
+                href="/companies"
+                onClick={onClose}
+                className="flex h-[58px] items-center text-base text-gray-900"
+              >
+                기업 탐색
+              </Link>
+            </li>
+          )}
           {/* 데스크톱 헤더의 `취준 고민` 오른쪽 항목과 같은 플래그다. 모바일은 정보 묶음인 `공고` 에 둔다. 하단 탭은 다섯 칸이 디자인이라 더하지 않는다. */}
           <ReportEntry>
             <li>
