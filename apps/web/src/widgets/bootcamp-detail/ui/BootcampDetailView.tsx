@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation';
 import { contentFieldLabel, getPublicBootcamp } from '@ogonggo/api';
 import type { SuccessResponseUserBootcampDetailResponse } from '@ogonggo/api';
 import { fetchCompanyNameIndex } from '@/entities/company/api/companyHall';
+import { COMPANY_HALL_FLAG } from '@/entities/company/model/companyHallFlag';
 import { companyIdOfName } from '@/entities/company/model/jobCompanyNames';
+import { isFeatureEnabled } from '@/shared/api/featureFlag.server';
 import { toBootcampInfo } from '@/entities/bootcamp/model/analytics';
 import type { BootcampDetail } from '@/entities/bootcamp/model/types';
 import { DetailContentTracker } from '@/shared/analytics/DetailContentTracker';
@@ -92,12 +94,14 @@ function BootcampTextSection({ title, body }: { title: string; body: string | un
  * 본문이 좁아지고 사이드바가 넓어지는 증상이었다.
  */
 export async function BootcampDetailView({ bootcampId }: BootcampDetailViewProps) {
-  const [bootcamp, companyIndex] = await Promise.all([
+  const [bootcamp, companyHallEnabled] = await Promise.all([
     fetchBootcampDetail(bootcampId),
-    fetchCompanyNameIndex(),
+    isFeatureEnabled(COMPANY_HALL_FLAG),
   ]);
-  // 운영사의 기업관 회사. 부트캠프는 제목을 보지 않고 운영사 이름으로만 찾는다.
-  const companyId = companyIdOfName(companyIndex, bootcamp.companyName);
+  // 운영사의 기업관 회사. 부트캠프는 제목을 보지 않고 운영사 이름으로만 찾는다. 기업관 플래그가 꺼져 있으면 링크를 그리지 않는다.
+  const companyId = companyHallEnabled
+    ? companyIdOfName(await fetchCompanyNameIndex(), bootcamp.companyName)
+    : undefined;
 
   return (
     <div className="flex w-full max-w-page flex-col gap-4">

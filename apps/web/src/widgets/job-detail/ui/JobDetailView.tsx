@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation';
 import { getPublicJob } from '@ogonggo/api';
 import type { SuccessResponseUserJobDetailResponse } from '@ogonggo/api';
 import { fetchCompanyIfAvailable, fetchCompanyNameIndex } from '@/entities/company/api/companyHall';
+import { COMPANY_HALL_FLAG } from '@/entities/company/model/companyHallFlag';
 import { companyIdOfJob } from '@/entities/company/model/jobCompanyNames';
+import { isFeatureEnabled } from '@/shared/api/featureFlag.server';
 import { toJobInfo } from '@/entities/job/model/analytics';
 import { formatRegion } from '@/entities/job/model/labels';
 import type { JobDetail } from '@/entities/job/model/types';
@@ -72,9 +74,15 @@ export async function fetchJobDetail(jobId: number): Promise<JobDetail> {
  * (왼쪽)과 사이드바(오른쪽)는 데스크톱에서 2단, 좁은 화면에서는 세로로 쌓인다.
  */
 export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewProps) {
-  const [job, companyIndex] = await Promise.all([fetchJobDetail(jobId), fetchCompanyNameIndex()]);
-  // 이 공고의 기업관 회사. 기업관에 없는 회사면 `undefined` 이고 기업관 링크를 그리지 않는다.
-  const companyId = companyIdOfJob(companyIndex, job.companyName, job.title);
+  const [job, companyHallEnabled] = await Promise.all([
+    fetchJobDetail(jobId),
+    isFeatureEnabled(COMPANY_HALL_FLAG),
+  ]);
+  // 이 공고의 기업관 회사. 기업관에 없는 회사이거나 기업관 플래그가 꺼져 있으면 `undefined` 이고, 기업관 링크·기업 정보 줄·탭을
+  // 그리지 않는다. 꺼져 있으면 기업관 회사 목록도 받지 않는다.
+  const companyId = companyHallEnabled
+    ? companyIdOfJob(await fetchCompanyNameIndex(), job.companyName, job.title)
+    : undefined;
   // 헤더의 기업 정보 줄과 `기업 정보` 탭에 쓴다. 기업관 응답을 받지 못하면 `undefined` 이고 그 줄과 탭만 빠진다.
   const company = companyId === undefined ? undefined : await fetchCompanyIfAvailable(companyId);
   // 직원 수·매출·업력 가운데 하나라도 있어야 `기업 정보` 탭을 만든다.
