@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import { getPublicJob } from '@ogonggo/api';
 import type { SuccessResponseUserJobDetailResponse } from '@ogonggo/api';
+import { fetchCompanyNameIndex } from '@/entities/company/api/companyHall';
+import { companyIdOfJob } from '@/entities/company/model/jobCompanyNames';
 import { toJobInfo } from '@/entities/job/model/analytics';
 import { formatRegion } from '@/entities/job/model/labels';
 import type { JobDetail } from '@/entities/job/model/types';
@@ -69,7 +71,9 @@ export async function fetchJobDetail(jobId: number): Promise<JobDetail> {
  * (왼쪽)과 사이드바(오른쪽)는 데스크톱에서 2단, 좁은 화면에서는 세로로 쌓인다.
  */
 export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewProps) {
-  const job = await fetchJobDetail(jobId);
+  const [job, companyIndex] = await Promise.all([fetchJobDetail(jobId), fetchCompanyNameIndex()]);
+  // 이 공고의 기업관 회사. 기업관에 없는 회사면 `undefined` 이고 기업관 링크를 그리지 않는다.
+  const companyId = companyIdOfJob(companyIndex, job.companyName, job.title);
   const jobInfo = toJobInfo(job);
   const viewTracker = (
     <>
@@ -81,6 +85,7 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
   const headerCard = (
     <JobDetailHeaderCard
       companyName={job.companyName}
+      companyId={companyId}
       logoUrl={job.logoUrl}
       region={formatRegion(job.region)}
       title={job.title}

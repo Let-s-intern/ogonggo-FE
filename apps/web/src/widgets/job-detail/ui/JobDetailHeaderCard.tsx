@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Card } from '@ogonggo/ui';
 import { isNewJob } from '@/entities/job/model/new-job';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
@@ -9,6 +10,8 @@ import { alwaysOpenLabel } from '@/shared/lib/dday';
 
 export interface JobDetailHeaderCardProps {
   companyName: string;
+  /** 이 공고의 기업관 회사. 있으면 로고와 회사명이 `/companies/{companyId}` 로 가는 링크가 된다. */
+  companyId?: number;
   logoUrl?: string;
   region?: string;
   title: string;
@@ -82,9 +85,12 @@ export function formatDeadlineText(
  *
  * `layout="modal"` 이면 카드 배경·구분선이 있는 v12 이전 모양이다. 부르는 쪽(`JobDetailView`)이 같은
  * `layout` 을 넘겨야 모달이 옛 모양을 지킨다.
+ *
+ * 기업관에 있는 회사(`companyId`)면 로고와 회사명이 기업관 상세로 가는 링크다. 없으면 링크 없이 그대로 그린다.
  */
 export function JobDetailHeaderCard({
   companyName,
+  companyId,
   logoUrl,
   region,
   title,
@@ -95,12 +101,34 @@ export function JobDetailHeaderCard({
   layout = 'page',
 }: JobDetailHeaderCardProps) {
   const styles = STYLES[layout];
+  const logo = <CompanyLogo companyName={companyName} logoUrl={logoUrl} className={styles.logo} />;
   const content = (
     <>
       <div className="flex items-center gap-3">
-        <CompanyLogo companyName={companyName} logoUrl={logoUrl} className={styles.logo} />
+        {companyId === undefined ? (
+          logo
+        ) : (
+          <Link
+            href={`/companies/${companyId}`}
+            aria-label={`${companyName} 기업 정보`}
+            className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+          >
+            {logo}
+          </Link>
+        )}
         <div>
-          <p className={styles.name}>{companyName}</p>
+          <p className={styles.name}>
+            {companyId === undefined ? (
+              companyName
+            ) : (
+              <Link
+                href={`/companies/${companyId}`}
+                className="hover:underline rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+              >
+                {companyName}
+              </Link>
+            )}
+          </p>
           {region ? <p className={styles.region}>{region}</p> : null}
         </div>
       </div>
