@@ -19,6 +19,7 @@ import { JobDetailBreadcrumb } from './JobDetailBreadcrumb';
 import { JobDetailViewTracker } from './JobDetailViewTracker';
 import { MentorReviewButton } from './MentorReviewButton';
 import { AnalysisTab } from './AnalysisTab';
+import { JobCompanyInfoCard } from './JobCompanyInfoCard';
 import { formatDeadlineText, JobDetailHeaderCard } from './JobDetailHeaderCard';
 import { JobDetailTabs } from './JobDetailTabs';
 import { OriginalTab } from './OriginalTab';
@@ -148,6 +149,7 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
         </div>
         <aside className="flex min-w-0 flex-col gap-6">
           {applyCta}
+          <JobCompanyInfoCard companyId={companyId} />
           <JobRecommendedContents jobId={job.id} />
           <SimilarJobs excludeJobId={job.id} jobRole={job.jobRole} />
           <SideAdPostings excludeJobId={job.id} />
@@ -188,6 +190,10 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
           >
             {applyCta}
           </StickyApplyBar>
+          {/* 기업 정보 카드. 이 공고의 회사가 기업관에 있고 보일 값이 있을 때만 그린다. 없으면 띠까지 숨는다. */}
+          <DetailSidebarSection>
+            <JobCompanyInfoCard companyId={companyId} />
+          </DetailSidebarSection>
           <DetailSidebarSection>
             <JobRecommendedContents jobId={job.id} />
           </DetailSidebarSection>
