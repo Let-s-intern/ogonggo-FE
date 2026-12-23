@@ -110,7 +110,7 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
       original={<OriginalTab job={job} layout={layout} />}
       company={
         company && companyStats.length > 0 ? (
-          <CompanyTab company={company} stats={companyStats} />
+          <CompanyTab company={company} stats={companyStats} jobId={job.id} />
         ) : undefined
       }
     />

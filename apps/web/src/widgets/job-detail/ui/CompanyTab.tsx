@@ -1,8 +1,14 @@
 import { Suspense, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { UserCompanyDetailResponse } from '@ogonggo/api';
-import { fetchCompanyFinances, fetchCompanyHeadcount } from '@/entities/company/api/companyHall';
+import {
+  fetchCompanyFinances,
+  fetchCompanyHeadcount,
+  fetchCompanyJobs,
+} from '@/entities/company/api/companyHall';
 import { COMPANY_DATA_SOURCE_NOTE, formatYearMonth } from '@/entities/company/model/format';
+import { jobCompanyNamesOf } from '@/entities/company/model/jobCompanyNames';
+import { JobCard } from '@/entities/job/ui/JobCard';
 import { ChevronIcon } from '@/shared/ui/icons';
 import {
   companyStats,
@@ -12,6 +18,8 @@ import {
   recentFinances,
   type CompanyStatItem,
 } from '@/widgets/company-detail';
+
+const OTHER_JOB_COUNT = 4;
 
 /**
  * `기업 정보` 탭의 핵심 숫자: 직원 수, 평균 연봉, 매출, 업력 가운데 값이 있는 것. 기업관 상세의 요약 칸 그대로다(`companyStats`).
@@ -24,10 +32,10 @@ export function companyTabStats(company: UserCompanyDetailResponse): CompanyStat
 
 /**
  * 공고 상세의 `기업 정보` 탭(2026-12-23 사용자 요청 "아주 간략하게"). 위에서부터 핵심 숫자, 직원 수 추이, 매출과
- * 영업이익 그래프, 기업관 상세로 가는 링크와 출처다. 값이 없는 것은 그리지 않는다. 표기와 조각은 기업관 상세
+ * 영업이익 그래프, 이 회사의 다른 채용 중 공고(공고 카드), 기업관 상세로 가는 링크와 출처다. 값이 없는 것은 그리지 않는다. 표기와 조각은 기업관 상세
  * (`widgets/company-detail`)의 것을 그대로 쓴다.
  *
- * 이 회사의 다른 채용 중 공고는 넣었다가 사용자 요청으로 뺐다. 기업 구조, 지도, 제품, 채용 경향, 회사 소개는 넣지 않는다 —
+ * 기업 구조, 지도, 제품, 채용 경향, 회사 소개는 넣지 않는다 —
  * 기업관 상세에 있다. 채용 경향은 마감 공고를 검색어마다 다섯 쪽씩 읽어야 해서 방문이 가장 많은 이 화면에는 무겁다.
  *
  * 핵심 숫자는 이미 받은 기업관 응답으로 바로 그리고, 조회가 더 필요한 두 섹션만 `Suspense` 안에 둔다. `JobDetailTabs` 는
@@ -37,8 +45,11 @@ export function companyTabStats(company: UserCompanyDetailResponse): CompanyStat
 export function CompanyTab({
   company,
   stats,
+  jobId,
 }: {
   company: UserCompanyDetailResponse;
+  /** 지금 보는 공고. 다른 채용 중 공고에서 뺀다. */
+  jobId: number;
   /** `companyTabStats(company)`. 탭 유무를 정하느라 부르는 쪽이 이미 만든 것을 받는다. */
   stats: CompanyStatItem[];
 }) {
@@ -48,7 +59,7 @@ export function CompanyTab({
         <CompanyStatGrid items={stats} />
       </Section>
       <Suspense fallback={null}>
-        <CompanyTabExtras company={company} />
+        <CompanyTabExtras company={company} jobId={jobId} />
       </Suspense>
       <div>
         <Link
@@ -64,12 +75,20 @@ export function CompanyTab({
   );
 }
 
-/** 직원 수 추이와 매출 그래프. 둘 다 6시간 캐시를 쓰는 조회이고, 받지 못하거나 비면 그 섹션만 빠진다. */
-async function CompanyTabExtras({ company }: { company: UserCompanyDetailResponse }) {
-  const [headcount, financeItems] = await Promise.all([
+/** 직원 수 추이, 매출 그래프, 다른 채용 중 공고. 모두 6시간 캐시를 쓰는 조회이고, 받지 못하거나 비면 그 섹션만 빠진다. */
+async function CompanyTabExtras({
+  company,
+  jobId,
+}: {
+  company: UserCompanyDetailResponse;
+  jobId: number;
+}) {
+  const [headcount, financeItems, { jobs }] = await Promise.all([
     fetchCompanyHeadcount(company.companyId),
     fetchCompanyFinances(company.companyId),
+    fetchCompanyJobs(company.companyId, jobCompanyNamesOf(company)),
   ]);
+  const otherJobs = jobs.filter((job) => job.id !== jobId).slice(0, OTHER_JOB_COUNT);
   const months = headcount?.items ?? [];
   const finances = recentFinances(financeItems);
   const latestFinance = finances.at(-1);
@@ -96,6 +115,21 @@ async function CompanyTabExtras({ company }: { company: UserCompanyDetailRespons
               {latestFinance.consolidated ? '연결' : '별도'} 기준 · 단위: 억원
             </p>
           </div>
+        </Section>
+      ) : null}
+      {otherJobs.length > 0 ? (
+        <Section title="이 회사의 다른 채용 중 공고">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
+            {otherJobs.map((job, index) => (
+              <li key={job.id} className="min-w-0">
+                <JobCard
+                  job={job}
+                  tracking={{ listSource: 'company_hall', listPosition: index + 1, pageNumber: 1 }}
+                  impressionSource="OTHER"
+                />
+              </li>
+            ))}
+          </ul>
         </Section>
       ) : null}
     </>
