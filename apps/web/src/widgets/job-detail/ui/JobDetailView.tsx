@@ -19,6 +19,7 @@ import { JobDetailBreadcrumb } from './JobDetailBreadcrumb';
 import { JobDetailViewTracker } from './JobDetailViewTracker';
 import { MentorReviewButton } from './MentorReviewButton';
 import { AnalysisTab } from './AnalysisTab';
+import { CompanyTab, companyTabStats } from './CompanyTab';
 import { formatDeadlineText, JobDetailHeaderCard } from './JobDetailHeaderCard';
 import { JobDetailTabs } from './JobDetailTabs';
 import { OriginalTab } from './OriginalTab';
@@ -67,15 +68,17 @@ export async function fetchJobDetail(jobId: number): Promise<JobDetail> {
 
 /**
  * 채용공고 상세 — `docs/asset/v12 채용공고 상세/` 순서(헤더 카드 → `공고 분석`·`공고 원문` 탭 →
- * 사이드바)로 조합한다. 요약 박스와 본문 섹션은 탭 안에 있다(`AnalysisTab`, `OriginalTab`). 본문
+ * 사이드바)로 조합한다. 기업관에 있는 회사의 공고는 탭 줄 맨 뒤에 `기업 정보` 탭이 하나 더 있다(`CompanyTab`). 요약 박스와 본문 섹션은 탭 안에 있다(`AnalysisTab`, `OriginalTab`). 본문
  * (왼쪽)과 사이드바(오른쪽)는 데스크톱에서 2단, 좁은 화면에서는 세로로 쌓인다.
  */
 export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewProps) {
   const [job, companyIndex] = await Promise.all([fetchJobDetail(jobId), fetchCompanyNameIndex()]);
   // 이 공고의 기업관 회사. 기업관에 없는 회사면 `undefined` 이고 기업관 링크를 그리지 않는다.
   const companyId = companyIdOfJob(companyIndex, job.companyName, job.title);
-  // 헤더의 기업 정보 줄에 쓴다. 기업관 응답을 받지 못하면 `undefined` 이고 그 줄만 빠진다.
+  // 헤더의 기업 정보 줄과 `기업 정보` 탭에 쓴다. 기업관 응답을 받지 못하면 `undefined` 이고 그 줄과 탭만 빠진다.
   const company = companyId === undefined ? undefined : await fetchCompanyIfAvailable(companyId);
+  // 직원 수·매출·업력 가운데 하나라도 있어야 `기업 정보` 탭을 만든다.
+  const companyStats = company ? companyTabStats(company) : [];
   const jobInfo = toJobInfo(job);
   const viewTracker = (
     <>
@@ -105,6 +108,11 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
       syncUrl={layout === 'page'}
       analysis={<AnalysisTab job={job} layout={layout} />}
       original={<OriginalTab job={job} layout={layout} />}
+      company={
+        company && companyStats.length > 0 ? (
+          <CompanyTab company={company} stats={companyStats} jobId={job.id} />
+        ) : undefined
+      }
     />
   );
   const applyCta = (

@@ -99,6 +99,24 @@ export async function fetchCompanyIfAvailable(
   }
 }
 
+/**
+ * 공고 상세의 `기업 정보` 탭이 쓰는 인원 추이 조회. `fetchCompanyExtras` 는 네 가지를 다 받으므로 그 탭은 이것만 부른다.
+ * 공고 상세마다 나가는 조회라 6시간 캐시를 쓰고, 받지 못하면 `undefined` 다(그래프만 빠진다).
+ */
+export async function fetchCompanyHeadcount(
+  companyId: number,
+): Promise<UserCompanyHeadcountResponse | undefined> {
+  try {
+    const body = (await getPublicCompanyHeadcount(
+      companyId,
+      JOB_CACHE,
+    )) as unknown as SuccessResponseUserCompanyHeadcountResponse;
+    return dropNulls(body).data;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface CompanyExtras {
   headcount?: UserCompanyHeadcountResponse;
   finances: UserCompanyFinanceResponse[];

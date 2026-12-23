@@ -45,6 +45,40 @@ function DeadlineBadge({ job }: { job: JobSummary }) {
 }
 
 /**
+ * 공고 한 줄: 회사명과 마감 배지, 제목, 고용 형태·경력·지역. 공고 상세의 `기업 정보` 탭
+ * (`widgets/job-detail/ui/CompanyTab.tsx`)도 이 줄을 쓴다. `position` 은 목록 안의 순서(1부터)다.
+ */
+export function CompanyJobRow({ job, position }: { job: JobSummary; position: number }) {
+  return (
+    <JobCardLink
+      href={`/jobs/${job.id}`}
+      className="group block py-4"
+      jobId={job.id}
+      jobInfo={toJobInfo(job)}
+      tracking={{ listSource: 'company_hall', listPosition: position, pageNumber: 1 }}
+      impressionSource="OTHER"
+    >
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <span className="truncate text-xs text-gray-500">{job.companyName}</span>
+        <DeadlineBadge job={job} />
+      </div>
+      <p className="mt-2 line-clamp-2 text-sm font-bold break-keep text-gray-900 transition-colors group-hover:text-blue-500">
+        {job.title}
+      </p>
+      <p className="mt-1.5 text-xs text-gray-500">
+        {[
+          job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : undefined,
+          job.experienceType ? EXPERIENCE_TYPE_LABELS[job.experienceType] : undefined,
+          formatRegion(job.region),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+    </JobCardLink>
+  );
+}
+
+/**
  * 시안 오른쪽의 `채용 중인 공고` 카드. 공고는 `fetchCompanyJobs` 가 회사 이름으로 찾아 준 것이고, 앞의 네 건만 보인다.
  * `전체 보기` 는 채용공고 목록의 이름 검색으로 보낸다 — 회사로 거르는 목록 화면이 따로 없다.
  * 모집 중인 공고가 없으면 카드는 남기고 그 사실을 적는다.
@@ -76,31 +110,7 @@ export function CompanyJobs({
         <ul className="divide-y divide-gray-100 px-5">
           {jobs.slice(0, VISIBLE_COUNT).map((job, index) => (
             <li key={job.id}>
-              <JobCardLink
-                href={`/jobs/${job.id}`}
-                className="group block py-4"
-                jobId={job.id}
-                jobInfo={toJobInfo(job)}
-                tracking={{ listSource: 'company_hall', listPosition: index + 1, pageNumber: 1 }}
-                impressionSource="OTHER"
-              >
-                <div className="flex min-h-6 items-center justify-between gap-2">
-                  <span className="truncate text-xs text-gray-500">{job.companyName}</span>
-                  <DeadlineBadge job={job} />
-                </div>
-                <p className="mt-2 line-clamp-2 text-sm font-bold break-keep text-gray-900 transition-colors group-hover:text-blue-500">
-                  {job.title}
-                </p>
-                <p className="mt-1.5 text-xs text-gray-500">
-                  {[
-                    job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : undefined,
-                    job.experienceType ? EXPERIENCE_TYPE_LABELS[job.experienceType] : undefined,
-                    formatRegion(job.region),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </JobCardLink>
+              <CompanyJobRow job={job} position={index + 1} />
             </li>
           ))}
         </ul>
