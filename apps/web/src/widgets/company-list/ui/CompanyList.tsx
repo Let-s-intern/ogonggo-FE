@@ -85,7 +85,7 @@ function CompanyCard({
 }
 
 async function CompanyCardWithJobs({ company }: { company: UserCompanySummaryResponse }) {
-  const { jobs } = await fetchCompanyJobs(jobCompanyNamesOf(company));
+  const { jobs } = await fetchCompanyJobs(company.companyId, jobCompanyNamesOf(company));
   return <CompanyCard company={company} jobs={jobs} />;
 }
 

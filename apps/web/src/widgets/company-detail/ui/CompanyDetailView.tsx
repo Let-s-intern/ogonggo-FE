@@ -180,8 +180,8 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
   ]);
   const jobCompanyNames = jobCompanyNamesOf(company);
   const [{ jobs, hasMore }, closedJobs] = await Promise.all([
-    fetchCompanyJobs(jobCompanyNames),
-    fetchCompanyClosedJobs(jobCompanyNames),
+    fetchCompanyJobs(company.companyId, jobCompanyNames),
+    fetchCompanyClosedJobs(company.companyId, jobCompanyNames),
   ]);
   const jobStats = buildCompanyJobStats(jobs, closedJobs, new Date());
   const { headcount, structure, products } = extras;

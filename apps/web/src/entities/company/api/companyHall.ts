@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import {
   getPublicCompany,
@@ -23,6 +24,11 @@ import {
   type UserCompanyStructureResponse,
 } from '@ogonggo/api';
 import type { JobSummary } from '@/entities/job/model/types';
+import {
+  buildCompanyNameIndex,
+  companyIdOfJob,
+  type CompanyNameIndex,
+} from '../model/jobCompanyNames';
 
 /**
  * 응답의 `null` 을 걷어낸다. 기업관 API 는 값이 없는 필드를 빼지 않고 `null` 로 주는데(공공데이터라 회사마다 비는 칸이 많다),
@@ -117,6 +123,36 @@ const CLOSED_MAX_PAGES = 5;
  */
 const JOB_CACHE: RequestInit = { next: { revalidate: 6 * 60 * 60 } };
 
+const INDEX_PAGE_SIZE = 100;
+
+async function fetchCompanyIndexPage(page: number) {
+  const body = (await listPublicCompanies(
+    { page, size: INDEX_PAGE_SIZE },
+    JOB_CACHE,
+  )) as unknown as SuccessResponsePageResponseUserCompanySummaryResponse;
+  return dropNulls(body).data;
+}
+
+/**
+ * 공고가 어느 기업관 회사 것인지 찾는 이름 사전(`buildCompanyNameIndex`). 기업관 회사 목록을 끝 쪽까지 받아 만든다
+ * (350곳, 100건씩 4쪽). 공고 조회와 같은 6시간 캐시를 쓰고, 한 요청 안에서는 `cache` 로 한 번만 받는다 — 목록 화면은 카드마다 부른다.
+ * 한 쪽이라도 받지 못하면 빈 사전이다. 그때는 기업관 링크와 카드가 안 그려질 뿐 화면은 열린다.
+ */
+export const fetchCompanyNameIndex = cache(async (): Promise<CompanyNameIndex> => {
+  try {
+    const first = await fetchCompanyIndexPage(1);
+    const totalPages = first?.pageInfo?.totalPages ?? 1;
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(totalPages - 1, 0) }, (_, index) =>
+        fetchCompanyIndexPage(index + 2),
+      ),
+    );
+    return buildCompanyNameIndex([first, ...rest].flatMap((data) => data?.items ?? []));
+  } catch {
+    return new Map();
+  }
+});
+
 /** 공백만 다른 회사명은 같은 회사로 본다(`현대 자동차` 와 `현대자동차`). */
 function sameName(a: string, b: string): boolean {
   return a.replace(/\s/g, '') === b.replace(/\s/g, '');
@@ -145,6 +181,7 @@ function uniqueJobs(jobs: JobSummary[]): JobSummary[] {
 
 async function fetchJobsByKeyword(
   keyword: string,
+  companyId: number,
   companyNames: string[],
   recruitmentStatus: ListPublicJobsRecruitmentStatus,
   page: number,
@@ -153,10 +190,14 @@ async function fetchJobsByKeyword(
     { keyword, size: JOB_PAGE_SIZE, page, recruitmentStatus },
     JOB_CACHE,
   )) as unknown as SuccessResponsePageResponseUserJobSummaryResponse;
+  const index = await fetchCompanyNameIndex();
   return {
-    jobs: (body.data?.items ?? []).filter((job) =>
-      companyNames.some((name) => sameName(job.companyName, name)),
-    ),
+    jobs: (body.data?.items ?? []).filter((job) => {
+      const owner = companyIdOfJob(index, job.companyName, job.title);
+      return owner === undefined
+        ? companyNames.some((name) => sameName(job.companyName, name))
+        : owner === companyId;
+    }),
     totalPages: body.data?.pageInfo?.totalPages ?? 1,
   };
 }
@@ -168,16 +209,27 @@ export interface CompanyJobsResult {
 }
 
 /**
- * 이 회사의 모집 중인 공고. 공고 목록에는 회사로 거르는 조건이 없어 이름으로 검색한 뒤 회사명이 같은 것만 남긴다 —
+ * 이 회사의 모집 중인 공고. 공고 목록에는 회사로 거르는 조건이 없어 이름으로 검색한 뒤 이 회사 것만 남긴다 —
  * 검색은 제목도 보므로 `토스` 로 찾으면 다른 회사의 공고도 섞여 온다. 목록 호출이라 조회 수는 오르지 않는다.
  * 공고에 적힌 회사명이 기업관 이름과 다른 회사가 있어 회사명을 여러 개 받는다(`jobCompanyNamesOf`). 이름마다 찾아 합친다.
+ * 공고의 회사는 이름 사전으로 정한다(`companyIdOfJob`, 제목의 `[회사명]` 이 먼저다). 사전에서 정해지면 그 회사가 이 회사일 때만
+ * 남기고, 정해지지 않으면(사전을 받지 못했을 때 포함) 회사명이 받은 이름 중 하나와 같을 때 남긴다.
  * 받지 못하면 공고가 없는 것으로 그린다. 기업관 프로토타입(`company-hall-prototype`)의 `getJobs` 와 같은 방식이다.
  */
-export async function fetchCompanyJobs(companyNames: string[]): Promise<CompanyJobsResult> {
+export async function fetchCompanyJobs(
+  companyId: number,
+  companyNames: string[],
+): Promise<CompanyJobsResult> {
   try {
     const results = await Promise.all(
       searchKeywords(companyNames).map((keyword) =>
-        fetchJobsByKeyword(keyword, companyNames, ListPublicJobsRecruitmentStatus.RECRUITING, 1),
+        fetchJobsByKeyword(
+          keyword,
+          companyId,
+          companyNames,
+          ListPublicJobsRecruitmentStatus.RECRUITING,
+          1,
+        ),
       ),
     );
     const jobs = uniqueJobs(results.flatMap((result) => result.jobs));
@@ -192,6 +244,7 @@ export async function fetchCompanyJobs(companyNames: string[]): Promise<CompanyJ
 
 async function fetchClosedJobsByKeyword(
   keyword: string,
+  companyId: number,
   companyNames: string[],
 ): Promise<JobSummary[]> {
   const out: JobSummary[] = [];
@@ -199,6 +252,7 @@ async function fetchClosedJobsByKeyword(
     for (let page = 1; page <= CLOSED_MAX_PAGES; page += 1) {
       const { jobs, totalPages } = await fetchJobsByKeyword(
         keyword,
+        companyId,
         companyNames,
         ListPublicJobsRecruitmentStatus.CLOSED,
         page,
@@ -217,9 +271,14 @@ async function fetchClosedJobsByKeyword(
 /**
  * 이 회사의 마감된 공고. 채용 경향 집계에만 쓰고 검색어마다 최대 다섯 쪽(500건)까지 읽는다. 받지 못한 쪽부터는 버린다.
  */
-export async function fetchCompanyClosedJobs(companyNames: string[]): Promise<JobSummary[]> {
+export async function fetchCompanyClosedJobs(
+  companyId: number,
+  companyNames: string[],
+): Promise<JobSummary[]> {
   const results = await Promise.all(
-    searchKeywords(companyNames).map((keyword) => fetchClosedJobsByKeyword(keyword, companyNames)),
+    searchKeywords(companyNames).map((keyword) =>
+      fetchClosedJobsByKeyword(keyword, companyId, companyNames),
+    ),
   );
   return uniqueJobs(results.flat());
 }
