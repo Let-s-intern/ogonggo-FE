@@ -208,6 +208,15 @@ function MobileMenu({
           />
         )}
         <MenuSection title="공고" links={postings} onNavigate={onClose}>
+          <li>
+            <Link
+              href="/companies"
+              onClick={onClose}
+              className="flex h-[58px] items-center text-base text-gray-900"
+            >
+              기업 탐색
+            </Link>
+          </li>
           {/* 데스크톱 헤더의 `취준 고민` 오른쪽 항목과 같은 플래그다. 모바일은 정보 묶음인 `공고` 에 둔다. 하단 탭은 다섯 칸이 디자인이라 더하지 않는다. */}
           <ReportEntry>
             <li>
