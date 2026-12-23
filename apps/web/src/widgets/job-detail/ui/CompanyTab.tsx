@@ -4,29 +4,29 @@ import type { UserCompanyDetailResponse } from '@ogonggo/api';
 import { fetchCompanyHeadcount, fetchCompanyJobs } from '@/entities/company/api/companyHall';
 import { COMPANY_DATA_SOURCE_NOTE, formatYearMonth } from '@/entities/company/model/format';
 import { jobCompanyNamesOf } from '@/entities/company/model/jobCompanyNames';
+import { JobCard } from '@/entities/job/ui/JobCard';
 import { ChevronIcon } from '@/shared/ui/icons';
 import {
-  CompanyJobRow,
   companyStats,
   CompanyStatGrid,
   HeadcountChart,
   type CompanyStatItem,
 } from '@/widgets/company-detail';
 
-const OTHER_JOB_COUNT = 3;
+const OTHER_JOB_COUNT = 4;
 
 /**
- * `기업 정보` 탭의 핵심 숫자: 직원 수, 매출, 업력 가운데 값이 있는 것. 표기는 기업관 상세의 요약 칸과 같다(`companyStats`).
+ * `기업 정보` 탭의 핵심 숫자: 직원 수, 평균 연봉, 매출, 업력 가운데 값이 있는 것. 기업관 상세의 요약 칸 그대로다(`companyStats`).
  * 하나도 없으면 탭을 만들지 않는다(`JobDetailView`) — 탭 유무를 기업관 상세 응답만으로 정해, 아래의 인원 추이·공고 조회를
  * 기다리지 않는다.
  */
 export function companyTabStats(company: UserCompanyDetailResponse): CompanyStatItem[] {
-  return companyStats(company).filter((item) => item.id !== 'salary');
+  return companyStats(company);
 }
 
 /**
  * 공고 상세의 `기업 정보` 탭(2026-12-23 사용자 요청 "아주 간략하게"). 위에서부터 핵심 숫자, 직원 수 추이, 이 회사의 다른
- * 채용 중 공고, 기업관 상세로 가는 링크와 출처다. 값이 없는 것은 그리지 않는다. 표기와 조각은 기업관 상세
+ * 채용 중 공고(공고 카드), 기업관 상세로 가는 링크와 출처다. 값이 없는 것은 그리지 않는다. 표기와 조각은 기업관 상세
  * (`widgets/company-detail`)의 것을 그대로 쓴다.
  *
  * 매출 그래프, 기업 구조, 지도, 제품, 채용 경향, 회사 소개는 넣지 않는다 — 기업관 상세에 있다. 채용 경향은 마감 공고를
@@ -99,10 +99,14 @@ async function CompanyTabExtras({
       ) : null}
       {otherJobs.length > 0 ? (
         <Section title="이 회사의 다른 채용 중 공고">
-          <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 px-5">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
             {otherJobs.map((job, index) => (
-              <li key={job.id}>
-                <CompanyJobRow job={job} position={index + 1} />
+              <li key={job.id} className="min-w-0">
+                <JobCard
+                  job={job}
+                  tracking={{ listSource: 'company_hall', listPosition: index + 1, pageNumber: 1 }}
+                  impressionSource="OTHER"
+                />
               </li>
             ))}
           </ul>
