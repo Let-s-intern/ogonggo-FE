@@ -142,7 +142,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
           <div className="flex flex-wrap gap-1.5">
             {sizeLabel ? (
               <Badge tone="main" className="px-1.5 py-0.5 text-xs">
-                {sizeLabel} 추정
+                {sizeLabel}
               </Badge>
             ) : null}
             {company.corporate ? <Badge className="px-1.5 py-0.5 text-xs">법인</Badge> : null}
@@ -346,10 +346,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
 
       <footer className="border-t border-gray-100 pt-6 text-xs leading-5 text-gray-400">
         <p>{COMPANY_DATA_SOURCE_NOTE}</p>
-        <p>
-          기업 규모와 일부 지표는 추정값이며 기준 시점과 산정 방식에 따라 실제 정보와 다를 수
-          있습니다.
-        </p>
+        <p>기업 규모와 일부 지표는 기준 시점과 산정 방식에 따라 실제 정보와 다를 수 있습니다.</p>
       </footer>
     </div>
   );

@@ -46,7 +46,7 @@ export function companyStats(company: UserCompanyDetailResponse): CompanyStatIte
       value: formatWon(company.avgSalary),
       note:
         company.avgSalarySource === 'NPS_ESTIMATE'
-          ? '국민연금 보험료로 추정한 값'
+          ? '국민연금 보험료 기준'
           : '공시된 1인 평균 연봉',
     });
   }

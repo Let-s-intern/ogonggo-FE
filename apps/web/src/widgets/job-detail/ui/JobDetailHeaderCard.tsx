@@ -1,7 +1,5 @@
 import Link from 'next/link';
-import type { UserCompanyDetailResponse } from '@ogonggo/api';
 import { Card } from '@ogonggo/ui';
-import { COMPANY_SIZE_LABEL } from '@/entities/company/model/format';
 import { isNewJob } from '@/entities/job/model/new-job';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
 import { NewJobMark } from '@/entities/job/ui/NewJobMark';
@@ -9,6 +7,7 @@ import type { JobRecruitmentType } from '@/entities/job/model/types';
 import { DdayBadge } from '@/shared/ui/DdayBadge';
 import { EyeIcon } from '@/shared/ui/icons';
 import { alwaysOpenLabel } from '@/shared/lib/dday';
+import { companyFacts, type CompanyFactsSource } from '../lib/companyFacts';
 
 export interface JobDetailHeaderCardProps {
   companyName: string;
@@ -18,10 +17,7 @@ export interface JobDetailHeaderCardProps {
    * 기업관 상세 응답. `companyId` 와 함께 있고 규모·업종·직원 수·설립 연도 가운데 값이 하나라도 있으면 지역 줄에
    * 그 값을 잇고, 회사명 옆에 `기업 정보` 링크를 그린다.
    */
-  company?: Pick<
-    UserCompanyDetailResponse,
-    'size' | 'industry' | 'employeeCount' | 'establishedDate'
-  >;
+  company?: CompanyFactsSource;
   logoUrl?: string;
   region?: string;
   title: string;
@@ -99,8 +95,8 @@ export function formatDeadlineText(
  * 기업관에 있는 회사(`companyId`)면 로고와 회사명이 기업관 상세로 가는 링크다. 없으면 링크 없이 그대로 그린다.
  *
  * 기업관 응답(`company`)에 값이 있으면 회사명 옆에 `기업 정보` 링크를 두고, 지역 줄에 규모·업종·직원 수·설립 연도
- * 가운데 있는 것을 가운뎃점으로 잇는다. 로고 높이 안에 두 줄로 들어가게 배지 없이 글자로만 적는다. 규모는 추정값이라
- * 기업관 상세(`widgets/company-detail/ui/CompanyDetailView.tsx`)처럼 `추정` 을 붙인다. 네 값이 모두 없으면 지역만 남는다.
+ * 가운데 있는 것을 가운뎃점으로 잇는다(`lib/companyFacts.ts`). 로고 높이 안에 두 줄로 들어가게 배지 없이 글자로만 적는다.
+ * 네 값이 모두 없으면 지역만 남는다.
  */
 export function JobDetailHeaderCard({
   companyName,
@@ -117,16 +113,9 @@ export function JobDetailHeaderCard({
 }: JobDetailHeaderCardProps) {
   const styles = STYLES[layout];
   const logo = <CompanyLogo companyName={companyName} logoUrl={logoUrl} className={styles.logo} />;
-  const companyFacts = [
-    company?.size ? `${COMPANY_SIZE_LABEL[company.size]} 추정` : undefined,
-    company?.industry,
-    company?.employeeCount === undefined
-      ? undefined
-      : `직원 ${company.employeeCount.toLocaleString('ko-KR')}명`,
-    company?.establishedDate ? `${company.establishedDate.slice(0, 4)}년 설립` : undefined,
-  ].filter((fact): fact is string => Boolean(fact));
-  const showCompanyInfo = companyId !== undefined && companyFacts.length > 0;
-  const meta = [region, ...(showCompanyInfo ? companyFacts : [])].filter(Boolean).join(' · ');
+  const facts = company ? companyFacts(company) : [];
+  const showCompanyInfo = companyId !== undefined && facts.length > 0;
+  const meta = [region, ...(showCompanyInfo ? facts : [])].filter(Boolean).join(' · ');
   const content = (
     <>
       <div className="flex items-center gap-3">
