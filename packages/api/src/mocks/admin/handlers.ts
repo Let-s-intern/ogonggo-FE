@@ -3,6 +3,7 @@ import { advertisementInquiryHandlers } from './advertisementInquiries';
 import { advertisementPostingHandlers } from './advertisementPostings';
 import { advertisementReportHandlers } from './advertisementReports';
 import { advertisementAdminHandlers } from './advertisements';
+import { companyJobNameHandlers } from './companyJobNames';
 import { companyPriorityHandlers } from './company-priority';
 import { concernHandlers } from './concerns';
 import { csvMappingHandlers } from './csvMapping';
@@ -51,6 +52,8 @@ export const adminHandlers: HttpHandler[] = [
   // `contentHandlers` 의 `:jobId` 가 `today` 를 id 로 삼키므로 그보다 앞에 둔다.
   ...todayJobHandlers,
   ...inspectionHandlers,
+  // 공고 회사 지정(`/jobs/:jobId/company`)이 있어 `:jobId` 한 마디 패턴을 쓰는 `contentHandlers` 보다 앞에 둔다.
+  ...companyJobNameHandlers,
   ...contentHandlers,
   ...concernHandlers,
   ...memberHandlers,
