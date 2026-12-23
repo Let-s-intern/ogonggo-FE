@@ -122,17 +122,41 @@ function sameName(a: string, b: string): boolean {
   return a.replace(/\s/g, '') === b.replace(/\s/g, '');
 }
 
-async function fetchJobsByName(
-  companyName: string,
+/**
+ * 공고 목록에 보낼 검색어. 검색은 부분 일치라 `남양유업` 으로 찾으면 `남양유업(주)천안신공장` 도 온다 —
+ * 다른 이름을 포함하는 이름은 따로 찾지 않는다.
+ */
+function searchKeywords(companyNames: string[]): string[] {
+  const keys = companyNames.map((name) => name.replace(/\s/g, ''));
+  return companyNames.filter(
+    (_, index) =>
+      !keys.some(
+        (other, otherIndex) =>
+          otherIndex !== index &&
+          keys[index]!.includes(other) &&
+          (other !== keys[index] || otherIndex < index),
+      ),
+  );
+}
+
+function uniqueJobs(jobs: JobSummary[]): JobSummary[] {
+  return jobs.filter((job, index) => jobs.findIndex((other) => other.id === job.id) === index);
+}
+
+async function fetchJobsByKeyword(
+  keyword: string,
+  companyNames: string[],
   recruitmentStatus: ListPublicJobsRecruitmentStatus,
   page: number,
 ): Promise<{ jobs: JobSummary[]; totalPages: number }> {
   const body = (await listPublicJobs(
-    { keyword: companyName, size: JOB_PAGE_SIZE, page, recruitmentStatus },
+    { keyword, size: JOB_PAGE_SIZE, page, recruitmentStatus },
     JOB_CACHE,
   )) as unknown as SuccessResponsePageResponseUserJobSummaryResponse;
   return {
-    jobs: (body.data?.items ?? []).filter((job) => sameName(job.companyName, companyName)),
+    jobs: (body.data?.items ?? []).filter((job) =>
+      companyNames.some((name) => sameName(job.companyName, name)),
+    ),
     totalPages: body.data?.pageInfo?.totalPages ?? 1,
   };
 }
@@ -146,28 +170,36 @@ export interface CompanyJobsResult {
 /**
  * 이 회사의 모집 중인 공고. 공고 목록에는 회사로 거르는 조건이 없어 이름으로 검색한 뒤 회사명이 같은 것만 남긴다 —
  * 검색은 제목도 보므로 `토스` 로 찾으면 다른 회사의 공고도 섞여 온다. 목록 호출이라 조회 수는 오르지 않는다.
+ * 공고에 적힌 회사명이 기업관 이름과 다른 회사가 있어 회사명을 여러 개 받는다(`jobCompanyNamesOf`). 이름마다 찾아 합친다.
  * 받지 못하면 공고가 없는 것으로 그린다. 기업관 프로토타입(`company-hall-prototype`)의 `getJobs` 와 같은 방식이다.
  */
-export async function fetchCompanyJobs(companyName: string): Promise<CompanyJobsResult> {
+export async function fetchCompanyJobs(companyNames: string[]): Promise<CompanyJobsResult> {
   try {
-    const { jobs, totalPages } = await fetchJobsByName(
-      companyName,
-      ListPublicJobsRecruitmentStatus.RECRUITING,
-      1,
+    const results = await Promise.all(
+      searchKeywords(companyNames).map((keyword) =>
+        fetchJobsByKeyword(keyword, companyNames, ListPublicJobsRecruitmentStatus.RECRUITING, 1),
+      ),
     );
-    return { jobs, hasMore: jobs.length > 0 && totalPages > 1 };
+    const jobs = uniqueJobs(results.flatMap((result) => result.jobs));
+    return {
+      jobs,
+      hasMore: jobs.length > 0 && results.some((result) => result.totalPages > 1),
+    };
   } catch {
     return { jobs: [], hasMore: false };
   }
 }
 
-/** 이 회사의 마감된 공고. 채용 경향 집계에만 쓰고 최대 다섯 쪽(500건)까지 읽는다. 받지 못한 쪽부터는 버린다. */
-export async function fetchCompanyClosedJobs(companyName: string): Promise<JobSummary[]> {
+async function fetchClosedJobsByKeyword(
+  keyword: string,
+  companyNames: string[],
+): Promise<JobSummary[]> {
   const out: JobSummary[] = [];
   try {
     for (let page = 1; page <= CLOSED_MAX_PAGES; page += 1) {
-      const { jobs, totalPages } = await fetchJobsByName(
-        companyName,
+      const { jobs, totalPages } = await fetchJobsByKeyword(
+        keyword,
+        companyNames,
         ListPublicJobsRecruitmentStatus.CLOSED,
         page,
       );
@@ -180,4 +212,14 @@ export async function fetchCompanyClosedJobs(companyName: string): Promise<JobSu
     return out;
   }
   return out;
+}
+
+/**
+ * 이 회사의 마감된 공고. 채용 경향 집계에만 쓰고 검색어마다 최대 다섯 쪽(500건)까지 읽는다. 받지 못한 쪽부터는 버린다.
+ */
+export async function fetchCompanyClosedJobs(companyNames: string[]): Promise<JobSummary[]> {
+  const results = await Promise.all(
+    searchKeywords(companyNames).map((keyword) => fetchClosedJobsByKeyword(keyword, companyNames)),
+  );
+  return uniqueJobs(results.flat());
 }

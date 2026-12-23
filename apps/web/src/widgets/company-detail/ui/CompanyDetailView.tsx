@@ -13,6 +13,7 @@ import {
   formatWonShort,
   formatYearMonth,
 } from '@/entities/company/model/format';
+import { jobCompanyNamesOf } from '@/entities/company/model/jobCompanyNames';
 import { buildCompanyJobStats } from '@/entities/company/model/jobStats';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
 import { formatDateDots } from '@/shared/lib/localDate';
@@ -177,9 +178,10 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
     fetchCompany(companyId),
     fetchCompanyExtras(companyId),
   ]);
+  const jobCompanyNames = jobCompanyNamesOf(company);
   const [{ jobs, hasMore }, closedJobs] = await Promise.all([
-    fetchCompanyJobs(company.name),
-    fetchCompanyClosedJobs(company.name),
+    fetchCompanyJobs(jobCompanyNames),
+    fetchCompanyClosedJobs(jobCompanyNames),
   ]);
   const jobStats = buildCompanyJobStats(jobs, closedJobs, new Date());
   const { headcount, structure, products } = extras;
