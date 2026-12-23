@@ -6,6 +6,8 @@ import { useState, useSyncExternalStore } from 'react';
 import { Button, MenuItem, cn } from '@ogonggo/ui';
 import { isSignedIn, subscribeTokens } from '@/shared/api/authTokens';
 import { useMyAccount } from '@/shared/api/useMyAccount';
+import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
+import { COMPANY_HALL_FLAG } from '@/entities/company/model/companyHallFlag';
 import { NotificationBell } from '@/features/notification-inbox';
 import { PushConsentBanner } from '@/features/push-notification';
 import { companyJobRegisterLink } from '@/shared/lib/companyJobRegister';
@@ -72,6 +74,9 @@ export function SiteHeader() {
   const pathname = usePathname();
   const calendarActive = pathname.startsWith('/calendar');
   const reportsActive = pathname.startsWith('/reports');
+  const companiesActive = pathname.startsWith('/companies');
+  // 기업관 플래그가 켜졌을 때만 `기업 탐색` 을 보인다. 읽는 동안은 꺼짐이라 메뉴가 늦게 나타난다(`useFeatureFlag`).
+  const companyHallEnabled = useFeatureFlag(COMPANY_HALL_FLAG);
   const signedIn = useSyncExternalStore(subscribeTokens, isSignedIn, () => false);
   const accountState = useMyAccount();
   const role = accountState.kind === 'ready' ? accountState.account.role : undefined;
@@ -177,8 +182,19 @@ export function SiteHeader() {
                 </Link>
               );
             })}
+            {/* 기업관(`/companies`). 산업 리포트의 반짝이는 별이 오른쪽 이웃 글자에 붙어 보여 그 앞에 둔다. 모바일 하단 탭은 다섯 칸이라 `NAV_ITEMS` 에 넣지 않고 햄버거 메뉴의 `공고` 묶음에 둔다. */}
+            {companyHallEnabled && (
+              <Link href="/companies" aria-current={companiesActive ? 'page' : undefined}>
+                <MenuItem
+                  state={companiesActive ? 'current' : 'default'}
+                  className={cn('text-sm', companiesActive && 'font-semibold')}
+                >
+                  기업 탐색
+                </MenuItem>
+              </Link>
+            )}
             {/* `NAV_ITEMS` 는 모바일 하단 탭(다섯 칸)과 함께 쓰는 상수라 여기에 더하지 않는다. 산업 트렌드 리포트 플래그가
-                켜졌을 때만 `취준 고민` 오른쪽에 둔다. 읽는 동안은 꺼짐이라 메뉴가 늦게 나타난다(`ReportEntry`). */}
+                켜졌을 때만 `기업 탐색` 오른쪽(메뉴 맨 끝)에 둔다. 읽는 동안은 꺼짐이라 메뉴가 늦게 나타난다(`ReportEntry`). */}
             <ReportEntry>
               <Link href="/reports" aria-current={reportsActive ? 'page' : undefined}>
                 <MenuItem

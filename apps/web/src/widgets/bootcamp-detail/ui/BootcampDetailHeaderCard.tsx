@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Card } from '@ogonggo/ui';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
 import type { BootcampDetail } from '@/entities/bootcamp/model/types';
@@ -7,6 +8,8 @@ import { alwaysOpenLabel } from '@/shared/lib/dday';
 
 export interface BootcampDetailHeaderCardProps {
   bootcamp: BootcampDetail;
+  /** 운영사의 기업관 회사. 있으면 로고와 운영사명이 `/companies/{companyId}` 로 가는 링크가 된다. */
+  companyId?: number;
 }
 
 const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -42,18 +45,44 @@ export function formatDeadlineText(
  *
  * API 없음: 목업 헤더 우측의 "댓글" 아이콘·수는 그리지 않는다 — 응답의 `commentCount`는 새싹의
  * 수강후기 수라 목업의 댓글과 다른 값이고, 채용공고 상세에서도 같은 이유로 뺐다(PRD 8절).
+ *
+ * 운영사가 기업관에 있는 회사(`companyId`)면 로고와 운영사명이 기업관 상세로 가는 링크다. 없으면 링크 없이 그대로 그린다.
  */
-export function BootcampDetailHeaderCard({ bootcamp }: BootcampDetailHeaderCardProps) {
+export function BootcampDetailHeaderCard({ bootcamp, companyId }: BootcampDetailHeaderCardProps) {
+  const logo = (
+    <CompanyLogo
+      companyName={bootcamp.companyName}
+      logoUrl={bootcamp.logoUrl ?? bootcamp.representativeImageUrl}
+      className="h-10 w-10 shrink-0 md:h-16 md:w-16"
+    />
+  );
   return (
     <Card className="bg-gray-50 p-4 md:p-8">
       <div className="flex items-center gap-3">
-        <CompanyLogo
-          companyName={bootcamp.companyName}
-          logoUrl={bootcamp.logoUrl ?? bootcamp.representativeImageUrl}
-          className="h-10 w-10 shrink-0 md:h-16 md:w-16"
-        />
+        {companyId === undefined ? (
+          logo
+        ) : (
+          <Link
+            href={`/companies/${companyId}`}
+            aria-label={`${bootcamp.companyName} 기업 정보`}
+            className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+          >
+            {logo}
+          </Link>
+        )}
         <div>
-          <p className="font-bold text-gray-900">{bootcamp.companyName}</p>
+          <p className="font-bold text-gray-900">
+            {companyId === undefined ? (
+              bootcamp.companyName
+            ) : (
+              <Link
+                href={`/companies/${companyId}`}
+                className="hover:underline rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+              >
+                {bootcamp.companyName}
+              </Link>
+            )}
+          </p>
           <p className="text-sm text-gray-500">교육 · {bootcamp.programType}</p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { UserCompanyDetailResponse, UserCompanyFinanceResponse } from '@ogonggo/api';
-import { Badge, cn } from '@ogonggo/ui';
+import type { UserCompanyFinanceResponse } from '@ogonggo/api';
+import { Badge } from '@ogonggo/ui';
 import {
   fetchCompany,
   fetchCompanyClosedJobs,
@@ -8,24 +8,26 @@ import {
   fetchCompanyJobs,
 } from '@/entities/company/api/companyHall';
 import {
+  COMPANY_DATA_SOURCE_NOTE,
   COMPANY_SIZE_LABEL,
   formatWon,
-  formatWonShort,
   formatYearMonth,
 } from '@/entities/company/model/format';
+import { jobCompanyNamesOf } from '@/entities/company/model/jobCompanyNames';
 import { buildCompanyJobStats } from '@/entities/company/model/jobStats';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
 import { formatDateDots } from '@/shared/lib/localDate';
 import { CompanyHiringTrend } from './CompanyHiringTrend';
 import { CompanyJobs } from './CompanyJobs';
 import { CompanyLocation } from './CompanyLocation';
+import { companyStats, CompanyStatGrid, signed } from './CompanyStats';
 import { CompanyStructure } from './CompanyStructure';
 import { FinanceChart } from './FinanceChart';
 import { HeadcountChart } from './HeadcountChart';
 
 const FINANCE_YEARS = 5;
 /** 같은 해에 연결과 별도가 함께 오면 연결을 쓴다. 최근 다섯 해를 오래된 해부터 돌려준다. */
-function recentFinances(items: UserCompanyFinanceResponse[]): UserCompanyFinanceResponse[] {
+export function recentFinances(items: UserCompanyFinanceResponse[]): UserCompanyFinanceResponse[] {
   const byYear = new Map<number, UserCompanyFinanceResponse>();
   for (const item of items) {
     const kept = byYear.get(item.year);
@@ -34,11 +36,6 @@ function recentFinances(items: UserCompanyFinanceResponse[]): UserCompanyFinance
     }
   }
   return [...byYear.values()].sort((a, b) => a.year - b.year).slice(-FINANCE_YEARS);
-}
-
-/** 설립일(없으면 국민연금 가입일)부터 올해까지의 햇수. 설립한 해가 1년차다. */
-function yearsSince(date: string): number {
-  return new Date().getFullYear() - Number(date.slice(0, 4)) + 1;
 }
 
 function Section({
@@ -58,27 +55,6 @@ function Section({
       {description ? <p className="mt-2 text-sm text-gray-500">{description}</p> : null}
       <div className="mt-5">{children}</div>
     </section>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  note,
-  wide,
-}: {
-  label: string;
-  value: string;
-  note?: ReactNode;
-  /** 2열 격자에서 두 칸을 다 쓴다. 칸이 홀수일 때 마지막 칸에 줘서 빈 자리를 남기지 않는다. */
-  wide?: boolean | string;
-}) {
-  return (
-    <div className={cn('bg-gray-50 p-5 md:p-6', wide)}>
-      <dt className="text-xs text-gray-500 md:text-sm">{label}</dt>
-      <dd className="mt-2 text-xl font-bold text-gray-900 md:text-2xl">{value}</dd>
-      {note ? <dd className="mt-1.5 text-xs text-gray-500">{note}</dd> : null}
-    </div>
   );
 }
 
@@ -110,58 +86,6 @@ function ChartCard({
   );
 }
 
-function signed(value: number): string {
-  return `${value > 0 ? '+' : ''}${value.toLocaleString('ko-KR')}명`;
-}
-
-function stats(company: UserCompanyDetailResponse) {
-  const items: { label: string; value: string; note?: ReactNode }[] = [];
-  if (company.employeeCount !== undefined) {
-    items.push({
-      label: '직원 수',
-      value: `${company.employeeCount.toLocaleString('ko-KR')}명`,
-      note:
-        company.employeeChange !== undefined && company.employeeChangeMonths !== undefined ? (
-          <span className={company.employeeChange >= 0 ? 'text-blue-500' : 'text-red-500'}>
-            최근 {company.employeeChangeMonths}개월 {signed(company.employeeChange)}
-          </span>
-        ) : undefined,
-    });
-  }
-  if (company.avgSalary !== undefined) {
-    items.push({
-      label: '평균 연봉',
-      value: formatWon(company.avgSalary),
-      note:
-        company.avgSalarySource === 'NPS_ESTIMATE'
-          ? '국민연금 보험료로 추정한 값'
-          : '공시된 1인 평균 연봉',
-    });
-  }
-  if (company.latestFinance?.sales !== undefined) {
-    const { year, sales, operatingProfit } = company.latestFinance;
-    items.push({
-      label: '매출',
-      value: formatWonShort(sales),
-      note:
-        operatingProfit === undefined
-          ? `${year}년`
-          : `${year}년 · ${operatingProfit < 0 ? '영업손실' : '영업이익'} ${formatWon(Math.abs(operatingProfit))}`,
-    });
-  }
-  const since = company.establishedDate ?? company.npsJoinedDate;
-  if (since) {
-    items.push({
-      label: '업력',
-      value: `${yearsSince(since)}년차`,
-      note: company.establishedDate
-        ? `${formatDateDots(company.establishedDate)} 설립`
-        : '국민연금 가입일 기준',
-    });
-  }
-  return items;
-}
-
 /**
  * 기업관 상세. 시안(`기업관 상세 · Desktop/정보 충분.png`·`정보 부족.png`)의 왼쪽 본문 가운데 사용자 API 가 값을 주는
  * 섹션만 그린다: 기업정보, 인원·재무 현황, 기업 구조, 기업 위치. 값이 없는 칸과 섹션은 그리지 않는다.
@@ -177,9 +101,10 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
     fetchCompany(companyId),
     fetchCompanyExtras(companyId),
   ]);
+  const jobCompanyNames = jobCompanyNamesOf(company);
   const [{ jobs, hasMore }, closedJobs] = await Promise.all([
-    fetchCompanyJobs(company.name),
-    fetchCompanyClosedJobs(company.name),
+    fetchCompanyJobs(company.companyId, jobCompanyNames),
+    fetchCompanyClosedJobs(company.companyId, jobCompanyNames),
   ]);
   const jobStats = buildCompanyJobStats(jobs, closedJobs, new Date());
   const { headcount, structure, products } = extras;
@@ -191,7 +116,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
   const parents = structure?.parents ?? [];
   const hasStructure = subsidiaries.length + affiliates.length + parents.length > 0;
   const hasNumbers = months.length >= 2 || finances.length > 0;
-  const statItems = stats(company);
+  const statItems = companyStats(company);
   const sizeLabel = company.size ? COMPANY_SIZE_LABEL[company.size] : undefined;
   const subtitle = [company.legalName, company.industry].filter(Boolean).join(' · ');
   const logoUrl = jobs.find((job) => job.logoUrl)?.logoUrl;
@@ -217,7 +142,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
           <div className="flex flex-wrap gap-1.5">
             {sizeLabel ? (
               <Badge tone="main" className="px-1.5 py-0.5 text-xs">
-                {sizeLabel} 추정
+                {sizeLabel}
               </Badge>
             ) : null}
             {company.corporate ? <Badge className="px-1.5 py-0.5 text-xs">법인</Badge> : null}
@@ -267,25 +192,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
           <Section id="company-info" title="기업정보">
             {statItems.length > 0 ? (
               <>
-                <dl
-                  className={cn(
-                    'grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200',
-                    // 세 칸(매출이 없는 회사)은 한 줄에 셋을 놓는다. 좁은 화면에서는 2열에 마지막 칸이 한 줄을 쓴다.
-                    statItems.length === 3 && 'sm:grid-cols-3',
-                  )}
-                >
-                  {statItems.map((item, index) => (
-                    <Stat
-                      key={item.label}
-                      {...item}
-                      wide={
-                        statItems.length % 2 === 1 &&
-                        index === statItems.length - 1 &&
-                        (statItems.length === 3 ? 'col-span-2 sm:col-span-1' : 'col-span-2')
-                      }
-                    />
-                  ))}
-                </dl>
+                <CompanyStatGrid items={statItems} />
                 <p className="mt-3 text-xs text-gray-400">
                   국민연금공단 · 금융위원회 공시정보 기준
                   {headcount?.latestMonth
@@ -438,11 +345,8 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
       </div>
 
       <footer className="border-t border-gray-100 pt-6 text-xs leading-5 text-gray-400">
-        <p>정보 출처: 금융위원회 기업기본정보·기업재무정보, 국민연금공단</p>
-        <p>
-          기업 규모와 일부 지표는 추정값이며 기준 시점과 산정 방식에 따라 실제 정보와 다를 수
-          있습니다.
-        </p>
+        <p>{COMPANY_DATA_SOURCE_NOTE}</p>
+        <p>기업 규모와 일부 지표는 기준 시점과 산정 방식에 따라 실제 정보와 다를 수 있습니다.</p>
       </footer>
     </div>
   );

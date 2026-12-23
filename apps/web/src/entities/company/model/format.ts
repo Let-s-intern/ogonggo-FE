@@ -49,3 +49,7 @@ export const COMPANY_SIZE_LABEL: Record<string, string> = {
   STARTUP: '스타트업',
   SMALL: '중소기업',
 };
+
+/** 기업관 숫자의 출처 표기. 기업관 상세 아래와 공고 상세의 `기업 정보` 탭이 같은 문구를 쓴다. */
+export const COMPANY_DATA_SOURCE_NOTE =
+  '정보 출처: 금융위원회 기업기본정보·기업재무정보, 국민연금공단';

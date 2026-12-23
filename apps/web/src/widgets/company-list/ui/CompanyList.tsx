@@ -4,6 +4,7 @@ import type { UserCompanySummaryResponse } from '@ogonggo/api';
 import { Badge, SearchInput } from '@ogonggo/ui';
 import { fetchCompanyJobs, fetchCompanyPage } from '@/entities/company/api/companyHall';
 import { COMPANY_SIZE_LABEL } from '@/entities/company/model/format';
+import { jobCompanyNamesOf } from '@/entities/company/model/jobCompanyNames';
 import type { JobSummary } from '@/entities/job/model/types';
 import { JobThumbnail } from '@/entities/job/ui/JobThumbnail';
 import { NumberedPagination } from '@/shared/ui/NumberedPagination';
@@ -84,7 +85,7 @@ function CompanyCard({
 }
 
 async function CompanyCardWithJobs({ company }: { company: UserCompanySummaryResponse }) {
-  const { jobs } = await fetchCompanyJobs(company.name);
+  const { jobs } = await fetchCompanyJobs(company.companyId, jobCompanyNamesOf(company));
   return <CompanyCard company={company} jobs={jobs} />;
 }
 

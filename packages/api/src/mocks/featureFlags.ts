@@ -4,7 +4,7 @@ import type { UserFeatureFlagResponse } from '../generated/user/models';
 /**
  * 공개 기능 플래그 목록(`GET /api/v1/feature-flags`)의 목. key 와 켜짐 여부만 준다.
  *
- * 기본은 `ad_report_cost_efficiency`·`industry_trend_report_sale`·`job_card_education_level` 이 켜짐이다. 앞의 것은 운영과 같이 켠다.
+ * 기본은 `ad_report_cost_efficiency`·`industry_trend_report_sale`·`job_card_education_level`·`company_hall` 이 켜짐이다. 앞의 것은 운영과 같이 켠다.
  * `ad_report_source_breakdown`(유입 경로별 표)은 운영 DB 에서 꺼진 채라 목도 꺼 둔다.
  * `industry_trend_report_sale` 은 운영에서 켜졌는지와 상관없이 목에서만 켠다. 웹 프리뷰가 목 모드라 이 키가 없으면 헤더 `산업 리포트` 메뉴 등
  * 리포트 진입점이 프리뷰에서 보이지 않는다. 운영은 목을 거치지 않아 영향이 없다.
@@ -39,6 +39,8 @@ const currentFlags = (): UserFeatureFlagResponse[] => {
       { key: 'industry_trend_report_sale', enabled: true },
       // 목록 카드 학력 표기(2026-12-01 PRD F2). 운영은 꺼진 채로 시작하지만 웹 프리뷰에서 바로 보이도록 목에서는 켠다.
       { key: 'job_card_education_level', enabled: true },
+      // 기업관(`company_hall`, 2026-12-23). 운영은 행을 꺼진 채로 넣지만 웹 프리뷰에서 보이도록 목에서는 켠다.
+      { key: 'company_hall', enabled: true },
     ];
   }
   try {

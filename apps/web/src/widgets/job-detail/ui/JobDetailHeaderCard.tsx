@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Card } from '@ogonggo/ui';
 import { isNewJob } from '@/entities/job/model/new-job';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
@@ -6,9 +7,17 @@ import type { JobRecruitmentType } from '@/entities/job/model/types';
 import { DdayBadge } from '@/shared/ui/DdayBadge';
 import { EyeIcon } from '@/shared/ui/icons';
 import { alwaysOpenLabel } from '@/shared/lib/dday';
+import { companyFacts, type CompanyFactsSource } from '../lib/companyFacts';
 
 export interface JobDetailHeaderCardProps {
   companyName: string;
+  /** 이 공고의 기업관 회사. 있으면 로고와 회사명이 `/companies/{companyId}` 로 가는 링크가 된다. */
+  companyId?: number;
+  /**
+   * 기업관 상세 응답. `companyId` 와 함께 있고 규모·업종·직원 수·설립 연도 가운데 값이 하나라도 있으면 지역 줄에
+   * 그 값을 잇고, 회사명 옆에 `기업 정보` 링크를 그린다.
+   */
+  company?: CompanyFactsSource;
   logoUrl?: string;
   region?: string;
   title: string;
@@ -82,9 +91,17 @@ export function formatDeadlineText(
  *
  * `layout="modal"` 이면 카드 배경·구분선이 있는 v12 이전 모양이다. 부르는 쪽(`JobDetailView`)이 같은
  * `layout` 을 넘겨야 모달이 옛 모양을 지킨다.
+ *
+ * 기업관에 있는 회사(`companyId`)면 로고와 회사명이 기업관 상세로 가는 링크다. 없으면 링크 없이 그대로 그린다.
+ *
+ * 기업관 응답(`company`)에 값이 있으면 회사명 옆에 `기업 정보` 링크를 두고, 지역 줄에 규모·업종·직원 수·설립 연도
+ * 가운데 있는 것을 가운뎃점으로 잇는다(`lib/companyFacts.ts`). 로고 높이 안에 두 줄로 들어가게 배지 없이 글자로만 적는다.
+ * 네 값이 모두 없으면 지역만 남는다.
  */
 export function JobDetailHeaderCard({
   companyName,
+  companyId,
+  company,
   logoUrl,
   region,
   title,
@@ -95,13 +112,52 @@ export function JobDetailHeaderCard({
   layout = 'page',
 }: JobDetailHeaderCardProps) {
   const styles = STYLES[layout];
+  const logo = <CompanyLogo companyName={companyName} logoUrl={logoUrl} className={styles.logo} />;
+  const facts = company ? companyFacts(company) : [];
+  const showCompanyInfo = companyId !== undefined && facts.length > 0;
+  const meta = [region, ...(showCompanyInfo ? facts : [])].filter(Boolean).join(' · ');
   const content = (
     <>
       <div className="flex items-center gap-3">
-        <CompanyLogo companyName={companyName} logoUrl={logoUrl} className={styles.logo} />
-        <div>
-          <p className={styles.name}>{companyName}</p>
-          {region ? <p className={styles.region}>{region}</p> : null}
+        {companyId === undefined ? (
+          logo
+        ) : (
+          <Link
+            href={`/companies/${companyId}`}
+            aria-label={`${companyName} 기업 정보`}
+            className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+          >
+            {logo}
+          </Link>
+        )}
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className={`${styles.name} min-w-0 truncate`}>
+              {companyId === undefined ? (
+                companyName
+              ) : (
+                <Link
+                  href={`/companies/${companyId}`}
+                  className="hover:underline rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                >
+                  {companyName}
+                </Link>
+              )}
+            </p>
+            {showCompanyInfo ? (
+              <Link
+                href={`/companies/${companyId}`}
+                className="flex shrink-0 items-center rounded-full border border-gray-200 py-0.5 pr-1 pl-2 text-xs text-gray-500 hover:border-blue-500 hover:text-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+              >
+                기업 정보
+                <span
+                  aria-hidden="true"
+                  className="icon-[lucide--chevron-right] block h-3.5 w-3.5"
+                />
+              </Link>
+            ) : null}
+          </div>
+          {meta ? <p className={`${styles.region} line-clamp-2 md:line-clamp-1`}>{meta}</p> : null}
         </div>
       </div>
       <h1 className={styles.title}>
