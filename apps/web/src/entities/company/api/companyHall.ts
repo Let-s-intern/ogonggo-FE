@@ -82,7 +82,7 @@ export async function fetchCompany(companyId: number): Promise<UserCompanyDetail
 }
 
 /**
- * 공고 상세의 기업 정보 카드가 쓰는 조회. 받지 못하면(404 포함) `undefined` 를 준다 — 기업관 오류로 공고 상세가 404 나
+ * 공고 상세 헤더의 기업 정보 줄이 쓰는 조회. 받지 못하면(404 포함) `undefined` 를 준다 — 기업관 오류로 공고 상세가 404 나
  * 오류 화면이 되면 안 된다. 공고 상세마다 나가는 조회라 공고 조회와 같은 6시간 캐시를 쓴다.
  */
 export async function fetchCompanyIfAvailable(

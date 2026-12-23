@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { Card } from '@ogonggo/ui';
+import type { UserCompanyDetailResponse } from '@ogonggo/api';
+import { Badge, Card } from '@ogonggo/ui';
+import { COMPANY_SIZE_LABEL } from '@/entities/company/model/format';
 import { isNewJob } from '@/entities/job/model/new-job';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
 import { NewJobMark } from '@/entities/job/ui/NewJobMark';
@@ -12,6 +14,14 @@ export interface JobDetailHeaderCardProps {
   companyName: string;
   /** 이 공고의 기업관 회사. 있으면 로고와 회사명이 `/companies/{companyId}` 로 가는 링크가 된다. */
   companyId?: number;
+  /**
+   * 기업관 상세 응답. `companyId` 와 함께 있고 규모·업종·직원 수·설립 연도 가운데 값이 하나라도 있으면 회사명 아래에
+   * 기업 정보 줄을, 회사명 오른쪽에 `기업 정보 보기` 링크를 그린다.
+   */
+  company?: Pick<
+    UserCompanyDetailResponse,
+    'size' | 'industry' | 'employeeCount' | 'establishedDate'
+  >;
   logoUrl?: string;
   region?: string;
   title: string;
@@ -87,10 +97,16 @@ export function formatDeadlineText(
  * `layout` 을 넘겨야 모달이 옛 모양을 지킨다.
  *
  * 기업관에 있는 회사(`companyId`)면 로고와 회사명이 기업관 상세로 가는 링크다. 없으면 링크 없이 그대로 그린다.
+ *
+ * 기업관 응답(`company`)에 값이 있으면 회사명 아래에 기업 정보 한 줄을 둔다: 규모 배지, 업종, 직원 수, 설립 연도 가운데
+ * 있는 것. 표기는 기업관 상세(`widgets/company-detail/ui/CompanyDetailView.tsx`)와 같다 — 규모는 추정값이라 `추정` 을
+ * 붙인다. 업종만 말줄임하고, 한 줄에 다 못 들어가면 줄을 바꾼다. 네 값이 모두 없으면 그 줄과 `기업 정보 보기` 를 그리지
+ * 않는다.
  */
 export function JobDetailHeaderCard({
   companyName,
   companyId,
+  company,
   logoUrl,
   region,
   title,
@@ -102,6 +118,16 @@ export function JobDetailHeaderCard({
 }: JobDetailHeaderCardProps) {
   const styles = STYLES[layout];
   const logo = <CompanyLogo companyName={companyName} logoUrl={logoUrl} className={styles.logo} />;
+  const sizeLabel = company?.size ? COMPANY_SIZE_LABEL[company.size] : undefined;
+  const companyFacts = [
+    company?.employeeCount === undefined
+      ? undefined
+      : `직원 ${company.employeeCount.toLocaleString('ko-KR')}명`,
+    company?.establishedDate ? `${company.establishedDate.slice(0, 4)}년 설립` : undefined,
+  ].filter((fact): fact is string => Boolean(fact));
+  const industry = company?.industry;
+  const showCompanyInfo =
+    companyId !== undefined && Boolean(sizeLabel || industry || companyFacts.length > 0);
   const content = (
     <>
       <div className="flex items-center gap-3">
@@ -116,19 +142,46 @@ export function JobDetailHeaderCard({
             {logo}
           </Link>
         )}
-        <div>
-          <p className={styles.name}>
-            {companyId === undefined ? (
-              companyName
-            ) : (
+        <div className={showCompanyInfo ? 'min-w-0 flex-1' : undefined}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <p className={styles.name}>
+              {companyId === undefined ? (
+                companyName
+              ) : (
+                <Link
+                  href={`/companies/${companyId}`}
+                  className="hover:underline rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                >
+                  {companyName}
+                </Link>
+              )}
+            </p>
+            {showCompanyInfo ? (
               <Link
                 href={`/companies/${companyId}`}
-                className="hover:underline rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                className="flex shrink-0 items-center gap-1 text-xs text-gray-500 hover:text-blue-500 md:text-sm"
               >
-                {companyName}
+                기업 정보 보기
+                <span aria-hidden="true" className="icon-[lucide--chevron-right] block h-4 w-4" />
               </Link>
-            )}
-          </p>
+            ) : null}
+          </div>
+          {showCompanyInfo ? (
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-gray-500">
+              {sizeLabel ? (
+                <Badge tone="main" className="shrink-0 px-1.5 py-0.5 text-xs">
+                  {sizeLabel} 추정
+                </Badge>
+              ) : null}
+              {industry ? <span className="max-w-full min-w-0 truncate">{industry}</span> : null}
+              {companyFacts.map((fact, index) => (
+                <span key={fact} className="shrink-0 whitespace-nowrap">
+                  {industry || index > 0 ? '· ' : ''}
+                  {fact}
+                </span>
+              ))}
+            </div>
+          ) : null}
           {region ? <p className={styles.region}>{region}</p> : null}
         </div>
       </div>

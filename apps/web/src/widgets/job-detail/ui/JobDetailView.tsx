@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getPublicJob } from '@ogonggo/api';
 import type { SuccessResponseUserJobDetailResponse } from '@ogonggo/api';
-import { fetchCompanyNameIndex } from '@/entities/company/api/companyHall';
+import { fetchCompanyIfAvailable, fetchCompanyNameIndex } from '@/entities/company/api/companyHall';
 import { companyIdOfJob } from '@/entities/company/model/jobCompanyNames';
 import { toJobInfo } from '@/entities/job/model/analytics';
 import { formatRegion } from '@/entities/job/model/labels';
@@ -19,7 +19,6 @@ import { JobDetailBreadcrumb } from './JobDetailBreadcrumb';
 import { JobDetailViewTracker } from './JobDetailViewTracker';
 import { MentorReviewButton } from './MentorReviewButton';
 import { AnalysisTab } from './AnalysisTab';
-import { JobCompanyInfoCard } from './JobCompanyInfoCard';
 import { formatDeadlineText, JobDetailHeaderCard } from './JobDetailHeaderCard';
 import { JobDetailTabs } from './JobDetailTabs';
 import { OriginalTab } from './OriginalTab';
@@ -75,6 +74,8 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
   const [job, companyIndex] = await Promise.all([fetchJobDetail(jobId), fetchCompanyNameIndex()]);
   // 이 공고의 기업관 회사. 기업관에 없는 회사면 `undefined` 이고 기업관 링크를 그리지 않는다.
   const companyId = companyIdOfJob(companyIndex, job.companyName, job.title);
+  // 헤더의 기업 정보 줄에 쓴다. 기업관 응답을 받지 못하면 `undefined` 이고 그 줄만 빠진다.
+  const company = companyId === undefined ? undefined : await fetchCompanyIfAvailable(companyId);
   const jobInfo = toJobInfo(job);
   const viewTracker = (
     <>
@@ -87,6 +88,7 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
     <JobDetailHeaderCard
       companyName={job.companyName}
       companyId={companyId}
+      company={company}
       logoUrl={job.logoUrl}
       region={formatRegion(job.region)}
       title={job.title}
@@ -149,7 +151,6 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
         </div>
         <aside className="flex min-w-0 flex-col gap-6">
           {applyCta}
-          <JobCompanyInfoCard companyId={companyId} />
           <JobRecommendedContents jobId={job.id} />
           <SimilarJobs excludeJobId={job.id} jobRole={job.jobRole} />
           <SideAdPostings excludeJobId={job.id} />
@@ -190,10 +191,6 @@ export async function JobDetailView({ jobId, layout = 'page' }: JobDetailViewPro
           >
             {applyCta}
           </StickyApplyBar>
-          {/* 기업 정보 카드. 이 공고의 회사가 기업관에 있고 보일 값이 있을 때만 그린다. 없으면 띠까지 숨는다. */}
-          <DetailSidebarSection>
-            <JobCompanyInfoCard companyId={companyId} />
-          </DetailSidebarSection>
           <DetailSidebarSection>
             <JobRecommendedContents jobId={job.id} />
           </DetailSidebarSection>
