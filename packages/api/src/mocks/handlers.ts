@@ -1,7 +1,16 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { advertisementExposureHandlers } from './advertisementExposures';
 import { advertisementPostingHandlers } from './advertisementPostings';
-import { companyHandlers } from './companies';
+import {
+  bootcampCompanyIdOf,
+  companyHandlers,
+  jobCompanyIdOf,
+  jobCompanyOf,
+  type UserBootcampDetailWithCompanyResponse,
+  type UserBootcampSummaryWithCompanyResponse,
+  type UserJobDetailWithCompanyResponse,
+  type UserJobSummaryWithCompanyResponse,
+} from './companies';
 import { contentEventHandlers } from './contentEvents';
 import { featureFlagHandlers } from './featureFlags';
 import { userConcernHandlers } from './concerns';
@@ -66,11 +75,9 @@ import type { SuccessResponseListUserTodayJobSummaryResponse } from '../generate
 import type { SuccessResponseUserBootcampDetailResponse } from '../generated/user/models/successResponseUserBootcampDetailResponse';
 import type { SuccessResponseUserJobDetailResponse } from '../generated/user/models/successResponseUserJobDetailResponse';
 import type { UserBootcampDetailResponse } from '../generated/user/models/userBootcampDetailResponse';
-import type { UserBootcampSummaryResponse } from '../generated/user/models/userBootcampSummaryResponse';
 import type { UserJobCalendarItemResponse } from '../generated/user/models/userJobCalendarItemResponse';
 import type { UserJobCalendarItemResponseJobField } from '../generated/user/models/userJobCalendarItemResponseJobField';
 import { enumOptions } from '../enums';
-import type { UserJobSummaryResponse } from '../generated/user/models/userJobSummaryResponse';
 
 /**
  * `pnpm codegen` (orval, mock: true) writes a `getGetJobsMockHandler`/`getGetJobMockHandler`
@@ -103,9 +110,10 @@ const toSummary = ({
   hiringProcess: _hiringProcess,
   sourceUrl: _sourceUrl,
   ...summary
-}: JobFixture): UserJobSummaryResponse => ({
+}: JobFixture): UserJobSummaryWithCompanyResponse => ({
   ...summary,
   registeredAt: kstRegisteredAt(summary.id),
+  companyId: jobCompanyIdOf(summary),
 });
 
 /** LATEST는 id 역순(생성 역순 근사), VIEW_COUNT는 조회수 내림차순이며 동률이면 최신순(id 역순). */
@@ -115,7 +123,8 @@ const sortJobs = (jobs: JobFixture[], sort: string): JobFixture[] =>
   );
 
 /**
- * 실제 백엔드 `GET /api/v1/jobs` 와 같은 이름의 파라미터를 거른다. `keyword`는 제목+회사명 부분
+ * 실제 백엔드 `GET /api/v1/jobs` 와 같은 이름의 파라미터를 거른다. `companyId` 는 그 기업관 회사에 연결된 공고만
+ * 남긴다(명세 U2, `./companies.ts`). 없는 회사 id 는 빈 목록이다. `keyword`는 제목+회사명 부분
  * 일치(대소문자 무시)다. `employmentType`·`experienceType` 은 여럿을 같은 이름으로 되풀이해
  * 보내고, 한 필드 안에서는 하나라도 맞으면(OR) 필드끼리는 모두 맞아야(AND) 통과한다.
  *
@@ -131,7 +140,9 @@ const filterJobs = (
     experienceTypes,
     jobField,
     region,
+    companyId,
   }: {
+    companyId?: number;
     keyword?: string;
     employmentTypes: string[];
     experienceTypes: string[];
@@ -140,6 +151,9 @@ const filterJobs = (
   },
 ): JobFixture[] =>
   jobs.filter((job) => {
+    if (companyId !== undefined && jobCompanyIdOf(job) !== companyId) {
+      return false;
+    }
     if (keyword) {
       const needle = keyword.toLowerCase();
       const haystack = `${job.title} ${job.companyName}`.toLowerCase();
@@ -174,8 +188,10 @@ const getJobsHandler = http.get('*/api/v1/jobs', ({ request }) => {
   const jobField = url.searchParams.get('jobField') ?? undefined;
   // 백엔드는 값 하나만 받는다. 되풀이해 보내면 첫 값만 쓴다.
   const region = url.searchParams.get('region') ?? undefined;
+  const companyIdParam = url.searchParams.get('companyId');
 
   const filtered = filterJobs(JOB_FIXTURES, {
+    companyId: companyIdParam === null ? undefined : Number(companyIdParam),
     keyword,
     employmentTypes,
     experienceTypes,
@@ -425,10 +441,17 @@ const getJobHandler = http.get('*/api/v1/jobs/:jobId', ({ params }) => {
     return HttpResponse.json(body, { status: 404 });
   }
 
+  const companyId = jobCompanyIdOf(job);
+  const data: UserJobDetailWithCompanyResponse = {
+    ...job,
+    registeredAt: kstRegisteredAt(job.id),
+    companyId,
+    company: jobCompanyOf(companyId),
+  };
   const body: SuccessResponseUserJobDetailResponse = {
     status: 200,
     message: '채용공고 상세를 조회했습니다.',
-    data: { ...job, registeredAt: kstRegisteredAt(job.id) },
+    data,
   };
 
   return HttpResponse.json(body, { status: 200 });
@@ -447,7 +470,10 @@ const toBootcampSummary = ({
   partners: _partners,
   curriculums: _curriculums,
   ...summary
-}: UserBootcampDetailResponse): UserBootcampSummaryResponse => summary;
+}: UserBootcampDetailResponse): UserBootcampSummaryWithCompanyResponse => ({
+  ...summary,
+  companyId: bootcampCompanyIdOf(summary.companyName),
+});
 
 /**
  * `listPublicBootcamps`의 `category`를 백엔드와 같은 기준으로 거른다. 백엔드는 분류를 저장하지 않고
@@ -545,10 +571,14 @@ const getBootcampHandler = http.get('*/api/v1/bootcamps/:bootcampId', ({ params 
     return HttpResponse.json(body, { status: 404 });
   }
 
+  const data: UserBootcampDetailWithCompanyResponse = {
+    ...bootcamp,
+    companyId: bootcampCompanyIdOf(bootcamp.companyName),
+  };
   const body: SuccessResponseUserBootcampDetailResponse = {
     status: 200,
     message: '부트캠프 상세를 조회했습니다.',
-    data: bootcamp,
+    data,
   };
 
   return HttpResponse.json(body, { status: 200 });

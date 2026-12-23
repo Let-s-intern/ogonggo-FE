@@ -6,12 +6,19 @@ import {
   COMPANY_JOB_NAMES,
   buildCompanyNameIndex,
   companyIdOfJob,
+  companyIdOfName,
   normalizeCompanyName,
 } from './fixtures/company';
 import { JOB_FIXTURES, type JobFixture } from './fixtures/job';
 import type { ErrorResponse } from '../generated/user/models/errorResponse';
+import type { ListPublicJobsParams } from '../generated/user/models/listPublicJobsParams';
 import type { PageInfo } from '../generated/user/models/pageInfo';
+import type { UserBootcampDetailResponse } from '../generated/user/models/userBootcampDetailResponse';
+import type { UserBootcampSummaryResponse } from '../generated/user/models/userBootcampSummaryResponse';
+import type { UserCompanyDetailResponse } from '../generated/user/models/userCompanyDetailResponse';
 import type { UserCompanySummaryResponse } from '../generated/user/models/userCompanySummaryResponse';
+import type { UserJobDetailResponse } from '../generated/user/models/userJobDetailResponse';
+import type { UserJobSummaryResponse } from '../generated/user/models/userJobSummaryResponse';
 
 /*
  * 기업관 회사와 공고 연결 API(명세 `.claude/tasks/todo/api-spec-company-job-link.md` 5장)의 목과 코드젠 전 타입.
@@ -21,6 +28,70 @@ import type { UserCompanySummaryResponse } from '../generated/user/models/userCo
  *
  * 화면은 아직 이 API 를 부르지 않는다. 운영(목 꺼짐)에서는 아무것도 바뀌지 않는다.
  */
+
+/** U1. 공고·부트캠프 응답에 더해지는 칸. 연결된 기업관 회사가 없으면 null 이다. */
+export interface UserCompanyLinkResponse {
+  companyId?: number;
+}
+
+/** U2. `GET /api/v1/jobs` 에 더해지는 조건. 다른 조건과 함께 쓴다. 없는 회사 id 는 빈 목록이다. */
+export type ListPublicJobsParamsWithCompany = ListPublicJobsParams & { companyId?: number };
+
+/** U3. 공고 상세의 회사 요약. 필드 이름과 뜻은 `UserCompanyDetailResponse` 와 같다. */
+export type UserJobCompanyResponse = Pick<
+  UserCompanyDetailResponse,
+  | 'companyId'
+  | 'name'
+  | 'size'
+  | 'industry'
+  | 'employeeCount'
+  | 'establishedDate'
+  | 'avgSalary'
+  | 'latestFinance'
+>;
+
+/** U1. 공고 목록 항목(`GET /api/v1/jobs`, `/jobs/today` 등). */
+export type UserJobSummaryWithCompanyResponse = UserJobSummaryResponse & UserCompanyLinkResponse;
+
+/** U1·U3. 공고 상세(`GET /api/v1/jobs/{jobId}`). `company` 는 연결된 회사가 없으면 null 이다. */
+export type UserJobDetailWithCompanyResponse = UserJobDetailResponse &
+  UserCompanyLinkResponse & { company?: UserJobCompanyResponse };
+
+/** U1. 부트캠프 목록 항목(`GET /api/v1/bootcamps`). */
+export type UserBootcampSummaryWithCompanyResponse = UserBootcampSummaryResponse &
+  UserCompanyLinkResponse;
+
+/** U1. 부트캠프 상세(`GET /api/v1/bootcamps/{bootcampId}`). */
+export type UserBootcampDetailWithCompanyResponse = UserBootcampDetailResponse &
+  UserCompanyLinkResponse;
+
+/** U1. 공고의 기업관 회사 id(제목 `[...]` 먼저, 다음 회사명). 연결되지 않으면 서버처럼 null 을 싣는다. */
+export const jobCompanyIdOf = (job: {
+  id: number;
+  companyName: string;
+  title: string;
+}): number | undefined => serverNull(companyIdOfJob(buildCompanyNameIndex(), job));
+
+/** U1. 부트캠프의 기업관 회사 id. 운영 회사명만 본다. 연결되지 않으면 null 이다. */
+export const bootcampCompanyIdOf = (companyName: string): number | undefined =>
+  serverNull(companyIdOfName(buildCompanyNameIndex(), companyName));
+
+/** U3. 공고 상세의 `company`. 회사가 없으면 null 이다. */
+export const jobCompanyOf = (companyId: number | undefined): UserJobCompanyResponse | undefined => {
+  const company = COMPANY_FIXTURES.find((fixture) => fixture.companyId === companyId);
+  return serverNull(
+    company && {
+      companyId: company.companyId,
+      name: company.name,
+      size: company.size,
+      industry: company.industry,
+      employeeCount: company.employeeCount,
+      establishedDate: company.establishedDate,
+      avgSalary: company.avgSalary,
+      latestFinance: company.latestFinance,
+    },
+  );
+};
 
 /** U4 `latestJob`. 이 회사에 연결된 모집 중 공고 가운데 가장 최근에 등록된 것. */
 export interface UserCompanyLatestJobResponse {
