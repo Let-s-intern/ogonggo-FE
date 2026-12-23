@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { advertisementExposureHandlers } from './advertisementExposures';
 import { advertisementPostingHandlers } from './advertisementPostings';
+import { companyHandlers } from './companies';
 import { contentEventHandlers } from './contentEvents';
 import { featureFlagHandlers } from './featureFlags';
 import { userConcernHandlers } from './concerns';
@@ -1217,6 +1218,8 @@ export const handlers: HttpHandler[] = [
   getJobHandler,
   getBootcampsHandler,
   getBootcampHandler,
+  // 기업관 목록(U4)과 채용 경향(U5). 상세·재무 등 나머지 기업관 경로는 목이 없어 실서버로 간다.
+  ...companyHandlers,
   getRecruitmentPostsHandler,
   getRecruitmentPostHandler,
   getRecruitmentPostCommentsHandler,
