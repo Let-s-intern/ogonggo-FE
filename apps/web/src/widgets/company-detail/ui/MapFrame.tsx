@@ -7,7 +7,7 @@ export function MapFrame({ src, title, note }: { src: string; title: string; not
   const [active, setActive] = useState(false);
   return (
     <div
-      className="relative h-64 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200 ring-inset sm:h-full sm:min-h-72"
+      className="relative h-full min-h-72 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200 ring-inset"
       onMouseLeave={() => setActive(false)}
     >
       <iframe

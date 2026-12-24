@@ -169,7 +169,7 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
 
       <nav
         aria-label="기업 정보 섹션"
-        className="-mx-5 flex gap-6 overflow-x-auto border-y border-gray-100 px-5 text-sm font-medium whitespace-nowrap text-gray-500 md:mx-0 md:px-0"
+        className="-mx-5 flex gap-5 overflow-x-auto border-y border-gray-100 pl-5 text-sm font-medium whitespace-nowrap text-gray-500 [scrollbar-width:none] md:mx-0 md:gap-6 md:pl-0 [&::-webkit-scrollbar]:hidden"
       >
         {nav.map((item) => (
           <a key={item.href} href={item.href} className="py-4 hover:text-gray-900">
@@ -177,8 +177,12 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
           </a>
         ))}
         {/* 시안 탭 줄 오른쪽의 `채용 중인 공고 N`. 2단이 풀리는 폭(md 미만)에서는 공고 카드가 본문 아래로 내려가
-            보이지 않으므로, 이 링크가 그 카드로 데려간다. */}
-        <a href="#company-jobs" className="ml-auto flex items-center gap-1 py-4 text-blue-500">
+            보이지 않으므로, 이 링크가 그 카드로 데려간다. 좁은 폭에서는 항목이 한 줄에 다 들어가지 않는다 — 이 링크를
+            오른쪽에 붙여 두고 섹션 항목만 그 밑으로 가로로 넘긴다. */}
+        <a
+          href="#company-jobs"
+          className="sticky right-0 ml-auto flex shrink-0 items-center gap-1 bg-white py-4 pr-5 pl-3 text-blue-500 shadow-[-12px_0_12px_-4px_white] md:pr-0"
+        >
           채용 중인 공고 {jobs.length}
           {hasMore ? '+' : ''}
           <span aria-hidden="true" className="icon-[lucide--arrow-up-right] size-3.5" />

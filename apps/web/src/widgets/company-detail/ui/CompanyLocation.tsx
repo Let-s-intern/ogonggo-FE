@@ -63,7 +63,8 @@ async function LocationWithMap({ address }: { address: string }) {
   }
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.7fr)_minmax(220px,1fr)] sm:gap-5">
-      <div className="min-w-0">
+      {/* 지도는 sm 이상에서만 둔다. 모바일 폭에서는 임베드 지도가 칸의 일부만 채워 그려져, 시안처럼 주소 카드만 보인다. */}
+      <div className="hidden min-w-0 sm:block">
         <MapFrame
           src={osmEmbedUrl(point)}
           title={`${address} 지도`}
