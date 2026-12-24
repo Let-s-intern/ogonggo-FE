@@ -52,7 +52,7 @@ export function isNoticeCategory(value: string | undefined): value is NoticeCate
   return value !== undefined && value in NOTICE_CATEGORY_META;
 }
 
-/** `N` 표시를 붙이는 기간. 공지는 하루에 여러 건 올라오지 않아 채용공고(24시간)보다 길게 둔다. */
+/** `N` 표시를 붙이는 기간. 공지는 하루에 여러 건 올라오지 않아 채용공고(등록 당일)보다 길게 둔다. */
 const NEW_NOTICE_DAYS = 7;
 
 /** 최근 공지인가(`N` 표시). 작성일은 시간대 없는 한국 시간이라 날짜만 비교한다. */
