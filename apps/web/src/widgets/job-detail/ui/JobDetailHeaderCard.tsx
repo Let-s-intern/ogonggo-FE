@@ -24,7 +24,7 @@ export interface JobDetailHeaderCardProps {
   recruitmentType: JobRecruitmentType;
   recruitmentEndAt?: string;
   viewCount: number;
-  /** 등록 시각. 24시간 안이면 제목 앞에 주황 `N` 을 단다(`isNewJob`). */
+  /** 등록 시각. 오늘이면 제목 앞에 주황 `N` 을 단다(`isNewJob`). */
   registeredAt?: string;
   /**
    * `page` 는 `/jobs/[jobId]` 화면(v12 시안), `modal` 은 공고 달력의 상세 모달이다. 모달은 v6 시안

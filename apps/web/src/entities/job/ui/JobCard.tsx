@@ -167,7 +167,7 @@ export function JobCard({
   ) : null;
 
   /*
-   * 등록 24시간 안이면 제목 앞에 주황 동그라미 `N` 을 붙인다(`isNewJob`, 2026-11-05 사용자 시안). 전에는 D-day 앞의
+   * 오늘 등록됐으면 제목 앞에 주황 동그라미 `N` 을 붙인다(`isNewJob`, 2026-11-05 사용자 시안). 전에는 D-day 앞의
    * 초록 `NEW` 알약이었다.
    */
   const isNew = isNewJob(job.registeredAt);
