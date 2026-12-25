@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { UserCompanyFinanceResponse } from '@ogonggo/api';
-import { Badge } from '@ogonggo/ui';
+import { Badge, cn } from '@ogonggo/ui';
 import {
   fetchCompany,
   fetchCompanyClosedJobs,
@@ -204,11 +204,19 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
               </>
             ) : null}
 
-            <h3 className="mt-8 text-base font-semibold text-gray-900">기업 소개</h3>
-            <p className="mt-3 text-sm whitespace-pre-line text-gray-600">
-              {company.intro ?? '등록된 기업 소개가 없어요.'}
-            </p>
-            <dl className="mt-5 grid grid-cols-[5rem_minmax(0,1fr)] gap-y-3 text-sm md:grid-cols-[8rem_minmax(0,1fr)]">
+            {/* 소개 글이 없으면 제목째 뺀다. 운영의 기업관 회사 350곳 모두 소개가 비어 있어(2026-12-26 실측) 빈 안내만 되풀이됐다. */}
+            {company.intro ? (
+              <>
+                <h3 className="mt-8 text-base font-semibold text-gray-900">기업 소개</h3>
+                <p className="mt-3 text-sm whitespace-pre-line text-gray-600">{company.intro}</p>
+              </>
+            ) : null}
+            <dl
+              className={cn(
+                'grid grid-cols-[5rem_minmax(0,1fr)] gap-y-3 text-sm md:grid-cols-[8rem_minmax(0,1fr)]',
+                company.intro ? 'mt-5' : 'mt-8',
+              )}
+            >
               {company.legalName ? (
                 <>
                   <dt className="text-gray-500">법인명</dt>
@@ -341,7 +349,12 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
         </div>
         <aside id="company-jobs" className="scroll-mt-6 md:pt-10">
           <div className="md:sticky md:top-6">
-            <CompanyJobs companyName={company.name} jobs={jobs} hasMore={hasMore} />
+            <CompanyJobs
+              companyId={company.companyId}
+              companyName={company.name}
+              jobs={jobs}
+              hasMore={hasMore}
+            />
           </div>
         </aside>
       </div>
