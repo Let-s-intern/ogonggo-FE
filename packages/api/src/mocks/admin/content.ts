@@ -1,3 +1,8 @@
+import {
+  buildCompanyNameIndex,
+  jobCompanyLinkOf,
+  jobCompanyLinkStatusOf,
+} from '../fixtures/company';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type {
   AdminBootcampDetailResponse,
@@ -67,6 +72,11 @@ const priorityExposedById = {
   job: new Map<number, boolean>(),
   bootcamp: new Map<number, boolean>(),
 };
+
+/** 기업관 회사 연결 칸(`companyId`, `linkedCompanyName`, `companyLocked`)을 지금의 별칭·직접 지정 저장소로 계산해 얹는다. */
+function withCompanyLink<T extends { id: number; companyName: string; title: string }>(row: T) {
+  return { ...row, ...jobCompanyLinkOf(buildCompanyNameIndex(), row) };
+}
 
 function withPriorityExposed<T extends { id: number }>(
   kind: keyof typeof priorityExposedById,
@@ -147,9 +157,14 @@ const listJobsHandler = http.get('*/api/v1/admin/jobs', ({ request }) => {
   const source = url.searchParams.get('source') ?? '';
   const reviewStatus = url.searchParams.get('reviewStatus') ?? '';
   const recruitmentStatus = url.searchParams.get('recruitmentStatus') ?? '';
+  const companyLinkStatus = url.searchParams.get('companyLinkStatus') ?? '';
+  const companyIndex = buildCompanyNameIndex();
   const { page, size } = readPaging(url);
 
   const filtered = ADMIN_JOB_FIXTURES.filter((job) => {
+    if (companyLinkStatus && jobCompanyLinkStatusOf(companyIndex, job) !== companyLinkStatus) {
+      return false;
+    }
     if (keyword && !matches(`${job.title} ${job.companyName}`, keyword)) {
       return false;
     }
@@ -172,7 +187,9 @@ const listJobsHandler = http.get('*/api/v1/admin/jobs', ({ request }) => {
   const sorted = sortContent(filtered, readSort(url));
   const paged = paginate(sorted, page, size);
   const body: PageResponseAdminJobSummaryResponse = {
-    items: paged.items.map((job) => withPriorityExposed('job', withInspectedAt(toJobSummary(job)))),
+    items: paged.items.map((job) =>
+      withCompanyLink(withPriorityExposed('job', withInspectedAt(toJobSummary(job)))),
+    ),
     pageInfo: paged.pageInfo,
   };
   return HttpResponse.json(ok(body), { status: 200 });
@@ -184,7 +201,9 @@ const getJobHandler = http.get('*/api/v1/admin/jobs/:jobId', ({ params }) => {
   if (!job) {
     return HttpResponse.json(notFound('채용공고를 찾을 수 없습니다.'), { status: 404 });
   }
-  return HttpResponse.json(ok(withPriorityExposed('job', withInspection(job))), { status: 200 });
+  return HttpResponse.json(ok(withCompanyLink(withPriorityExposed('job', withInspection(job)))), {
+    status: 200,
+  });
 });
 
 /**
@@ -488,7 +507,9 @@ const patchJobHandler = http.patch('*/api/v1/admin/jobs/:jobId', async ({ params
     clearRejection('JOB', job.id);
   }
 
-  return HttpResponse.json(ok(withPriorityExposed('job', withInspection(job))), { status: 200 });
+  return HttpResponse.json(ok(withCompanyLink(withPriorityExposed('job', withInspection(job)))), {
+    status: 200,
+  });
 });
 
 const patchBootcampHandler = http.patch(

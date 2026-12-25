@@ -13,7 +13,6 @@ import {
   formatWon,
   formatYearMonth,
 } from '@/entities/company/model/format';
-import { jobCompanyNamesOf } from '@/entities/company/model/jobCompanyNames';
 import { buildCompanyJobStats } from '@/entities/company/model/jobStats';
 import { CompanyLogo } from '@/entities/job/ui/CompanyLogo';
 import { formatDateDots } from '@/shared/lib/localDate';
@@ -90,9 +89,9 @@ function ChartCard({
  * 기업관 상세. 시안(`기업관 상세 · Desktop/정보 충분.png`·`정보 부족.png`)의 왼쪽 본문 가운데 사용자 API 가 값을 주는
  * 섹션만 그린다: 기업정보, 인원·재무 현황, 기업 구조, 기업 위치. 값이 없는 칸과 섹션은 그리지 않는다.
  *
- * 오른쪽 `채용 중인 공고` 는 공고 목록을 회사 이름으로 찾아 채운다(`fetchCompanyJobs`).
+ * 오른쪽 `채용 중인 공고` 는 서버가 이 회사에 이어 둔 공고다(`fetchCompanyJobs`, 공고 목록의 `companyId` 조건).
  *
- * `채용 경향` 도 같은 방식으로 찾은 공고(모집 중 + 마감)를 집계한 것이다(`CompanyHiringTrend`).
+ * `채용 경향` 도 같은 방식으로 받은 공고(모집 중 + 마감)를 집계한 것이다(`CompanyHiringTrend`).
  *
  * 시안에 있지만 API 없음으로 뺀 것: `기업 소식`, `함께 살펴볼 기업`, 브랜드 메시지, `일하는 환경과 조직 문화`, `관심기업`, 조회 수.
  */
@@ -101,10 +100,9 @@ export async function CompanyDetailView({ companyId }: { companyId: number }) {
     fetchCompany(companyId),
     fetchCompanyExtras(companyId),
   ]);
-  const jobCompanyNames = jobCompanyNamesOf(company);
   const [{ jobs, hasMore }, closedJobs] = await Promise.all([
-    fetchCompanyJobs(company.companyId, jobCompanyNames),
-    fetchCompanyClosedJobs(company.companyId, jobCompanyNames),
+    fetchCompanyJobs(company.companyId),
+    fetchCompanyClosedJobs(company.companyId),
   ]);
   const jobStats = buildCompanyJobStats(jobs, closedJobs, new Date());
   const { headcount, structure, products } = extras;

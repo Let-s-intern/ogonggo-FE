@@ -61,6 +61,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/content/jobs', label: '채용공고' },
       // `/content/jobs/...` 아래에 두면 메뉴 링크(`end` 없음)가 `채용공고` 까지 함께 켠다. `반려한 문의` 와 같은 이유다.
       { path: '/content/new-jobs', label: '오늘 올라온 공고' },
+      // 서버가 기업관 회사에 잇지 못한 채용공고를 직접 잇는 곳. `/content/jobs/...` 아래에 두지 않는 이유는 위와 같다.
+      { path: '/content/company-job-link', label: '기업관 미연결 공고' },
       { path: '/content/bootcamps', label: '부트캠프' },
       { path: '/content/side-studies', label: '사이드·스터디' },
       { path: '/content/concerns', label: '취준고민' },

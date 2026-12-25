@@ -4,6 +4,7 @@
  * Ogonggo User API
  * OpenAPI spec version: v1
  */
+import type { UserCompanyLatestJobResponse } from './userCompanyLatestJobResponse';
 import type { UserCompanySummaryResponseSize } from './userCompanySummaryResponseSize';
 
 export interface UserCompanySummaryResponse {
@@ -14,4 +15,7 @@ export interface UserCompanySummaryResponse {
   legalName?: string;
   /** 공공데이터로 추정한 규모. 판단할 값이 없으면 null */
   size?: UserCompanySummaryResponseSize;
+  /** 이 회사의 모집 중 공고 수. 게시 중인 공고만 셉니다 */
+  recruitingJobCount: number;
+  latestJob?: UserCompanyLatestJobResponse;
 }

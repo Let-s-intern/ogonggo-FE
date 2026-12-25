@@ -7,7 +7,6 @@ import {
   fetchCompanyJobs,
 } from '@/entities/company/api/companyHall';
 import { COMPANY_DATA_SOURCE_NOTE, formatYearMonth } from '@/entities/company/model/format';
-import { jobCompanyNamesOf } from '@/entities/company/model/jobCompanyNames';
 import { JobCard } from '@/entities/job/ui/JobCard';
 import { ChevronIcon } from '@/shared/ui/icons';
 import {
@@ -86,7 +85,7 @@ async function CompanyTabExtras({
   const [headcount, financeItems, { jobs }] = await Promise.all([
     fetchCompanyHeadcount(company.companyId),
     fetchCompanyFinances(company.companyId),
-    fetchCompanyJobs(company.companyId, jobCompanyNamesOf(company)),
+    fetchCompanyJobs(company.companyId),
   ]);
   const otherJobs = jobs.filter((job) => job.id !== jobId).slice(0, OTHER_JOB_COUNT);
   const months = headcount?.items ?? [];

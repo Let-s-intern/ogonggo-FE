@@ -261,6 +261,8 @@ const toAdminJob = ({
     priorityExposed: true,
     // 목 공고는 모두 회원이 직접 올렸거나 수집한 것이다.
     adminRegistered: false,
+    // 기업관 회사 연결은 어드민 목(`../admin/content.ts`의 `withCompanyLink`)이 응답에 얹는다.
+    companyLocked: false,
     ...(source === 'COMPANY' ? { reviewStatus: reviewStatusFor(id, registeredAt) } : {}),
   };
 };

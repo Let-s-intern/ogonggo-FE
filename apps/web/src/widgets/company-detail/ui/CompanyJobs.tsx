@@ -79,7 +79,7 @@ export function CompanyJobRow({ job, position }: { job: JobSummary; position: nu
 }
 
 /**
- * 시안 오른쪽의 `채용 중인 공고` 카드. 공고는 `fetchCompanyJobs` 가 회사 이름으로 찾아 준 것이고, 앞의 네 건만 보인다.
+ * 시안 오른쪽의 `채용 중인 공고` 카드. 공고는 `fetchCompanyJobs` 가 받은 이 회사의 모집 중 공고이고, 앞의 네 건만 보인다.
  * `전체 보기` 는 채용공고 목록의 이름 검색으로 보낸다 — 회사로 거르는 목록 화면이 따로 없다.
  * 모집 중인 공고가 없으면 카드는 남기고 그 사실을 적는다.
  */

@@ -628,4 +628,10 @@ export interface AdminJobSummaryResponse {
   ownerOrganizationName?: string;
   /** 공고를 등록한 비즈니스 회원의 담당자 이름입니다. 소유자가 없는 수집 공고이거나 회원의 기업 정보가 없으면 null입니다. */
   ownerManagerName?: string;
+  /** 이어진 기업관 회사의 식별자입니다. 없으면 null입니다. */
+  companyId?: number;
+  /** 이어진 기업관 회사의 이름입니다. 공고에 적힌 회사명(companyName)과 다를 수 있습니다. 없으면 null입니다. */
+  linkedCompanyName?: string;
+  /** 운영자가 기업관 회사를 직접 정했는지입니다. companyId가 null인데 true면 연결 안 함으로 고정한 공고입니다. */
+  companyLocked: boolean;
 }
