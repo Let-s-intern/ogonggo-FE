@@ -18,7 +18,7 @@ const config: Config = {
       departments: {
         운영: ['*'],
         영업: ['get_advertisement_inquiry_today_count'],
-        기업관: ['*', 'write:*'],
+        기업관: ['*'],
         별칭만: ['list_hall_companies', 'add_company_job_name'],
       },
       members: {
@@ -389,11 +389,6 @@ describe('MCP', () => {
     const ops = await signIn();
     const opsList = await (await mcp(ops.tokens.access_token, { method: 'tools/list' })).json();
     expect(opsList.result.tools.length).toBeGreaterThan(10);
-    expect(
-      opsList.result.tools.every(
-        (tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint,
-      ),
-    ).toBe(true);
 
     const sales = await signIn('sales@example.com', 'sales-password');
     const salesList = await (await mcp(sales.tokens.access_token, { method: 'tools/list' })).json();
@@ -502,15 +497,15 @@ describe('MCP', () => {
   const callTool = async (accessToken: string | undefined, name: string, args: unknown) =>
     (await mcp(accessToken, { method: 'tools/call', params: { name, arguments: args } })).json();
 
-  it('쓰기 tool 은 `*` 로 열리지 않고 `write:*` 나 이름으로만 열린다', async () => {
-    const ops = await toolNames((await signIn()).tokens.access_token);
-    expect(ops.map((tool) => tool.name)).toContain('list_unmatched_company_job_names');
-    expect(ops.some((tool) => WRITE_TOOLS.includes(tool.name))).toBe(false);
-
-    const hall = await toolNames(
-      (await signIn('hall@example.com', 'hall-password')).tokens.access_token,
-    );
+  it('`*` 는 쓰기 tool 까지 열고, 쓰기 tool 만 읽기 전용 표시가 꺼진다', async () => {
+    const hall = await toolNames((await signIn()).tokens.access_token);
+    expect(hall.map((tool) => tool.name)).toContain('list_unmatched_company_job_names');
     const hallWrites = hall.filter((tool) => WRITE_TOOLS.includes(tool.name));
+    expect(
+      hall
+        .filter((tool) => !WRITE_TOOLS.includes(tool.name))
+        .every((tool) => tool.annotations.readOnlyHint),
+    ).toBe(true);
     expect(hallWrites.map((tool) => tool.name).sort()).toEqual([...WRITE_TOOLS].sort());
     expect(hallWrites.every((tool) => !tool.annotations.readOnlyHint)).toBe(true);
     expect(hallWrites.filter((tool) => tool.annotations.destructiveHint)).toEqual([
@@ -526,8 +521,8 @@ describe('MCP', () => {
     ]);
   });
 
-  it('`*` 만 가진 부서는 쓰기 tool 을 부를 수 없다', async () => {
-    const { tokens } = await signIn();
+  it('이름을 적어 받은 부서는 적히지 않은 쓰기 tool 을 부를 수 없다', async () => {
+    const { tokens } = await signIn('alias@example.com', 'alias-password');
     backend.calls.length = 0;
     const body = await callTool(tokens.access_token, 'set_jobs_company', {
       ids: [1],
