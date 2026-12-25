@@ -225,7 +225,7 @@ function JobFilterSheet({
           aria-label={FILTER_GROUPS[tab].label}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5"
         >
-          {FILTER_GROUPS[tab].single ? (
+          {FILTER_GROUPS[tab].chips ? (
             <FilterChipGroup
               key={tab}
               group={FILTER_GROUPS[tab]}

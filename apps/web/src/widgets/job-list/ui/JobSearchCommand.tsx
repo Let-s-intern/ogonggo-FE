@@ -33,7 +33,6 @@ const JOB_SEARCH_FIELDS: SearchField[] = [
     key: 'regions',
     label: '지역',
     options: toOptions(FILTER_GROUPS.regions.options),
-    single: true,
   },
   {
     key: 'employmentTypes',

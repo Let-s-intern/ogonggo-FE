@@ -53,7 +53,7 @@ export const enumCatalogAssertions: true[] = [
   {} as Equal<EnumValue<'JobField'>, Admin.ListJobsJobField>,
   {} as Equal<EnumValue<'JobRole'>, User.ListPublicJobsJobRoleItem>,
   {} as Equal<EnumValue<'JobRole'>, Admin.ListJobsJobRoleItem>,
-  {} as Equal<EnumValue<'Region'>, User.ListPublicJobsRegion>,
+  {} as Equal<EnumValue<'Region'>, User.ListPublicJobsRegionItem>,
   {} as Equal<EnumValue<'BootcampOperationType'>, User.GetRecruitmentPostsProgressMethodsItem>,
   {} as Equal<
     EnumValue<'RecruitmentPostProgressMethod'>,

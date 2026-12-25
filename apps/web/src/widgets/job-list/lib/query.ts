@@ -5,6 +5,7 @@ import {
   JOB_ROLES,
   jobRolesOf,
   REGION_LABELS,
+  REGION_OPTIONS,
   toJobField,
 } from '@/entities/job/model/labels';
 import type {
@@ -32,8 +33,8 @@ export interface JobListQuery {
   /** 요구 경력. `employmentTypes` 와 같은 규칙이다. */
   experienceTypes?: JobExperienceType[];
   /**
-   * 근무 지역(시·도). 다른 필터와 모양을 맞춰 배열이지만 하나만 든다 — `GET /api/v1/jobs` 의 `region` 이
-   * 값 하나만 받는다(되풀이해 보내면 첫 값만 쓴다, 2026-10-15 실측). 없으면 걸지 않는다.
+   * 근무 지역(시·도). `employmentTypes` 와 같은 규칙이다. `GET /api/v1/jobs` 가 `region` 을 여러 번
+   * 받는다(ogonggo-BE #204, 2026-12-25). 시·군·구(`subRegion`)는 화면에 고르는 곳이 없어 보내지 않는다.
    */
   regions?: JobRegion[];
   /** 직무 필터에서 `전체` 로 고른 직군들. */
@@ -71,9 +72,8 @@ export function buildJobListHref(
   for (const type of merged.experienceTypes ?? []) {
     params.append('experienceType', type);
   }
-  // 하나만 싣는다. 여럿이 들어와도 API 는 첫 값만 쓰므로 주소가 실제 필터와 어긋나지 않게 맞춘다.
-  if (merged.regions?.[0]) {
-    params.set('region', merged.regions[0]);
+  for (const region of merged.regions ?? []) {
+    params.append('region', region);
   }
   for (const field of merged.jobFields ?? []) {
     params.append('jobField', field);
@@ -118,15 +118,14 @@ export function parseExperienceTypes(
 }
 
 /**
- * 주소의 `region`. 아는 시·도 하나만 남기고, 같은 이름이 되풀이되면 첫 값만 본다. 모르는 값은 버린다 —
- * 그대로 보내면 API 가 400 을 돌려줘 홈 전체가 에러 화면이 된다. `Object.hasOwn` 인 이유는
- * `parseEnumList` 와 같다(`toString` 같은 프로토타입 키).
+ * 주소의 `region`. 채용 형태와 같은 규칙이다(`parseEnumList`) — 아는 시·도만 남기고 겹친 값은 합친다.
+ * 순서는 지역 칩의 순서(`REGION_OPTIONS`)로 맞춘다. 모르는 값은 버린다 — 그대로 보내면 API 가 400 을
+ * 돌려줘 홈 전체가 에러 화면이 된다.
  */
 export function parseRegions(value: string | string[] | undefined): JobRegion[] | undefined {
-  const first = [value ?? []].flat()[0];
-  return first !== undefined && Object.hasOwn(REGION_LABELS, first)
-    ? [first as JobRegion]
-    : undefined;
+  const given = new Set([value ?? []].flat().filter((item) => Object.hasOwn(REGION_LABELS, item)));
+  const picked = REGION_OPTIONS.map(([option]) => option).filter((option) => given.has(option));
+  return picked.length > 0 && picked.length < REGION_OPTIONS.length ? picked : undefined;
 }
 
 /** 주소의 `q`. 같은 이름이 되풀이돼 배열로 와도 첫 값만 쓴다. */
@@ -225,8 +224,8 @@ export function buildJobsApiUrl(query: JobListQuery, size: number): string {
   for (const type of query.experienceTypes ?? []) {
     params.append('experienceType', type);
   }
-  if (query.regions?.[0]) {
-    params.set('region', query.regions[0]);
+  for (const region of query.regions ?? []) {
+    params.append('region', region);
   }
   const { jobField, jobRole } = toJobRoleParams(query);
   if (jobField) {

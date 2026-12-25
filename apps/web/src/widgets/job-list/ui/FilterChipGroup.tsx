@@ -6,7 +6,7 @@ import type { FilterGroup } from '../lib/filter';
 
 export interface FilterChipGroupProps {
   group: FilterGroup;
-  /** 고른 값. 하나만 든다. */
+  /** 고른 값들. */
   selected: readonly string[];
   onSelect: (value: string) => void;
   /** `전체` 를 눌렀을 때. 선택을 비운다. */
@@ -23,9 +23,9 @@ export interface FilterChipGroupProps {
 }
 
 /**
- * 값 하나를 고르는 칩 묶음(`FilterGroup.single`). 지역처럼 항목이 많고 API 가 하나만 받는 필터라
- * 체크박스를 늘어놓지 않고 칩 격자로 둔다 — 사이드바가 화면에 붙어 있어 세로로 길어지면 아래가 잘리고,
- * 선택 상자는 고르기 전에는 무엇이 있는지 보이지 않는다. 고른 칩을 다시 누르면 해제된다.
+ * 여러 값을 고르는 칩 묶음(`FilterGroup.chips`). 지역처럼 항목이 많은 필터라 체크박스를 늘어놓지
+ * 않고 칩 격자로 둔다 — 사이드바가 화면에 붙어 있어 세로로 길어지면 아래가 잘리고, 선택 상자는 고르기
+ * 전에는 무엇이 있는지 보이지 않는다. 고른 칩을 다시 누르면 해제된다.
  * PC 사이드바와 모바일 시트가 같이 쓴다.
  */
 export function FilterChipGroup({
