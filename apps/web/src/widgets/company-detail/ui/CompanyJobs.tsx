@@ -80,20 +80,28 @@ export function CompanyJobRow({ job, position }: { job: JobSummary; position: nu
 
 /**
  * 시안 오른쪽의 `채용 중인 공고` 카드. 공고는 `fetchCompanyJobs` 가 받은 이 회사의 모집 중 공고이고, 앞의 네 건만 보인다.
- * `전체 보기` 는 채용공고 목록의 이름 검색으로 보낸다 — 회사로 거르는 목록 화면이 따로 없다.
- * 모집 중인 공고가 없으면 카드는 남기고 그 사실을 적는다.
+ * 네 건을 넘으면 `전체 보기` 가 회사별 공고 목록(`/companies/{id}/jobs`)으로 보낸다. 전에는 채용공고 목록의 이름 검색으로
+ * 보냈는데, 검색은 제목·본문도 봐서 건수가 어긋났다(2026-12-26 운영 실측: 에이피알 20건 → 검색 0건, 쿠팡 10건 → 36건).
+ * 네 건 이하면 다 보인 것이라 버튼이 없다. 모집 중인 공고가 없으면 카드는 남기고 그 사실을 적는다.
  */
 export function CompanyJobs({
+  companyId,
   companyName,
   jobs,
   hasMore,
 }: {
+  companyId: number;
   companyName: string;
   jobs: JobSummary[];
   /** 찾은 것보다 더 있을 수 있는지. 그러면 건수 뒤에 `+` 를 붙인다. */
   hasMore: boolean;
 }) {
-  const listHref = `/?q=${encodeURIComponent(companyName)}`;
+  const moreHref =
+    jobs.length === 0
+      ? '/'
+      : jobs.length > VISIBLE_COUNT
+        ? `/companies/${companyId}/jobs`
+        : undefined;
   return (
     <section className="rounded-xl border border-gray-200">
       <div className="border-b border-gray-100 p-5">
@@ -117,15 +125,17 @@ export function CompanyJobs({
       ) : (
         <p className="px-5 py-8 text-center text-sm text-gray-500">지금 모집 중인 공고가 없어요.</p>
       )}
-      <div className="p-5 pt-1">
-        <Link
-          href={jobs.length > 0 ? listHref : '/'}
-          className="flex h-11 items-center justify-center gap-1 rounded-lg bg-blue-500 text-sm font-semibold text-white transition-colors hover:bg-blue-600"
-        >
-          {jobs.length > 0 ? `${companyName} 채용공고 전체 보기` : '다른 채용공고 보러 가기'}
-          <ChevronIcon direction="right" className="h-4 w-4" />
-        </Link>
-      </div>
+      {moreHref ? (
+        <div className="p-5 pt-1">
+          <Link
+            href={moreHref}
+            className="flex h-11 items-center justify-center gap-1 rounded-lg bg-blue-500 text-sm font-semibold text-white transition-colors hover:bg-blue-600"
+          >
+            {jobs.length > 0 ? `${companyName} 채용공고 전체 보기` : '다른 채용공고 보러 가기'}
+            <ChevronIcon direction="right" className="h-4 w-4" />
+          </Link>
+        </div>
+      ) : null}
     </section>
   );
 }

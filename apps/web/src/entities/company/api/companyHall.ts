@@ -9,6 +9,7 @@ import {
   listPublicCompanyProducts,
   listPublicJobs,
   ListPublicJobsRecruitmentStatus,
+  type PageInfo,
   type PageResponseUserCompanySummaryResponse,
   type SuccessResponsePageResponseUserCompanySummaryResponse,
   type SuccessResponsePageResponseUserJobSummaryResponse,
@@ -58,8 +59,15 @@ export async function fetchCompanyPage(
   return dropNulls(body).data;
 }
 
-/** 404 는 `httpClient` 가 `... failed: 404` 로 던진다. 공고 상세(`fetchJobDetail`)와 같은 규칙으로 `notFound()` 로 바꾼다. */
+/**
+ * 404 는 `httpClient` 가 `... failed: 404` 로 던진다. 공고 상세(`fetchJobDetail`)와 같은 규칙으로 `notFound()` 로 바꾼다.
+ * 주소의 회사 번호가 자연수가 아니면(`/companies/abc` → `NaN`) 조회하지 않고 404 다 — 서버는 그 조회에 400 을 줘
+ * 그대로 보내면 없는 회사가 아니라 오류 화면이 된다(2026-12-26 운영 실측).
+ */
 export async function fetchCompany(companyId: number): Promise<UserCompanyDetailResponse> {
+  if (!Number.isInteger(companyId) || companyId < 1) {
+    notFound();
+  }
   let body: SuccessResponseUserCompanyDetailResponse;
   try {
     body = (await getPublicCompany(
@@ -236,6 +244,33 @@ export async function fetchCompanyJobs(companyId: number): Promise<CompanyJobsRe
     return { jobs, hasMore: totalPages > 1 };
   } catch {
     return { jobs: [], hasMore: false };
+  }
+}
+
+export interface CompanyJobPage {
+  jobs: JobSummary[];
+  pageInfo: PageInfo;
+}
+
+/**
+ * 이 회사의 모집 중인 공고 한 쪽. 회사별 공고 목록 화면(`/companies/{id}/jobs`)이 쓴다. 기업 상세의 카드와 같은 조건
+ * (`companyId`, 모집 중)이라 건수가 서로 맞는다. 받지 못하면 빈 쪽이다.
+ */
+export async function fetchCompanyJobPage(
+  companyId: number,
+  page: number,
+  size: number,
+): Promise<CompanyJobPage> {
+  const empty = { pageNum: page, pageSize: size, totalElements: 0, totalPages: 0 };
+  try {
+    const body = (await listPublicJobs(
+      { companyId, size, page, recruitmentStatus: ListPublicJobsRecruitmentStatus.RECRUITING },
+      JOB_CACHE,
+    )) as unknown as SuccessResponsePageResponseUserJobSummaryResponse;
+    const data = dropNulls(body).data;
+    return { jobs: data?.items ?? [], pageInfo: data?.pageInfo ?? empty };
+  } catch {
+    return { jobs: [], pageInfo: empty };
   }
 }
 
