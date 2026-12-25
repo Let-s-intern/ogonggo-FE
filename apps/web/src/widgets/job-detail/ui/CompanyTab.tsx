@@ -55,7 +55,7 @@ export function CompanyTab({
   return (
     <div className="flex flex-col gap-10">
       <Section title={company.name}>
-        <CompanyStatGrid items={stats} />
+        <CompanyStatGrid items={stats} tone="white" />
       </Section>
       <Suspense fallback={null}>
         <CompanyTabExtras company={company} jobId={jobId} />

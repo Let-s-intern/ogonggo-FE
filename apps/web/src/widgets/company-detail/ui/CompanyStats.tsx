@@ -81,15 +81,18 @@ function Stat({
   value,
   note,
   wide,
+  white,
 }: {
   label: string;
   value: string;
   note?: ReactNode;
+  /** 칸 바탕을 흰색으로 한다(`CompanyStatGrid` 의 `tone="white"`). */
+  white?: boolean;
   /** 2열 격자에서 두 칸을 다 쓴다. 칸이 홀수일 때 마지막 칸에 줘서 빈 자리를 남기지 않는다. */
   wide?: boolean | string;
 }) {
   return (
-    <div className={cn('bg-gray-50 p-5 md:p-6', wide)}>
+    <div className={cn('p-5 md:p-6', white ? 'bg-white' : 'bg-gray-50', wide)}>
       <dt className="text-xs text-gray-500 md:text-sm">{label}</dt>
       <dd className="mt-2 text-xl font-bold text-gray-900 md:text-2xl">{value}</dd>
       {note ? <dd className="mt-1.5 text-xs text-gray-500">{note}</dd> : null}
@@ -97,12 +100,24 @@ function Stat({
   );
 }
 
-/** 요약 칸 격자. 좁은 화면은 2열이고 칸이 홀수면 마지막 칸이 한 줄을 쓴다. */
-export function CompanyStatGrid({ items }: { items: CompanyStatItem[] }) {
+/**
+ * 요약 칸 격자. 좁은 화면은 2열이고 칸이 홀수면 마지막 칸이 한 줄을 쓴다.
+ *
+ * `tone="white"` 는 칸 바탕이 흰색이고 바깥에 테두리를 두른다 — 회색 바탕이 빠지면 격자의 가장자리가 보이지 않는다.
+ * 채용공고 상세의 `기업 정보` 탭이 쓴다(사용자 요청, 2026-12-26). 기업 상세는 회색 그대로다.
+ */
+export function CompanyStatGrid({
+  items,
+  tone = 'gray',
+}: {
+  items: CompanyStatItem[];
+  tone?: 'gray' | 'white';
+}) {
   return (
     <dl
       className={cn(
         'grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200',
+        tone === 'white' && 'border border-gray-200',
         // 세 칸(매출이 없는 회사)은 한 줄에 셋을 놓는다. 좁은 화면에서는 2열에 마지막 칸이 한 줄을 쓴다.
         items.length === 3 && 'sm:grid-cols-3',
       )}
@@ -113,6 +128,7 @@ export function CompanyStatGrid({ items }: { items: CompanyStatItem[] }) {
           label={item.label}
           value={item.value}
           note={item.note}
+          white={tone === 'white'}
           wide={
             items.length % 2 === 1 &&
             index === items.length - 1 &&

@@ -25,7 +25,9 @@ export interface AppDeps {
 const SERVER_INFO = { name: 'ogonggo-admin', version: '0.1.0' };
 
 const INSTRUCTIONS =
-  '오공고 관리자 데이터를 조회하는 도구입니다. 모두 읽기 전용이며 관리자 콘솔과 같은 데이터를 돌려줍니다. ' +
+  '오공고 관리자 데이터를 다루는 도구입니다. 관리자 콘솔과 같은 데이터를 돌려줍니다. 대부분 읽기 전용이고, ' +
+  '기업관 회사와 채용공고를 잇는 도구(add_company_job_name, delete_company_job_name, set_jobs_company, unlock_job_company)만 운영 데이터를 바꿉니다. ' +
+  '바꾸는 도구는 부르기 전에 무엇을 어느 회사에 잇는지 사용자에게 확인하세요. ' +
   '목록은 page(1부터)·size(최대 100)로 나눠 받고, 응답의 pageInfo.totalElements 가 전체 건수입니다. ' +
   '회원 정보에는 개인정보가 있으니 필요한 만큼만 인용하세요.';
 
@@ -404,7 +406,7 @@ export function createApp(deps: AppDeps) {
     const server = buildMcpServer({
       email: claims.sub,
       department,
-      allowedTools: ADMIN_TOOLS.filter((tool) => canUseTool(cfg.access, claims.sub, tool.name)),
+      allowedTools: ADMIN_TOOLS.filter((tool) => canUseTool(cfg.access, claims.sub, tool)),
       serviceAccount: getServiceAccount(),
       log,
     });
@@ -435,15 +437,19 @@ function buildMcpServer(options: {
         inputSchema: tool.input,
         annotations: {
           title: tool.title,
-          readOnlyHint: true,
-          destructiveHint: false,
+          readOnlyHint: !tool.write,
+          destructiveHint: tool.destructive ?? false,
           openWorldHint: false,
         },
       },
       async (args: Record<string, unknown>) => {
         const startedAt = Date.now();
         try {
-          const data = await options.serviceAccount.get(tool.path(args), queryOf(tool, args));
+          const data = await options.serviceAccount.request(
+            tool.method ?? 'GET',
+            tool.path(args),
+            tool.body ? { body: tool.body(args) } : { query: queryOf(tool, args) },
+          );
           options.log({
             event: 'tool_call',
             email: options.email,
@@ -451,10 +457,17 @@ function buildMcpServer(options: {
             tool: tool.name,
             status: 200,
             ms: Date.now() - startedAt,
+            // 쓰기는 BE 에 서비스 계정만 남는다. 누가 무엇을 바꿨는지는 이 로그가 유일한 기록이라 인자를 함께 남긴다.
+            ...(tool.write ? { write: true, args } : {}),
           });
-          return {
-            content: [{ type: 'text' as const, text: JSON.stringify(data ?? null, null, 2) }],
-          };
+          // 본문이 없는 응답(204)은 `null` 대신 반영됐다는 사실을 돌려준다.
+          const text =
+            data === undefined || data === null
+              ? tool.write
+                ? JSON.stringify({ ok: true }, null, 2)
+                : 'null'
+              : JSON.stringify(data, null, 2);
+          return { content: [{ type: 'text' as const, text }] };
         } catch (error) {
           const status = error instanceof OgonggoApiError ? error.status : 500;
           options.log({
@@ -465,6 +478,7 @@ function buildMcpServer(options: {
             status,
             ms: Date.now() - startedAt,
             error: String(error),
+            ...(tool.write ? { write: true, args } : {}),
           });
           const message =
             error instanceof OgonggoApiError

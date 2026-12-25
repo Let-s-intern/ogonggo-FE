@@ -15,8 +15,18 @@ const config: Config = {
   jwtSecret: new TextEncoder().encode('x'.repeat(48)),
   access: parseAccessPolicy(
     JSON.stringify({
-      departments: { 운영: ['*'], 영업: ['get_advertisement_inquiry_today_count'] },
-      members: { 'Ops@Example.com': '운영', 'sales@example.com': '영업' },
+      departments: {
+        운영: ['*'],
+        영업: ['get_advertisement_inquiry_today_count'],
+        기업관: ['*', 'write:*'],
+        별칭만: ['list_hall_companies', 'add_company_job_name'],
+      },
+      members: {
+        'Ops@Example.com': '운영',
+        'sales@example.com': '영업',
+        'hall@example.com': '기업관',
+        'alias@example.com': '별칭만',
+      },
     }),
   ),
   redirectUris: [CLAUDE_CALLBACK],
@@ -34,6 +44,8 @@ const PASSWORDS: Record<string, string> = {
   'sales@example.com': 'sales-password',
   'bot@example.com': 'bot-password',
   'outsider@example.com': 'outsider-password',
+  'hall@example.com': 'hall-password',
+  'alias@example.com': 'alias-password',
 };
 
 interface Call {
@@ -88,6 +100,16 @@ function fakeBackend() {
     if (url.startsWith(`${ADMIN_API}/api/v1/admin/`)) {
       if (headers.authorization !== `Bearer ${validAccess}`) {
         return Response.json({ code: 'UNAUTHORIZED', message: 'x' }, { status: 401 });
+      }
+      // 일괄 지정은 본문 없이 204 다.
+      if (init?.method === 'PATCH' && url === `${ADMIN_API}/api/v1/admin/jobs/company`) {
+        return new Response(null, { status: 204 });
+      }
+      if (init?.method === 'POST' && url.endsWith('/companies/9/job-company-names')) {
+        return Response.json(
+          { status: 409, code: 'COMPANY_JOB_NAME_DUPLICATED', message: '이미 다른 회사의 별칭' },
+          { status: 409 },
+        );
       }
       return Response.json({ status: 200, message: 'ok', data: { url } });
     }
@@ -462,6 +484,148 @@ describe('MCP', () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
     });
     expect(response.status).toBe(401);
+  });
+
+  const WRITE_TOOLS = [
+    'add_company_job_name',
+    'delete_company_job_name',
+    'set_jobs_company',
+    'unlock_job_company',
+  ];
+  const toolNames = async (accessToken: string | undefined) => {
+    const list = await (await mcp(accessToken, { method: 'tools/list' })).json();
+    return list.result.tools as {
+      name: string;
+      annotations: { readOnlyHint: boolean; destructiveHint: boolean };
+    }[];
+  };
+  const callTool = async (accessToken: string | undefined, name: string, args: unknown) =>
+    (await mcp(accessToken, { method: 'tools/call', params: { name, arguments: args } })).json();
+
+  it('쓰기 tool 은 `*` 로 열리지 않고 `write:*` 나 이름으로만 열린다', async () => {
+    const ops = await toolNames((await signIn()).tokens.access_token);
+    expect(ops.map((tool) => tool.name)).toContain('list_unmatched_company_job_names');
+    expect(ops.some((tool) => WRITE_TOOLS.includes(tool.name))).toBe(false);
+
+    const hall = await toolNames(
+      (await signIn('hall@example.com', 'hall-password')).tokens.access_token,
+    );
+    const hallWrites = hall.filter((tool) => WRITE_TOOLS.includes(tool.name));
+    expect(hallWrites.map((tool) => tool.name).sort()).toEqual([...WRITE_TOOLS].sort());
+    expect(hallWrites.every((tool) => !tool.annotations.readOnlyHint)).toBe(true);
+    expect(hallWrites.filter((tool) => tool.annotations.destructiveHint)).toEqual([
+      expect.objectContaining({ name: 'delete_company_job_name' }),
+    ]);
+
+    const alias = await toolNames(
+      (await signIn('alias@example.com', 'alias-password')).tokens.access_token,
+    );
+    expect(alias.map((tool) => tool.name).sort()).toEqual([
+      'add_company_job_name',
+      'list_hall_companies',
+    ]);
+  });
+
+  it('`*` 만 가진 부서는 쓰기 tool 을 부를 수 없다', async () => {
+    const { tokens } = await signIn();
+    backend.calls.length = 0;
+    const body = await callTool(tokens.access_token, 'set_jobs_company', {
+      ids: [1],
+      companyId: 3,
+    });
+    expect(body.error ?? body.result?.isError).toBeTruthy();
+    expect(backend.calls.some((c) => c.method !== 'GET' && c.url.startsWith(ADMIN_API))).toBe(
+      false,
+    );
+  });
+
+  it('별칭 추가는 POST 본문으로 보내고 누가 무엇을 바꿨는지 로그에 남긴다', async () => {
+    const { tokens } = await signIn('hall@example.com', 'hall-password');
+    const body = await callTool(tokens.access_token, 'add_company_job_name', {
+      companyId: 22,
+      name: 'SK telecom',
+      note: '영문 표기',
+    });
+    expect(body.result.isError).toBeFalsy();
+    const call = backend.calls.find((c) => c.method === 'POST' && c.url.startsWith(ADMIN_API));
+    expect(call?.url).toBe(`${ADMIN_API}/api/v1/admin/companies/22/job-company-names`);
+    expect(JSON.parse(call?.body ?? '{}')).toEqual({ name: 'SK telecom', note: '영문 표기' });
+    expect(call?.headers['content-type']).toBe('application/json');
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        event: 'tool_call',
+        email: 'hall@example.com',
+        tool: 'add_company_job_name',
+        status: 200,
+        write: true,
+        args: { companyId: 22, name: 'SK telecom', note: '영문 표기' },
+      }),
+    );
+  });
+
+  it('공고 직접 연결은 PATCH 로 보내고 본문 없는 204 를 성공으로 돌려준다', async () => {
+    const { tokens } = await signIn('hall@example.com', 'hall-password');
+    const linked = await callTool(tokens.access_token, 'set_jobs_company', {
+      ids: [5, 6],
+      companyId: 22,
+    });
+    expect(linked.result.isError).toBeFalsy();
+    expect(JSON.parse(linked.result.content[0].text)).toEqual({ ok: true });
+
+    await callTool(tokens.access_token, 'set_jobs_company', { ids: [7], companyId: null });
+    const bodies = backend.calls
+      .filter((c) => c.method === 'PATCH' && c.url === `${ADMIN_API}/api/v1/admin/jobs/company`)
+      .map((c) => JSON.parse(c.body));
+    expect(bodies).toEqual([
+      { ids: [5, 6], companyId: 22 },
+      { ids: [7], companyId: null },
+    ]);
+  });
+
+  it('고정 해제와 별칭 삭제는 경로의 인자를 본문·쿼리에 다시 싣지 않는다', async () => {
+    const { tokens } = await signIn('hall@example.com', 'hall-password');
+    await callTool(tokens.access_token, 'unlock_job_company', { jobId: 31 });
+    await callTool(tokens.access_token, 'delete_company_job_name', { companyId: 22, id: 4 });
+    const writes = backend.calls.filter((c) => c.method !== 'GET' && c.url.startsWith(ADMIN_API));
+    expect(writes.map((c) => [c.method, c.url, c.body])).toEqual([
+      ['PATCH', `${ADMIN_API}/api/v1/admin/jobs/31/company`, JSON.stringify({ unlock: true })],
+      ['DELETE', `${ADMIN_API}/api/v1/admin/companies/22/job-company-names/4`, ''],
+    ]);
+  });
+
+  it('서버가 거절하면 오류 코드와 문구를 돌려주고 실패도 로그에 남긴다', async () => {
+    const { tokens } = await signIn('hall@example.com', 'hall-password');
+    const body = await callTool(tokens.access_token, 'add_company_job_name', {
+      companyId: 9,
+      name: '중복',
+    });
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain('409 COMPANY_JOB_NAME_DUPLICATED');
+    expect(logs).toContainEqual(
+      expect.objectContaining({ tool: 'add_company_job_name', status: 409, write: true }),
+    );
+  });
+
+  it('잘못된 인자는 관리자 API 를 부르지 않고 거절한다', async () => {
+    const { tokens } = await signIn('hall@example.com', 'hall-password');
+    backend.calls.length = 0;
+    const body = await callTool(tokens.access_token, 'set_jobs_company', {
+      ids: [],
+      companyId: 22,
+    });
+    expect(body.error ?? body.result?.isError).toBeTruthy();
+    expect(backend.calls.some((c) => c.method === 'PATCH')).toBe(false);
+  });
+
+  it('미연결 목록은 연결 상태 조건을 쿼리로 보낸다', async () => {
+    const { tokens } = await signIn();
+    const body = await callTool(tokens.access_token, 'list_jobs', {
+      companyLinkStatus: 'UNLINKED',
+      keyword: 'APR',
+    });
+    expect(JSON.parse(body.result.content[0].text).url).toBe(
+      `${ADMIN_API}/api/v1/admin/jobs?keyword=APR&companyLinkStatus=UNLINKED`,
+    );
   });
 
   it('GET /mcp 는 405 로 답한다(상태 없는 서버)', async () => {

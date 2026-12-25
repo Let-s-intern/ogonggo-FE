@@ -32,7 +32,10 @@ export function buildCompanyListHref({ page, q }: CompanyListQuery): string {
   return query ? `/companies?${query}` : '/companies';
 }
 
-/** 목록 카드 한 장. 채용 중 건수와 최근 공고(썸네일·로고·제목)는 목록 응답의 `recruitingJobCount`·`latestJob` 이다. */
+/**
+ * 목록 카드 한 장. 채용 중 건수와 최근 공고(썸네일·로고·제목)는 목록 응답의 `recruitingJobCount`·`latestJob` 이다.
+ * 공고가 없는 회사는 건수 배지와 최근 공고 줄을 비운다(사용자 결정, 2026-12-26). 줄의 높이는 남겨 카드 높이가 같다.
+ */
 function CompanyCard({ company }: { company: UserCompanySummaryResponse }) {
   const latest = company.latestJob;
   const count = company.recruitingJobCount;
@@ -53,16 +56,18 @@ function CompanyCard({ company }: { company: UserCompanySummaryResponse }) {
               {COMPANY_SIZE_LABEL[company.size]}
             </Badge>
           ) : null}
-          <Badge tone={count > 0 ? 'main' : 'neutral'} className="px-2 py-0.5 text-xs font-bold">
-            {count > 0 ? `채용 중 ${count}` : '공고 없음'}
-          </Badge>
+          {count > 0 ? (
+            <Badge tone="main" className="px-2 py-0.5 text-xs font-bold">
+              채용 중 {count}
+            </Badge>
+          ) : null}
         </span>
       </div>
       <p className="line-clamp-2 text-base font-bold break-keep text-gray-900 transition-colors group-hover:text-blue-500">
         {company.name}
       </p>
       <p className="h-4 truncate text-xs text-gray-400">
-        {latest ? `최근 공고 · ${latest.title}` : '오공고 공고 없음'}
+        {latest ? `최근 공고 · ${latest.title}` : null}
       </p>
     </Link>
   );
