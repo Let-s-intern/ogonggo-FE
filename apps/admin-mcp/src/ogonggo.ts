@@ -101,30 +101,48 @@ export class ServiceAccount {
   }
 
   /** 관리자 API GET. `data` 를 돌려준다. 401 이면 토큰을 한 번 갱신하고 다시 부른다. */
-  async get<T = unknown>(path: string, query?: URLSearchParams): Promise<T> {
+  get<T = unknown>(path: string, query?: URLSearchParams): Promise<T> {
+    return this.request<T>('GET', path, { query });
+  }
+
+  /**
+   * 관리자 API 호출. `data` 를 돌려준다. 본문이 없는 응답(204)은 `undefined` 다.
+   * 401 이면 토큰을 한 번 갱신하고 다시 부른다 — 401 은 서버가 요청을 처리하기 전에 주므로 쓰기도 두 번 반영되지 않는다.
+   */
+  async request<T = unknown>(
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    path: string,
+    options: { query?: URLSearchParams; body?: unknown } = {},
+  ): Promise<T> {
+    const { query, body: requestBody } = options;
     const url = `${this.#config.adminApiOrigin}${path}${query?.size ? `?${query}` : ''}`;
     let token = await this.accessToken();
-    let response = await this.#adminGet(url, token);
+    let response = await this.#adminFetch(method, url, token, requestBody);
     if (response.status === 401) {
       this.invalidate(token);
       token = await this.accessToken();
-      response = await this.#adminGet(url, token);
+      response = await this.#adminFetch(method, url, token, requestBody);
     }
     const body = await readEnvelope<T>(response);
     if (!response.ok) {
       throw new OgonggoApiError(
         response.status,
         body.code ?? '',
-        body.message ?? `GET ${path} failed: ${response.status}`,
+        body.message ?? `${method} ${path} failed: ${response.status}`,
       );
     }
     return body.data as T;
   }
 
-  #adminGet(url: string, token: string): Promise<Response> {
+  #adminFetch(method: string, url: string, token: string, body: unknown): Promise<Response> {
     return this.#fetch(url, {
-      method: 'GET',
-      headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/json',
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   }
 

@@ -16,6 +16,7 @@ import type {
   ListGeneralMembersInflowSource,
   ListGeneralMembersRole,
   ListGeneralMembersStatus,
+  ListJobsCompanyLinkStatus,
   ListJobsRecruitmentStatus,
   ListJobsReviewStatus,
   ListJobsSort,
@@ -24,7 +25,8 @@ import type {
 } from '@ogonggo/api/src/generated/admin/models';
 
 /**
- * MCP 로 여는 관리자 API. 1차는 조회만 연다(PRD 5-5).
+ * MCP 로 여는 관리자 API. 1차는 조회만 열었고(PRD 5-5), 기업관 회사와 채용공고를 잇는 쓰기 tool 넷을 더했다
+ * (사용자 결정, 2026-12-26). 쓰기 tool 은 `write: true` 이고 허용 목록의 `*` 로는 열리지 않는다(`config.ts` 의 `canUseTool`).
  *
  * `@ogonggo/api` 는 타입만 가져온다. 생성 함수(`listJobs` 등)는 쓰지 않는다 — 그쪽 `httpClient` 는 서버에서
  * 사용자 API 주소(`OGONGGO_USER_API_ORIGIN`)를 붙이고 토큰 공급자가 모듈 전역 하나라 이 서버에 맞지 않는다.
@@ -52,6 +54,8 @@ const date = (label: string) =>
     .describe(`${label}(YYYY-MM-DD, 포함)`);
 const id = (label: string) => z.number().int().positive().describe(label);
 
+export type AdminToolMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
 export interface AdminTool {
   name: string;
   title: string;
@@ -60,6 +64,14 @@ export interface AdminTool {
   /** 인자로 관리자 API 경로를 만든다. 경로에 쓴 인자는 쿼리에 다시 넣지 않는다. */
   path: (args: Record<string, unknown>) => string;
   pathParams?: string[];
+  /** 기본은 `GET`. */
+  method?: AdminToolMethod;
+  /** 운영 데이터를 바꾸는 tool. 허용 목록에 이름을 적거나 `write:*` 를 줘야 열린다. */
+  write?: boolean;
+  /** 지우는 tool. 클라이언트가 실행 전에 한 번 더 묻도록 알린다. */
+  destructive?: boolean;
+  /** 요청 본문. 있으면 경로에 쓰지 않은 인자를 쿼리로 보내지 않는다. */
+  body?: (args: Record<string, unknown>) => unknown;
 }
 
 const ADMIN = '/api/v1/admin';
@@ -82,6 +94,11 @@ export const ADMIN_TOOLS: AdminTool[] = [
       registeredFrom: date('등록일 시작'),
       registeredTo: date('등록일 끝'),
       inspected: z.boolean().optional().describe('검수 완료 여부'),
+      companyLinkStatus: enumOf<ListJobsCompanyLinkStatus>()(['UNLINKED', 'LINKED', 'EXCLUDED'])
+        .optional()
+        .describe(
+          '기업관 회사 연결 상태. UNLINKED 어느 회사에도 안 이어짐, LINKED 이어짐, EXCLUDED 연결 안 함으로 고정. 응답의 companyId·linkedCompanyName·companyLocked 가 연결된 회사와 고정 여부다',
+        ),
     },
     path: () => `${ADMIN}/jobs`,
   },
@@ -292,6 +309,93 @@ export const ADMIN_TOOLS: AdminTool[] = [
     description: '최근 알림 발송 결과를 본다.',
     input: {},
     path: () => `${ADMIN}/notifications/recent-results`,
+  },
+
+  // ── 기업관 회사와 채용공고 연결(BE `docs/prd/2026-12-25-company-job-link.md` 7.2) ──
+  // 서버가 회사명 규칙으로 잇지 못한 공고를 등록된 기업관 회사에 잇는다. 기업관 회사의 등록·수정·삭제는 API 가 없어 여기에도 없다.
+  {
+    name: 'list_unmatched_company_job_names',
+    title: '기업관 미연결 회사명',
+    description:
+      '어느 기업관 회사에도 이어지지 않은 채용공고를 공고 회사명으로 묶어 공고가 많은 순으로 본다. 회사명마다 공고 수, 모집 중 공고 수, 최근 공고 제목이 온다. 연결 작업은 여기서 시작한다.',
+    input: { page, size, keyword: z.string().optional().describe('공고 회사명 검색어') },
+    path: () => `${ADMIN}/company-job-names/unmatched`,
+  },
+  {
+    name: 'list_hall_companies',
+    title: '기업관 회사 검색',
+    description:
+      '기업관에 등록된 회사를 이름·법인명·별칭으로 찾는다. 연결할 회사의 companyId 를 얻는 데 쓴다. 공고 회사명 그대로는 대개 결과가 없으니 "LG유플러스(주)" 는 "LG" 처럼 줄여서 찾는다. 결과가 없으면 기업관에 없는 회사이고 연결하지 않는다.',
+    input: { page, size, keyword: z.string().optional().describe('이름·법인명·별칭 검색어') },
+    path: () => `${ADMIN}/companies`,
+  },
+  {
+    name: 'list_company_job_names',
+    title: '기업관 회사의 별칭',
+    description:
+      '기업관 회사 하나에 저장된 공고 회사명(별칭)과 별칭마다 연결된 공고 수를 본다. 회사의 이름과 법인명은 별칭 없이도 연결된다.',
+    input: { companyId: id('기업관 회사 ID') },
+    path: (args) => `${ADMIN}/companies/${args.companyId}/job-company-names`,
+    pathParams: ['companyId'],
+  },
+  {
+    name: 'add_company_job_name',
+    title: '기업관 회사에 별칭 추가',
+    description:
+      '공고에 적힌 회사명을 기업관 회사의 별칭으로 저장한다. 그 회사명의 기존 미연결 공고와 앞으로 올라올 공고가 모두 그 회사에 연결된다. 응답의 newlyLinkedJobCount 가 이번에 새로 연결된 공고 수다. 한 회사명에 여러 계열사 공고가 섞여 있으면(예: "CJ", "토스") 쓰지 말고 set_jobs_company 로 공고를 골라 연결한다. 같은 이름이 다른 회사의 별칭이면 409 다.',
+    input: {
+      companyId: id('기업관 회사 ID'),
+      name: z.string().min(1).max(150).describe('공고에 적힌 회사명 그대로'),
+      note: z.string().max(255).optional().describe('이름이 다른 까닭 등 운영 메모'),
+    },
+    method: 'POST',
+    write: true,
+    path: (args) => `${ADMIN}/companies/${args.companyId}/job-company-names`,
+    pathParams: ['companyId'],
+    body: ({ name, note }) => ({ name, note }),
+  },
+  {
+    name: 'delete_company_job_name',
+    title: '기업관 회사의 별칭 삭제',
+    description:
+      '기업관 회사의 별칭 하나를 지운다. 그 이름으로 연결됐던 공고는 규칙대로 다시 정해지고, 다른 이름으로 이어지지 않으면 미연결로 돌아간다. 직접 지정해 고정한 공고는 그대로다. id 는 list_company_job_names 의 별칭 id 다.',
+    input: { companyId: id('기업관 회사 ID'), id: id('별칭 ID') },
+    method: 'DELETE',
+    write: true,
+    destructive: true,
+    path: (args) => `${ADMIN}/companies/${args.companyId}/job-company-names/${args.id}`,
+    pathParams: ['companyId', 'id'],
+  },
+  {
+    name: 'set_jobs_company',
+    title: '채용공고를 기업관 회사에 직접 연결',
+    description:
+      '고른 채용공고를 기업관 회사 하나에 연결하고 고정한다. 고정한 공고는 자동 규칙이 바꾸지 않는다. companyId 를 null 로 주면 어느 회사에도 연결하지 않는 것으로 고정한다(기업관에 둘 필요가 없는 공고를 미연결 목록에서 뺄 때). 한 번에 1,000건까지.',
+    input: {
+      ids: z.array(z.number().int().positive()).min(1).max(1000).describe('채용공고 ID 목록'),
+      companyId: z
+        .number()
+        .int()
+        .positive()
+        .nullable()
+        .describe('기업관 회사 ID. null 이면 연결 안 함으로 고정'),
+    },
+    method: 'PATCH',
+    write: true,
+    path: () => `${ADMIN}/jobs/company`,
+    body: ({ ids, companyId }) => ({ ids, companyId }),
+  },
+  {
+    name: 'unlock_job_company',
+    title: '채용공고의 회사 고정 해제',
+    description:
+      '직접 지정해 고정한 채용공고의 고정을 푼다. 그 공고의 회사는 회사명 규칙대로 다시 정해진다.',
+    input: { jobId: id('채용공고 ID') },
+    method: 'PATCH',
+    write: true,
+    path: (args) => `${ADMIN}/jobs/${args.jobId}/company`,
+    pathParams: ['jobId'],
+    body: () => ({ unlock: true }),
   },
 ];
 

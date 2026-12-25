@@ -13,6 +13,14 @@ const VIEW_OPTIONS: { value: View; label: string }[] = [
   { value: 'aliases', label: '회사별 별칭' },
 ];
 
+/** 보기마다 무엇을 하는 곳인지 한 줄. 세 보기의 차이가 이름만으로는 읽히지 않는다(사용자 요청, 2026-12-26). */
+const VIEW_GUIDE: Record<View, string> = {
+  jobs: '기업관 회사에 이어지지 않은 공고를 한 건씩 보고 연결합니다. 기업관에 둘 필요가 없는 공고는 연결 안 함으로 고정해 목록에서 뺍니다.',
+  names:
+    '미연결 공고를 회사명으로 묶어 공고가 많은 순으로 봅니다. 회사명을 별칭으로 저장하면 그 이름의 공고가 한 번에 연결되니 여기부터 정리하면 빠릅니다.',
+  aliases: '기업관 회사에 저장된 공고 회사명(별칭)을 확인하고 더하거나 지웁니다.',
+};
+
 /**
  * 기업관 미연결 공고. 서버가 회사명 규칙으로 기업관 회사에 잇지 못한 채용공고를 운영자가 직접 잇는다
  * (BE `docs/prd/2026-12-25-company-job-link.md` 6.4).
@@ -45,13 +53,16 @@ export function CompanyJobLinkPage() {
   return (
     <>
       <PageHeader title="기업관 미연결 공고" />
-      <div className="pb-4">
-        <SegmentedToggle
-          label="보기"
-          options={VIEW_OPTIONS}
-          value={view}
-          onChange={(next) => changeView(next)}
-        />
+      <div className="flex flex-col gap-2 pb-4">
+        <div>
+          <SegmentedToggle
+            label="보기"
+            options={VIEW_OPTIONS}
+            value={view}
+            onChange={(next) => changeView(next)}
+          />
+        </div>
+        <p className="text-sm text-gray-500">{VIEW_GUIDE[view]}</p>
       </div>
       {view === 'jobs' ? <UnlinkedJobsView /> : null}
       {view === 'names' ? (

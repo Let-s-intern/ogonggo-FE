@@ -6,7 +6,8 @@
 - Hono + `@hono/mcp`(Streamable HTTP, 상태 없음), Vercel Functions 로 올린다.
 - OAuth 2.1 인가 서버를 직접 둔다. 클라이언트·코드·토큰이 모두 서명 JWT 라 저장소가 없다.
 - 로그인은 렛츠커리어 이메일·비밀번호로 **본인 확인만** 한다. 관리자 API 는 MCP 전용 `ADMIN` 계정(서비스 계정)으로 부른다.
-- 1차 tool 은 모두 조회다(`src/tools.ts`).
+- tool 은 대부분 조회다(`src/tools.ts`). 기업관 회사와 채용공고를 잇는 네 개(`add_company_job_name`,
+  `delete_company_job_name`, `set_jobs_company`, `unlock_job_company`)만 운영 데이터를 바꾼다.
 
 ## 파일
 
@@ -46,14 +47,19 @@
 {
   "departments": {
     "운영": ["*"],
+    "기업관": ["*", "write:*"],
     "영업": ["list_advertisement_inquiries", "get_advertisement_inquiry_today_count"]
   },
   "members": {
     "admin@example.com": "운영",
+    "hall@example.com": "기업관",
     "sales@example.com": "영업"
   }
 }
 ```
+
+`*` 는 조회 tool 전부다. 쓰기 tool 은 `*` 로 열리지 않고 `write:*` 를 주거나 이름을 적어야 열린다. 그래서 쓰기 tool 이
+더해진 배포만으로는 아무도 쓰기를 얻지 않는다 — 쓸 부서에 `write:*` 를 더해야 한다.
 
 ## 로컬
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import {
   ActionAlert,
   Badge,
@@ -47,6 +48,9 @@ const isLinkStatus = (value: string): value is CompanyLinkStatus =>
 /**
  * 공고별 보기. 기본은 어느 기업관 회사에도 이어지지 않은 공고(`UNLINKED`)다. 공고를 골라 회사에 잇거나, 기업관에 둘 필요가
  * 없는 공고를 연결 안 함으로 고정해 목록에서 뺀다. 연결 상태를 바꿔 보면 고정한 공고를 찾아 고정을 풀 수 있다.
+ *
+ * 한 건은 줄 끝의 `회사 연결` 로 바로 잇는다 — 전에는 한 건도 체크하고 아래 띠의 버튼을 눌러야 했다. 회사명을 누르면
+ * 그 이름으로 검색해 같은 회사명의 공고만 모으고, 제목은 공고 상세를 새 탭으로 연다(고른 것이 풀리지 않게).
  */
 export function UnlinkedJobsView() {
   const { get, page, setFilter, setPage } = useListQuery();
@@ -76,8 +80,38 @@ export function UnlinkedJobsView() {
 
   const columns: DataTableColumn<CompanyLinkJob>[] = [
     selectionColumn<CompanyLinkJob>(selection),
-    { key: 'companyName', header: '공고 회사명', width: 'w-48', render: (row) => row.companyName },
-    { key: 'title', header: '제목', render: (row) => row.title },
+    {
+      key: 'companyName',
+      header: '공고 회사명',
+      width: 'w-48',
+      render: (row) =>
+        row.companyName === filters.keyword ? (
+          row.companyName
+        ) : (
+          <button
+            type="button"
+            title="이 회사명의 공고만 보기"
+            onClick={() => setFilter('keyword', row.companyName)}
+            className="text-left text-gray-900 underline-offset-2 hover:text-blue-600 hover:underline"
+          >
+            {row.companyName}
+          </button>
+        ),
+    },
+    {
+      key: 'title',
+      header: '제목',
+      render: (row) => (
+        <Link
+          to={`/content/jobs/${row.id}`}
+          target="_blank"
+          rel="noreferrer"
+          className="text-gray-900 underline-offset-2 hover:text-blue-600 hover:underline"
+        >
+          {row.title}
+        </Link>
+      ),
+    },
     ...(filters.companyLinkStatus === 'UNLINKED'
       ? []
       : [
@@ -109,6 +143,25 @@ export function UnlinkedJobsView() {
       header: '등록일',
       width: 'w-32',
       render: (row) => formatDate(row.registeredAt),
+    },
+    {
+      key: 'actions',
+      header: '',
+      width: 'w-28',
+      render: (row) => (
+        <span className="flex justify-end">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="whitespace-nowrap"
+            onClick={() =>
+              setTarget({ kind: 'jobs', ids: [row.id], count: 1, companyName: row.companyName })
+            }
+          >
+            {row.linkedCompanyName ? '회사 변경' : '회사 연결'}
+          </Button>
+        </span>
+      ),
     },
   ];
 
