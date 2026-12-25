@@ -1,6 +1,10 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { localDateTime } from '../fixtures/admin-notice';
-import { recruitmentStatusOf, registeredAtFor } from '../fixtures/admin-content';
+import {
+  ADMIN_JOB_FIXTURES,
+  recruitmentStatusOf,
+  registeredAtFor,
+} from '../fixtures/admin-content';
 import {
   COMPANY_FIXTURES,
   COMPANY_JOB_NAMES,
@@ -11,79 +15,23 @@ import {
   normalizeCompanyName,
 } from '../fixtures/company';
 import { JOB_FIXTURES } from '../fixtures/job';
+import type { AddAdminCompanyJobNameRequest } from '../../generated/admin/models/addAdminCompanyJobNameRequest';
+import type { AdminCompanyJobNameAddResponse } from '../../generated/admin/models/adminCompanyJobNameAddResponse';
+import type { AdminCompanyJobNameItemResponse } from '../../generated/admin/models/adminCompanyJobNameItemResponse';
+import type { AdminCompanyJobNamesResponse } from '../../generated/admin/models/adminCompanyJobNamesResponse';
+import type { AdminCompanyResponse } from '../../generated/admin/models/adminCompanyResponse';
+import type { AdminJobCompanyResponse } from '../../generated/admin/models/adminJobCompanyResponse';
+import type { AdminUnmatchedJobCompanyNameResponse } from '../../generated/admin/models/adminUnmatchedJobCompanyNameResponse';
+import type { AssignAdminJobsCompanyRequest } from '../../generated/admin/models/assignAdminJobsCompanyRequest';
+import type { ChangeAdminJobCompanyRequest } from '../../generated/admin/models/changeAdminJobCompanyRequest';
 import { matches, notFound, ok, paginate, readPaging, serverNull } from './paging';
 
 /*
- * 기업관 회사와 공고 연결의 어드민 API(명세 `.claude/tasks/todo/api-spec-company-job-link.md` 6장, A1~A5)의 목과
- * 코드젠 전 타입.
- *
- * 백엔드 배포 전이라 타입을 여기서 내보내고 어드민 앱이 `@ogonggo/api/src/mocks/admin/companyJobNames` 에서 가져다 쓴다.
- * 백엔드 배포·코드젠 뒤 생성 타입으로 옮기고 이 타입을 지운다.
+ * 기업관 회사와 공고 연결의 어드민 API 목(BE `docs/prd/2026-12-25-company-job-link.md` 7.2). 타입은 코드젠으로 생성한 것을 쓴다.
  *
  * 별칭과 직접 지정은 `../fixtures/company.ts` 의 메모리 저장소에 남는다. 추가·삭제·지정은 이어지는 조회에 바로 보이고,
  * 다시 띄우면 처음 값으로 돌아간다.
  */
-
-/** A1 항목. `linkedJobCount` 는 이 이름으로 이 회사에 연결된 공고 수(직접 지정한 공고는 빼고 센다). */
-export interface AdminCompanyJobNameItemResponse {
-  id: number;
-  name: string;
-  note?: string;
-  linkedJobCount: number;
-  createdAt: string;
-}
-
-/** A1. `GET /api/v1/admin/companies/{companyId}/job-company-names` 응답. */
-export interface AdminCompanyJobNamesResponse {
-  companyId: number;
-  name: string;
-  legalName?: string;
-  items: AdminCompanyJobNameItemResponse[];
-}
-
-/** A2 요청. */
-export interface AdminCompanyJobNameCreateRequest {
-  name: string;
-  note?: string;
-}
-
-/** A2 응답. 저장한 별칭과, 이 저장으로 새로 이 회사에 연결된 공고 수. */
-export type AdminCompanyJobNameCreateResponse = AdminCompanyJobNameItemResponse & {
-  newlyLinkedJobCount: number;
-};
-
-/** A2 의 409 본문. 정규화한 값이 이미 별칭으로 있는 회사(이 회사일 수도 있다). */
-export interface AdminCompanyJobNameConflictResponse {
-  status: 409;
-  code: 'COMPANY_JOB_NAME_DUPLICATED';
-  message: string;
-  companyId: number;
-  companyName: string;
-}
-
-/** A4 항목. `sampleTitles` 는 최근 등록 공고의 제목 3개다. */
-export interface AdminUnmatchedJobCompanyNameResponse {
-  companyName: string;
-  jobCount: number;
-  recruitingJobCount: number;
-  sampleTitles: string[];
-}
-
-/**
- * A5 요청. `companyId` 로 지정하고 고정한다(null 이면 어느 회사에도 붙이지 않고 고정). `unlock: true` 면 고정을 풀고
- * 규칙대로 되돌린다 — 이때 `companyId` 는 보지 않는다.
- */
-export interface AdminJobCompanyUpdateRequest {
-  companyId: number | null;
-  unlock?: boolean;
-}
-
-/** A5 응답. 바꾼 뒤 이 공고의 회사와 고정 여부. 회사가 없으면 `companyId` 는 null 이다. */
-export interface AdminJobCompanyResponse {
-  jobId: number;
-  companyId?: number;
-  locked: boolean;
-}
 
 const NAME_MAX_LENGTH = 150;
 const SAMPLE_TITLE_COUNT = 3;
@@ -145,8 +93,8 @@ const listJobNamesHandler = http.get(JOB_NAMES_PATH, ({ params }) => {
 });
 
 /**
- * A2. 별칭 추가. 정규화 값이 이 회사의 이름·법인명과 같으면 400(이미 연결된다), 어느 회사든 이미 별칭으로 있으면 409 다
- * (`normalized_name` UNIQUE). 저장하면 사전이 바로 바뀌어 그 이름의 공고가 이 회사로 옮겨진다.
+ * A2. 별칭 추가. 그 이름이 이미 이 회사로 이어지면 400, 어느 회사든 이미 별칭으로 있으면 409 다(`normalized_name` UNIQUE).
+ * 두 회사가 같은 이름을 쓰면 사전에서 빠지므로, 그 이름은 별칭으로 어느 회사인지 정할 수 있다. 409 본문은 공통 오류 형식이다. 저장하면 사전이 바로 바뀌어 그 이름의 공고가 이 회사로 옮겨진다.
  */
 const createJobNameHandler = http.post(JOB_NAMES_PATH, async ({ params, request }) => {
   const company = findCompany(params.companyId);
@@ -155,26 +103,23 @@ const createJobNameHandler = http.post(JOB_NAMES_PATH, async ({ params, request 
   }
   const body = (await request
     .json()
-    .catch(() => null)) as Partial<AdminCompanyJobNameCreateRequest> | null;
+    .catch(() => null)) as Partial<AddAdminCompanyJobNameRequest> | null;
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const key = normalizeCompanyName(name);
   if (!key || name.length > NAME_MAX_LENGTH) {
     return error(400, 'BAD_REQUEST', `[name] 1자 이상 ${NAME_MAX_LENGTH}자 이하로 입력해 주세요.`);
   }
-  if ([company.name, company.legalName].some((own) => own && normalizeCompanyName(own) === key)) {
+  if (buildCompanyNameIndex().get(key) === company.companyId) {
     return error(400, 'BAD_REQUEST', '이 회사의 이름이나 법인명과 같아 이미 연결됩니다.');
   }
   const duplicated = COMPANY_JOB_NAMES.find((alias) => normalizeCompanyName(alias.name) === key);
   if (duplicated) {
     const owner = findCompany(duplicated.companyId);
-    const conflict: AdminCompanyJobNameConflictResponse = {
-      status: 409,
-      code: 'COMPANY_JOB_NAME_DUPLICATED',
-      message: `이미 ${owner?.name ?? duplicated.companyId} 의 공고 회사명으로 등록된 이름입니다.`,
-      companyId: duplicated.companyId,
-      companyName: owner?.name ?? '',
-    };
-    return HttpResponse.json(conflict, { status: 409 });
+    return error(
+      409,
+      'COMPANY_JOB_NAME_DUPLICATED',
+      `이미 ${owner?.name ?? duplicated.companyId} 의 공고 회사명으로 등록된 이름입니다.`,
+    );
   }
 
   const before = linkedJobIds(company.companyId);
@@ -188,7 +133,7 @@ const createJobNameHandler = http.post(JOB_NAMES_PATH, async ({ params, request 
   COMPANY_JOB_NAMES.push(alias);
   const after = linkedJobIds(company.companyId);
 
-  const data: AdminCompanyJobNameCreateResponse = {
+  const data: AdminCompanyJobNameAddResponse = {
     ...toItem(alias, buildCompanyNameIndex()),
     newlyLinkedJobCount: [...after].filter((id) => !before.has(id)).length,
   };
@@ -220,7 +165,7 @@ const listUnmatchedHandler = http.get(
 
     const groups = new Map<string, typeof JOB_FIXTURES>();
     for (const job of JOB_FIXTURES) {
-      if (companyIdOfJob(index, job) !== undefined) {
+      if (LOCKED_JOB_COMPANY.has(job.id) || companyIdOfJob(index, job) !== undefined) {
         continue;
       }
       groups.set(job.companyName, [...(groups.get(job.companyName) ?? []), job]);
@@ -261,7 +206,7 @@ const updateJobCompanyHandler = http.patch(
     }
     const body = (await request
       .json()
-      .catch(() => null)) as Partial<AdminJobCompanyUpdateRequest> | null;
+      .catch(() => null)) as Partial<ChangeAdminJobCompanyRequest> | null;
 
     if (body?.unlock === true) {
       LOCKED_JOB_COMPANY.delete(jobId);
@@ -285,7 +230,61 @@ const updateJobCompanyHandler = http.patch(
   },
 );
 
+/**
+ * 공고 여러 건의 회사를 한 번에 지정한다. `companyId` 가 null 이면 연결 안 함으로 고정한다. 없는 공고·회사가 하나라도
+ * 있으면 아무것도 바꾸지 않는다. 응답 본문은 없다(204).
+ */
+const assignJobsCompanyHandler = http.patch('*/api/v1/admin/jobs/company', async ({ request }) => {
+  const body = (await request
+    .json()
+    .catch(() => null)) as Partial<AssignAdminJobsCompanyRequest> | null;
+  const ids = Array.isArray(body?.ids) ? body.ids : [];
+  if (ids.length === 0) {
+    return error(400, 'BAD_REQUEST', '[ids] 공고를 한 건 이상 골라 주세요.');
+  }
+  if (ids.some((id) => !ADMIN_JOB_FIXTURES.some((job) => job.id === id))) {
+    return error(404, 'JOB_NOT_FOUND', '채용공고를 찾을 수 없습니다.');
+  }
+  const companyId = body?.companyId ?? null;
+  if (companyId !== null && !findCompany(companyId)) {
+    return companyNotFound();
+  }
+  for (const id of ids) {
+    LOCKED_JOB_COMPANY.set(id, companyId);
+  }
+  return new HttpResponse(null, { status: 204 });
+});
+
+/** 연결할 회사 검색. 이름·법인명·별칭을 정리한 값에서 부분 일치로 찾는다. 회사 id 오름차순이다. */
+const listCompaniesHandler = http.get('*/api/v1/admin/companies', ({ request }) => {
+  const url = new URL(request.url);
+  const { page, size } = readPaging(url);
+  const keyword = normalizeCompanyName(url.searchParams.get('keyword') ?? '');
+  const all: AdminCompanyResponse[] = COMPANY_FIXTURES.filter((company) => {
+    if (!keyword) {
+      return true;
+    }
+    return [
+      company.name,
+      company.legalName ?? '',
+      ...COMPANY_JOB_NAMES.filter((alias) => alias.companyId === company.companyId).map(
+        (alias) => alias.name,
+      ),
+    ].some((name) => normalizeCompanyName(name).includes(keyword));
+  })
+    .sort((a, b) => a.companyId - b.companyId)
+    .map((company) => ({
+      companyId: company.companyId,
+      name: company.name,
+      legalName: serverNull(company.legalName),
+      linkedJobCount: linkedJobIds(company.companyId).size,
+    }));
+  return HttpResponse.json(ok(paginate(all, page, size)), { status: 200 });
+});
+
 export const companyJobNameHandlers: HttpHandler[] = [
+  assignJobsCompanyHandler,
+  listCompaniesHandler,
   listJobNamesHandler,
   createJobNameHandler,
   deleteJobNameHandler,

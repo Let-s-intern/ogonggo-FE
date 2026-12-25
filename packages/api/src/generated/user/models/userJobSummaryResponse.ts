@@ -583,4 +583,6 @@ export interface UserJobSummaryResponse {
   viewCount: number;
   bookmarkCount: number;
   commentCount: number;
+  /** 이 공고의 기업관 회사 식별자. 기업관에 없는 회사면 null */
+  companyId?: number;
 }

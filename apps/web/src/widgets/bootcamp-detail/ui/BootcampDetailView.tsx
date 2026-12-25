@@ -3,7 +3,7 @@ import { contentFieldLabel, getPublicBootcamp } from '@ogonggo/api';
 import type { SuccessResponseUserBootcampDetailResponse } from '@ogonggo/api';
 import { fetchCompanyNameIndex } from '@/entities/company/api/companyHall';
 import { COMPANY_HALL_FLAG } from '@/entities/company/model/companyHallFlag';
-import { companyIdOfName } from '@/entities/company/model/jobCompanyNames';
+import { companyIdOfName } from '@/entities/company/model/companyNameIndex';
 import { isFeatureEnabled } from '@/shared/api/featureFlag.server';
 import { toBootcampInfo } from '@/entities/bootcamp/model/analytics';
 import type { BootcampDetail } from '@/entities/bootcamp/model/types';

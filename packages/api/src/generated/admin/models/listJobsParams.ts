@@ -4,6 +4,7 @@
  * Ogonggo Admin API
  * OpenAPI spec version: v1
  */
+import type { ListJobsCompanyLinkStatus } from './listJobsCompanyLinkStatus';
 import type { ListJobsJobField } from './listJobsJobField';
 import type { ListJobsJobRoleItem } from './listJobsJobRoleItem';
 import type { ListJobsRecruitmentStatus } from './listJobsRecruitmentStatus';
@@ -101,4 +102,8 @@ registeredTo?: string;
  * 검수 완료 여부
  */
 inspected?: boolean;
+/**
+ * 기업관 회사 연결 상태
+ */
+companyLinkStatus?: ListJobsCompanyLinkStatus;
 };

@@ -5,6 +5,7 @@
  * OpenAPI spec version: v1
  */
 import type { UserJobAnalysisResponse } from './userJobAnalysisResponse';
+import type { UserJobCompanyResponse } from './userJobCompanyResponse';
 import type { UserJobDetailResponseEducationLevel } from './userJobDetailResponseEducationLevel';
 import type { UserJobDetailResponseEmploymentType } from './userJobDetailResponseEmploymentType';
 import type { UserJobDetailResponseExperienceType } from './userJobDetailResponseExperienceType';
@@ -598,4 +599,7 @@ export interface UserJobDetailResponse {
   bookmarkCount: number;
   commentCount: number;
   analysis?: UserJobAnalysisResponse;
+  /** 이 공고의 기업관 회사 식별자. 기업관에 없는 회사면 null */
+  companyId?: number;
+  company?: UserJobCompanyResponse;
 }

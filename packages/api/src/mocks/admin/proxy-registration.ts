@@ -95,6 +95,7 @@ const createJobHandler = http.post(
       priorityExposed: true,
       adminRegistered: true,
       analysisCurrent: false,
+      companyLocked: false,
     };
     ADMIN_JOB_FIXTURES.push(job);
     return HttpResponse.json({ ...ok(job), status: 201 }, { status: 201 });

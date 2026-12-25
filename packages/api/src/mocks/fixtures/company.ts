@@ -159,7 +159,7 @@ export const COMPANY_JOB_NAMES: CompanyJobNameFixture[] = [
 export const LOCKED_JOB_COMPANY = new Map<number, number | null>();
 
 /**
- * 회사명 비교용 정규화(명세 3.1). 원본은 `apps/web/src/entities/company/model/jobCompanyNames.ts` 의
+ * 회사명 비교용 정규화(명세 3.1). 원본은 `apps/web/src/entities/company/model/companyNameIndex.ts` 의
  * `normalizeCompanyName` 이다. 이 패키지는 apps/web 을 가져올 수 없어 같은 규칙을 다시 적는다.
  */
 export function normalizeCompanyName(name: string): string {
@@ -233,4 +233,30 @@ export function companyIdOfName(
   name: string,
 ): number | undefined {
   return index.get(normalizeCompanyName(name));
+}
+
+/** 어드민 공고 응답에 얹는 연결 칸. 연결된 회사가 없으면 서버처럼 null 이다. */
+export function jobCompanyLinkOf(
+  index: ReadonlyMap<string, number>,
+  job: { id: number; companyName: string; title: string },
+): { companyId?: number; linkedCompanyName?: string; companyLocked: boolean } {
+  const companyId = companyIdOfJob(index, job);
+  const company = COMPANY_FIXTURES.find((fixture) => fixture.companyId === companyId);
+  return {
+    companyId: (company?.companyId ?? null) as number | undefined,
+    linkedCompanyName: (company?.name ?? null) as string | undefined,
+    companyLocked: LOCKED_JOB_COMPANY.has(job.id),
+  };
+}
+
+/** `companyLinkStatus`. 서버처럼 연결된 회사와 고정 여부로 계산한다. */
+export function jobCompanyLinkStatusOf(
+  index: ReadonlyMap<string, number>,
+  job: { id: number; companyName: string; title: string },
+): 'UNLINKED' | 'LINKED' | 'EXCLUDED' {
+  const link = jobCompanyLinkOf(index, job);
+  if (link.companyId != null) {
+    return 'LINKED';
+  }
+  return link.companyLocked ? 'EXCLUDED' : 'UNLINKED';
 }

@@ -15,6 +15,7 @@ import { ConcernDetailPage } from '@/pages/concern-detail';
 import { ConcernListPage } from '@/pages/concern-list';
 import { CompanyMemberListPage } from '@/pages/company-member-list';
 import { FeatureFlagsPage } from '@/pages/feature-flags';
+import { CompanyJobLinkPage } from '@/pages/company-job-link';
 import { JobDetailPage } from '@/pages/job-detail';
 import { JobListPage } from '@/pages/job-list';
 import { LoginPage } from '@/pages/login';
@@ -90,6 +91,7 @@ export const router = createBrowserRouter([
       { path: 'content/jobs', element: <JobListPage /> },
       { path: 'content/jobs/:jobId', element: <JobDetailPage /> },
       { path: 'content/new-jobs', element: <NewJobReviewPage /> },
+      { path: 'content/company-job-link', element: <CompanyJobLinkPage /> },
       { path: 'content/bootcamps', element: <BootcampListPage /> },
       { path: 'content/bootcamps/:bootcampId', element: <BootcampDetailPage /> },
       { path: 'content/bootcamps/:bootcampId/edit', element: <BootcampEditPage /> },

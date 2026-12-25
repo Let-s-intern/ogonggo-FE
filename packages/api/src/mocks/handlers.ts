@@ -1,16 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { advertisementExposureHandlers } from './advertisementExposures';
 import { advertisementPostingHandlers } from './advertisementPostings';
-import {
-  bootcampCompanyIdOf,
-  companyHandlers,
-  jobCompanyIdOf,
-  jobCompanyOf,
-  type UserBootcampDetailWithCompanyResponse,
-  type UserBootcampSummaryWithCompanyResponse,
-  type UserJobDetailWithCompanyResponse,
-  type UserJobSummaryWithCompanyResponse,
-} from './companies';
+import { companyHandlers, jobCompanyIdOf, jobCompanyOf } from './companies';
 import { contentEventHandlers } from './contentEvents';
 import { featureFlagHandlers } from './featureFlags';
 import { userConcernHandlers } from './concerns';
@@ -75,6 +66,9 @@ import type { SuccessResponseListUserTodayJobSummaryResponse } from '../generate
 import type { SuccessResponseUserBootcampDetailResponse } from '../generated/user/models/successResponseUserBootcampDetailResponse';
 import type { SuccessResponseUserJobDetailResponse } from '../generated/user/models/successResponseUserJobDetailResponse';
 import type { UserBootcampDetailResponse } from '../generated/user/models/userBootcampDetailResponse';
+import type { UserBootcampSummaryResponse } from '../generated/user/models/userBootcampSummaryResponse';
+import type { UserJobDetailResponse } from '../generated/user/models/userJobDetailResponse';
+import type { UserJobSummaryResponse } from '../generated/user/models/userJobSummaryResponse';
 import type { UserJobCalendarItemResponse } from '../generated/user/models/userJobCalendarItemResponse';
 import type { UserJobCalendarItemResponseJobField } from '../generated/user/models/userJobCalendarItemResponseJobField';
 import { enumOptions } from '../enums';
@@ -110,7 +104,7 @@ const toSummary = ({
   hiringProcess: _hiringProcess,
   sourceUrl: _sourceUrl,
   ...summary
-}: JobFixture): UserJobSummaryWithCompanyResponse => ({
+}: JobFixture): UserJobSummaryResponse => ({
   ...summary,
   registeredAt: kstRegisteredAt(summary.id),
   companyId: jobCompanyIdOf(summary),
@@ -442,7 +436,7 @@ const getJobHandler = http.get('*/api/v1/jobs/:jobId', ({ params }) => {
   }
 
   const companyId = jobCompanyIdOf(job);
-  const data: UserJobDetailWithCompanyResponse = {
+  const data: UserJobDetailResponse = {
     ...job,
     registeredAt: kstRegisteredAt(job.id),
     companyId,
@@ -470,9 +464,8 @@ const toBootcampSummary = ({
   partners: _partners,
   curriculums: _curriculums,
   ...summary
-}: UserBootcampDetailResponse): UserBootcampSummaryWithCompanyResponse => ({
+}: UserBootcampDetailResponse): UserBootcampSummaryResponse => ({
   ...summary,
-  companyId: bootcampCompanyIdOf(summary.companyName),
 });
 
 /**
@@ -571,9 +564,8 @@ const getBootcampHandler = http.get('*/api/v1/bootcamps/:bootcampId', ({ params 
     return HttpResponse.json(body, { status: 404 });
   }
 
-  const data: UserBootcampDetailWithCompanyResponse = {
+  const data: UserBootcampDetailResponse = {
     ...bootcamp,
-    companyId: bootcampCompanyIdOf(bootcamp.companyName),
   };
   const body: SuccessResponseUserBootcampDetailResponse = {
     status: 200,

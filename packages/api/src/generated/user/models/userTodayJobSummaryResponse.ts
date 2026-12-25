@@ -583,6 +583,8 @@ export interface UserTodayJobSummaryResponse {
   viewCount: number;
   bookmarkCount: number;
   commentCount: number;
+  /** 이 공고의 기업관 회사 식별자. 기업관에 없는 회사면 null */
+  companyId?: number;
   /** 카드에 굵게 보여 주는 추천 문구 제목. 예: 경력 없이 시작하고 싶다면 */
   recommendationTitle: string;
   /** 추천 문구 제목 아래 설명. 예: 실무 중심 프로젝트로 빠른 성장 */
