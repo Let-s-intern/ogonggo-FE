@@ -119,12 +119,12 @@ const sortJobs = (jobs: JobFixture[], sort: string): JobFixture[] =>
 /**
  * 실제 백엔드 `GET /api/v1/jobs` 와 같은 이름의 파라미터를 거른다. `companyId` 는 그 기업관 회사에 연결된 공고만
  * 남긴다(명세 U2, `./companies.ts`). 없는 회사 id 는 빈 목록이다. `keyword`는 제목+회사명 부분
- * 일치(대소문자 무시)다. `employmentType`·`experienceType` 은 여럿을 같은 이름으로 되풀이해
- * 보내고, 한 필드 안에서는 하나라도 맞으면(OR) 필드끼리는 모두 맞아야(AND) 통과한다.
+ * 일치(대소문자 무시)다. `employmentType`·`experienceType`·`region` 은 여럿을 같은 이름으로 되풀이해
+ * 보내고(`region` 은 ogonggo-BE #204), 한 필드 안에서는 하나라도 맞으면(OR) 필드끼리는 모두 맞아야(AND) 통과한다.
  *
  * `jobField` 는 픽스처의 직군(`JOB_FIELD_BY_FIXTURE_ID`)으로 거른다. `jobRole` 은 거르지 않는다 —
  * 픽스처에 직무가 없어서, 거르면 무엇을 골라도 0건이 된다. `region` 은 픽스처의 시·도로 거르고,
- * 백엔드처럼 지역이 없는 공고는 지역을 고르면 빠진다.
+ * 백엔드처럼 지역이 없는 공고는 지역을 고르면 빠진다. `subRegion` 은 거르지 않는다 — 픽스처에 시·군·구가 없다.
  */
 const filterJobs = (
   jobs: JobFixture[],
@@ -133,7 +133,7 @@ const filterJobs = (
     employmentTypes,
     experienceTypes,
     jobField,
-    region,
+    regions,
     companyId,
   }: {
     companyId?: number;
@@ -141,7 +141,7 @@ const filterJobs = (
     employmentTypes: string[];
     experienceTypes: string[];
     jobField?: string;
-    region?: string;
+    regions: string[];
   },
 ): JobFixture[] =>
   jobs.filter((job) => {
@@ -164,7 +164,7 @@ const filterJobs = (
     if (jobField && JOB_FIELD_BY_FIXTURE_ID.get(job.id) !== jobField) {
       return false;
     }
-    if (region && job.region !== region) {
+    if (regions.length > 0 && !(job.region && regions.includes(job.region))) {
       return false;
     }
     return true;
@@ -180,8 +180,7 @@ const getJobsHandler = http.get('*/api/v1/jobs', ({ request }) => {
   const employmentTypes = url.searchParams.getAll('employmentType');
   const experienceTypes = url.searchParams.getAll('experienceType');
   const jobField = url.searchParams.get('jobField') ?? undefined;
-  // 백엔드는 값 하나만 받는다. 되풀이해 보내면 첫 값만 쓴다.
-  const region = url.searchParams.get('region') ?? undefined;
+  const regions = url.searchParams.getAll('region');
   const companyIdParam = url.searchParams.get('companyId');
 
   const filtered = filterJobs(JOB_FIXTURES, {
@@ -190,7 +189,7 @@ const getJobsHandler = http.get('*/api/v1/jobs', ({ request }) => {
     employmentTypes,
     experienceTypes,
     jobField,
-    region,
+    regions,
   });
   const sorted = sortJobs(filtered, sort);
   const start = (page - 1) * size;

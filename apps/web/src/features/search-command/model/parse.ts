@@ -16,7 +16,7 @@ export interface SearchField {
   options: readonly { value: string; label: string; parent?: string }[];
   /** 이 항목의 선택지가 속한 상위 항목 키(직무 → 직군). */
   parentField?: string;
-  /** 값을 하나만 받는다(지역). 새로 고르면 앞의 값을 바꾼다. */
+  /** 값을 하나만 받는다(회사). 새로 고르면 앞의 값을 바꾼다. */
   single?: boolean;
   /** 선택지 없이 아무 값이나 받는다(회사). `회사:고위드` 처럼 이름을 붙였을 때만 칩이 된다. */
   freeform?: boolean;

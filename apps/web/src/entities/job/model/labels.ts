@@ -36,6 +36,45 @@ export const EDUCATION_LEVEL_LABELS: Record<JobEducationLevel, string> =
  */
 export const REGION_LABELS: Record<JobRegion, string> = enumLabels('Region');
 
+/**
+ * 지역 칩의 순서. 공고가 많은 지역부터다 — 사람들이 많이 찾는 지역이 앞에 보이도록 한다. 검색 로그가 없어
+ * 지역별 공고 건수(2026-10-15 배포 API: 서울 1,636, 경기 468, 인천 96, 부산 64, 경남 42 …)를 대신 썼다.
+ * 특정 지역이 아닌 `전국`·`해외` 는 건수와 상관없이 맨 뒤에 둔다.
+ *
+ * 필터의 옵션 순서이자 주소에 적히는 지역의 순서다(`widgets/job-list`). 새 지역이 enum 에 생기면 여기
+ * 없어도 맨 뒤에 붙는다.
+ */
+const REGION_ORDER: readonly JobRegion[] = [
+  'SEOUL',
+  'GYEONGGI',
+  'INCHEON',
+  'BUSAN',
+  'GYEONGNAM',
+  'GYEONGBUK',
+  'JEONNAM_GWANGJU',
+  'CHUNGBUK',
+  'DAEJEON',
+  'GANGWON',
+  'DAEGU',
+  'JEONBUK',
+  'ULSAN',
+  'CHUNGNAM',
+  'JEJU',
+  'SEJONG',
+  'NATIONWIDE',
+  'OVERSEAS',
+];
+
+function regionRank(value: string): number {
+  const index = REGION_ORDER.indexOf(value as JobRegion);
+  return index === -1 ? REGION_ORDER.length : index;
+}
+
+/** `[값, 이름]` 을 `REGION_ORDER` 순서로 둔 지역 선택지. */
+export const REGION_OPTIONS: readonly (readonly [JobRegion, string])[] = (
+  Object.entries(REGION_LABELS) as [JobRegion, string][]
+).sort(([a], [b]) => regionRank(a) - regionRank(b));
+
 /** 화면에 쓸 지역 이름. 값이 없으면 `undefined` 다. */
 export function formatRegion(region: JobRegion | undefined): string | undefined {
   return region ? REGION_LABELS[region] : undefined;

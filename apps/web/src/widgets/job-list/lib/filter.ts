@@ -1,9 +1,8 @@
 import {
   EMPLOYMENT_TYPE_FILTER_OPTIONS,
   EXPERIENCE_TYPE_LABELS,
-  REGION_LABELS,
+  REGION_OPTIONS,
 } from '@/entities/job/model/labels';
-import type { JobRegion } from '@/entities/job/model/types';
 import { trackEvents } from '@/shared/analytics/dataLayer';
 import { filterApplyEvents, filterToggleEvents } from '@/shared/analytics/filterApply';
 import type { JobListQuery } from './query';
@@ -26,47 +25,10 @@ export interface FilterGroup {
   /** `[값, 이름]`. 보이는 순서이자 주소에 적히는 순서다. */
   options: readonly (readonly [value: string, label: string])[];
   /**
-   * 하나만 고른다. API 가 값 하나만 받는 묶음이다(지역). 켜면 다른 값이 꺼지고, 전부 골랐을 때 비우는
-   * 규칙은 적용하지 않는다.
+   * 체크박스 대신 칩 격자(`FilterChipGroup`)로 그린다. 항목이 많은 묶음(지역)이다. 고르는 규칙은
+   * 다른 묶음과 같다 — 여럿을 고를 수 있다.
    */
-  single?: boolean;
-}
-
-/**
- * 지역 칩의 순서. 공고가 많은 지역부터다 — 사람들이 많이 찾는 지역이 앞에 보이도록 한다. 검색 로그가 없어
- * 지역별 공고 건수(2026-10-15 배포 API: 서울 1,636, 경기 468, 인천 96, 부산 64, 경남 42 …)를 대신 썼다.
- * 특정 지역이 아닌 `전국`·`해외` 는 건수와 상관없이 맨 뒤에 둔다.
- *
- * 순서만 바꾸는 목록이다. 새 지역이 enum 에 생기면 여기 없어도 맨 뒤에 붙는다.
- */
-const REGION_ORDER: readonly JobRegion[] = [
-  'SEOUL',
-  'GYEONGGI',
-  'INCHEON',
-  'BUSAN',
-  'GYEONGNAM',
-  'GYEONGBUK',
-  'JEONNAM_GWANGJU',
-  'CHUNGBUK',
-  'DAEJEON',
-  'GANGWON',
-  'DAEGU',
-  'JEONBUK',
-  'ULSAN',
-  'CHUNGNAM',
-  'JEJU',
-  'SEJONG',
-  'NATIONWIDE',
-  'OVERSEAS',
-];
-
-const REGION_OPTIONS: [string, string][] = Object.entries(REGION_LABELS).sort(
-  ([a], [b]) => regionRank(a) - regionRank(b),
-);
-
-function regionRank(value: string): number {
-  const index = REGION_ORDER.indexOf(value as JobRegion);
-  return index === -1 ? REGION_ORDER.length : index;
+  chips?: boolean;
 }
 
 /**
@@ -88,7 +50,7 @@ export const FILTER_GROUPS: Record<FilterKey, FilterGroup> = {
     label: '지역',
     filterType: 'region',
     options: REGION_OPTIONS,
-    single: true,
+    chips: true,
   },
 };
 
@@ -109,13 +71,8 @@ export function toggleSelection<TSelection extends FilterSelection>(
   key: FilterKey,
   value: string,
 ): TSelection {
-  const { options: entries, single } = FILTER_GROUPS[key];
-  const options = entries.map(([option]) => option);
+  const options = FILTER_GROUPS[key].options.map(([option]) => option);
   const current: readonly string[] = selection[key];
-  if (single) {
-    // 같은 값을 다시 고르면 끈다. 다른 값을 고르면 그 값으로 바꾼다.
-    return { ...selection, [key]: current.includes(value) ? [] : [value] };
-  }
   const next = current.includes(value)
     ? current.filter((item) => item !== value)
     : [...current, value];
@@ -154,16 +111,14 @@ export function isSameSelection(a: FilterSelection, b: FilterSelection): boolean
 
 /**
  * 값 하나를 눌러 켜거나 끌 때 GTM `filter_apply` 를 보낸다. `filter_type` 은 기존 이름(`employment`,
- * `experience`)을 그대로 쓴다. 값 하나에 한 건이고 선택과 해제를 모두 보낸다. 지역처럼 하나만 고르는 묶음에서
- * 다른 값이 골라져 있었다면 그 값의 해제가 먼저 나간다.
+ * `experience`)을 그대로 쓴다. 값 하나에 한 건이고 선택과 해제를 모두 보낸다.
  */
 export function trackFilterToggled(
   key: FilterKey,
   selection: FilterSelection,
   value: string,
 ): void {
-  const { filterType, single } = FILTER_GROUPS[key];
-  trackEvents(filterToggleEvents(filterType, selection[key], value, single));
+  trackEvents(filterToggleEvents(FILTER_GROUPS[key].filterType, selection[key], value));
 }
 
 /** 묶음 하나를 `전체` 로 비울 때, 골라 둔 값마다 해제 한 건을 보낸다. */
