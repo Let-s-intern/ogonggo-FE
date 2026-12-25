@@ -406,7 +406,7 @@ export function createApp(deps: AppDeps) {
     const server = buildMcpServer({
       email: claims.sub,
       department,
-      allowedTools: ADMIN_TOOLS.filter((tool) => canUseTool(cfg.access, claims.sub, tool)),
+      allowedTools: ADMIN_TOOLS.filter((tool) => canUseTool(cfg.access, claims.sub, tool.name)),
       serviceAccount: getServiceAccount(),
       log,
     });

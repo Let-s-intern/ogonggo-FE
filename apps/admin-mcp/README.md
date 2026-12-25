@@ -47,19 +47,16 @@
 {
   "departments": {
     "운영": ["*"],
-    "기업관": ["*", "write:*"],
     "영업": ["list_advertisement_inquiries", "get_advertisement_inquiry_today_count"]
   },
   "members": {
     "admin@example.com": "운영",
-    "hall@example.com": "기업관",
     "sales@example.com": "영업"
   }
 }
 ```
 
-`*` 는 조회 tool 전부다. 쓰기 tool 은 `*` 로 열리지 않고 `write:*` 를 주거나 이름을 적어야 열린다. 그래서 쓰기 tool 이
-더해진 배포만으로는 아무도 쓰기를 얻지 않는다 — 쓸 부서에 `write:*` 를 더해야 한다.
+`*` 는 쓰기 tool 까지 포함한 전부다. 조회만 줄 부서는 `*` 대신 tool 이름을 적는다.
 
 ## 로컬
 

@@ -25,13 +25,11 @@ const DEFAULT_REDIRECT_URIS = [
 /** 서명 키 최소 길이. HS256 키는 32바이트 이상이어야 추측할 수 없다. */
 const MIN_JWT_SECRET_LENGTH = 32;
 
-/** 모든 조회 tool 을 뜻하는 값. 쓰기 tool 은 포함하지 않는다. */
+/** 모든 tool 을 뜻하는 값. 쓰기 tool 도 포함한다. */
 export const ALL_TOOLS = '*';
-/** 모든 쓰기 tool 을 뜻하는 값. */
-export const ALL_WRITE_TOOLS = 'write:*';
 
 export interface AccessPolicy {
-  /** 부서 → 쓸 수 있는 tool 이름. `*` 는 조회 tool 전부, `write:*` 는 쓰기 tool 전부. */
+  /** 부서 → 쓸 수 있는 tool 이름. `*` 는 전부(쓰기 포함). */
   departments: Record<string, string[]>;
   /** 소문자 이메일 → 부서. */
   members: Record<string, string>;
@@ -151,18 +149,14 @@ export function departmentOf(policy: AccessPolicy, email: string): string | unde
 /**
  * 이 이메일이 쓸 수 있는 tool 인지. 목록에 없는 사람은 아무것도 못 쓴다.
  *
- * 쓰기 tool 은 `*` 로 열리지 않는다. 이름을 적거나 `write:*` 를 줘야 한다. `*` 를 받은 부서가 쓰기 tool 이 더해지는
- * 배포만으로 운영 데이터를 바꿀 수 있게 되는 일을 막는다.
+ * `*` 는 쓰기 tool 까지 연다(사용자 결정, 2026-12-26). 처음에는 쓰기 tool 을 `write:*` 로 따로 열게 했는데,
+ * 환경 변수를 고치지 않고 바로 쓰려고 `*` 하나로 합쳤다. 조회만 줄 부서는 `*` 대신 tool 이름을 적는다.
  */
-export function canUseTool(
-  policy: AccessPolicy,
-  email: string,
-  tool: { name: string; write?: boolean },
-): boolean {
+export function canUseTool(policy: AccessPolicy, email: string, tool: string): boolean {
   const department = departmentOf(policy, email);
   if (!department) {
     return false;
   }
   const tools = policy.departments[department] ?? [];
-  return tools.includes(tool.write ? ALL_WRITE_TOOLS : ALL_TOOLS) || tools.includes(tool.name);
+  return tools.includes(ALL_TOOLS) || tools.includes(tool);
 }

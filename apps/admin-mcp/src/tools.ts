@@ -26,7 +26,7 @@ import type {
 
 /**
  * MCP 로 여는 관리자 API. 1차는 조회만 열었고(PRD 5-5), 기업관 회사와 채용공고를 잇는 쓰기 tool 넷을 더했다
- * (사용자 결정, 2026-12-26). 쓰기 tool 은 `write: true` 이고 허용 목록의 `*` 로는 열리지 않는다(`config.ts` 의 `canUseTool`).
+ * (사용자 결정, 2026-12-26). 쓰기 tool 은 `write: true` 이고, 허용 목록의 `*` 는 쓰기 tool 까지 연다(`config.ts` 의 `canUseTool`).
  *
  * `@ogonggo/api` 는 타입만 가져온다. 생성 함수(`listJobs` 등)는 쓰지 않는다 — 그쪽 `httpClient` 는 서버에서
  * 사용자 API 주소(`OGONGGO_USER_API_ORIGIN`)를 붙이고 토큰 공급자가 모듈 전역 하나라 이 서버에 맞지 않는다.
@@ -66,7 +66,7 @@ export interface AdminTool {
   pathParams?: string[];
   /** 기본은 `GET`. */
   method?: AdminToolMethod;
-  /** 운영 데이터를 바꾸는 tool. 허용 목록에 이름을 적거나 `write:*` 를 줘야 열린다. */
+  /** 운영 데이터를 바꾸는 tool. 호출 인자를 로그에 남기고 `readOnlyHint` 를 끈다. */
   write?: boolean;
   /** 지우는 tool. 클라이언트가 실행 전에 한 번 더 묻도록 알린다. */
   destructive?: boolean;
