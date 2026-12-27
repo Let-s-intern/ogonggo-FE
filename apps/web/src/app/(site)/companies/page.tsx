@@ -19,8 +19,11 @@ export default async function Page({
 }: {
   searchParams: Promise<{ page?: string; q?: string }>;
 }) {
+  // 플래그보다 먼저 읽어야 한다. 플래그가 꺼진 채 빌드하면 `searchParams` 를 읽기 전에 404 로 끝나 정적 페이지로 굳고,
+  // 켠 뒤 다시 만들 때 `DYNAMIC_SERVER_USAGE` 로 실패해 다음 배포까지 404 가 남는다(2026-12-27 운영).
+  const query = parseCompanyListQuery(await searchParams);
   if (!(await isFeatureEnabled(COMPANY_HALL_FLAG))) {
     notFound();
   }
-  return <CompanyListPage {...parseCompanyListQuery(await searchParams)} />;
+  return <CompanyListPage {...query} />;
 }
