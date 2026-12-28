@@ -1,5 +1,3 @@
-import Link from 'next/link';
-
 /** 위에서부터 차례로 나타난다. `@starting-style` 이라 자바스크립트를 기다리지 않아 깜빡이지 않는다. */
 const ENTER =
   'motion-safe:transition motion-safe:duration-1000 motion-safe:ease-out motion-safe:starting:translate-y-12 motion-safe:starting:opacity-0';
@@ -25,13 +23,24 @@ export function AboutHero() {
         <p className="mt-6 text-lg text-balance break-keep text-gray-700 sm:mt-8 sm:text-2xl">
           공고를 스크랩하면 마감일이 내 달력에 표시돼요.
         </p>
-        <Link
-          href="/"
-          className="mt-8 inline-block rounded-full bg-blue-600 px-10 py-5 text-lg font-bold text-white transition-colors hover:bg-blue-700 sm:mt-10"
-        >
-          첫 공고 스크랩하기
-        </Link>
       </div>
+      <p
+        className={`absolute bottom-6 flex flex-col items-center gap-2 text-base font-semibold text-gray-700 sm:bottom-8 sm:text-lg ${ENTER} motion-safe:delay-1000`}
+      >
+        아래로 스크롤
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="h-8 w-8 text-blue-600 motion-safe:animate-bounce"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M5 9l7 7 7-7" />
+        </svg>
+      </p>
     </section>
   );
 }
