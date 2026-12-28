@@ -11,7 +11,7 @@ const END_HOLD_MS = 2800;
 
 /**
  * 두 번째 화면. 소개 영상(14초, 소리 없음)이 화면을 가득 채운다. 바탕색이 영상과 같아 화면 비율이 달라도 빈 테두리가 보이지
- * 않는다. 화면이 이 구간에 오면 재생하고, 벗어나면 멈춘다.
+ * 않는다. 화면이 이 구간에 오면 재생하고, 벗어나면 멈춘다. 끝까지 본 뒤 돌아오면 처음부터 다시 나온다.
  *
  * 영상이 끝나면 파란 화면이 덮으며 약속 한 줄과 버튼을 보여 주고, 잠시 뒤 다음 구간으로 저절로 내려간다. 그사이 사용자가
  * 스크롤하거나 버튼에 초점을 두었으면 내려가지 않는다.
@@ -61,10 +61,12 @@ export function AboutFilm() {
           start: 'top 40%',
           end: 'bottom 60%',
           onToggle: ({ isActive }) => {
-            if (!node || node.ended) {
+            if (!node) {
               return;
             }
             if (isActive) {
+              /* 끝까지 본 뒤 돌아오면 파란 화면을 걷고 처음부터 다시 튼다. */
+              setEnded(false);
               /* 절전 모드 등에서 브라우저가 자동 재생을 막으면 거절된다. 첫 장면과 재생 버튼이 남으므로 그대로 둔다. */
               node.play().catch(() => {});
             } else {
@@ -139,13 +141,6 @@ export function AboutFilm() {
         >
           첫 공고 스크랩하기
         </Link>
-        <button
-          type="button"
-          onClick={play}
-          className="mt-6 p-2 text-base font-semibold underline underline-offset-4"
-        >
-          영상 다시 보기
-        </button>
       </div>
     </section>
   );
