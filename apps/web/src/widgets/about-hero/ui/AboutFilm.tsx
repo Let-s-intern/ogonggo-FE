@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 const MOBILE = '(max-width: 639px)';
 
 /**
- * 소개 영상(32초, 소리 없음). 휴대폰은 4:5, 그보다 넓으면 16:9 로 따로 만든 영상을 쓴다.
+ * 소개 영상(17초, 소리 없음). 휴대폰은 4:5, 그보다 넓으면 16:9 로 따로 만든 영상을 쓴다.
  *
  * 재생은 붙은 뒤에 시작한다. 움직임을 줄이는 설정이면 첫 장면에 멈춰 두고, 보고 싶으면 버튼으로 튼다. 자동으로
  * 5초 넘게 움직이는 것은 멈출 수 있어야 해서(WCAG 2.2.2) 버튼은 늘 있다.
@@ -41,11 +41,7 @@ export function AboutFilm() {
 
   return (
     <div className="relative mt-14 w-full sm:mt-20">
-      <div
-        aria-hidden="true"
-        className="absolute -inset-1 rounded-3xl bg-gradient-to-br from-blue-300 via-blue-500 to-[#7fe3ff] opacity-70 blur-2xl"
-      />
-      <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-[#04060f] ring-1 ring-blue-200/50 sm:aspect-video">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-[#eaf0ff] ring-1 ring-blue-200 sm:aspect-video">
         {/* 영상이 그려지기 전까지 보이는 첫 장면. `poster` 는 화면 폭에 따라 고를 수 없어 따로 깐다. */}
         <picture>
           <source media={MOBILE} srcSet="/about/film-poster-mobile.webp" />
@@ -63,7 +59,7 @@ export function AboutFilm() {
           playsInline
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
-          aria-label="오공고 소개 영상. 인턴 공고만 골라 보고, 스크랩하고, 달력에서 마감일을 확인하는 화면이 나옵니다."
+          aria-label="오공고 소개 영상. 어제 마감된 공고를 뒤늦게 발견한 뒤, 공고 세 개를 스크랩하자 마감일이 달력에 표시됩니다."
           className="absolute inset-0 h-full w-full object-cover"
         />
         <button

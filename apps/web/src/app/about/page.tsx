@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { AboutPage } from '@/views/about';
 
-/** 아래 통계 숫자를 한 시간마다 다시 받는다(`widgets/about-stats/api/fetchRecruitingCounts.ts`). */
+/** 모집 중인 공고 수를 한 시간마다 다시 받는다(`widgets/about-outro/api/fetchRecruitingCounts.ts`). */
 export const revalidate = 3600;
 
 /**
@@ -10,7 +10,8 @@ export const revalidate = 3600;
  */
 export const metadata: Metadata = {
   title: '서비스 소개',
-  description: '채용공고와 부트캠프, 사이드 프로젝트 모집글을 오공고에서 한 번에 볼 수 있어요.',
+  description:
+    '공고를 스크랩하면 마감일이 내 달력에 표시돼요. 가고 싶은 회사의 마감을 놓치지 마세요.',
   robots: { index: false, follow: false },
 };
 
