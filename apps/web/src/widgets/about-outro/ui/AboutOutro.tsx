@@ -23,9 +23,9 @@ export async function AboutOutro() {
 
   return (
     <ScrollReveal
-      expand
+      cover
       nudge="[data-today]"
-      className="bg-blue-600 px-5 pt-24 pb-16 text-center text-white sm:px-8 sm:pt-36 sm:pb-20"
+      className="flex flex-col items-center relative z-10 min-h-svh justify-center bg-blue-600 px-5 py-16 text-center text-white sm:px-8"
     >
       <h2
         data-reveal
@@ -36,7 +36,7 @@ export async function AboutOutro() {
         아직 비어 있어요
       </h2>
 
-      <ol className="mx-auto mt-12 grid max-w-4xl grid-cols-7 gap-1.5 sm:mt-16 sm:gap-3">
+      <ol className="mt-12 grid w-full max-w-4xl grid-cols-7 gap-1.5 sm:mt-16 sm:gap-3">
         {thisWeek().map((day) => (
           <li
             key={day.weekday}

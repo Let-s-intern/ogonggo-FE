@@ -17,9 +17,9 @@ export function AboutPage() {
         <AboutHero />
         <AboutFilm />
         <AboutCalendar />
+        <AboutClosingSoon />
+        <AboutOutro />
       </StepScroll>
-      <AboutClosingSoon />
-      <AboutOutro />
     </main>
   );
 }

@@ -61,7 +61,7 @@ export function AboutCalendar() {
   );
 
   return (
-    <section ref={root} data-hold="2.4">
+    <section ref={root} data-hold="2.4" className="overflow-clip">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-center px-5 py-24 text-center sm:px-8 motion-safe:min-h-svh motion-safe:py-0">
         <h2 className="flex min-h-19 items-center text-display-30 leading-tight font-bold tracking-tight text-balance break-keep text-gray-900 sm:min-h-0 sm:text-display-48">
           {scrappedOnly

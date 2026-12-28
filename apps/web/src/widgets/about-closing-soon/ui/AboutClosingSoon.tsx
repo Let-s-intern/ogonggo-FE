@@ -11,8 +11,12 @@ export async function AboutClosingSoon() {
   }
 
   return (
-    <ScrollReveal className="px-5 py-24 sm:px-8 sm:py-32" nudge="li button">
-      <div className="mx-auto max-w-6xl">
+    <ScrollReveal
+      className="flex min-h-svh flex-col justify-center px-5 py-16 sm:px-8"
+      nudge="li button"
+      scrubSeconds={0.8}
+    >
+      <div className="mx-auto w-full max-w-6xl">
         <div
           data-reveal
           className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"
