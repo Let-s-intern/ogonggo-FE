@@ -92,7 +92,7 @@ export function AboutFilm() {
   };
 
   return (
-    <section ref={root} id="film" className="relative h-svh overflow-hidden bg-[#eaf0ff]">
+    <section ref={root} className="relative h-svh overflow-hidden bg-[#eaf0ff]">
       <div inert={ended} className="relative h-full">
         {/* 영상이 그려지기 전까지 보이는 첫 장면. `poster` 는 화면에 따라 고를 수 없어 따로 깐다. */}
         <picture>

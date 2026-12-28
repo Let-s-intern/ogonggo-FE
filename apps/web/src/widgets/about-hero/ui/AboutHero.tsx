@@ -7,7 +7,7 @@ const ENTER =
 /** 첫 화면. 약속 한 줄만 화면 가득 둔다. 내리면 다음 화면이 영상이다(`AboutFilm`). */
 export function AboutHero() {
   return (
-    <section className="relative flex h-svh flex-col items-center justify-center overflow-hidden bg-[#eaf0ff] px-5 pb-20 text-center">
+    <section className="relative flex h-svh flex-col items-center justify-center overflow-hidden bg-[#eaf0ff] px-5 text-center">
       <img
         src="/icon.svg"
         alt="오늘의 공고"
@@ -32,24 +32,6 @@ export function AboutHero() {
           첫 공고 스크랩하기
         </Link>
       </div>
-      <a
-        href="#film"
-        className="absolute bottom-5 flex flex-col items-center gap-1 p-2 text-base font-semibold text-gray-700 sm:bottom-7"
-      >
-        영상으로 보기
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          className="h-6 w-6 motion-safe:animate-bounce"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5 9l7 7 7-7" />
-        </svg>
-      </a>
     </section>
   );
 }
