@@ -13,7 +13,7 @@ import { track, type DataLayerEvent, type DataLayerParams } from '@/shared/analy
 import { rememberListSource } from '../model/listSource';
 
 export interface JobCardTracking {
-  /** 카드가 놓인 목록. `main` | `calendar` | `similar` | `scrap` */
+  /** 카드가 놓인 목록. `main` | `calendar` | `similar` | `scrap` | `about` */
   listSource: string;
   /** 지금 페이지 목록 안의 순서, 1부터. 달력 주간 막대처럼 순서가 없는 자리는 `null` 이다. */
   listPosition: number | null;

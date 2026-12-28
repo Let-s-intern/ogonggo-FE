@@ -1,34 +1,44 @@
-import { AboutBackdrop } from '@/widgets/about-backdrop';
-import { AboutHero } from '@/widgets/about-hero';
-import { AboutMarquee } from '@/widgets/about-marquee';
+import Link from 'next/link';
+import { AboutClosingSoon } from '@/widgets/about-closing-soon';
+import { AboutFit } from '@/widgets/about-fit';
+import { AboutFilm, AboutHero } from '@/widgets/about-hero';
 import { AboutOutro } from '@/widgets/about-outro';
-import { AboutPillars } from '@/widgets/about-pillars';
-import { AboutStats } from '@/widgets/about-stats';
+import { StepScroll } from './StepScroll';
 
 /**
- * 서비스 소개 페이지(이슈 #18). 런칭 전에는 티저로, 런칭 후에는 소개 페이지로 쓴다.
+ * 서비스 소개 페이지(이슈 #18). 말하는 것은 하나다 — 스크랩하면 마감을 놓치지 않는다. 행동 버튼은 마지막에 하나, 첫 스크랩으로 보낸다.
+ * 그 밖에는
+ * 지원해도 될지 가늠하는 자격 요건 체크 하나만 보여 주고, 다른 기능을 나열하지 않는다.
  *
- * 헤더·푸터가 붙지 않는다 — `app/site-chrome.tsx`가 이 경로를 제외한다. 기존 웹과 오가는
- * 링크를 두지 않기로 했는데 헤더 자체가 채용공고·부트캠프·사이드스터디로 가는 링크 묶음이라
- * 그대로 두면 조건이 깨진다.
- *
- * 배경 영상은 `AboutBackdrop` 하나가 화면에 고정된 채 깔리고, 각 구간이 그 위를 서로 다른
- * 농도의 흰색으로 덮는다. 맞닿는 가장자리끼리 농도를 맞춰 경계가 보이지 않게 했다 — 아래로
- * 내려가며 옅게(히어로) → 진하게(글이 많은 구간) → 다시 옅게(마무리) 오르내린다.
- *
- * 이 컴포넌트는 서버 컴포넌트로 남는다. 움직이는 부분만 각 위젯이 클라이언트 컴포넌트다.
+ * 헤더·푸터가 붙지 않는다 — `(site)` 그룹 밖에 있어 그 레이아웃을 타지 않는다.
  */
 export function AboutPage() {
   return (
-    <div className="about-root relative">
-      <AboutBackdrop />
-      <main className="relative z-10">
+    <main className="overflow-x-clip bg-white">
+      <Link
+        href="/"
+        aria-label="닫고 홈으로"
+        className="fixed top-4 right-4 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-white text-gray-900 shadow-[0_4px_20px_rgba(20,40,120,0.25)] transition-colors hover:bg-gray-100 sm:top-6 sm:right-6"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="h-6 w-6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        >
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </Link>
+      <StepScroll>
         <AboutHero />
-        <AboutMarquee />
-        <AboutPillars />
-        <AboutStats />
+        <AboutFilm />
+        <AboutFit />
+        <AboutClosingSoon />
         <AboutOutro />
-      </main>
-    </div>
+      </StepScroll>
+    </main>
   );
 }
