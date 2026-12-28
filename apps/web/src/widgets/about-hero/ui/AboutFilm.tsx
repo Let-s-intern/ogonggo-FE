@@ -19,6 +19,7 @@ const FILM_END = 0.94;
 export function AboutFilm() {
   const root = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   /** 보여 줄 자리(0~1). */
   const wanted = useRef(0);
 
@@ -32,6 +33,20 @@ export function AboutFilm() {
     if (Math.abs(node.currentTime - time) > 0.015) {
       node.currentTime = time;
     }
+  };
+
+  /** 찾은 장면을 직접 그린다. 멈춘 영상은 한 번에 멀리 건너뛰면 브라우저가 앞 장면을 그대로 보여 줄 때가 있다. */
+  const draw = () => {
+    const node = video.current;
+    const target = canvas.current;
+    if (node && target && node.videoWidth > 0) {
+      if (target.width !== node.videoWidth) {
+        target.width = node.videoWidth;
+        target.height = node.videoHeight;
+      }
+      target.getContext('2d')?.drawImage(node, 0, 0);
+    }
+    seek();
   };
 
   useEffect(() => {
@@ -82,8 +97,14 @@ export function AboutFilm() {
           muted
           playsInline
           preload="auto"
-          onLoadedData={seek}
-          onSeeked={seek}
+          onLoadedData={draw}
+          onSeeked={draw}
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-contain"
+        />
+        <canvas
+          ref={canvas}
+          role="img"
           aria-label="오공고 소개 영상. 어제 마감된 공고를 뒤늦게 발견한 뒤, 공고 세 개를 스크랩하자 마감일이 달력에 표시됩니다."
           className="absolute inset-0 h-full w-full object-contain"
         />
