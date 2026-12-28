@@ -11,6 +11,7 @@ import { SignOutButton } from '@/features/sign-out';
 import { CONTACT_DIALOG_COPY, ContactEmailDialog } from '@/shared/ui/ContactEmailDialog';
 import { onAdminLinkClick } from '@/shared/api/adminHandoff';
 import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
+import { ACTIVITIES_FLAG } from '@/entities/activity/model/activitiesFlag';
 import { COMPANY_HALL_FLAG } from '@/entities/company/model/companyHallFlag';
 import { BIZ_DASHBOARD_PATH, bizUrl, onBizLinkClick } from '@/shared/api/bizHandoff';
 import type { CompanyJobRegisterLink } from '@/shared/lib/companyJobRegister';
@@ -144,7 +145,8 @@ function MobileMenu({
   onClose,
   onAdInquiry,
 }: Omit<MobileSiteHeaderProps, 'pathname'> & { onClose: () => void; onAdInquiry: () => void }) {
-  // 데스크톱 헤더와 같은 기업관 플래그다. 꺼져 있으면 `공고` 묶음에 `기업 탐색` 이 없다.
+  // 데스크톱 헤더와 같은 대외활동·기업관 플래그다. 꺼져 있으면 `공고` 묶음에서 숨긴다.
+  const activitiesEnabled = useFeatureFlag(ACTIVITIES_FLAG);
   const companyHallEnabled = useFeatureFlag(COMPANY_HALL_FLAG);
   // 메뉴가 떠 있는 동안 뒤 화면이 스크롤되지 않게 한다. Esc 로도 닫는다.
   useEffect(() => {
@@ -212,6 +214,17 @@ function MobileMenu({
           />
         )}
         <MenuSection title="공고" links={postings} onNavigate={onClose}>
+          {activitiesEnabled && (
+            <li>
+              <Link
+                href="/activities"
+                onClick={onClose}
+                className="flex h-[58px] items-center text-base text-gray-900"
+              >
+                대외활동
+              </Link>
+            </li>
+          )}
           {companyHallEnabled && (
             <li>
               <Link

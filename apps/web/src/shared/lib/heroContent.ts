@@ -1,4 +1,10 @@
-export type HeroScreen = 'jobs' | 'bootcamps' | 'side-studies' | 'concerns' | 'community';
+export type HeroScreen =
+  | 'jobs'
+  | 'bootcamps'
+  | 'activities'
+  | 'side-studies'
+  | 'concerns'
+  | 'community';
 
 /** 헤드라인 한 조각. `accent`가 있으면 강조색으로 그린다(지금은 jobs의 "딱!"·"쏙!"뿐이다). */
 export interface HeroSegment {
@@ -51,6 +57,16 @@ export const HERO_CONTENT: Record<HeroScreen, HeroConfig> = {
   bootcamps: {
     badge: '부트캠프 · KDT · 무료 교육까지',
     lines: [[{ text: '실무를 배울 수 있는' }], [{ text: '교육만 골라 모았어요' }]],
+    theme: {
+      backgroundImage: '/hero/bootcamps.png',
+      badgeBg: 'bg-[#BBEDD8]',
+      badgeText: 'text-[#009C89]',
+    },
+  },
+  // 시안이 없어 부트캠프의 배경과 색을 그대로 쓴다.
+  activities: {
+    badge: '서포터즈 · 기자단 · 봉사까지',
+    lines: [[{ text: '스펙이 되는' }], [{ text: '대외활동만 모았어요' }]],
     theme: {
       backgroundImage: '/hero/bootcamps.png',
       badgeBg: 'bg-[#BBEDD8]',

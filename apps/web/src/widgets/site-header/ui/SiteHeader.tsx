@@ -7,6 +7,7 @@ import { Button, MenuItem, cn } from '@ogonggo/ui';
 import { isSignedIn, subscribeTokens } from '@/shared/api/authTokens';
 import { useMyAccount } from '@/shared/api/useMyAccount';
 import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
+import { ACTIVITIES_FLAG } from '@/entities/activity/model/activitiesFlag';
 import { COMPANY_HALL_FLAG } from '@/entities/company/model/companyHallFlag';
 import { NotificationBell } from '@/features/notification-inbox';
 import { PushConsentBanner } from '@/features/push-notification';
@@ -74,8 +75,10 @@ export function SiteHeader() {
   const pathname = usePathname();
   const calendarActive = pathname.startsWith('/calendar');
   const reportsActive = pathname.startsWith('/reports');
+  const activitiesActive = pathname.startsWith('/activities');
   const companiesActive = pathname.startsWith('/companies');
-  // 기업관 플래그가 켜졌을 때만 `기업 탐색` 을 보인다. 읽는 동안은 꺼짐이라 메뉴가 늦게 나타난다(`useFeatureFlag`).
+  // 대외활동·기업관 플래그가 켜졌을 때만 해당 메뉴를 보인다. 읽는 동안은 꺼짐이라 메뉴가 늦게 나타난다(`useFeatureFlag`).
+  const activitiesEnabled = useFeatureFlag(ACTIVITIES_FLAG);
   const companyHallEnabled = useFeatureFlag(COMPANY_HALL_FLAG);
   const signedIn = useSyncExternalStore(subscribeTokens, isSignedIn, () => false);
   const accountState = useMyAccount();
@@ -182,6 +185,16 @@ export function SiteHeader() {
                 </Link>
               );
             })}
+            {activitiesEnabled && (
+              <Link href="/activities" aria-current={activitiesActive ? 'page' : undefined}>
+                <MenuItem
+                  state={activitiesActive ? 'current' : 'default'}
+                  className={cn('text-sm', activitiesActive && 'font-semibold')}
+                >
+                  대외활동
+                </MenuItem>
+              </Link>
+            )}
             {/* 기업관(`/companies`). 산업 리포트의 반짝이는 별이 오른쪽 이웃 글자에 붙어 보여 그 앞에 둔다. 모바일 하단 탭은 다섯 칸이라 `NAV_ITEMS` 에 넣지 않고 햄버거 메뉴의 `공고` 묶음에 둔다. */}
             {companyHallEnabled && (
               <Link href="/companies" aria-current={companiesActive ? 'page' : undefined}>
