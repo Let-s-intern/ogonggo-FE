@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { MOTION_OK, gsap, useGSAP } from '@/shared/lib/gsap';
 
 const MOBILE = '(max-width: 639px)';
 
@@ -11,6 +12,7 @@ const MOBILE = '(max-width: 639px)';
  * 5초 넘게 움직이는 것은 멈출 수 있어야 해서(WCAG 2.2.2) 버튼은 늘 있다.
  */
 export function AboutFilm() {
+  const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -27,6 +29,31 @@ export function AboutFilm() {
     }
   }, []);
 
+  useGSAP(
+    () => {
+      const media = gsap.matchMedia();
+      media.add(MOTION_OK, () => {
+        gsap.fromTo(
+          root.current,
+          { scale: 0.86 },
+          {
+            scale: 1,
+            transformOrigin: '50% 0%',
+            ease: 'none',
+            scrollTrigger: {
+              trigger: root.current,
+              start: 'top bottom',
+              end: 'top 12%',
+              scrub: 0.4,
+            },
+          },
+        );
+      });
+      return () => media.revert();
+    },
+    { scope: root },
+  );
+
   const toggle = () => {
     const node = video.current;
     if (!node) {
@@ -40,7 +67,7 @@ export function AboutFilm() {
   };
 
   return (
-    <div className="relative mt-10 w-full sm:mt-12">
+    <div ref={root} className="relative mt-10 w-full sm:mt-12">
       <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-[#eaf0ff] sm:aspect-video">
         {/* 영상이 그려지기 전까지 보이는 첫 장면. `poster` 는 화면 폭에 따라 고를 수 없어 따로 깐다. */}
         <picture>

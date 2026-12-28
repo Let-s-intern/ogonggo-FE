@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ScrollReveal } from '@/shared/ui/ScrollReveal';
 import { fetchRecruitingCounts } from '../api/fetchRecruitingCounts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,8 +22,15 @@ export async function AboutOutro() {
   const counts = await fetchRecruitingCounts();
 
   return (
-    <section className="bg-blue-600 px-5 pt-24 pb-16 text-center text-white sm:px-8 sm:pt-36 sm:pb-20">
-      <h2 className="text-display-36 leading-tight font-bold tracking-tight break-keep sm:text-display-60">
+    <ScrollReveal
+      expand
+      nudge="[data-today]"
+      className="bg-blue-600 px-5 pt-24 pb-16 text-center text-white sm:px-8 sm:pt-36 sm:pb-20"
+    >
+      <h2
+        data-reveal
+        className="text-display-36 leading-tight font-bold tracking-tight break-keep sm:text-display-60"
+      >
         이번 주 내 달력,
         <br />
         아직 비어 있어요
@@ -32,6 +40,8 @@ export async function AboutOutro() {
         {thisWeek().map((day) => (
           <li
             key={day.weekday}
+            data-reveal
+            data-today={day.isToday || undefined}
             className={`flex aspect-[1/2] flex-col items-center rounded-md pt-2 sm:aspect-[4/5] sm:rounded-2xl sm:pt-5 ${day.isToday ? 'bg-white text-blue-600' : 'border border-dashed border-white/50'}`}
           >
             <span className="text-xs sm:text-sm">{day.weekday}</span>
@@ -43,18 +53,20 @@ export async function AboutOutro() {
         ))}
       </ol>
 
-      <Link
-        href="/"
-        className="mt-12 inline-block rounded-full bg-white px-10 py-5 text-lg font-bold text-blue-600 transition-colors hover:bg-blue-50 sm:mt-16"
-      >
-        첫 공고 스크랩하기
-      </Link>
+      <div data-reveal>
+        <Link
+          href="/"
+          className="mt-12 inline-block rounded-full bg-white px-10 py-5 text-lg font-bold text-blue-600 transition-colors hover:bg-blue-50 sm:mt-16"
+        >
+          첫 공고 스크랩하기
+        </Link>
+      </div>
       {counts ? (
-        <p className="mt-6 text-base text-balance break-keep">
+        <p data-reveal className="mt-6 text-base text-balance break-keep">
           지금 채용공고 {counts.all.toLocaleString('ko-KR')}개, 인턴{' '}
           {counts.intern.toLocaleString('ko-KR')}개가 모집 중이에요.
         </p>
       ) : null}
-    </section>
+    </ScrollReveal>
   );
 }
