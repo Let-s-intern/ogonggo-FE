@@ -6,6 +6,9 @@ import { MOTION_OK, ScrollTrigger, gsap, useGSAP } from '@/shared/lib/gsap';
 /** 두 그림 모두 실제 공고 달력(2026년 12월)의 마지막 세 주다. 하나는 전체, 하나는 세 건만 스크랩한 상태다. */
 const IMAGE_SIZE = { width: 1750, height: 1040 };
 
+/** 도착해서 빼곡한 달력을 보고 난 뒤 켜지는 시간. */
+const AUTO_ON_SECONDS = 1;
+
 /** 그림 속 29·30·31일 칸의 자리. 그림 크기에 대한 비율이라 화면 폭이 달라도 맞는다. */
 const DEADLINES = [
   { left: '15.4%', dday: 'D-1' },
@@ -17,13 +20,15 @@ const DEADLINES = [
  * `스크랩 공고만` 을 직접 눌러 보는 달력. 공고로 가득 찬 달력에서 내가 고른 것만 남는 차이를 설명 대신 보여 준다.
  * 실제 달력의 체크박스는 로그인해야 나오므로 여기서는 그림 두 장을 바꿔 보여 준다.
  *
- * 구간이 화면보다 길고 안쪽이 붙어 있어(`sticky`), 스크롤하는 동안 달력은 멈춰 있고 가운데를 지나면 저절로 켜진다. 다시
- * 올리면 꺼진다. 버튼으로도 언제든 바꿀 수 있다. 움직임을 줄이는 설정이면 버튼으로만 바뀐다.
+ * 화면에 도착하면 잠시 뒤 저절로 켜지고, 위로 돌아가면 꺼진다. 버튼으로도 언제든 바꿀 수 있다. 움직임을 줄이는 설정이면
+ * 버튼으로만 바뀐다.
  *
  * 휴대폰에서는 로고가 보이도록 그림을 키우고 월~목만 남긴다(세 마감일이 모두 그 안에 있다).
  */
 export function AboutCalendar() {
   const root = useRef<HTMLElement>(null);
+  /** 저절로 켜질 예약. 그 전에 직접 누르면 취소한다. */
+  const autoOn = useRef<gsap.core.Tween | null>(null);
   const [scrappedOnly, setScrappedOnly] = useState(false);
 
   useGSAP(
@@ -40,14 +45,13 @@ export function AboutCalendar() {
         });
         ScrollTrigger.create({
           trigger: root.current,
-          start: 'top top',
-          end: 'bottom bottom',
-          onUpdate: ({ progress, direction }) => {
-            if (direction > 0 && progress > 0.3) {
-              setScrappedOnly(true);
-            } else if (direction < 0 && progress < 0.3) {
-              setScrappedOnly(false);
-            }
+          start: 'top 10%',
+          onEnter: () => {
+            autoOn.current = gsap.delayedCall(AUTO_ON_SECONDS, () => setScrappedOnly(true));
+          },
+          onLeaveBack: () => {
+            autoOn.current?.kill();
+            setScrappedOnly(false);
           },
         });
       });
@@ -57,8 +61,8 @@ export function AboutCalendar() {
   );
 
   return (
-    <section ref={root} className="motion-safe:h-[220svh]">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-center px-5 py-24 text-center sm:px-8 motion-safe:sticky motion-safe:top-0 motion-safe:h-svh motion-safe:py-0">
+    <section ref={root} data-hold="2.4">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-center px-5 py-24 text-center sm:px-8 motion-safe:min-h-svh motion-safe:py-0">
         <h2 className="flex min-h-19 items-center text-display-30 leading-tight font-bold tracking-tight text-balance break-keep text-gray-900 sm:min-h-0 sm:text-display-48">
           {scrappedOnly
             ? '이번 주엔 세 곳만 챙기면 돼요'
@@ -68,7 +72,10 @@ export function AboutCalendar() {
           type="button"
           role="switch"
           aria-checked={scrappedOnly}
-          onClick={() => setScrappedOnly((on) => !on)}
+          onClick={() => {
+            autoOn.current?.kill();
+            setScrappedOnly((on) => !on);
+          }}
           className={`mt-8 inline-flex items-center gap-4 rounded-full py-3.5 pr-7 pl-4 text-lg font-bold transition-colors ${scrappedOnly ? 'bg-blue-600 text-white' : 'bg-gray-900 text-white hover:bg-gray-800'}`}
         >
           <span

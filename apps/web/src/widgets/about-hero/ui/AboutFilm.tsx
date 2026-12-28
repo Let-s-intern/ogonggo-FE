@@ -16,8 +16,6 @@ const END_HOLD_MS = 2800;
  * 영상이 끝나면 파란 화면이 덮으며 약속 한 줄과 버튼을 보여 주고, 잠시 뒤 다음 구간으로 저절로 내려간다. 그사이 사용자가
  * 스크롤하거나 버튼에 초점을 두었으면 내려가지 않는다.
  *
- * 첫 화면·이 화면·다음 구간 사이에서 스크롤을 놓으면 걸치지 않고 한쪽으로 붙는다.
- *
  * 움직임을 줄이는 설정이면 첫 장면에 멈춰 두고 저절로 내려가지도 않는다. 자동으로 5초 넘게 움직이는 것은 멈출 수 있어야
  * 해서(WCAG 2.2.2) 멈춤 버튼은 늘 있다.
  */
@@ -58,19 +56,6 @@ export function AboutFilm() {
       media.add(MOTION_OK, () => {
         const section = root.current;
         const node = video.current;
-        for (const trigger of [section?.previousElementSibling, section]) {
-          ScrollTrigger.create({
-            trigger,
-            start: 'top top',
-            end: 'bottom top',
-            snap: {
-              snapTo: 1,
-              duration: { min: 0.3, max: 0.7 },
-              delay: 0.05,
-              ease: 'power2.inOut',
-            },
-          });
-        }
         ScrollTrigger.create({
           trigger: section,
           start: 'top 40%',
@@ -95,7 +80,7 @@ export function AboutFilm() {
 
   const goNext = () => {
     root.current?.nextElementSibling?.scrollIntoView({
-      behavior: window.matchMedia(MOTION_OK).matches ? 'smooth' : 'auto',
+      behavior: 'smooth',
     });
   };
 
@@ -126,7 +111,7 @@ export function AboutFilm() {
           aria-label="오공고 소개 영상. 어제 마감된 공고를 뒤늦게 발견한 뒤, 공고 세 개를 스크랩하자 마감일이 달력에 표시됩니다."
           className="absolute inset-0 h-full w-full bg-[#eaf0ff] object-contain"
         />
-        <div className="absolute bottom-4 left-5 flex gap-2 sm:bottom-6 sm:left-8">
+        <div className="absolute bottom-4 left-5 sm:bottom-6 sm:left-8">
           <button
             type="button"
             onClick={playing ? () => video.current?.pause() : play}
@@ -136,13 +121,6 @@ export function AboutFilm() {
             <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="currentColor">
               <path d={playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5l11 7-11 7z'} />
             </svg>
-          </button>
-          <button
-            type="button"
-            onClick={goNext}
-            className="h-11 rounded-full bg-gray-900/70 px-5 text-base font-semibold text-white transition-colors hover:bg-gray-900"
-          >
-            건너뛰기
           </button>
         </div>
       </div>
