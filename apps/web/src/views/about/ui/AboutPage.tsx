@@ -1,6 +1,6 @@
 import { AboutCalendar } from '@/widgets/about-calendar';
 import { AboutClosingSoon } from '@/widgets/about-closing-soon';
-import { AboutHero } from '@/widgets/about-hero';
+import { AboutFilm, AboutHero } from '@/widgets/about-hero';
 import { AboutOutro } from '@/widgets/about-outro';
 
 /**
@@ -13,6 +13,7 @@ export function AboutPage() {
   return (
     <main className="overflow-x-clip bg-white">
       <AboutHero />
+      <AboutFilm />
       <AboutCalendar />
       <AboutClosingSoon />
       <AboutOutro />
