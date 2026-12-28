@@ -2,64 +2,83 @@
 
 import { useState } from 'react';
 
-/** 두 그림 모두 실제 공고 달력(2026년 12월)을 같은 자리에서 찍은 것이다. 하나는 전체, 하나는 세 건만 스크랩한 상태다. */
-const IMAGE_SIZE = { width: 1750, height: 1680 };
+/** 두 그림 모두 실제 공고 달력(2026년 12월)의 마지막 세 주다. 하나는 전체, 하나는 세 건만 스크랩한 상태다. */
+const IMAGE_SIZE = { width: 1750, height: 1040 };
+
+/** 그림 속 29·30·31일 칸의 자리. 그림 크기에 대한 비율이라 화면 폭이 달라도 맞는다. */
+const DEADLINES = [
+  { left: '15.4%', dday: 'D-1' },
+  { left: '29%', dday: 'D-2' },
+  { left: '42.6%', dday: 'D-3' },
+];
 
 /**
  * `스크랩 공고만` 을 직접 눌러 보는 달력. 공고로 가득 찬 달력에서 내가 고른 것만 남는 차이를 설명 대신 보여 준다.
  * 실제 달력의 체크박스는 로그인해야 나오므로 여기서는 그림 두 장을 바꿔 보여 준다.
+ *
+ * 휴대폰에서는 로고가 보이도록 그림을 키우고 월~목만 남긴다(세 마감일이 모두 그 안에 있다).
  */
 export function AboutCalendar() {
   const [scrappedOnly, setScrappedOnly] = useState(false);
 
   return (
-    <section className="px-5 py-24 sm:px-8 sm:py-36">
-      <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[2fr_3fr] lg:gap-16">
-        <div>
-          <h2 className="text-display-30 leading-tight font-bold tracking-tight text-balance break-keep text-gray-900 sm:text-display-48">
-            이 많은 공고 중에 내 것만 남겨요
-          </h2>
-          <p className="mt-5 text-base leading-relaxed text-balance break-keep text-gray-600 sm:text-lg">
-            달력에서 &lsquo;스크랩 공고만&rsquo;을 켜면 내가 고른 공고의 마감일만 보여요. 직접
-            눌러보세요.
-          </p>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={scrappedOnly}
-            onClick={() => setScrappedOnly((on) => !on)}
-            className="mt-8 inline-flex items-center gap-4 rounded-full bg-white py-3.5 pr-6 pl-4 text-lg font-semibold text-gray-900 shadow-lg ring-1 shadow-blue-500/15 ring-blue-200 transition-colors hover:bg-blue-50"
+    <section className="px-5 py-24 sm:px-8 sm:py-40">
+      <div className="mx-auto flex max-w-6xl flex-col items-center text-center">
+        <h2 className="flex min-h-19 items-center text-display-30 leading-tight font-bold tracking-tight text-balance break-keep text-gray-900 sm:min-h-0 sm:text-display-48">
+          {scrappedOnly
+            ? '이번 주엔 세 곳만 챙기면 돼요'
+            : '이 많은 마감일, 다\u00a0외울 순 없으니까'}
+        </h2>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={scrappedOnly}
+          onClick={() => setScrappedOnly((on) => !on)}
+          className={`mt-8 inline-flex items-center gap-4 rounded-full py-3.5 pr-7 pl-4 text-lg font-bold transition-colors ${scrappedOnly ? 'bg-blue-600 text-white' : 'bg-gray-900 text-white hover:bg-gray-800'}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`flex h-8 w-14 items-center rounded-full p-1 transition-colors ${scrappedOnly ? 'bg-white' : 'bg-white/30'}`}
           >
             <span
-              aria-hidden="true"
-              className={`flex h-8 w-14 items-center rounded-full p-1 transition-colors ${scrappedOnly ? 'bg-blue-500' : 'bg-gray-300'}`}
-            >
-              <span
-                className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${scrappedOnly ? 'translate-x-6' : ''}`}
-              />
-            </span>
-            스크랩 공고만
-          </button>
-          <p aria-live="polite" className="mt-5 min-h-7 text-base font-semibold text-blue-600">
-            {scrappedOnly ? '이번 주에는 29일, 30일, 31일 세 곳만 챙기면 돼요.' : ''}
-          </p>
-        </div>
+              className={`h-6 w-6 rounded-full shadow transition-transform ${scrappedOnly ? 'translate-x-6 bg-blue-600' : 'bg-white'}`}
+            />
+          </span>
+          스크랩 공고만 보기
+        </button>
 
-        <div className="relative overflow-hidden rounded-2xl shadow-[0_40px_90px_-30px_rgba(45,74,189,0.4)] ring-1 ring-blue-100 sm:rounded-3xl">
-          <img
-            src="/about/calendar-mine.webp"
-            alt={scrappedOnly ? '스크랩한 공고 세 건만 남은 달력' : ''}
-            {...IMAGE_SIZE}
-            loading="lazy"
-            className="h-auto w-full"
-          />
-          <img
-            src="/about/calendar-all.webp"
-            alt={scrappedOnly ? '' : '날짜마다 마감 공고가 가득한 달력'}
-            {...IMAGE_SIZE}
-            loading="lazy"
-            className={`absolute inset-0 h-full w-full transition-opacity duration-500 ${scrappedOnly ? 'opacity-0' : ''}`}
-          />
+        <div className="mt-10 w-full overflow-hidden rounded-3xl border border-gray-200 bg-white p-2 shadow-[0_50px_100px_-40px_rgba(45,74,189,0.45)] sm:mt-14 sm:p-6">
+          <div className="relative w-[170%] sm:w-full">
+            <img
+              src="/about/calendar-mine.webp"
+              alt={scrappedOnly ? '29일, 30일, 31일에 스크랩한 공고만 남은 달력' : ''}
+              {...IMAGE_SIZE}
+              loading="lazy"
+              className="h-auto w-full"
+            />
+            <img
+              src="/about/calendar-all.webp"
+              alt={scrappedOnly ? '' : '날짜마다 마감 공고가 가득한 달력'}
+              {...IMAGE_SIZE}
+              loading="lazy"
+              className={`absolute inset-0 h-full w-full transition-opacity duration-500 ${scrappedOnly ? 'opacity-0' : ''}`}
+            />
+            {DEADLINES.map((deadline, index) => (
+              <span
+                key={deadline.dday}
+                aria-hidden="true"
+                style={{
+                  left: deadline.left,
+                  transitionDelay: `${scrappedOnly ? 250 + index * 120 : 0}ms`,
+                }}
+                className={`absolute top-[72.7%] flex h-[26.5%] w-[13.1%] items-end justify-center rounded-md border-2 border-blue-500 bg-blue-500/8 pb-1.5 transition duration-300 sm:rounded-2xl sm:pb-3 ${scrappedOnly ? '' : 'scale-90 opacity-0'}`}
+              >
+                <span className="rounded-full bg-blue-600 px-2 text-xs leading-5 font-bold text-white sm:px-4 sm:text-base sm:leading-8">
+                  {deadline.dday}
+                </span>
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </section>

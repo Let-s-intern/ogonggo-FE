@@ -1,7 +1,7 @@
 import { AboutCalendar } from '@/widgets/about-calendar';
+import { AboutClosingSoon } from '@/widgets/about-closing-soon';
 import { AboutHero } from '@/widgets/about-hero';
 import { AboutOutro } from '@/widgets/about-outro';
-import { AboutSteps } from '@/widgets/about-steps';
 
 /**
  * 서비스 소개 페이지(이슈 #18). 말하는 것은 하나다 — 스크랩하면 마감을 놓치지 않는다. 버튼도 모두 첫 스크랩으로 보낸다.
@@ -14,7 +14,7 @@ export function AboutPage() {
     <main className="overflow-x-clip bg-white">
       <AboutHero />
       <AboutCalendar />
-      <AboutSteps />
+      <AboutClosingSoon />
       <AboutOutro />
     </main>
   );

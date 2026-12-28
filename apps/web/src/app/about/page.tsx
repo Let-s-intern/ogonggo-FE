@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { AboutPage } from '@/views/about';
 
-/** 모집 중인 공고 수를 한 시간마다 다시 받는다(`widgets/about-outro/api/fetchRecruitingCounts.ts`). */
+/** 곧 마감하는 공고, 모집 중인 공고 수, 이번 주 날짜를 한 시간마다 다시 만든다. */
 export const revalidate = 3600;
 
 /**

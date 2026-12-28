@@ -40,8 +40,8 @@ export function AboutFilm() {
   };
 
   return (
-    <div className="relative mt-14 w-full sm:mt-20">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-[#eaf0ff] ring-1 ring-blue-200 sm:aspect-video">
+    <div className="relative mt-10 w-full sm:mt-12">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-[#eaf0ff] sm:aspect-video">
         {/* 영상이 그려지기 전까지 보이는 첫 장면. `poster` 는 화면 폭에 따라 고를 수 없어 따로 깐다. */}
         <picture>
           <source media={MOBILE} srcSet="/about/film-poster-mobile.webp" />
