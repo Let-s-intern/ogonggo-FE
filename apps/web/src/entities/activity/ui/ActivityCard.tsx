@@ -1,4 +1,7 @@
-import Link from 'next/link';
+import { ImpressionTracker } from '@/shared/analytics/ImpressionTracker';
+import { TrackedLink } from '@/shared/analytics/TrackedLink';
+import { adPostingClickEvent, type AdSlot } from '@/shared/ads/adPosting';
+import { AdLabel } from '@/shared/ads/AdLabel';
 import { displayNames, formatDuration, formatReward } from '../model/format';
 import { formatDeadline } from '../model/recruitment';
 import type { Activity } from '../model/types';
@@ -26,21 +29,28 @@ function cardFacts(activity: Activity): [string, string][] {
 }
 
 /**
- * 대외활동·공모전 목록 카드. 북마크와 조회수는 백엔드에 대외활동이 없어 그리지 않는다.
+ * 대외활동·공모전 목록 카드. 북마크와 조회수는 백엔드에 대외활동이 없어 그리지 않는다. `ad` 를 주면 광고 카드다. 모양은 같고
+ * 주최사 이름 앞에 `AD` 가 붙으며, 노출과 클릭을 광고 이벤트로 센다.
  */
-export function ActivityCard({ activity }: { activity: Activity }) {
-  return (
-    <Link
+export function ActivityCard({ activity, ad }: { activity: Activity; ad?: AdSlot }) {
+  const target = { targetType: 'ACTIVITY' as const, targetId: activity.id };
+  const card = (
+    <TrackedLink
       href={`/activities/${activity.id}`}
       prefetch={false}
       className="group flex h-full flex-col gap-2"
+      events={ad ? [adPostingClickEvent(ad, 'activity', activity.id)] : []}
+      adClick={ad ? { exposureId: ad.adId, source: 'AD_CARD', target } : undefined}
     >
       <ActivityThumbnail activity={activity} />
       <p className="mt-1 flex items-center justify-between gap-2 text-xs text-gray-500">
         <span className="truncate">{displayNames(activity.category)}</span>
         <ActivityBadge activity={activity} />
       </p>
-      <p className="truncate text-sm text-gray-500">{activity.host}</p>
+      <p className="flex min-w-0 items-center gap-1 text-sm text-gray-500">
+        {ad?.adLabel ? <AdLabel /> : null}
+        <span className="truncate">{activity.host}</span>
+      </p>
       <p className="line-clamp-2 break-keep text-pretty wrap-anywhere text-sm font-bold text-gray-900 transition-colors group-hover:text-blue-500 md:text-base">
         {activity.title}
       </p>
@@ -52,6 +62,15 @@ export function ActivityCard({ activity }: { activity: Activity }) {
           </div>
         ))}
       </dl>
-    </Link>
+    </TrackedLink>
+  );
+  return ad ? (
+    <ImpressionTracker
+      contentEvent={{ type: 'IMPRESSION', ...target, exposureId: ad.adId, source: 'AD_CARD' }}
+    >
+      {card}
+    </ImpressionTracker>
+  ) : (
+    card
   );
 }

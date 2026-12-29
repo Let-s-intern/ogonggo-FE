@@ -30,7 +30,7 @@ export function adParams(slot: AdSlot): DataLayerParams {
  */
 export function adPostingClickEvent(
   slot: AdSlot,
-  contentType: 'job' | 'bootcamp',
+  contentType: 'job' | 'bootcamp' | 'activity',
   contentId: number,
 ): DataLayerEvent {
   return {
