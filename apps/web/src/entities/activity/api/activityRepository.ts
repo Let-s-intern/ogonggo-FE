@@ -1,6 +1,7 @@
 import type { Row } from '@libsql/client/web';
 import type { PageInfo } from '@ogonggo/api';
 import mockActivitiesData from '../model/mockActivities.json';
+import { findDuplicates } from '../model/duplicates';
 import {
   filterOptions,
   KIND_FILTERS,
@@ -85,7 +86,10 @@ async function loadOpenActivities(): Promise<Activity[]> {
     const [anyRow, rows] = await db.batch(
       [
         { sql: 'SELECT 1 AS ok FROM activity LIMIT 1', args: [] },
-        { sql: `SELECT ${LIST_COLUMN_LIST} FROM activity WHERE ${OPEN}`, args: [todayInKst()] },
+        {
+          sql: `SELECT ${LIST_COLUMN_LIST} FROM activity WHERE duplicate_of IS NULL AND ${OPEN}`,
+          args: [todayInKst()],
+        },
       ],
       'read',
     );
@@ -202,6 +206,28 @@ export async function saveActivities(activities: Activity[]): Promise<void> {
     })),
     'write',
   );
+}
+
+/** 모집 중인 글에서 같은 글을 다시 가려 표시하고 그 수를 돌려준다. 표시한 글은 목록에서 빠지고 상세 주소는 그대로 열린다. */
+export async function markDuplicates(): Promise<number> {
+  const db = await activityDb();
+  const today = todayInKst();
+  const { rows } = await db.execute({
+    sql: `SELECT ${COLUMN_LIST} FROM activity WHERE ${OPEN}`,
+    args: [today],
+  });
+  const duplicates = findDuplicates(rows.map(toActivity));
+  await db.batch(
+    [
+      { sql: `UPDATE activity SET duplicate_of = NULL WHERE ${OPEN}`, args: [today] },
+      ...[...duplicates].map(([id, original]) => ({
+        sql: 'UPDATE activity SET duplicate_of = ? WHERE id = ?',
+        args: [original, id],
+      })),
+    ],
+    'write',
+  );
+  return duplicates.size;
 }
 
 export async function findHostsWithoutLogo(): Promise<string[]> {

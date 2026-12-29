@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import {
   findIdsMissingContent,
   findSavedIds,
+  markDuplicates,
   saveActivities,
 } from '@/entities/activity/api/activityRepository';
 import type { Activity } from '@/entities/activity/model/types';
@@ -107,6 +108,7 @@ export async function runActivitySync(): Promise<ActivitySyncResult> {
     );
 
     await saveActivities(collected);
+    const duplicates = await markDuplicates();
     const logos = await fillHostLogos(started + LOGO_BUDGET_MS);
     try {
       revalidatePath('/activities');
@@ -117,7 +119,7 @@ export async function runActivitySync(): Promise<ActivitySyncResult> {
       ok: failed === 0,
       saved: collected.length,
       failed,
-      message: `목록 ${ids.size}건 중 대상 ${total}건, 저장 ${collected.length}건, 제외 ${filtered}건, 실패 ${failed}건, 남음 ${queue.length}건, 로고 ${logos}곳 추가`,
+      message: `목록 ${ids.size}건 중 대상 ${total}건, 저장 ${collected.length}건, 제외 ${filtered}건, 실패 ${failed}건, 남음 ${queue.length}건, 겹치는 글 ${duplicates}건 숨김, 로고 ${logos}곳 추가`,
     };
   } catch (error) {
     console.error('대외활동 수집 실패', error);

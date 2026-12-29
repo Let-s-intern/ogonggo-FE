@@ -30,6 +30,7 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS activity (
   logo_url TEXT,
   detail_html TEXT,
   source_url TEXT NOT NULL,
+  duplicate_of INTEGER,
   collected_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 )`;
 
@@ -40,6 +41,7 @@ const EXTRA_COLUMNS = {
   kind: "TEXT NOT NULL DEFAULT 'activity'",
   reward: 'INTEGER',
   organization_type: 'TEXT',
+  duplicate_of: 'INTEGER',
 } as const;
 
 async function ensureColumns(client: Client): Promise<void> {
