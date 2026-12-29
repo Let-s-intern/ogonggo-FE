@@ -1,173 +1,108 @@
 # 대외활동·공모전 API 명세
 
 > 작성일: 2026-12-29
-> 대상 백엔드: `ogonggo-BE/ogonggo-api-user`
-> 대상 화면: `apps/web` 의 `/activities`
-> 상태: 백엔드에 아직 없는 API 의 제안이다. 화면은 먼저 만들어져 있다.
+> 대상: `ogonggo-BE` 의 `ogonggo-core`, `ogonggo-api-user`, `ogonggo-api-admin`
+> 상태: 제안. 백엔드에 아직 없는 도메인이다. 이름과 규칙은 부트캠프(`bootcamp`)를 따랐다.
 
-## 1. 지금 구조와 바뀔 구조
+## 1. 만들 API
 
-대외활동·공모전은 백엔드에 없다. 지금은 웹 서버가 자체 DB(Turso `activity` 테이블)를 직접 읽고, DB 가 비었거나 설정되지
-않았으면 목데이터(`apps/web/src/entities/activity/model/mockActivities.json`)를 보여 준다.
+| 단계 | API    | 메서드와 경로                                            | 설명                            | 인증        |
+| ---- | ------ | -------------------------------------------------------- | ------------------------------- | ----------- |
+| 1    | 사용자 | `GET /api/v1/activities`                                 | 목록, 필터, 검색                | 없음        |
+| 1    | 사용자 | `GET /api/v1/activities/{activityId}`                    | 상세                            | 없음        |
+| 1    | 사용자 | `GET /api/v1/enums`                                      | 이미 있음. 5장의 enum 을 더한다 | 없음        |
+| 1    | 관리자 | `POST /api/v1/internal/activities`                       | 수집한 글 등록                  | 내부 API 키 |
+| 1    | 관리자 | `GET /api/v1/internal/activities?sourceUrl=`             | 원문 주소로 식별자 찾기         | 내부 API 키 |
+| 1    | 관리자 | `PUT /api/v1/internal/activities/{activityId}`           | 수집한 글 교체                  | 내부 API 키 |
+| 1    | 관리자 | `DELETE /api/v1/internal/activities/{activityId}`        | 소프트 삭제                     | 내부 API 키 |
+| 2    | 사용자 | `GET /api/v1/activity-bookmarks`                         | 내 북마크 목록                  | 로그인      |
+| 2    | 사용자 | `POST`, `DELETE /api/v1/activity-bookmarks/{activityId}` | 북마크 등록과 해제              | 로그인      |
+| 2    | 사용자 | `POST /api/v1/events`                                    | 이미 있음. 대상 종류를 더한다   | 없음        |
 
-아래 API 가 생기면 `apps/web/src/entities/activity/api/activityRepository.ts` 의 `listActivities` 와 `findActivity` 안만
-API 호출로 바꾸면 된다. 화면 컴포넌트는 이 두 함수만 부른다.
+1단계는 화면을 여는 데 필요한 것이고, 2단계는 그 뒤에 붙여도 된다. 대외활동과 공모전은 한 리소스이고 `type` 으로 나눈다.
 
-## 2. 화면 목록
+응답 형식, 페이지, 검증 오류는 `docs/architecture` 의 기존 규칙과 같아 여기 적지 않는다.
 
-| 화면          | 주소                       | 하는 일                                                                    | 필요한 API |
-| ------------- | -------------------------- | -------------------------------------------------------------------------- | ---------- |
-| 전체 목록     | `/activities`              | 대외활동과 공모전을 함께 보여 준다. 필터는 없고 검색·접수 상태·정렬만 있다 | A1         |
-| 대외활동 목록 | `/activities?tab=activity` | 분야·기간·지역·혜택으로 거른다                                             | A1, A2     |
-| 공모전 목록   | `/activities?tab=contest`  | 분야·대상·상금·주최 기관으로 거른다                                        | A1, A2     |
-| 대외활동 상세 | `/activities/{activityId}` | 모집 정보, 본문, 비슷한 대외활동                                           | A3, A1     |
-| 공모전 상세   | `/activities/{activityId}` | 접수 정보, 본문, 비슷한 공모전. 주소는 대외활동과 같고 `kind` 로 나뉜다    | A3, A1     |
-| 수동 수집     | `/activities/sync`         | 운영자가 수집을 직접 돌린다. 메뉴에는 없다                                 | 6장        |
+## 2. 목록 `GET /api/v1/activities`
 
-헤더의 `대외활동` 메뉴는 이미 있는 `GET /api/v1/feature-flags` 의 `activities` 값으로 켜고 끈다. 꺼도 주소로는 열린다.
+접수가 끝난 글, 숨긴 글, 지운 글, 중복으로 표시한 글은 어떤 조건에서도 주지 않는다.
 
-## 3. API 목록
+### 요청
 
-| 번호 | 메서드와 경로                                            | 설명                                                | 로그인    | 우선순위    |
-| ---- | -------------------------------------------------------- | --------------------------------------------------- | --------- | ----------- |
-| A1   | `GET /api/v1/activities`                                 | 목록. 비슷한 활동에도 쓴다                          | 필요 없음 | 필수        |
-| A2   | `GET /api/v1/activities/filter-options`                  | 필터에서 고를 수 있는 값                            | 필요 없음 | 필수        |
-| A3   | `GET /api/v1/activities/{activityId}`                    | 상세                                                | 필요 없음 | 필수        |
-| B1   | `POST`, `DELETE /api/v1/activity-bookmarks/{activityId}` | 북마크 등록과 해제                                  | 필요      | 시안에 있음 |
-| B2   | `GET /api/v1/activity-bookmarks`                         | 내 북마크 목록                                      | 필요      | 시안에 있음 |
-| B3   | `POST /api/v1/events`                                    | 조회·클릭 기록. 이미 있는 API 에 대상 종류만 더한다 | 필요 없음 | 시안에 있음 |
-| B4   | `GET /api/v1/advertisement-exposures`                    | 목록 위 배너. 이미 있는 API 에 자리만 더한다        | 필요 없음 | 시안에 있음 |
-| B5   | `GET /api/v1/recruitment-posts`                          | 공모전 팀원 모집 글. 이미 있는 API 에 조건을 더한다 | 필요 없음 | 시안에 있음 |
+| 이름                | 타입                        | 기본값       | 설명                                                                |
+| ------------------- | --------------------------- | ------------ | ------------------------------------------------------------------- |
+| `page`              | Int                         | 1            | 1 이상                                                              |
+| `size`              | Int                         | 10           | 1~100. 화면은 12와 4를 보낸다                                       |
+| `sort`              | `ActivitySortType`          | `LATEST`     | 화면의 기본 정렬은 `DEADLINE` 이고 항상 보낸다                      |
+| `type`              | `ActivityType`              | 전체         | 대외활동 또는 공모전                                                |
+| `recruitmentStatus` | `ActivityRecruitmentStatus` | `RECRUITING` | 저장하지 않고 요청 시각으로 가른다                                  |
+| `keyword`           | String                      | 없음         | 2~100자. `title`, `companyName` 부분 일치. 대소문자를 가리지 않는다 |
+| `field`             | `ActivityField`             | 없음         | 분야                                                                |
+| `target`            | `ActivityTarget`            | 없음         | 대상. `NO_LIMIT` 인 글은 어떤 값을 보내도 걸린다                    |
+| `region`            | `Region`                    | 없음         | 활동 지역. 이미 있는 enum                                           |
+| `benefit`           | `ActivityBenefit`           | 없음         | 혜택                                                                |
+| `period`            | `ActivityPeriodRange`       | 없음         | 활동 기간 구간                                                      |
+| `prize`             | `ActivityPrizeRange`        | 없음         | 총상금 구간                                                         |
+| `organizationType`  | `ActivityOrganizationType`  | 없음         | 주최 기관 유형                                                      |
 
-A 는 지금 화면이 동작하는 데 필요한 것이고, B 는 시안에 있지만 백엔드가 없어 화면에서 뺀 기능이다.
+필터는 하나씩만 고르고, 여러 필터는 모두 만족해야 한다. 값이 `null` 인 글은 그 필터를 쓰면 빠진다.
 
-### 공통 규칙
+### 상태와 정렬의 조건
 
-`ogonggo-BE/docs/architecture` 의 기존 규칙을 따른다.
+| 값             | 조건                                                                   |
+| -------------- | ---------------------------------------------------------------------- |
+| `RECRUITING`   | 시작 일시가 없거나 지났고, 종료 일시가 없거나 남았다                   |
+| `CLOSING_SOON` | `RECRUITING` 가운데 종료일이 오늘부터 3일 뒤까지다. 상시 모집은 빠진다 |
+| `UPCOMING`     | 시작 일시가 아직 오지 않았다                                           |
+| `LATEST`       | `id DESC`                                                              |
+| `DEADLINE`     | `recruitmentEndAt ASC, id DESC`. 종료 일시가 없는 글은 맨 뒤           |
 
-| 항목                   | 규칙                                                                                                    |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| 성공 응답              | `{ "status": 200, "message": "...", "data": ... }`                                                      |
-| 목록 응답              | `data` 안에 `items` 와 `pageInfo`(`pageNum`, `pageSize`, `totalElements`, `totalPages`)                 |
-| 실패 응답              | `{ "status": 404, "code": "ACTIVITY_NOT_FOUND", "message": "..." }`                                     |
-| 날짜                   | 날짜만 있는 값은 `YYYY-MM-DD`. 오늘은 한국 시간 기준                                                    |
-| 없는 값                | `null` 이거나 필드가 빠진다. 빈 문자열이나 `0` 으로 채우지 않는다. 화면은 `정보 없음` 으로 적는다       |
-| 같은 이름의 값 여러 개 | 배열로 준다. 지금 DB 는 `활동비, 수료증 및 인증서` 처럼 한 문자열이라 연결할 때 화면 쪽 변환이 필요하다 |
+### 응답 `data.items[]`
 
-## 4. 필수 API
+값이 없으면 `null`, 배열은 빈 배열이다.
 
-### A1. 목록 `GET /api/v1/activities`
+| 필드                     | 타입                | null   | 설명                           |
+| ------------------------ | ------------------- | ------ | ------------------------------ |
+| `id`                     | Long                | 아니오 | 백엔드가 새로 매기는 식별자    |
+| `type`                   | `ActivityType`      | 아니오 |                                |
+| `title`                  | String              | 아니오 |                                |
+| `companyName`            | String              | 아니오 | 주최사 이름                    |
+| `fields`                 | `ActivityField[]`   | 아니오 | 원문 순서. 첫 값이 대표 분야다 |
+| `targets`                | `ActivityTarget[]`  | 아니오 |                                |
+| `regions`                | `Region[]`          | 아니오 | 공모전은 빈 배열               |
+| `benefits`               | `ActivityBenefit[]` | 아니오 |                                |
+| `recruitmentStartAt`     | LocalDateTime       | 예     |                                |
+| `recruitmentEndAt`       | LocalDateTime       | 예     | `null` 이면 상시 모집          |
+| `activityStartDate`      | LocalDate           | 예     | 공모전은 `null`                |
+| `activityEndDate`        | LocalDate           | 예     | 공모전은 `null`                |
+| `prizeAmount`            | Long                | 예     | 총상금(원). 대외활동은 `null`  |
+| `representativeImageUrl` | String              | 예     | 썸네일이나 포스터              |
+| `logoUrl`                | String              | 예     | 주최사 로고                    |
 
-모집이 끝나지 않은 글만 준다. 같은 모집이 여러 번 올라온 글은 하나만 준다.
-
-요청 파라미터
-
-| 이름      | 타입   | 필수   | 기본값     | 설명                                                                    | 화면 주소의 이름 |
-| --------- | ------ | ------ | ---------- | ----------------------------------------------------------------------- | ---------------- |
-| `page`    | number | 아니오 | 1          | 1부터                                                                   | `page`           |
-| `size`    | number | 아니오 | 12         | 1~100. 목록은 12, 비슷한 활동은 4를 보낸다                              | 없음             |
-| `kind`    | enum   | 아니오 | 전체       | `ACTIVITY` 대외활동, `CONTEST` 공모전                                   | `tab`            |
-| `status`  | enum   | 아니오 | `OPEN`     | 아래 접수 상태 표                                                       | `status`         |
-| `sort`    | enum   | 아니오 | `DEADLINE` | `DEADLINE` 마감일순, `LATEST` 최신순                                    | `sort`           |
-| `keyword` | string | 아니오 | 없음       | 제목과 주최사에서 찾는다. 대소문자를 가리지 않는다. 최대 100자          | `q`              |
-| `field`   | string | 아니오 | 없음       | 분야 이름 하나. 두 종류 공통                                            | `field`          |
-| `period`  | enum   | 아니오 | 없음       | 활동 기간 구간. 대외활동만                                              | `period`         |
-| `region`  | string | 아니오 | 없음       | 활동 지역 이름. 대외활동만                                              | `region`         |
-| `benefit` | string | 아니오 | 없음       | 활동 혜택 이름. 대외활동만                                              | `benefit`        |
-| `target`  | string | 아니오 | 없음       | 응모 대상 이름. 공모전만. `대상 제한 없음` 인 글은 무엇을 골라도 나온다 | `target`         |
-| `reward`  | enum   | 아니오 | 없음       | 총상금 구간. 공모전만                                                   | `reward`         |
-| `org`     | string | 아니오 | 없음       | 주최 기관 유형 이름. 공모전만                                           | `org`            |
-
-접수 상태
-
-| 값         | 화면 문구 | 조건                                                                   |
-| ---------- | --------- | ---------------------------------------------------------------------- |
-| `OPEN`     | 접수중    | 접수가 시작됐고 마감 전이다. 마감일이 없으면 상시 모집으로 보고 넣는다 |
-| `CLOSING`  | 마감임박  | `OPEN` 가운데 마감이 오늘부터 3일 안이다                               |
-| `UPCOMING` | 접수예정  | 접수 시작일이 오늘보다 뒤다                                            |
-
-정렬
-
-| 값         | 순서                                                                   |
-| ---------- | ---------------------------------------------------------------------- |
-| `DEADLINE` | 마감일이 빠른 순서. 마감일이 없는 글은 맨 뒤. 같은 날이면 최신 글 먼저 |
-| `LATEST`   | 최신 글 먼저                                                           |
-
-구간 필터의 값
-
-| 파라미터 | 값         | 화면 문구       | 조건                        |
-| -------- | ---------- | --------------- | --------------------------- |
-| `period` | `1`        | 1개월 이하      | 1개월 이하                  |
-| `period` | `2-3`      | 2~3개월         | 2개월 이상 3개월 이하       |
-| `period` | `4-6`      | 4~6개월         | 4개월 이상 6개월 이하       |
-| `period` | `7`        | 7개월 이상      | 7개월 이상                  |
-| `reward` | `0-100`    | 100만원 미만    | 100만원 미만                |
-| `reward` | `100-500`  | 100만~500만원   | 100만원 이상 500만원 미만   |
-| `reward` | `500-1000` | 500만~1,000만원 | 500만원 이상 1,000만원 미만 |
-| `reward` | `1000`     | 1,000만원 이상  | 1,000만원 이상              |
-
-개월 수는 시작일과 종료일을 모두 센 일수를 30.4로 나눠 반올림한 값이고, 1보다 작으면 1이다. 기간이나 상금을 모르는 글은
-해당 필터를 고르면 빠진다.
-
-응답 `data.items[]`
-
-| 필드            | 타입     | 필수   | 설명                          | 화면에서 쓰는 곳                         |
-| --------------- | -------- | ------ | ----------------------------- | ---------------------------------------- |
-| `id`            | number   | 예     | 글 번호                       | 상세 링크                                |
-| `kind`          | enum     | 예     | `ACTIVITY`, `CONTEST`         | 카드에 보일 항목을 가른다                |
-| `title`         | string   | 예     | 제목                          | 카드 제목                                |
-| `host`          | string   | 예     | 주최사 이름                   | 카드 주최사                              |
-| `categoryCode`  | string   | 예     | 대표 분류 코드. 아래 표       | 이미지가 없을 때 썸네일 색               |
-| `categories`    | string[] | 예     | 분야 이름                     | 카드 분야, 비슷한 활동의 조건            |
-| `targets`       | string[] | 아니오 | 모집·응모 대상                | 카드 `대상`                              |
-| `recruitStart`  | date     | 아니오 | 접수 시작일                   | 접수예정 구분                            |
-| `recruitEnd`    | date     | 아니오 | 접수 마감일. 없으면 상시 모집 | D-day 배지, 공모전 카드 `마감`           |
-| `activityStart` | date     | 아니오 | 활동 시작일                   | 대외활동 카드 `기간`                     |
-| `activityEnd`   | date     | 아니오 | 활동 종료일                   | 대외활동 카드 `기간`                     |
-| `regions`       | string[] | 아니오 | 활동 지역                     | 대외활동 카드 `기간` 옆                  |
-| `benefits`      | string[] | 아니오 | 활동·시상 혜택                | 대외활동 카드 `혜택`                     |
-| `reward`        | number   | 아니오 | 총상금. 단위는 만원           | 공모전 카드 `상금`                       |
-| `thumbnailUrl`  | string   | 아니오 | 썸네일이나 포스터 주소        | 카드 이미지                              |
-| `logoUrl`       | string   | 아니오 | 주최사 로고 주소              | 썸네일이 없을 때 목록 카드에 대신 보인다 |
-
-`categoryCode` 의 값
-
-| 값           | 뜻              |
-| ------------ | --------------- |
-| `supporters` | 서포터즈·기자단 |
-| `marketer`   | 마케터          |
-| `volunteer`  | 봉사단          |
-| `panel`      | 체험단          |
-| `lecture`    | 멘토링·강연     |
-| `education`  | 교육            |
-| `etc`        | 기타            |
-| `contest`    | 공모전 전체     |
-
-본문(`detailHtml`)은 목록에 넣지 않는다. 한 건이 길어 목록이 느려진다.
-
-응답 예시
+본문(`content`)은 한 건이 최대 약 21KB 라 목록에 넣지 않는다.
 
 ```json
 {
   "status": 200,
-  "message": "OK",
+  "message": "요청이 성공했습니다.",
   "data": {
     "items": [
       {
-        "id": 1001,
-        "kind": "ACTIVITY",
+        "id": 101,
+        "type": "ACTIVITY",
         "title": "브랜드 콘텐츠 서포터즈 3기 모집",
-        "host": "온도컴퍼니",
-        "categoryCode": "supporters",
-        "categories": ["서포터즈"],
-        "targets": ["대학생"],
-        "recruitStart": "2026-12-21",
-        "recruitEnd": "2027-01-10",
-        "activityStart": "2027-02-01",
-        "activityEnd": "2027-04-30",
-        "regions": ["서울"],
-        "benefits": ["활동비", "수료증 및 인증서"],
-        "thumbnailUrl": "https://example.com/poster.png"
+        "companyName": "온도컴퍼니",
+        "fields": ["SUPPORTERS", "MARKETER"],
+        "targets": ["UNIVERSITY_STUDENT"],
+        "regions": ["SEOUL"],
+        "benefits": ["ACTIVITY_ALLOWANCE", "CERTIFICATE"],
+        "recruitmentStartAt": "2026-12-21T00:00:00",
+        "recruitmentEndAt": "2027-01-10T23:59:59",
+        "activityStartDate": "2027-02-01",
+        "activityEndDate": "2027-04-30",
+        "prizeAmount": null,
+        "representativeImageUrl": "https://example.com/poster.png",
+        "logoUrl": null
       }
     ],
     "pageInfo": { "pageNum": 1, "pageSize": 12, "totalElements": 87, "totalPages": 8 }
@@ -175,140 +110,147 @@ A 는 지금 화면이 동작하는 데 필요한 것이고, B 는 시안에 있
 }
 ```
 
-비슷한 활동은 이 API 를 `kind` 는 같게, `field` 는 첫 번째 분야로, `status=OPEN`, `sort=DEADLINE`, `size=4` 로 부른 뒤
-보고 있는 글을 빼고 3건을 보인다. 결과가 없으면 그 자리를 숨긴다.
+## 3. 상세 `GET /api/v1/activities/{activityId}`
 
-### A2. 필터 선택지 `GET /api/v1/activities/filter-options`
+접수가 끝난 글과 중복으로 표시한 글도 200 으로 준다. 이미 공유한 주소가 깨지지 않아야 한다. 없거나, 지웠거나, 숨긴 글은
+404 `ACTIVITY_NOT_FOUND` 다.
 
-지금 모집 중인 글에 실제로 있는 이름만 많은 순서로 준다. 골라도 결과가 없는 값이 덜 보이게 하려는 것이다.
+목록의 모든 필드에 아래를 더한다.
 
-| 요청 파라미터 | 타입 | 필수 | 설명                  |
-| ------------- | ---- | ---- | --------------------- |
-| `kind`        | enum | 예   | `ACTIVITY`, `CONTEST` |
+| 필드                | 타입                        | null   | 설명                                      |
+| ------------------- | --------------------------- | ------ | ----------------------------------------- |
+| `capacity`          | Int                         | 예     | 모집 인원                                 |
+| `organizationType`  | `ActivityOrganizationType`  | 예     | 주최 기관 유형                            |
+| `applicationMethod` | `ActivityApplicationMethod` | 예     |                                           |
+| `applicationUrl`    | String                      | 예     | 접수 페이지                               |
+| `homepageUrl`       | String                      | 예     | 주최사 홈페이지                           |
+| `content`           | String                      | 예     | 본문 HTML. 나누지 않은 원문을 그대로 준다 |
+| `sourceUrl`         | String                      | 아니오 | 원문 주소. 출처 표시에 쓴다               |
 
-| 응답 필드                       | 타입   | 설명                                      |
-| ------------------------------- | ------ | ----------------------------------------- |
-| `data.groups[].key`             | string | A1 의 파라미터 이름(`field`, `region` 등) |
-| `data.groups[].options[].value` | string | A1 에 그대로 보낼 값                      |
+## 4. 수집용 내부 API
 
-| 종류     | 화면의 필터와 순서                         | 서버가 줄 `key`              |
-| -------- | ------------------------------------------ | ---------------------------- |
-| 대외활동 | 활동 분야, 활동 기간, 활동 지역, 활동 혜택 | `field`, `region`, `benefit` |
-| 공모전   | 공모 분야, 응모 대상, 상금 규모, 주최 기관 | `field`, `target`, `org`     |
+계약은 AI 서버 부트캠프(`/api/v1/internal/bootcamps`)와 같다. 인증은 `X-Internal-Api-Key` 헤더다.
 
-기간과 상금은 구간이 정해져 있어 화면이 갖고 있다. `target` 에서는 `대상 제한 없음` 을 뺀다.
+| 요청              | 성공                                            | 실패                                                          |
+| ----------------- | ----------------------------------------------- | ------------------------------------------------------------- |
+| `POST`            | 201, `data.activityId`. 검수 없이 바로 게시한다 | 같은 `sourceUrl` 의 글이 있으면 409 `ACTIVITY_ALREADY_EXISTS` |
+| `GET ?sourceUrl=` | 200, `data.activityId`                          | 404 `ACTIVITY_NOT_FOUND`                                      |
+| `PUT`             | 200, `data: null`. 게시 상태는 바꾸지 않는다    | 404 `ACTIVITY_NOT_FOUND`                                      |
+| `DELETE`          | 200, `data: null`. 반복해도 200                 | 404 `ACTIVITY_NOT_FOUND`                                      |
 
-### A3. 상세 `GET /api/v1/activities/{activityId}`
+`POST` 와 `PUT` 은 같은 본문을 받는다. 3장의 응답 필드에서 `id` 만 뺀 것이고, 검증은 다음과 같다.
 
-마감된 글과 중복이라 목록에서 숨긴 글도 준다. 공유한 주소가 깨지지 않게 하려는 것이다. 글이 없으면 404
-`ACTIVITY_NOT_FOUND` 이고 화면은 404 페이지를 보인다.
+| 필드                                               | 필수   | 검증                                                                                |
+| -------------------------------------------------- | ------ | ----------------------------------------------------------------------------------- |
+| `type`, `title`, `companyName`, `sourceUrl`        | 예     | `title` 255자, `companyName` 150자, `sourceUrl` 2048자 이하의 URL                   |
+| `fields`                                           | 예     | 1개 이상. `type` 에 속한 값만                                                       |
+| `targets`, `regions`, `benefits`                   | 아니오 | 빠지면 빈 배열. `benefits` 는 `type` 에 속한 값만                                   |
+| `recruitmentStartAt`, `recruitmentEndAt`           | 아니오 | 시작이 종료보다 늦을 수 없다. 원문에 시각이 없으면 `00:00:00`, `23:59:59` 로 보낸다 |
+| `activityStartDate`, `activityEndDate`             | 아니오 | 시작이 종료보다 늦을 수 없다. `CONTEST` 면 받지 않는다                              |
+| `capacity`, `prizeAmount`                          | 아니오 | 1 이상. 원문의 `0` 은 미정이라 보내지 않는다. `prizeAmount` 는 `CONTEST` 만         |
+| `applicationMethod`, `applicationUrl`              | 아니오 | `EXTERNAL_PAGE` 면 `applicationUrl` 필수, `EMAIL` 이면 받지 않는다                  |
+| `representativeImageUrl`, `logoUrl`, `homepageUrl` | 아니오 | 2048자 이하의 URL                                                                   |
+| `content`                                          | 아니오 | 서버가 허용 태그만 남긴다(`JobSourceHtmlSanitizer` 와 같은 기준)                    |
 
-A1 의 모든 필드에 아래를 더해 준다.
+담당자 이름·이메일·전화 필드는 받지 않는다. 본문 안에 적힌 연락처는 본문에 남는다.
 
-| 필드               | 타입   | 필수   | 설명                              | 화면에서 쓰는 곳                                    |
-| ------------------ | ------ | ------ | --------------------------------- | --------------------------------------------------- |
-| `capacity`         | string | 아니오 | 모집 인원(`20명`)                 | 대외활동 요약 `모집 인원`. 없으면 본문에서 찾는다   |
-| `organizationType` | string | 아니오 | 주최 기관 유형(`공공기관/공기업`) | 공모전 요약 `주최 기관`                             |
-| `applyMethod`      | string | 아니오 | 접수 방법(`접수페이지`, `이메일`) | 요약 `접수 방법`                                    |
-| `applyUrl`         | string | 아니오 | 접수 페이지 주소                  | `지원하러 가기` 버튼                                |
-| `homepageUrl`      | string | 아니오 | 주최사 홈페이지                   | `applyUrl` 이 없을 때 버튼, 지원 방법의 링크        |
-| `detailHtml`       | string | 아니오 | 본문 HTML. 허용한 태그만 남긴 값  | 아래 본문 섹션                                      |
-| `sourceUrl`        | string | 예     | 원문 주소                         | 출처 표시. 접수 주소와 홈페이지가 모두 없을 때 버튼 |
+### 중복 글
 
-본문 섹션은 화면이 `detailHtml` 을 소제목으로 나눠 만든다. 서버는 나누지 않은 본문을 그대로 주면 된다.
+주최사와 주관사가 같은 모집을 따로 올려 `sourceUrl` 만으로는 걸러지지 않는다. 수집한 194건 가운데 13건이 그랬다. 저장한 뒤
+`type` 이 같고 접수 시작이나 종료가 같은 글끼리 견줘, 아래 하나라도 맞으면 중복이다.
 
-| 섹션(대외활동 / 공모전) | 본문에 있으면              | 본문에 없으면                                                |
-| ----------------------- | -------------------------- | ------------------------------------------------------------ |
-| 활동 내용 / 공모 내용   | 소개와 내용. 이미지는 뺀다 | 원문 링크 안내                                               |
-| 지원 자격               | 자격 문단                  | `targets`                                                    |
-| 모집 일정 / 접수 일정   | 날짜와 이름                | `recruitStart`~~`recruitEnd`, `activityStart`~~`activityEnd` |
-| 활동 혜택 / 시상 내역   | 혜택 문단과 표             | `benefits`, `reward`                                         |
-| 지원 방법               | 지원 절차                  | `applyMethod`, `applyUrl`, `homepageUrl`                     |
-| 기타 안내               | 유의 사항 등               | 섹션을 숨긴다                                                |
+| 기준                           | 함께 맞아야 하는 것                        |
+| ------------------------------ | ------------------------------------------ |
+| 글자와 숫자만 남긴 제목이 같다 | 없음                                       |
+| 본문이 85% 이상 겹친다         | 접수 종료가 같다. 본문이 200자 이상이다    |
+| 제목이 60% 이상 겹친다         | 접수 시작과 종료, `applicationUrl` 이 같다 |
 
-요약 칸은 종류마다 여섯 개다.
+가장 최근 글을 남기고 나머지는 `duplicate_of_id` 에 남긴 글의 식별자를 적는다. 지우지 않는다. 참고 구현은 `ogonggo-FE` 의
+`apps/web/src/entities/activity/model/duplicates.ts` 다.
 
-| 종류     | 요약 칸                                                          |
-| -------- | ---------------------------------------------------------------- |
-| 대외활동 | 모집 대상, 모집 인원, 활동 기간, 활동 지역, 활동 혜택, 접수 방법 |
-| 공모전   | 응모 대상, 주최 기관, 접수 시작, 총상금, 시상 혜택, 접수 방법    |
+## 5. enum
 
-시안에는 있지만 따로 적힌 값이 없어 다른 칸으로 바꾼 항목이 있다. 백엔드가 줄 수 있으면 시안대로 되돌린다.
+core 에 두고 `EnumOptionReader` 와 `glossary.md` 에 등록한다. 화면은 필터 선택지와 라벨을 `GET /api/v1/enums` 에서 읽는다.
+`ActivityField` 와 `ActivityBenefit` 은 종류마다 값이 달라 `HierarchicalEnumField` 로 만들고 `parent` 에 `ActivityType` 을 준다.
 
-| 시안의 항목                                | 필요한 필드(제안)   | 타입            |
-| ------------------------------------------ | ------------------- | --------------- |
-| 마감 시각(`1/15(금) 18:00 마감`)           | `recruitEndTime`    | string(`HH:mm`) |
-| 합격·결과 발표일                           | `resultDate`        | date            |
-| 공모전 참가 형태(`개인 또는 팀(최대 4명)`) | `participationType` | string          |
-| 공모전 제출물                              | `submission`        | string          |
-| 공모전 1등 상금                            | `firstPrize`        | number(만원)    |
+| enum                        | 값(라벨)                                                                                                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ActivityType`              | `ACTIVITY`(대외활동), `CONTEST`(공모전)                                                                                                                                                         |
+| `ActivityRecruitmentStatus` | `RECRUITING`(접수중), `CLOSING_SOON`(마감임박), `UPCOMING`(접수예정)                                                                                                                            |
+| `ActivitySortType`          | `LATEST`(최신순), `DEADLINE`(마감일순)                                                                                                                                                          |
+| `ActivityTarget`            | `NO_LIMIT`(대상 제한 없음), `UNIVERSITY_STUDENT`(대학생), `GENERAL`(직장인/일반인), `TEENAGER`(청소년)                                                                                          |
+| `ActivityApplicationMethod` | `EXTERNAL_PAGE`(접수페이지), `EMAIL`(이메일)                                                                                                                                                    |
+| `ActivityOrganizationType`  | `LARGE`(대기업), `MID_SIZED`(중견기업), `SMALL`(중소기업), `STARTUP`(스타트업), `PUBLIC`(공공기관/공기업), `NON_PROFIT`(비영리단체/협회/재단), `STUDENT_CLUB`(동아리/학생자치단체), `ETC`(기타) |
 
-### 필드별로 값이 있는 비율
+구간 enum 은 저장하지 않고 조회 조건으로만 쓴다. 활동 일수는 시작일과 종료일을 모두 센다.
 
-목데이터 181건(대외활동 91, 공모전 90) 기준이다. 비어 있을 수 있는 필드를 정할 때 참고한다. 표에 없는 `id`, `kind`,
-`title`, `host`, `categoryCode`, `categories`, `targets`, `benefits`, `recruitStart`, `recruitEnd`, `thumbnailUrl`,
-`detailHtml`, `sourceUrl` 은 181건 모두 값이 있다.
+| enum                  | 값(라벨)                          | 조건                               |
+| --------------------- | --------------------------------- | ---------------------------------- |
+| `ActivityPeriodRange` | `UP_TO_1_MONTH`(1개월 이하)       | 45일 이하                          |
+|                       | `MONTHS_2_TO_3`(2~3개월)          | 46~106일                           |
+|                       | `MONTHS_4_TO_6`(4~6개월)          | 107~197일                          |
+|                       | `FROM_7_MONTHS`(7개월 이상)       | 198일 이상                         |
+| `ActivityPrizeRange`  | `UNDER_1M`(100만원 미만)          | 1,000,000원 미만                   |
+|                       | `FROM_1M_TO_5M`(100만~500만원)    | 1,000,000원 이상 5,000,000원 미만  |
+|                       | `FROM_5M_TO_10M`(500만~1,000만원) | 5,000,000원 이상 10,000,000원 미만 |
+|                       | `FROM_10M`(1,000만원 이상)        | 10,000,000원 이상                  |
 
-| 필드               | 대외활동 91건 | 공모전 90건 |
-| ------------------ | ------------- | ----------- |
-| `activityStart`    | 91            | 0           |
-| `activityEnd`      | 89            | 0           |
-| `capacity`         | 41            | 0           |
-| `regions`          | 74            | 0           |
-| `reward`           | 0             | 48          |
-| `organizationType` | 29            | 90          |
-| `applyMethod`      | 85            | 90          |
-| `applyUrl`         | 77            | 76          |
-| `homepageUrl`      | 57            | 50          |
-| `logoUrl`          | 4             | 2           |
+| enum              | `parent`   | 값(라벨)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ActivityField`   | `ACTIVITY` | `SUPPORTERS`(서포터즈), `PRESS`(기자단), `MARKETER`(마케터), `MENTORING`(멘토링), `LECTURE`(강연), `PANEL`(체험단), `VOLUNTEER_DOMESTIC`(봉사단-국내), `VOLUNTEER_OVERSEAS`(봉사단-해외), `OVERSEAS_TOUR_PAID`(해외탐방-유료), `EDUCATION`(교육), `ACTIVITY_ETC`(기타)                                                                                                                                                                         |
+| `ActivityField`   | `CONTEST`  | `PLANNING_IDEA`(기획/아이디어), `ADVERTISING_MARKETING`(광고/마케팅), `PHOTO_VIDEO`(사진/영상/UCC), `DESIGN_ART`(디자인/순수미술/공예), `CHARACTER_GAME`(캐릭터/만화/게임), `LITERATURE`(문학/시나리오), `NAMING_SLOGAN`(네이밍/슬로건), `ARTS_FASHION`(예체능/패션), `EXHIBITION`(전시/페스티벌), `ARCHITECTURE`(건축/건설/인테리어), `SCIENCE`(과학/공학), `ACADEMIC`(학술), `BUSINESS_STARTUP`(창업), `OVERSEAS`(해외), `CONTEST_ETC`(기타) |
+| `ActivityBenefit` | `ACTIVITY` | `ACTIVITY_ALLOWANCE`(활동비), `CERTIFICATE`(수료증 및 인증서), `GIFT`(사은품 지급), `VOLUNTEER_HOURS`(봉사활동시간), `EXPERT_MENTORING`(전문가/임직원 멘토링), `PRACTICAL_TRAINING`(실무 교육), `EVENT_PARTICIPATION`(행사 참여), `INTERNSHIP`(인턴쉽 기회), `TRANSPORTATION`(교통비), `HIRING_ADVANTAGE`(입사시 혜택)                                                                                                                         |
+| `ActivityBenefit` | `CONTEST`  | `AWARD`(상장 수여), `OVERSEAS_TRAINING`(해외연수), `EXHIBITION_CHANCE`(전시기회), `COMMERCIALIZATION`(실제상용화), `EMPLOYMENT`(인턴/정규직채용), `CONTEST_BENEFIT_ETC`(기타)                                                                                                                                                                                                                                                                  |
 
-## 5. 시안에 있지만 빠진 기능의 API
+라벨은 수집한 181건에 나온 이름이다. 원문에 다른 이름이 더 있을 수 있다. 수집하는 쪽이 모르는 분야를 만나면 기타로 보내고, 모르는
+혜택·대상·지역은 빼고 보낸 뒤 로그로 남긴다.
 
-부트캠프에 같은 기능이 있어 그 규칙을 그대로 따르는 것을 제안한다.
+지역은 원문의 `지역 제한없음` 을 `NATIONWIDE` 로, `전라` 를 `JEONBUK` 과 `JEONNAM_GWANGJU` 두 값으로 보낸다.
 
-| 번호 | 시안의 화면               | 요청                                                                      | 기대하는 데이터                                                                                                                                                      |
-| ---- | ------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B1   | 카드와 상세의 북마크 버튼 | `POST`, `DELETE /api/v1/activity-bookmarks/{activityId}`                  | 등록 201, 해제 200. 이미 등록했으면 409                                                                                                                              |
-| B1   | 북마크 여부와 수          | A1, A3 응답에 추가                                                        | `bookmarked`(boolean), `bookmarkCount`(number)                                                                                                                       |
-| B2   | 내 북마크                 | `GET /api/v1/activity-bookmarks?page=&size=&keyword=&sort=RECENTLY_SAVED` | A1 과 같은 항목과 `pageInfo`                                                                                                                                         |
-| B3   | 카드의 조회수             | A1, A3 응답에 추가                                                        | `viewCount`(number)                                                                                                                                                  |
-| B3   | 조회·지원 클릭·공유 기록  | `POST /api/v1/events`                                                     | `targetType` 에 `ACTIVITY` 추가. 공모전도 이 값을 쓴다                                                                                                               |
-| B4   | 목록 위 배너              | `GET /api/v1/advertisement-exposures?position=ACTIVITY_LIST_TOP_BANNER`   | 자리 이름 추가. 응답은 지금과 같다(`imageUrl`, `mobileImageUrl`, `linkUrl`, `adLabel`)                                                                               |
-| B4   | 목록 첫 칸의 `광고` 카드  | `GET /api/v1/advertisement-exposures/postings`                            | 광고 대상에 대외활동·공모전 추가. A1 과 같은 항목                                                                                                                    |
-| B5   | 공모전 상세의 팀원 모집   | `GET /api/v1/recruitment-posts?activityId={activityId}&size=3`            | `activityId` 조건 추가. 응답은 지금 필드로 충분하다(`title`, `author`, `positions`, `capacity`, `progressMethod`, `recruitmentEndDate`, `commentCount`, `viewCount`) |
-| B5   | `모집글 쓰기`             | `POST /api/v1/recruitment-posts`                                          | 요청에 연결할 공모전 `activityId`(선택) 추가                                                                                                                         |
+## 6. 저장
 
-북마크한 글의 마감 전 알림은 시안에 `북마크하면 마감 전 알림` 으로 적혀 있다. 알림 발송 대상에 대외활동을 넣을지 함께 정해야 한다.
+| 테이블                                                                         | 열과 제약                                                                                                                                |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `activities`                                                                   | 3장의 단일 값 필드, `publication_status`, `source`, `duplicate_of_id`, `created_at`, `updated_at`, `deleted_at`. `content` 는 `LONGTEXT` |
+| `activity_fields`, `activity_targets`, `activity_regions`, `activity_benefits` | `activity_id`, 값, `display_order`. `(activity_id, 값)` 유니크                                                                           |
+| `activity_metrics`, `activity_bookmarks`                                       | 2단계. 부트캠프의 같은 테이블과 같은 구조                                                                                                |
 
-`무료로 공고 등록하기` 버튼은 지금 기업 채용공고 등록으로 간다. 대외활동·공모전 등록 API 는 이 문서의 범위가 아니다.
+- 인덱스는 목록의 고정 조건과 정렬인 `(type, publication_status, deleted_at, recruitment_end_at)` 을 제안한다.
+- 접수 상태를 저장하지 않으므로 자동 마감 작업은 필요 없다.
+- `source` 는 지금 `ContentSource.CRAWLER` 하나다.
+- 운영은 `ddl-auto=none` 이라 배포 전에 `CREATE` SQL 을 먼저 실행해야 한다.
 
-## 6. 데이터 수집
+수집한 181건(대외활동 91, 공모전 90)에서 값이 비는 필드는 아래뿐이다. 나머지는 모두 값이 있다.
 
-지금은 웹 서버가 3시간마다 링커리어의 대외활동과 공모전 목록을 각각 앞 5쪽씩 읽어 저장한다
-(`apps/web/src/features/activity-sync/api/runActivitySync.ts`). 저장을 백엔드로 옮기면 아래가 필요하다.
+| 필드                | 대외활동에 있는 수 | 공모전에 있는 수 |
+| ------------------- | ------------------ | ---------------- |
+| `activityStartDate` | 91                 | 0                |
+| `activityEndDate`   | 89                 | 0                |
+| `capacity`          | 41                 | 0                |
+| `regions`           | 74                 | 0                |
+| `prizeAmount`       | 0                  | 48               |
+| `organizationType`  | 29                 | 90               |
+| `applicationMethod` | 85                 | 90               |
+| `applicationUrl`    | 77                 | 76               |
+| `homepageUrl`       | 57                 | 50               |
+| `logoUrl`           | 4                  | 2                |
 
-| 하는 일             | 제안 경로                                    | 보내는 값       | 받는 값                    |
-| ------------------- | -------------------------------------------- | --------------- | -------------------------- |
-| 이미 저장한 글 확인 | `POST /api/v1/internal/activities/saved-ids` | `ids`(number[]) | 본문까지 저장된 글의 `ids` |
-| 저장하고 갱신       | `POST /api/v1/internal/activities`           | A3 의 필드 배열 | 저장 건수                  |
+## 7. 2단계
 
-내부 경로는 기존 `/api/v1/internal` 처럼 내부 API 키로 인증한다. 저장한 뒤 서버가 할 일은 다음과 같다.
+| 기능             | 바꿀 것                                                                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 북마크           | 부트캠프 북마크와 같은 계약. 중복 등록은 409 `ACTIVITY_BOOKMARK_ALREADY_EXISTS`. 목록과 상세 응답에 `bookmarked`(Boolean), `bookmarkCount`(Long)를 더한다 |
+| 조회수           | `ContentEventTargetType` 에 `ACTIVITY` 를 더하고 `VIEW` 이벤트로 올린다. 목록과 상세 응답에 `viewCount`(Long)를 더한다                                    |
+| 배너 광고        | `AdvertisementProductPosition` 에 `ACTIVITY_LIST_TOP_BANNER` 를 더한다                                                                                    |
+| 목록 안 광고     | `AdvertisementProductPosition` 에 `ACTIVITY_LIST`, `AdvertisementExposureTargetType` 에 `ACTIVITY` 를 더한다                                              |
+| 공모전 팀원 모집 | 모집글에 선택 값 `activityId` 를 더하고, `GET /api/v1/recruitment-posts` 에 `activityId` 조건을 더한다                                                    |
 
-| 일        | 규칙                                                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 갱신      | 같은 `id` 는 덮어쓴다. `logoUrl` 은 새 값이 비어 있으면 기존 값을 지킨다                                                                                                |
-| 중복 표시 | 같은 종류이면서 접수 시작일이나 마감일이 같은 글을 견준다. 제목이 같거나, 마감일과 본문이 85% 이상 같거나, 접수 기간과 접수 주소가 같고 제목이 60% 이상 같으면 중복이다 |
-| 남길 글   | 번호가 가장 큰 글. 나머지는 지우지 않고 목록에서만 숨긴다                                                                                                               |
-| 개인정보  | 담당자 이름·이메일·전화 칸은 수집하지 않는다. 본문에 적힌 연락처는 본문에 남아 있다                                                                                     |
+## 8. 정해야 할 것
 
-중복 규칙의 코드는 `apps/web/src/entities/activity/model/duplicates.ts` 에 있다.
-
-## 7. 정해야 할 것
-
-| 질문                            | 지금 화면의 동작                                                                                    |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 글 번호를 백엔드가 새로 매길지  | 링커리어의 글 번호를 `id` 로 쓴다. 새로 매기면 최신순 기준이 될 값과 원문 번호 필드가 따로 필요하다 |
-| 상금 단위를 원으로 할지         | 만원이다. 원으로 주면 화면이 바꿔 쓴다                                                              |
-| 검색어 최소 길이                | 화면은 한 글자도 받는다. 부트캠프 API 처럼 2자 이상으로 하면 화면에도 같은 제한이 필요하다          |
-| 분야·지역·혜택을 enum 으로 할지 | 원문 이름을 그대로 쓴다. enum 으로 정하면 원문 이름과의 대응표가 필요하다                           |
-| 링커리어 자료를 계속 쓸지       | 약관과 데이터베이스권 검토가 끝나지 않았다. 운영에 공개하기 전에 정해야 한다                        |
+| 질문                                                 | 이 문서의 제안                                                                                                                      |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 링커리어 자료를 운영에 쓸지                          | 정하지 않았다. 약관과 데이터베이스권 검토가 끝나야 한다. 수집 API 를 열기 전에 정한다                                               |
+| 수집을 누가 하는지                                   | 정하지 않았다. 지금은 웹 서버가 3시간마다 수집해 자체 DB 에 넣는다. 4장 API 는 누가 불러도 같다                                     |
+| `지역 제한없음` 인 글을 다른 지역 필터에도 보일지    | 보이지 않는다. 지역이 있는 74건 중 60건이 여기 해당해, 보이지 않으면 지역별 결과가 적다                                             |
+| 상금 이상값을 어떻게 할지                            | 정하지 않았다. 원문이 만원 단위로 650000(65억원)인 공모전이 1건 있어 원문의 단위 실수로 의심된다. 수집하는 쪽에서 상한을 둘 수 있다 |
+| 운영자가 고치거나 숨기는 관리자 콘솔 API 가 필요한지 | 넣지 않았다. 필요하면 `/api/v1/admin/activities` 로 부트캠프와 같게 만든다                                                          |
