@@ -1,3 +1,4 @@
+import { capacityFromBody } from '@/entities/activity/model/bodySections';
 import {
   displayName,
   displayNames,
@@ -22,7 +23,10 @@ function infoCells(activity: Activity): [string, string | undefined][] {
   }
   return [
     ['모집 대상', displayNames(activity.target)],
-    ['모집 인원', activity.capacity],
+    [
+      '모집 인원',
+      activity.capacity ?? (activity.detailHtml && capacityFromBody(activity.detailHtml)),
+    ],
     ['활동 기간', formatDuration(activity)],
     ['활동 지역', displayNames(activity.region)],
     ['활동 혜택', displayNames(activity.benefits)],
@@ -38,7 +42,7 @@ export function ActivityInfoGrid({ activity }: { activity: Activity }) {
         <div key={label} className="min-w-0">
           <dt className="text-xs text-blue-500">{label}</dt>
           <dd className="mt-1 break-keep wrap-anywhere text-sm font-semibold text-gray-900 md:text-base">
-            {value ?? NO_VALUE}
+            {value || NO_VALUE}
           </dd>
         </div>
       ))}

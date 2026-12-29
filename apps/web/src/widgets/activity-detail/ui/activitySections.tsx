@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { splitBody } from '@/entities/activity/model/bodySections';
 import {
   displayName,
   formatDateRange,
@@ -62,13 +63,13 @@ function BenefitTable({ rows }: { rows: [string, string][] }) {
 }
 
 /**
- * 상세의 섹션들. 본문은 주최사가 쓴 글 한 덩어리라 나누지 않고 첫 섹션에 그대로 두고, 나머지는 따로 받은 모집
- * 정보로 만든다. 값이 없는 섹션은 탭까지 빠진다.
+ * 상세의 섹션들. 주최사가 쓴 본문을 소제목대로 나눠 넣고(`splitBody`), 본문에 없는 섹션은 따로 받은 모집 정보로 채운다.
+ * 둘 다 없는 섹션은 탭까지 빠진다.
  */
 export function activitySections(activity: Activity): ActivitySection[] {
   const contest = activity.kind === 'contest';
-  const { applyMethod, applyUrl, homepageUrl, sourceUrl, thumbnailUrl, title } = activity;
-  const hasBodyImage = Boolean(activity.detailHtml && /<img\b/i.test(activity.detailHtml));
+  const { applyMethod, applyUrl, homepageUrl, sourceUrl } = activity;
+  const body = activity.detailHtml ? splitBody(activity.detailHtml) : {};
   const targets = splitNames(activity.target);
   const benefits = splitNames(activity.benefits).map(displayName);
   const duration = formatDuration(activity);
@@ -97,15 +98,9 @@ export function activitySections(activity: Activity): ActivitySection[] {
       title: contest ? '공모 내용' : '활동 내용',
       content: (
         <div className="flex flex-col gap-4">
-          {thumbnailUrl && !hasBodyImage ? (
-            <img
-              src={thumbnailUrl}
-              alt={title}
-              className="w-full rounded-lg border border-gray-100 object-contain"
-            />
-          ) : null}
-          {activity.detailHtml ? (
-            <ActivityDetailHtml html={activity.detailHtml} />
+          {body.intro ? <ActivityDetailHtml html={body.intro} /> : null}
+          {body.content ? (
+            <ActivityDetailHtml html={body.content} />
           ) : (
             <p className="text-sm text-gray-700">
               자세한 내용은 <OutLink href={sourceUrl}>모집요강 원문</OutLink>에서 볼 수 있어요.
@@ -114,51 +109,70 @@ export function activitySections(activity: Activity): ActivitySection[] {
         </div>
       ),
     },
-    targets.length > 0 && {
+    Boolean(body.eligibility || targets.length) && {
       id: 'eligibility',
       title: '지원 자격',
-      content: (
+      content: body.eligibility ? (
+        <ActivityDetailHtml html={body.eligibility} />
+      ) : (
         <BulletList
           items={targets.includes(ANYONE) ? ['누구나 지원할 수 있어요'] : targets.map(displayName)}
         />
       ),
     },
-    schedule.length > 0 && {
+    Boolean(body.schedule || schedule.length) && {
       id: 'schedule',
       title: contest ? '접수 일정' : '모집 일정',
       content: (
-        <dl className="flex flex-col gap-3 text-sm">
-          {schedule.map(([date, label]) => (
-            <div key={label} className="flex gap-4">
-              <dt className="w-28 shrink-0 font-semibold text-blue-600">{date}</dt>
-              <dd className="text-gray-700">{label}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="flex flex-col gap-4">
+          {schedule.length > 0 ? (
+            <dl className="flex flex-col gap-3 text-sm">
+              {schedule.map(([date, label]) => (
+                <div key={label} className="flex gap-4">
+                  <dt className="w-28 shrink-0 font-semibold text-blue-600">{date}</dt>
+                  <dd className="text-gray-700">{label}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {body.schedule ? <ActivityDetailHtml html={body.schedule} /> : null}
+        </div>
       ),
     },
-    rewards.length > 0 && {
+    Boolean(body.benefits || rewards.length) && {
       id: 'benefits',
       title: contest ? '시상 내역' : '활동 혜택',
-      content: <BenefitTable rows={rewards} />,
+      content: body.benefits ? (
+        <ActivityDetailHtml html={body.benefits} />
+      ) : (
+        <BenefitTable rows={rewards} />
+      ),
     },
     {
       id: 'apply',
       title: '지원 방법',
       content: (
-        <BulletList
-          items={[
-            ...(applyMethod ? [`접수 방법: ${applyMethod}`] : []),
-            ...(applyUrl ? [<OutLink href={applyUrl}>접수 페이지</OutLink>] : []),
-            ...(homepageUrl && homepageUrl !== applyUrl
-              ? [<OutLink href={homepageUrl}>주최사 홈페이지</OutLink>]
-              : []),
-            ...(!applyUrl && !homepageUrl
-              ? [<OutLink href={sourceUrl}>모집요강 원문</OutLink>]
-              : []),
-          ]}
-        />
+        <div className="flex flex-col gap-4">
+          {body.apply ? <ActivityDetailHtml html={body.apply} /> : null}
+          <BulletList
+            items={[
+              ...(applyMethod ? [`접수 방법: ${applyMethod}`] : []),
+              ...(applyUrl ? [<OutLink href={applyUrl}>접수 페이지</OutLink>] : []),
+              ...(homepageUrl && homepageUrl !== applyUrl
+                ? [<OutLink href={homepageUrl}>주최사 홈페이지</OutLink>]
+                : []),
+              ...(!applyUrl && !homepageUrl
+                ? [<OutLink href={sourceUrl}>모집요강 원문</OutLink>]
+                : []),
+            ]}
+          />
+        </div>
       ),
+    },
+    Boolean(body.etc) && {
+      id: 'etc',
+      title: '기타 안내',
+      content: <ActivityDetailHtml html={body.etc ?? ''} />,
     },
   ];
   return sections.filter((section) => section !== false);
