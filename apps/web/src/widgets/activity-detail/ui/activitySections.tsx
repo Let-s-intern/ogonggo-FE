@@ -92,7 +92,7 @@ function scheduleOf(activity: Activity, html: string | undefined): ScheduleItem[
 
 /**
  * 상세의 섹션들. 주최사가 쓴 본문을 소제목대로 나눠 넣고(`splitBody`), 본문에 없는 섹션은 따로 받은 모집 정보로 채운다.
- * 둘 다 없는 섹션은 탭까지 빠진다.
+ * 둘 다 없는 섹션은 빠진다.
  */
 export function activitySections(activity: Activity): ActivitySection[] {
   const contest = activity.kind === 'contest';

@@ -11,7 +11,6 @@ import { ListReturnLink } from '@/shared/ui/ListReturnLink';
 import { StickyApplyBar } from '@/shared/ui/StickyApplyBar';
 import { ActivityInfoGrid } from './ActivityInfoGrid';
 import { activitySections } from './activitySections';
-import { SectionTabs } from './SectionTabs';
 import { SimilarActivities } from './SimilarActivities';
 
 /**
@@ -65,9 +64,8 @@ export function ActivityDetailView({ activity }: { activity: Activity }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,739fr)_minmax(0,323fr)] lg:gap-15">
         <div className="flex min-w-0 flex-col gap-10">
           <ActivityInfoGrid activity={activity} />
-          <SectionTabs sections={sections.map(({ id, title }) => ({ id, title }))} />
           {sections.map(({ id, title, content }) => (
-            <section key={id} id={id} className="scroll-mt-20">
+            <section key={id}>
               <h2 className="mb-4 text-lg font-bold text-gray-900">{title}</h2>
               {content}
             </section>
