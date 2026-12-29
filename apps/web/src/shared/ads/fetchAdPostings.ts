@@ -1,5 +1,6 @@
 import { httpClient } from '@ogonggo/api';
 import type {
+  ActivitySummaryResponse,
   UserBootcampSummaryResponse,
   UserJobSummaryResponse,
   UserJobSummaryResponseJobField,
@@ -12,7 +13,8 @@ import type { AdSlot } from './adPosting';
  * `오공고 PICK` 탭, `CALENDAR_DAY` 는 공고 달력 날짜별 목록, `MYPAGE_SCRAP` 은 마이페이지 지원 관리 보드의 채용공고
  * 스크랩 칸, `JOB_DETAIL_SIDE` 는 공고 상세 옆 추천, `BOOTCAMP_LIST` 는 부트캠프 목록 상단 고정(대상은 부트캠프)이다
  * (계약 7·8절, 2026-11-19 사용자 결정). `BOOTCAMP_DETAIL_SIDE` 는 부트캠프 상세 옆, `BOOTCAMP_MYPAGE_SCRAP` 은 마이페이지 지원
- * 관리 보드의 부트캠프 스크랩 칸이고 대상은 부트캠프다(계약 11절, BE LC-3652).
+ * 관리 보드의 부트캠프 스크랩 칸이고 대상은 부트캠프다(계약 11절, BE LC-3652). `ACTIVITY_LIST` 는 대외활동 목록 상단
+ * 고정이고 대상은 대외활동·공모전이다(`docs/activities-api-spec.md` 7장).
  */
 export type AdPostingPosition =
   | 'JOB_LIST'
@@ -22,17 +24,18 @@ export type AdPostingPosition =
   | 'MYPAGE_SCRAP'
   | 'BOOTCAMP_LIST'
   | 'BOOTCAMP_DETAIL_SIDE'
-  | 'BOOTCAMP_MYPAGE_SCRAP';
+  | 'BOOTCAMP_MYPAGE_SCRAP'
+  | 'ACTIVITY_LIST';
 
 /**
- * 광고 공고 한 칸. `targetType` 이 `JOB` 이면 `job`, `BOOTCAMP` 면 `bootcamp` 가 찬다. 응답 모양은
+ * 광고 공고 한 칸. `targetType` 이 `JOB` 이면 `job`, `BOOTCAMP` 면 `bootcamp`, `ACTIVITY` 면 `activity` 가 찬다. 응답 모양은
  * `.claude/tasks/memos/광고-리포트-API-계약-2026-11-19.md` 2절이고, 백엔드 배포 뒤 코드젠 타입으로 바꾼다(Push 6 의 11.1).
  */
 export interface AdPostingResponse {
   exposureId: number;
   position: AdPostingPosition;
   displayOrder: number;
-  targetType: 'JOB' | 'BOOTCAMP';
+  targetType: 'JOB' | 'BOOTCAMP' | 'ACTIVITY';
   /** 카드에 `AD` 표시를 붙일지(계약 7절). */
   adLabel: boolean;
   /** `JOB_LIST` 노출의 직무(계약 8절). `전체` 탭 노출과 다른 자리는 null 이다(계약 10절). */
@@ -48,6 +51,8 @@ export interface AdPostingResponse {
   recommendationDescription?: string | null;
   job: UserJobSummaryResponse | null;
   bootcamp: UserBootcampSummaryResponse | null;
+  /** 백엔드 배포 전에는 오지 않는다. */
+  activity?: ActivitySummaryResponse | null;
 }
 
 /** 자리 하나에 보이는 최대 칸 수(D13). */

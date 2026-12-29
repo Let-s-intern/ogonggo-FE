@@ -1,9 +1,14 @@
 'use client';
 
+import { ACTIVITY_API_FLAG } from '@ogonggo/api';
 import { Button } from '@ogonggo/ui';
 import { bizUrl } from '@/shared/api/bizHandoff';
+import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
 import { useMyAccount } from '@/shared/api/useMyAccount';
-import { companyJobRegisterLink } from '@/shared/lib/companyJobRegister';
+import {
+  COMPANY_ACTIVITY_REGISTER_HREF,
+  companyJobRegisterLink,
+} from '@/shared/lib/companyJobRegister';
 
 /**
  * `home.png` 하단 "FOR BUSINESS" CTA 배너. 홈 화면 하단에 쓰고 상세 페이지에도 재사용한다
@@ -18,17 +23,29 @@ import { companyJobRegisterLink } from '@/shared/lib/companyJobRegister';
  *
  * `광고 상품 문의하기` 는 비즈 오공고 첫 화면으로 간다(`bizUrl('/')`).
  */
-export function ForBusinessBanner() {
+export function ForBusinessBanner({
+  title = '기업·교육기관 담당자라면?',
+  kind = 'jobs',
+}: {
+  title?: string;
+  /** 등록 버튼이 여는 폼. `activities` 는 플래그가 켜졌을 때만 대외활동 등록이고, 꺼져 있으면 채용공고 등록이다. */
+  kind?: 'jobs' | 'activities';
+}) {
+  const activityPosts = useFeatureFlag(ACTIVITY_API_FLAG);
   const accountState = useMyAccount();
   const role = accountState.kind === 'ready' ? accountState.account.role : undefined;
-  const register = companyJobRegisterLink(role);
+  const register = companyJobRegisterLink(
+    role,
+    undefined,
+    kind === 'activities' && activityPosts ? COMPANY_ACTIVITY_REGISTER_HREF : undefined,
+  );
 
   return (
     <section className="rounded-lg bg-blue-50 px-5 py-6 md:px-8 md:py-8">
       <p className="text-xs font-semibold text-blue-600">FOR BUSINESS</p>
       <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-gray-900">기업·교육기관 담당자라면?</h2>
+          <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="mt-1 text-sm text-gray-500">
             월 8만 취준생에게 공고를 직접 등록하고, 배너 광고로 더 크게 알려보세요
           </p>

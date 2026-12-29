@@ -1,4 +1,6 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import type { ActivitySummaryResponse } from '../activities';
+import { ACTIVITY_FIXTURES } from './fixtures/activity';
 import { BOOTCAMP_FIXTURES } from './fixtures/bootcamp';
 import { registeredAtFor } from './fixtures/admin-content';
 import { JOB_FIXTURES, type JobFixture } from './fixtures/job';
@@ -24,6 +26,7 @@ import type { UserJobSummaryResponse } from '../generated/user/models/userJobSum
  * - `MYPAGE_SCRAP`: 마이페이지 지원 관리 보드(칸반)의 채용공고 스크랩 칸 맨 앞. 브라우저 목 워커가 받는다.
  * - `BOOTCAMP_DETAIL_SIDE`: 부트캠프 상세 옆(계약 11절). 부트캠프 9 를 둬 `/bootcamps/9` 에서는 빠지는지 본다.
  * - `BOOTCAMP_MYPAGE_SCRAP`: 마이페이지 보드의 부트캠프 스크랩 칸 맨 앞(계약 11절). 브라우저 목 워커가 받는다.
+ * - `ACTIVITY_LIST`: 대외활동 목록 상단 고정, 대상은 대외활동·공모전. 둘씩 둬 공모전 탭에서 공모전만 남는지 본다.
  * - `JOB_PICK`: 홈 히어로 `오공고 PICK` 탭. 운영자 PICK 처럼 추천 문구 두 칸이 있다(계약 9절). 공고 7 은 PICK 목(`/api/v1/jobs/today`)에도 있는 공고다.
  *
  * 서버처럼 지금이 노출 기간 밖인 것은 주지 않는다. 자리마다 하나(32·53·72·82·62·43)는 `adLabel` 이 false 라 `AD` 표시가 없어야 한다.
@@ -40,13 +43,14 @@ export type AdPostingPosition =
   | 'MYPAGE_SCRAP'
   | 'BOOTCAMP_LIST'
   | 'BOOTCAMP_DETAIL_SIDE'
-  | 'BOOTCAMP_MYPAGE_SCRAP';
+  | 'BOOTCAMP_MYPAGE_SCRAP'
+  | 'ACTIVITY_LIST';
 
 export interface AdPostingResponse {
   exposureId: number;
   position: AdPostingPosition;
   displayOrder: number;
-  targetType: 'JOB' | 'BOOTCAMP';
+  targetType: 'JOB' | 'BOOTCAMP' | 'ACTIVITY';
   /** 카드에 `AD` 표시를 붙일지. 어드민이 광고 상품으로 등록하면 기본 켬이다(계약 7절). */
   adLabel: boolean;
   /** `JOB_LIST` 노출의 직무(계약 8절). 다른 자리는 null 이다. */
@@ -59,6 +63,7 @@ export interface AdPostingResponse {
   recommendationDescription: string | null;
   job: UserJobSummaryResponse | null;
   bootcamp: UserBootcampSummaryResponse | null;
+  activity: ActivitySummaryResponse | null;
 }
 
 const POSITIONS: readonly string[] = [
@@ -70,12 +75,13 @@ const POSITIONS: readonly string[] = [
   'BOOTCAMP_LIST',
   'BOOTCAMP_DETAIL_SIDE',
   'BOOTCAMP_MYPAGE_SCRAP',
+  'ACTIVITY_LIST',
 ];
 
 const SEED: {
   exposureId: number;
   position: AdPostingPosition;
-  targetType: 'JOB' | 'BOOTCAMP';
+  targetType: 'JOB' | 'BOOTCAMP' | 'ACTIVITY';
   targetId: number;
   adLabel: boolean;
   jobField?: string;
@@ -199,6 +205,34 @@ const SEED: {
     adLabel: true,
   },
   {
+    exposureId: 101,
+    position: 'ACTIVITY_LIST',
+    targetType: 'ACTIVITY',
+    targetId: 373869,
+    adLabel: true,
+  },
+  {
+    exposureId: 102,
+    position: 'ACTIVITY_LIST',
+    targetType: 'ACTIVITY',
+    targetId: 373919,
+    adLabel: true,
+  },
+  {
+    exposureId: 103,
+    position: 'ACTIVITY_LIST',
+    targetType: 'ACTIVITY',
+    targetId: 373795,
+    adLabel: true,
+  },
+  {
+    exposureId: 104,
+    position: 'ACTIVITY_LIST',
+    targetType: 'ACTIVITY',
+    targetId: 373903,
+    adLabel: true,
+  },
+  {
     exposureId: 61,
     position: 'JOB_PICK',
     targetType: 'JOB',
@@ -266,12 +300,18 @@ function toResponse(seed: (typeof SEED)[number], displayOrder: number): AdPostin
     recommendationTitle: seed.recommendationTitle ?? null,
     recommendationDescription: seed.recommendationDescription ?? null,
   };
+  if (targetType === 'ACTIVITY') {
+    const activity = ACTIVITY_FIXTURES.find((fixture) => fixture.id === targetId);
+    return activity ? { ...base, job: null, bootcamp: null, activity } : null;
+  }
   if (targetType === 'BOOTCAMP') {
     const bootcamp = BOOTCAMP_FIXTURES.find((fixture) => fixture.id === targetId);
-    return bootcamp ? { ...base, job: null, bootcamp: toBootcampSummary(bootcamp) } : null;
+    return bootcamp
+      ? { ...base, job: null, bootcamp: toBootcampSummary(bootcamp), activity: null }
+      : null;
   }
   const job = JOB_FIXTURES.find((fixture) => fixture.id === targetId);
-  return job ? { ...base, job: toJobSummary(job), bootcamp: null } : null;
+  return job ? { ...base, job: toJobSummary(job), bootcamp: null, activity: null } : null;
 }
 
 const listAdPostingsHandler = http.get(

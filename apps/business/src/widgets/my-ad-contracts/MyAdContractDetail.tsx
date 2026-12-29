@@ -13,6 +13,7 @@ import { Badge, cn } from '@ogonggo/ui';
 import { formatDateDots } from '@/shared/lib/localDate';
 import { isReportEnabled } from '@/shared/config/reports';
 import { StageTrack } from '@/shared/ui/StageTrack';
+import { promotionTargetLabel } from '@/widgets/ad-application/model';
 import { AdReport } from '@/widgets/ad-report/ui/AdReport';
 import { isHiddenByAdmin } from '@/widgets/ad-report/model/format';
 import { ContractReportSummaryCard } from '@/widgets/ad-report/ui/ContractReportSummaryCard';
@@ -162,10 +163,7 @@ export function MyAdContractDetail({ contractId }: { contractId: number }) {
         <dl className="grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl border border-gray-200 p-5 md:grid-cols-4">
           {(
             [
-              [
-                '홍보 유형',
-                enumLabel('AdvertisementContractPromotionTarget', contract.promotionTarget),
-              ],
+              ['홍보 유형', promotionTargetLabel(contract.promotionTarget)],
               ['기업명', contract.companyName],
               ['협의 금액', formatPaymentAmount(contract.paymentAmount)],
               ['광고 기간', adPeriodText(contract.products)],
@@ -208,9 +206,7 @@ export function MyAdContractDetail({ contractId }: { contractId: number }) {
         </summary>
         <div className="mt-4 flex flex-col gap-8">
           <Section title="공고 정보">
-            <Row label="홍보 유형">
-              {enumLabel('AdvertisementContractPromotionTarget', contract.promotionTarget)}
-            </Row>
+            <Row label="홍보 유형">{promotionTargetLabel(contract.promotionTarget)}</Row>
             <Row label="기업명">{contract.companyName}</Row>
             <Row label="공고·지원 링크">
               <a

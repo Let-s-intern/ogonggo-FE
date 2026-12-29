@@ -31,8 +31,10 @@ interface SectionOgConfig {
  * 헤드라인은 강조 위치만 미리보기에 맞게 다시 적었다 — 히어로는 사이드·스터디와 취준 고민에
  * 강조가 없는데, 단색 바탕에서는 한 조각을 민트로 칠해야 눈이 간다.
  */
-/** 목록 카드가 있는 화면. 히어로가 있는 화면들과, 히어로 없이 카드만 있는 공고 달력이다. */
-export type SectionOgScreen = HeroScreen | 'calendar';
+/** 목록 카드가 있는 화면. 히어로가 있는 화면들과, 히어로 없이 카드만 있는 공고 달력이다. 대외활동은 시험 중이라 아직 카드가 없다. */
+export type SectionOgScreen =
+  | Exclude<HeroScreen, 'activities' | 'activity' | 'contest'>
+  | 'calendar';
 
 const SECTIONS: Record<SectionOgScreen, SectionOgConfig> = {
   jobs: {

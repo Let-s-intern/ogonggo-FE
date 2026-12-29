@@ -1,4 +1,12 @@
-export type HeroScreen = 'jobs' | 'bootcamps' | 'side-studies' | 'concerns' | 'community';
+export type HeroScreen =
+  | 'jobs'
+  | 'bootcamps'
+  | 'activities'
+  | 'activity'
+  | 'contest'
+  | 'side-studies'
+  | 'concerns'
+  | 'community';
 
 /** 헤드라인 한 조각. `accent`가 있으면 강조색으로 그린다(지금은 jobs의 "딱!"·"쏙!"뿐이다). */
 export interface HeroSegment {
@@ -24,6 +32,12 @@ export interface HeroConfig {
   lines: HeroSegment[][];
   theme: HeroTheme;
 }
+
+const ACTIVITY_THEME: HeroTheme = {
+  backgroundImage: '/hero/bootcamps.png',
+  badgeBg: 'bg-[#BBEDD8]',
+  badgeText: 'text-[#009C89]',
+};
 
 /**
  * 히어로 네 화면의 문구·색. v8 목업(`docs/asset/v8 히어로/`)에서 배경은 PNG 그대로 쓰고,
@@ -56,6 +70,22 @@ export const HERO_CONTENT: Record<HeroScreen, HeroConfig> = {
       badgeBg: 'bg-[#BBEDD8]',
       badgeText: 'text-[#009C89]',
     },
+  },
+  // `/activities` 의 세 탭(전체·대외활동·공모전). 배경과 색은 시안이 부트캠프와 같다.
+  activities: {
+    badge: '서포터즈 · 봉사단 · 공모전',
+    lines: [[{ text: '관심 분야의 활동으로' }], [{ text: '나만의 경쟁력을 쌓아보세요' }]],
+    theme: ACTIVITY_THEME,
+  },
+  activity: {
+    badge: '서포터즈 · 봉사단 · 기자단',
+    lines: [[{ text: '관심 분야의 대외활동으로' }], [{ text: '나만의 경쟁력을 쌓아보세요' }]],
+    theme: ACTIVITY_THEME,
+  },
+  contest: {
+    badge: '아이디어 · 디자인 · 영상 · IT',
+    lines: [[{ text: '관심 분야의 공모전으로' }], [{ text: '나만의 경쟁력을 쌓아보세요' }]],
+    theme: ACTIVITY_THEME,
   },
   'side-studies': {
     badge: '사이드 프로젝트 · 스터디 모집 게시판',

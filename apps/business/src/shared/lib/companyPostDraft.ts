@@ -1,5 +1,5 @@
 /**
- * 기업 공고 작성 폼의 임시저장(채용공고·부트캠프). **서버가 아니라 이 브라우저의 `localStorage` 에 둔다.**
+ * 기업 공고 작성 폼의 임시저장(채용공고·부트캠프·대외활동). **서버가 아니라 이 브라우저의 `localStorage` 에 둔다.**
  *
  * 서버에는 임시저장이 따로 없다. 기업 공고는 만들어지는 순간 검수 대기가 되어 운영자 검수 목록에
  * 오르고, 승인되면 곧바로 게시된다(BE `Job.reviewStatus`·`approveReview`). 쓰다 만 공고를 서버에
@@ -11,7 +11,7 @@
  * 저장소를 읽고 쓰는 일은 실패할 수 있다(시크릿 창, 용량 초과, 막힌 사이트 데이터). 실패하면
  * 읽기는 `null`, 쓰기는 `null` 을 돌려주고 화면이 그 사실을 말한다.
  */
-export type CompanyPostDraftKind = 'jobs' | 'bootcamps';
+export type CompanyPostDraftKind = 'jobs' | 'bootcamps' | 'activities';
 
 export interface CompanyPostDraft<T> {
   values: T;

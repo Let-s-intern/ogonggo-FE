@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ACTIVITY_API_FLAG } from '@ogonggo/api';
 import { cn } from '@ogonggo/ui';
+import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
 import { COMPANY_CONSOLE_NAV, isConsoleNavActive } from '../model/menu';
 
 export interface CompanyConsoleNavProps {
@@ -18,6 +20,13 @@ export interface CompanyConsoleNavProps {
  */
 export function CompanyConsoleNav({ counts, variant }: CompanyConsoleNavProps) {
   const pathname = usePathname();
+  const activityPosts = useFeatureFlag(ACTIVITY_API_FLAG);
+  const sections = activityPosts
+    ? COMPANY_CONSOLE_NAV
+    : COMPANY_CONSOLE_NAV.map((section) => ({
+        ...section,
+        items: section.items.filter((item) => item.flag !== ACTIVITY_API_FLAG),
+      }));
 
   if (variant === 'bar') {
     return (
@@ -26,25 +35,27 @@ export function CompanyConsoleNav({ counts, variant }: CompanyConsoleNavProps) {
         className="overflow-x-auto border-b border-gray-200 bg-white"
       >
         <ul className="flex min-w-max gap-5 px-5">
-          {COMPANY_CONSOLE_NAV.flatMap((section) => section.items).map((item) => {
-            const current = isConsoleNavActive(item, pathname);
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={current ? 'page' : undefined}
-                  className={cn(
-                    '-mb-px flex h-12 items-center border-b-2 text-[15px] whitespace-nowrap transition-colors duration-200',
-                    current
-                      ? 'border-gray-900 font-semibold text-gray-900'
-                      : 'border-transparent text-gray-500',
-                  )}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
+          {sections
+            .flatMap((section) => section.items)
+            .map((item) => {
+              const current = isConsoleNavActive(item, pathname);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={current ? 'page' : undefined}
+                    className={cn(
+                      '-mb-px flex h-12 items-center border-b-2 text-[15px] whitespace-nowrap transition-colors duration-200',
+                      current
+                        ? 'border-gray-900 font-semibold text-gray-900'
+                        : 'border-transparent text-gray-500',
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
         </ul>
       </nav>
     );
@@ -52,7 +63,7 @@ export function CompanyConsoleNav({ counts, variant }: CompanyConsoleNavProps) {
 
   return (
     <nav aria-label="기업 회원 메뉴" className="flex flex-col gap-6 px-3 py-6">
-      {COMPANY_CONSOLE_NAV.map((section, index) => (
+      {sections.map((section, index) => (
         <div key={section.title ?? index}>
           {section.title ? (
             <p className="mb-1.5 px-3 text-xs font-semibold text-gray-400">{section.title}</p>

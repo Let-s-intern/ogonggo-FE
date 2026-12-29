@@ -9,6 +9,7 @@ import {
   readCompanyPostDraft,
   type CompanyPostDraft,
 } from '@/shared/lib/companyPostDraft';
+import { withParticle } from '@/shared/lib/particle';
 import { NumberedPagination } from '@/shared/ui/NumberedPagination';
 import copy from '../config/copy.json';
 import { fetchCompanyPosts, TAB_NOUNS, type CompanyPostsPage } from '../lib/fetch';
@@ -154,13 +155,17 @@ export function CompanyPosts({ query }: CompanyPostsProps) {
               tab={query.tab}
               pending={pendingId === row.key}
               onDelete={() =>
-                mutate(row.key, `${TAB_NOUNS[query.tab]}를 삭제하지 못했습니다.`, () =>
-                  deleteCompanyPost(query.tab, row.id),
+                mutate(
+                  row.key,
+                  `${withParticle(TAB_NOUNS[query.tab], '을', '를')} 삭제하지 못했습니다.`,
+                  () => deleteCompanyPost(query.tab, row.id),
                 )
               }
               onClose={() =>
-                mutate(row.key, `${TAB_NOUNS[query.tab]}를 마감하지 못했습니다.`, () =>
-                  closeCompanyPost(query.tab, row.id),
+                mutate(
+                  row.key,
+                  `${withParticle(TAB_NOUNS[query.tab], '을', '를')} 마감하지 못했습니다.`,
+                  () => closeCompanyPost(query.tab, row.id),
                 )
               }
             />
@@ -172,7 +177,7 @@ export function CompanyPosts({ query }: CompanyPostsProps) {
             ? '불러오는 중입니다.'
             : state.kind === 'error'
               ? '목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
-              : `작성한 ${TAB_NOUNS[query.tab]}가 없습니다.`}
+              : `작성한 ${withParticle(TAB_NOUNS[query.tab], '이', '가')} 없습니다.`}
         </p>
       )}
 

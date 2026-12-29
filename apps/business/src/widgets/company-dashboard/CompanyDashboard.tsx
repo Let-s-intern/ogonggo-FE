@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
+  ACTIVITY_API_FLAG,
   listMyAdvertisementContracts,
   type MyAdvertisementContractSummaryResponse,
   type MyAdvertisementContractSummaryResponseStatus,
@@ -10,6 +11,7 @@ import {
 } from '@ogonggo/api';
 import { Button, cn } from '@ogonggo/ui';
 import { isSignedIn } from '@/shared/api/authTokens';
+import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
 import { isReportEnabled } from '@/shared/config/reports';
 import { StageTrack } from '@/shared/ui/StageTrack';
 import { RunningAdsPanel } from '@/widgets/ad-report/ui/RunningAdsPanel';
@@ -52,13 +54,14 @@ interface AdSummary {
 
 type AdPage = SuccessResponsePageResponseMyAdvertisementContractSummaryResponse;
 
-/** 채용공고·부트캠프를 모두 받아 단계별로 센다. 최근 것은 두 종류를 섞어 앞에서부터 고른다. */
-async function loadPosts(): Promise<PostSummary> {
-  const [jobs, bootcamps] = await Promise.all([
+/** 채용공고·부트캠프(플래그가 켜졌으면 대외활동·공모전까지)를 모두 받아 단계별로 센다. 최근 것은 종류를 섞어 앞에서부터 고른다. */
+async function loadPostsOf(withActivities: boolean): Promise<PostSummary> {
+  const [jobs, bootcamps, activities] = await Promise.all([
     fetchCompanyPosts({ tab: 'jobs', page: 1 }, POST_FETCH_SIZE),
     fetchCompanyPosts({ tab: 'bootcamps', page: 1 }, POST_FETCH_SIZE),
+    withActivities ? fetchCompanyPosts({ tab: 'activities', page: 1 }, POST_FETCH_SIZE) : null,
   ]);
-  const rows = [...jobs.rows, ...bootcamps.rows].map((row) => ({
+  const rows = [...jobs.rows, ...bootcamps.rows, ...(activities?.rows ?? [])].map((row) => ({
     ...row,
     stage: companyPostStage(row),
   }));
@@ -70,11 +73,15 @@ async function loadPosts(): Promise<PostSummary> {
   };
   for (const row of rows) counts[row.stage] += 1;
   // 응답에 등록일이 없어 각 목록의 순서(최근 것부터)를 믿고 번갈아 고른다.
-  const recent = [rows.filter((r) => r.kind === 'job'), rows.filter((r) => r.kind === 'bootcamp')]
+  const recent = (['job', 'bootcamp', 'activity'] as const)
+    .map((kind) => rows.filter((r) => r.kind === kind))
     .flatMap((list) => list.slice(0, RECENT_SIZE))
     .slice(0, RECENT_SIZE);
   return { counts, recent };
 }
+
+const loadPosts = () => loadPostsOf(false);
+const loadPostsWithActivities = () => loadPostsOf(true);
 
 /** 상태마다 한 건씩 불러 전체 건수만 읽고, 최근 신청은 따로 받는다(`GET /api/v1/users/me/advertisement-contracts`). */
 async function loadAds(): Promise<AdSummary> {
@@ -188,26 +195,40 @@ function Empty({
   );
 }
 
-const QUICK_ACTIONS = [
-  {
-    href: '/mypage/company/posts/jobs/new',
-    label: '채용공고 등록',
-    hint: '인턴 · 신입 · 경력 채용',
-    icon: 'icon-[lucide--briefcase]',
-  },
-  {
-    href: '/mypage/company/posts/bootcamps/new',
-    label: '부트캠프 등록',
-    hint: '교육 · 부트캠프 모집',
-    icon: 'icon-[lucide--graduation-cap]',
-  },
-  {
-    href: '/apply/ad',
-    label: '광고 신청',
-    hint: '오늘의 공고 · SNS · 카카오톡',
-    icon: 'icon-[lucide--megaphone]',
-  },
-] as const;
+const QUICK_ACTIONS: { href: string; label: string; hint: string; icon: string; flag?: string }[] =
+  [
+    {
+      href: '/mypage/company/posts/jobs/new',
+      label: '채용공고 등록',
+      hint: '인턴 · 신입 · 경력 채용',
+      icon: 'icon-[lucide--briefcase]',
+    },
+    {
+      href: '/mypage/company/posts/bootcamps/new',
+      label: '부트캠프 등록',
+      hint: '교육 · 부트캠프 모집',
+      icon: 'icon-[lucide--graduation-cap]',
+    },
+    {
+      href: '/mypage/company/posts/activities/new',
+      label: '대외활동 · 공모전 등록',
+      hint: '서포터즈 · 봉사단 · 공모전',
+      icon: 'icon-[lucide--trophy]',
+      flag: ACTIVITY_API_FLAG,
+    },
+    {
+      href: '/apply/ad',
+      label: '광고 신청',
+      hint: '오늘의 공고 · SNS · 카카오톡',
+      icon: 'icon-[lucide--megaphone]',
+    },
+  ];
+
+const KIND_LABELS: Partial<Record<CompanyPostRow['kind'], string>> = {
+  job: '채용공고',
+  bootcamp: '부트캠프',
+  activity: '대외활동·공모전',
+};
 
 /**
  * 기업 회원 대시보드(`/mypage/company`). 로그인하면 여기로 온다(2026-11-10 사용자). 공고 현황(단계별 건수와
@@ -219,7 +240,8 @@ const QUICK_ACTIONS = [
  * 처음 온 기업(공고·신청이 모두 0건)에게는 바로가기를 맨 위에 크게 둔다.
  */
 export function CompanyDashboard() {
-  const posts = useLoad(loadPosts);
+  const activityPosts = useFeatureFlag(ACTIVITY_API_FLAG);
+  const posts = useLoad(activityPosts ? loadPostsWithActivities : loadPosts);
   const ads = useLoad(loadAds);
 
   const postCounts = posts.kind === 'ready' ? posts.value.counts : undefined;
@@ -231,8 +253,14 @@ export function CompanyDashboard() {
     ads.value.recent.length === 0;
 
   const quickActions = (
-    <section aria-label="바로가기" className="grid gap-3 sm:grid-cols-3">
-      {QUICK_ACTIONS.map((action) => (
+    <section
+      aria-label="바로가기"
+      className={cn(
+        'grid gap-3',
+        activityPosts ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3',
+      )}
+    >
+      {QUICK_ACTIONS.filter((action) => !action.flag || activityPosts).map((action) => (
         <Link
           key={action.href}
           href={action.href}
@@ -293,9 +321,7 @@ export function CompanyDashboard() {
                   className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs text-gray-500">
-                      {row.kind === 'job' ? '채용공고' : '부트캠프'}
-                    </p>
+                    <p className="text-xs text-gray-500">{KIND_LABELS[row.kind]}</p>
                     <p className="truncate font-semibold text-gray-900">{row.title}</p>
                   </div>
                   <CompanyPostStageTrack stage={row.stage} />

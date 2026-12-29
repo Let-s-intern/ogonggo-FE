@@ -1,4 +1,8 @@
 import {
+  ACTIVITY_FIELD_OPTIONS,
+  ACTIVITY_TYPE_LABELS,
+  activityLabels,
+  listMyActivities,
   listMyBootcamps,
   listMyJobs,
   type CompanyJobSummaryResponsePublicationStatus,
@@ -75,7 +79,14 @@ export async function fetchCompanyPosts(
   query: CompanyPostsQuery,
   size = PAGE_SIZE,
 ): Promise<CompanyPostsPage> {
-  return query.tab === 'jobs' ? fetchJobs(query, size) : fetchBootcamps(query, size);
+  switch (query.tab) {
+    case 'jobs':
+      return fetchJobs(query, size);
+    case 'bootcamps':
+      return fetchBootcamps(query, size);
+    case 'activities':
+      return fetchActivities(query, size);
+  }
 }
 
 async function fetchJobs(query: CompanyPostsQuery, size: number): Promise<CompanyPostsPage> {
@@ -154,20 +165,51 @@ async function fetchBootcamps(query: CompanyPostsQuery, size: number): Promise<C
   };
 }
 
+async function fetchActivities(query: CompanyPostsQuery, size: number): Promise<CompanyPostsPage> {
+  const page = await listMyActivities({ page: query.page, size });
+  return {
+    pageInfo: page?.pageInfo ?? emptyPage(query.page),
+    rows: (page?.items ?? []).map((activity) => ({
+      id: activity.id,
+      key: `activity-${activity.id}`,
+      href:
+        activity.publicationStatus === 'PUBLISHED'
+          ? `${OGONGGO_WEB_ORIGIN}/activities/${activity.id}`
+          : undefined,
+      thumbnailUrl: activity.representativeImageUrl ?? undefined,
+      caption: activity.companyName,
+      title: activity.title,
+      meta: [
+        ACTIVITY_TYPE_LABELS[activity.type],
+        ...activityLabels(ACTIVITY_FIELD_OPTIONS[activity.type], activity.fields),
+      ],
+      kind: 'activity' as const,
+      recruitmentType: activity.recruitmentEndAt ? ('PERIOD' as const) : ('ALWAYS_OPEN' as const),
+      recruitmentStartAt: activity.recruitmentStartAt ?? undefined,
+      recruitmentEndAt: activity.recruitmentEndAt ?? undefined,
+      closedAt: activity.closedAt ?? undefined,
+      publicationStatus: activity.publicationStatus,
+      reviewStatus: activity.reviewStatus,
+    })),
+  };
+}
+
 /** 제목·버튼·빈 목록·오류 문구에 그대로 나가는 종류 이름. 콘솔 메뉴 이름과 같다. */
 export const TAB_NOUNS: Record<CompanyPostsQuery['tab'], string> = {
   jobs: '채용공고',
   bootcamps: '부트캠프',
+  activities: '대외활동·공모전',
 };
 
 /**
- * 콘솔 메뉴 옆 건수. 두 목록을 한 건씩만 불러 전체 건수만 읽는다. 하나가 실패하면 그 종류는
+ * 콘솔 메뉴 옆 건수. 목록을 한 건씩만 불러 전체 건수만 읽는다. 하나가 실패하면 그 종류는
  * `undefined` 다 — 0 과 모름은 다른 말이다(`MyPageListTabs` 의 `count` 주석).
+ * 대외활동은 기능 플래그(`ACTIVITY_API_FLAG`)가 켜졌을 때만 부른다.
  */
-export async function fetchCompanyPostTotals(): Promise<
-  Partial<Record<CompanyPostsQuery['tab'], number>>
-> {
-  const [jobs, bootcamps] = await Promise.allSettled([
+export async function fetchCompanyPostTotals(
+  withActivities: boolean,
+): Promise<Partial<Record<CompanyPostsQuery['tab'], number>>> {
+  const [jobs, bootcamps, activities] = await Promise.allSettled([
     listMyJobs({
       page: 1,
       size: 1,
@@ -176,10 +218,13 @@ export async function fetchCompanyPostTotals(): Promise<
       page: 1,
       size: 1,
     }) as unknown as Promise<SuccessResponsePageResponseCompanyBootcampSummaryResponse>,
+    withActivities ? listMyActivities({ page: 1, size: 1 }) : undefined,
   ]);
   return {
     jobs: jobs.status === 'fulfilled' ? jobs.value.data?.pageInfo.totalElements : undefined,
     bootcamps:
       bootcamps.status === 'fulfilled' ? bootcamps.value.data?.pageInfo.totalElements : undefined,
+    activities:
+      activities.status === 'fulfilled' ? activities.value?.pageInfo.totalElements : undefined,
   };
 }

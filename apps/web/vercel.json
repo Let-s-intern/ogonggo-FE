@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/schedules/activity-sync/route.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "activity-sync": {
+      "schedule": "0 */3 * * *",
+      "timezone": "Asia/Seoul",
+      "function": "schedules/activity-sync"
+    }
+  }
+}

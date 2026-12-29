@@ -1,3 +1,5 @@
+import { ACTIVITY_API_FLAG } from '@ogonggo/api';
+
 /**
  * 기업 회원 콘솔의 메뉴와 모바일 머리. 처음에는 `apps/web/src/widgets/mypage-sidebar/model/menu.ts` 의 기업 회원
  * 부분을 옮긴 마이페이지 메뉴였다.
@@ -11,6 +13,8 @@ export interface ConsoleNavItem {
   exact?: boolean;
   /** 이 항목을 켜는 다른 주소. 그 주소와 같거나 그 아래면 켠다. */
   alsoActiveOn?: readonly string[];
+  /** 이 기능 플래그가 켜졌을 때만 보인다. */
+  flag?: string;
 }
 
 export interface ConsoleNavSection {
@@ -39,6 +43,12 @@ export const COMPANY_CONSOLE_NAV: readonly ConsoleNavSection[] = [
         href: '/mypage/company/posts/bootcamps',
         label: '부트캠프',
         icon: 'icon-[lucide--graduation-cap]',
+      },
+      {
+        href: '/mypage/company/posts/activities',
+        label: '대외활동·공모전',
+        icon: 'icon-[lucide--trophy]',
+        flag: ACTIVITY_API_FLAG,
       },
     ],
   },
@@ -104,6 +114,16 @@ const MOBILE_HEADERS: readonly { pattern: RegExp; title: string; back: string }[
     pattern: /^\/mypage\/company\/posts\/bootcamps\/[^/]+\/edit$/,
     title: '교육 · 부트캠프 공고 수정',
     back: '/mypage/company/posts/bootcamps',
+  },
+  {
+    pattern: /^\/mypage\/company\/posts\/activities\/new$/,
+    title: '대외활동 · 공모전 등록',
+    back: '/mypage/company/posts/activities',
+  },
+  {
+    pattern: /^\/mypage\/company\/posts\/activities\/[^/]+\/edit$/,
+    title: '대외활동 · 공모전 수정',
+    back: '/mypage/company/posts/activities',
   },
   {
     pattern: /^\/mypage\/company\/ads\/[^/]+$/,

@@ -1,5 +1,6 @@
 import { http, HttpResponse, type HttpHandler, type JsonBodyType } from 'msw';
 import { getGetMyBootcampResponseMock, getGetMyJobResponseMock } from '../generated/user/endpoints';
+import type { CompanyActivityDetailResponse, CompanyActivityRequest } from '../activities';
 import type { CompanyBootcampSummaryResponse } from '../generated/user/models/companyBootcampSummaryResponse';
 import type { CompanyJobSummaryResponse } from '../generated/user/models/companyJobSummaryResponse';
 import type { ErrorResponse } from '../generated/user/models/errorResponse';
@@ -7,7 +8,7 @@ import type { SuccessResponseCompanyBootcampDetailResponse } from '../generated/
 import type { SuccessResponseCompanyJobDetailResponse } from '../generated/user/models/successResponseCompanyJobDetailResponse';
 
 /**
- * 기업 회원의 내 공고(채용공고·부트캠프) 목 핸들러. 목록·상세·수정·게시·마감·삭제.
+ * 기업 회원의 내 공고(채용공고·부트캠프·대외활동) 목 핸들러. 목록·상세·수정·게시·마감·삭제.
  *
  * 생성 핸들러는 검수·게시 상태가 무작위라 마이페이지 목록의 진행 단계를 차례로 볼 수 없다. 단계 판정
  * (`apps/web/src/widgets/company-posts/model/stage.ts`)의 다섯 줄이 각 목록에서 한 번씩은 나오게 손으로
@@ -182,6 +183,84 @@ const bootcamps = new Map<number, CompanyBootcampSummaryResponse>(
   ).map((bootcamp) => [bootcamp.id, bootcamp]),
 );
 
+const activityBase = {
+  companyName: COMPANY,
+  targets: ['UNIVERSITY_STUDENT'],
+  regions: [],
+  benefits: [],
+  applicationMethod: 'EXTERNAL_PAGE',
+  applicationUrl: 'https://example.com/apply',
+  content: '<p>모집 대상과 활동 내용을 확인하고 지원해 주세요.</p>',
+} as const;
+
+const activities = new Map<number, CompanyActivityDetailResponse>(
+  (
+    [
+      {
+        ...activityBase,
+        targets: ['NO_LIMIT'],
+        regions: [],
+        id: 304,
+        type: 'CONTEST',
+        title: '제2회 취업 준비 앱 아이디어 공모전',
+        fields: ['PLANNING_IDEA'],
+        benefits: ['AWARD', 'EMPLOYMENT'],
+        prizeAmount: 5_000_000,
+        publicationStatus: 'DRAFT',
+        reviewStatus: 'PENDING',
+        recruitmentStartAt: at(1, '00:00:00'),
+        recruitmentEndAt: at(40),
+      },
+      {
+        ...activityBase,
+        targets: ['UNIVERSITY_STUDENT'],
+        regions: ['SEOUL'],
+        id: 303,
+        type: 'ACTIVITY',
+        title: '대학생 홍보대사 5기 모집',
+        fields: ['SUPPORTERS'],
+        benefits: ['ACTIVITY_ALLOWANCE'],
+        publicationStatus: 'HIDDEN',
+        reviewStatus: 'REJECTED',
+        recruitmentStartAt: at(-3, '00:00:00'),
+        recruitmentEndAt: at(14),
+      },
+      {
+        ...activityBase,
+        targets: ['UNIVERSITY_STUDENT'],
+        regions: ['SEOUL', 'GYEONGGI'],
+        id: 302,
+        type: 'ACTIVITY',
+        title: '브랜드 콘텐츠 서포터즈 3기 모집',
+        fields: ['SUPPORTERS', 'MARKETER'],
+        benefits: ['ACTIVITY_ALLOWANCE', 'CERTIFICATE'],
+        capacity: 20,
+        activityStartDate: at(30).slice(0, 10),
+        activityEndDate: at(120).slice(0, 10),
+        publicationStatus: 'PUBLISHED',
+        reviewStatus: 'APPROVED',
+        recruitmentStartAt: at(-7, '00:00:00'),
+        recruitmentEndAt: at(10),
+      },
+      {
+        ...activityBase,
+        targets: ['NO_LIMIT'],
+        regions: [],
+        id: 301,
+        type: 'CONTEST',
+        title: '제1회 숏폼 영상 공모전',
+        fields: ['PHOTO_VIDEO'],
+        benefits: ['AWARD'],
+        prizeAmount: 3_000_000,
+        publicationStatus: 'PUBLISHED',
+        reviewStatus: 'APPROVED',
+        recruitmentStartAt: at(-60, '00:00:00'),
+        recruitmentEndAt: at(-20),
+      },
+    ] satisfies CompanyActivityDetailResponse[]
+  ).map((activity) => [activity.id, activity]),
+);
+
 type Store<T> = Map<number, T>;
 
 const ok = () => HttpResponse.json({ status: 200, message: '요청이 성공했습니다.' });
@@ -207,7 +286,10 @@ function page<T extends { id: number }>(store: Store<T>, request: Request) {
   };
 }
 
-type Post = CompanyJobSummaryResponse | CompanyBootcampSummaryResponse;
+type Post =
+  | CompanyJobSummaryResponse
+  | CompanyBootcampSummaryResponse
+  | CompanyActivityDetailResponse;
 
 /** 내용을 고치면 다시 검수를 기다리고, 그동안 노출하지 않는다(백엔드 `requestReview`). */
 function requestReview(post: Post) {
@@ -312,7 +394,42 @@ function withData<T extends { data?: unknown }>(make: () => T): T {
   }
 }
 
+/**
+ * 대외활동·공모전은 생성 핸들러가 없어 등록과 수정이 보낸 값을 그대로 저장한다. 등록하면 목록에 검수 대기로 나타난다.
+ * 수정은 값만 바꾸고 응답은 `postHandlers` 에 넘긴다.
+ */
+const activityHandlers: HttpHandler[] = [
+  http.post('*/api/v1/users/me/activities', async ({ request }) => {
+    const expired = await rejectExpiredImage(request);
+    if (expired) {
+      return expired;
+    }
+    const body = (await request.json()) as CompanyActivityRequest;
+    const id = Math.max(300, ...activities.keys()) + 1;
+    activities.set(id, { ...body, id, publicationStatus: 'DRAFT', reviewStatus: 'PENDING' });
+    return HttpResponse.json(
+      { status: 201, message: '요청이 성공했습니다.', data: { id } },
+      { status: 201 },
+    );
+  }),
+  http.put('*/api/v1/users/me/activities/:activityId', async ({ params, request }) => {
+    const id = Number(params.activityId);
+    const previous = activities.get(id);
+    if (previous && !(await rejectExpiredImage(request))) {
+      const { closedAt, publicationStatus, reviewStatus, type } = previous;
+      const body = (await request.clone().json()) as CompanyActivityRequest;
+      activities.set(id, { ...body, id, type, closedAt, publicationStatus, reviewStatus });
+    }
+  }),
+  ...postHandlers('activities', 'activityId', activities, (activity) => ({
+    status: 200,
+    message: '요청이 성공했습니다.',
+    data: { ...activity },
+  })),
+];
+
 export const myCompanyPostHandlers: HttpHandler[] = [
+  ...activityHandlers,
   ...postHandlers('jobs', 'jobId', jobs, (job): SuccessResponseCompanyJobDetailResponse => {
     const base = withData(getGetMyJobResponseMock);
     return { ...base, status: 200, data: { ...base.data!, ...job } };

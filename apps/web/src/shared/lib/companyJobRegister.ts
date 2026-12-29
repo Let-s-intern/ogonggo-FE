@@ -5,6 +5,9 @@ import { bizUrl, onBizLinkClick } from '@/shared/api/bizHandoff';
 /** 기업 회원이 채용공고를 등록하는 화면(v5 PRD 3 절). 웹과 biz 가 같은 경로를 쓴다. */
 export const COMPANY_JOB_REGISTER_HREF = '/mypage/company/posts/jobs/new';
 
+/** 기업 회원이 대외활동·공모전을 등록하는 biz 화면. */
+export const COMPANY_ACTIVITY_REGISTER_HREF = '/mypage/company/posts/activities/new';
+
 export interface CompanyJobRegisterLink {
   href: string;
   /** 기업 회원만 있다. 웹 로그인을 들고 biz 로 간다(`goToBiz`). */
@@ -23,15 +26,16 @@ export interface CompanyJobRegisterLink {
 export function companyJobRegisterLink(
   role: MyAccountResponseRole | undefined,
   before?: () => void,
+  path = COMPANY_JOB_REGISTER_HREF,
 ): CompanyJobRegisterLink {
   if (role === 'COMPANY') {
     return {
-      href: bizUrl(COMPANY_JOB_REGISTER_HREF),
-      onClick: onBizLinkClick(COMPANY_JOB_REGISTER_HREF, before),
+      href: bizUrl(path),
+      onClick: onBizLinkClick(path, before),
     };
   }
   return {
-    href: bizUrl(`/login?redirect=${encodeURIComponent(COMPANY_JOB_REGISTER_HREF)}`),
+    href: bizUrl(`/login?redirect=${encodeURIComponent(path)}`),
     onClick: before,
   };
 }
