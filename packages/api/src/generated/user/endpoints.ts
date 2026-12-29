@@ -51,7 +51,6 @@ import type {
   GetRecruitmentPostCommentRepliesParams,
   GetRecruitmentPostCommentsParams,
   GetRecruitmentPostsParams,
-  Health200,
   LetsCareerJobProfileSyncRequest,
   LetsCareerSignInRequest,
   ListMyAdvertisementContractsParams,
@@ -9083,113 +9082,6 @@ export const useCloseMyRecruitmentPost = <TError = ErrorResponse,
       return useMutation(getCloseMyRecruitmentPostMutationOptions(options), queryClient);
     }
 
-export type healthResponse200 = {
-  data: Health200
-  status: 200
-}
-
-export type healthResponseSuccess = (healthResponse200) & {
-  headers: Headers;
-};
-;
-
-export type healthResponse = (healthResponseSuccess)
-
-export const getHealthUrl = () => {
-
-
-
-
-  return `/health`
-}
-
-export const health = async ( options?: Parameters<typeof httpClient>[1]): Promise<healthResponse> => {
-
-  return httpClient<healthResponse>(getHealthUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getHealthQueryKey = () => {
-    return [
-    `/health`
-    ] as const;
-    }
-
-
-export const getHealthQueryOptions = <TData = Awaited<ReturnType<typeof health>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getHealthQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof health>>> = ({ signal }) => health({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type HealthQueryResult = NonNullable<Awaited<ReturnType<typeof health>>>
-export type HealthQueryError = unknown
-
-
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof health>>,
-          TError,
-          Awaited<ReturnType<typeof health>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof health>>,
-          TError,
-          Awaited<ReturnType<typeof health>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getHealthQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
 export type getMyAccountResponse200 = {
   data: SuccessResponseMyAccountResponse
   status: 200
@@ -15660,10 +15552,6 @@ export const getReopenMyRecruitmentPostResponseMock = (overrideResponse: Partial
 
 export const getCloseMyRecruitmentPostResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
-export const getHealthResponseMock = (): Health200 => ({
-        [faker.string.alphanumeric(5)]: {}
-      })
-
 export const getGetMyAccountResponseMock = (overrideResponse: Partial<Extract<SuccessResponseMyAccountResponse, object>> = {}): SuccessResponseMyAccountResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{userId: faker.number.int(), role: faker.helpers.arrayElement(['USER','COMPANY','ADMIN','MENTOR'] as const), status: faker.helpers.arrayElement(['ACTIVE','WITHDRAWN','SUSPENDED'] as const), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), joinedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', passwordChangeable: faker.datatype.boolean(), profile: faker.helpers.arrayElement([{name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), phoneNum: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), authProvider: faker.helpers.arrayElement([faker.helpers.arrayElement(['KAKAO','NAVER','GOOGLE','SERVICE'] as const), undefined]), notificationEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), nickname: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), profileImageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), university: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), major: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), grade: faker.helpers.arrayElement([faker.helpers.arrayElement(['FIRST','SECOND','THIRD','FOURTH','ETC','GRADUATE'] as const), undefined]), wishField: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), wishJob: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), wishIndustry: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), wishEmploymentType: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), wishCompany: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), companyProfile: faker.helpers.arrayElement([{organizationName: faker.string.alpha({length: {min: 10, max: 20}}), managerName: faker.string.alpha({length: {min: 10, max: 20}}), logoImageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), logoUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerPhone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), notificationEmail: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), businessNumberType: faker.helpers.arrayElement([faker.helpers.arrayElement(['BUSINESS_REGISTRATION','CORPORATE_REGISTRATION','OVERSEAS'] as const), undefined]), businessNumber: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), companyType: faker.helpers.arrayElement([faker.helpers.arrayElement(['LARGE','MID_SIZED','SMALL','STARTUP','FOREIGN','PUBLIC','NON_PROFIT'] as const), undefined]), employeeCountRange: faker.helpers.arrayElement([faker.helpers.arrayElement(['RANGE_1_9','RANGE_10_49','RANGE_50_99','RANGE_100_299','RANGE_300_999','RANGE_1000_PLUS'] as const), undefined]), industry: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), homepageUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerTitle: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), managerDuty: faker.helpers.arrayElement([faker.helpers.arrayElement(['HR','EXECUTIVE','MARKETING','OTHER'] as const), undefined]), recommender: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined])}, undefined]), ...overrideResponse})
 
 export const getListMyRecruitmentPostsResponseMock = (overrideResponse: Partial<Extract<SuccessResponsePageResponseRecruitmentPostManagementItemResponse, object>> = {}): SuccessResponsePageResponseRecruitmentPostManagementItemResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({postId: faker.number.int(), status: faker.helpers.arrayElement(['ALL','DRAFT','PUBLISHED','HIDDEN'] as const), title: faker.string.alpha({length: {min: 10, max: 20}}), recruitmentType: faker.helpers.arrayElement([faker.helpers.arrayElement(['SIDE_PROJECT','STUDY'] as const), undefined]), progressMethod: faker.helpers.arrayElement([faker.helpers.arrayElement(['ONLINE','OFFLINE','HYBRID'] as const), undefined]), activityDurationMonths: faker.helpers.arrayElement([faker.number.int(), undefined]), recruitmentStatus: faker.helpers.arrayElement([faker.helpers.arrayElement(['RECRUITING','CLOSED'] as const), undefined]), recruitmentStartDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), recruitmentEndDate: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10), undefined]), applicationCount: faker.number.int(), capacity: faker.helpers.arrayElement([faker.number.int(), undefined]), viewCount: faker.number.int(), commentCount: faker.number.int(), lastSavedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', continueWriting: faker.datatype.boolean()})), pageInfo: {pageNum: faker.number.int(), pageSize: faker.number.int(), totalElements: faker.number.int(), totalPages: faker.number.int()}}, undefined]), ...overrideResponse})
@@ -16715,18 +16603,6 @@ export const getCloseMyRecruitmentPostMockHandler = (overrideResponse?: SuccessR
   }, options)
 }
 
-export const getHealthMockHandler = (overrideResponse?: Health200 | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Health200> | Health200), options?: RequestHandlerOptions) => {
-  return http.get('*/health', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getHealthResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
 export const getGetMyAccountMockHandler = (overrideResponse?: SuccessResponseMyAccountResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseMyAccountResponse> | SuccessResponseMyAccountResponse), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/users/me', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -17372,7 +17248,6 @@ export const getOgonggoUserAPIMock = () => [
   getReadMyBroadcastNotificationMockHandler(),
   getReopenMyRecruitmentPostMockHandler(),
   getCloseMyRecruitmentPostMockHandler(),
-  getHealthMockHandler(),
   getGetMyAccountMockHandler(),
   getListMyRecruitmentPostsMockHandler(),
   getGetMyRecruitmentPostFormMockHandler(),

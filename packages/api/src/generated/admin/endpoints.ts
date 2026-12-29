@@ -84,7 +84,6 @@ import type {
   GetSalesLeadFilterCountsParams,
   GetSalesLeadStageCountsParams,
   GetWork24ApiResponseParams,
-  Health200,
   ImportSalesLeadCsvBody,
   ImportSalesLeadCsvParams,
   ListAdvertisementContractsParams,
@@ -118,6 +117,7 @@ import type {
   ReplaceAdminSalesOptionOrderRequest,
   ReplaceAdminTodayJobsRequest,
   ReplaceAdminWork24JobFieldRequest,
+  ReplaceAdminWork24WorkStudyCollectionRequest,
   SuccessResponseAdminAdvertisementContractDetailResponse,
   SuccessResponseAdminAdvertisementInquiryResponse,
   SuccessResponseAdminAdvertisementInquiryTodayCountResponse,
@@ -167,6 +167,7 @@ import type {
   SuccessResponseAdminSalesTimelineNoteResponse,
   SuccessResponseAdminWelcomeEmailResendResponse,
   SuccessResponseAdminWork24JobFieldResponse,
+  SuccessResponseAdminWork24WorkStudyCollectionResponse,
   SuccessResponseAiBootcampLookupResponse,
   SuccessResponseAiBootcampRegistrationResponse,
   SuccessResponseAiJobLookupResponse,
@@ -1043,6 +1044,222 @@ export const useDeleteAiBootcamp = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getDeleteAiBootcampMutationOptions(options), queryClient);
+    }
+
+export type getWork24WorkStudyCollectionResponse200 = {
+  data: SuccessResponseAdminWork24WorkStudyCollectionResponse
+  status: 200
+}
+
+export type getWork24WorkStudyCollectionResponseSuccess = (getWork24WorkStudyCollectionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getWork24WorkStudyCollectionResponse = (getWork24WorkStudyCollectionResponseSuccess)
+
+export const getGetWork24WorkStudyCollectionUrl = () => {
+
+
+
+
+  return `/api/v1/admin/work24-work-study-collection`
+}
+
+/**
+ * 고용24 일학습병행 훈련과정을 매일 채용공고로 받는지 줍니다. 수집 직군 설정과 따로 움직입니다.
+ * @summary 고용24 일학습병행 수집 조회
+ */
+export const getWork24WorkStudyCollection = async ( options?: Parameters<typeof httpClient>[1]): Promise<getWork24WorkStudyCollectionResponse> => {
+
+  return httpClient<getWork24WorkStudyCollectionResponse>(getGetWork24WorkStudyCollectionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWork24WorkStudyCollectionQueryKey = () => {
+    return [
+    `/api/v1/admin/work24-work-study-collection`
+    ] as const;
+    }
+
+
+export const getGetWork24WorkStudyCollectionQueryOptions = <TData = Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWork24WorkStudyCollectionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWork24WorkStudyCollection>>> = ({ signal }) => getWork24WorkStudyCollection({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWork24WorkStudyCollectionQueryResult = NonNullable<Awaited<ReturnType<typeof getWork24WorkStudyCollection>>>
+export type GetWork24WorkStudyCollectionQueryError = unknown
+
+
+export function useGetWork24WorkStudyCollection<TData = Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWork24WorkStudyCollection>>,
+          TError,
+          Awaited<ReturnType<typeof getWork24WorkStudyCollection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWork24WorkStudyCollection<TData = Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWork24WorkStudyCollection>>,
+          TError,
+          Awaited<ReturnType<typeof getWork24WorkStudyCollection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWork24WorkStudyCollection<TData = Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 고용24 일학습병행 수집 조회
+ */
+
+export function useGetWork24WorkStudyCollection<TData = Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWork24WorkStudyCollection>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWork24WorkStudyCollectionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type replaceWork24WorkStudyCollectionResponse200 = {
+  data: SuccessResponseAdminWork24WorkStudyCollectionResponse
+  status: 200
+}
+
+export type replaceWork24WorkStudyCollectionResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type replaceWork24WorkStudyCollectionResponseSuccess = (replaceWork24WorkStudyCollectionResponse200) & {
+  headers: Headers;
+};
+export type replaceWork24WorkStudyCollectionResponseError = (replaceWork24WorkStudyCollectionResponse400) & {
+  headers: Headers;
+};
+
+export type replaceWork24WorkStudyCollectionResponse = (replaceWork24WorkStudyCollectionResponseSuccess | replaceWork24WorkStudyCollectionResponseError)
+
+export const getReplaceWork24WorkStudyCollectionUrl = () => {
+
+
+
+
+  return `/api/v1/admin/work24-work-study-collection`
+}
+
+/**
+ *
+ *             일학습병행 수집을 켜거나 끄고 바뀐 값을 반환합니다. 다음 수집 회차부터 씁니다. 같은 요청을 반복해도 결과가 같습니다.
+ *             끄면 일학습병행 공고를 더 받지 않고, 이미 등록한 공고는 그대로 둡니다.
+ * @summary 고용24 일학습병행 수집 수정
+ */
+export const replaceWork24WorkStudyCollection = async (replaceAdminWork24WorkStudyCollectionRequest: ReplaceAdminWork24WorkStudyCollectionRequest, options?: Parameters<typeof httpClient>[1]): Promise<replaceWork24WorkStudyCollectionResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return httpClient<replaceWork24WorkStudyCollectionResponse>(getReplaceWork24WorkStudyCollectionUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(replaceAdminWork24WorkStudyCollectionRequest)
+  }
+);}
+
+
+
+
+
+export const getReplaceWork24WorkStudyCollectionMutationKey = () => ['replaceWork24WorkStudyCollection'] as const;
+
+export const getReplaceWork24WorkStudyCollectionMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceWork24WorkStudyCollection>>, TError,ReplaceWork24WorkStudyCollectionMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceWork24WorkStudyCollection>>, TError,ReplaceWork24WorkStudyCollectionMutationVariables, TContext> => {
+
+const mutationKey = getReplaceWork24WorkStudyCollectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceWork24WorkStudyCollection>>, ReplaceWork24WorkStudyCollectionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  replaceWork24WorkStudyCollection(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceWork24WorkStudyCollectionMutationResult = NonNullable<Awaited<ReturnType<typeof replaceWork24WorkStudyCollection>>>
+    export type ReplaceWork24WorkStudyCollectionMutationBody = ReplaceAdminWork24WorkStudyCollectionRequest
+    export type ReplaceWork24WorkStudyCollectionMutationError = ErrorResponse
+    export type ReplaceWork24WorkStudyCollectionMutationVariables = {data: ReplaceAdminWork24WorkStudyCollectionRequest}
+
+    /**
+ * @summary 고용24 일학습병행 수집 수정
+ */
+export const useReplaceWork24WorkStudyCollection = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceWork24WorkStudyCollection>>, TError,ReplaceWork24WorkStudyCollectionMutationVariables, TContext>, request?: SecondParameter<typeof httpClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceWork24WorkStudyCollection>>,
+        TError,
+        ReplaceWork24WorkStudyCollectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceWork24WorkStudyCollectionMutationOptions(options), queryClient);
     }
 
 export type replaceWork24JobFieldResponse200 = {
@@ -13361,113 +13578,6 @@ export const useUpdateAdvertisementContractPaymentAmount = <TError = ErrorRespon
       return useMutation(getUpdateAdvertisementContractPaymentAmountMutationOptions(options), queryClient);
     }
 
-export type healthResponse200 = {
-  data: Health200
-  status: 200
-}
-
-export type healthResponseSuccess = (healthResponse200) & {
-  headers: Headers;
-};
-;
-
-export type healthResponse = (healthResponseSuccess)
-
-export const getHealthUrl = () => {
-
-
-
-
-  return `/health`
-}
-
-export const health = async ( options?: Parameters<typeof httpClient>[1]): Promise<healthResponse> => {
-
-  return httpClient<healthResponse>(getHealthUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getHealthQueryKey = () => {
-    return [
-    `/health`
-    ] as const;
-    }
-
-
-export const getHealthQueryOptions = <TData = Awaited<ReturnType<typeof health>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getHealthQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof health>>> = ({ signal }) => health({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type HealthQueryResult = NonNullable<Awaited<ReturnType<typeof health>>>
-export type HealthQueryError = unknown
-
-
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof health>>,
-          TError,
-          Awaited<ReturnType<typeof health>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof health>>,
-          TError,
-          Awaited<ReturnType<typeof health>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>, request?: SecondParameter<typeof httpClient>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getHealthQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
 export type listAiLetsCareerContentsResponse200 = {
   data: SuccessResponseListAiLetsCareerContentResponse
   status: 200
@@ -14195,7 +14305,7 @@ export const getGetWork24JobFieldsUrl = () => {
  *
  *             고용24 채용정보를 매일 받을 때 직군마다 공고를 받는지 줍니다. 모든 직군을 직군 순서대로 줍니다.
  *             바꾼 적이 없는 직군은 이 설정이 생기기 전에 받던 다섯 직군(IT·개발, 기획·전략, 마케팅·광고, 영업, HR·총무)만 켜짐입니다.
- *             일학습병행 훈련과정과 부트캠프 수집에는 쓰지 않습니다.
+ *             일학습병행 훈련과정과 부트캠프 수집에는 쓰지 않습니다. 일학습병행은 고용24 일학습병행 수집 API로 따로 켜고 끕니다.
  * @summary 고용24 수집 직군 조회
  */
 export const getWork24JobFields = async ( options?: Parameters<typeof httpClient>[1]): Promise<getWork24JobFieldsResponse> => {
@@ -18827,6 +18937,10 @@ export const getReplaceAiBootcampResponseMock = (overrideResponse: Partial<Extra
 
 export const getDeleteAiBootcampResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
+export const getGetWork24WorkStudyCollectionResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminWork24WorkStudyCollectionResponse, object>> = {}): SuccessResponseAdminWork24WorkStudyCollectionResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{enabled: faker.datatype.boolean()}, undefined]), ...overrideResponse})
+
+export const getReplaceWork24WorkStudyCollectionResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminWork24WorkStudyCollectionResponse, object>> = {}): SuccessResponseAdminWork24WorkStudyCollectionResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{enabled: faker.datatype.boolean()}, undefined]), ...overrideResponse})
+
 export const getReplaceWork24JobFieldResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminWork24JobFieldResponse, object>> = {}): SuccessResponseAdminWork24JobFieldResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{jobField: faker.helpers.arrayElement(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), enabled: faker.datatype.boolean()}, undefined]), ...overrideResponse})
 
 export const getReplaceSalesOptionOrderResponseMock = (overrideResponse: Partial<Extract<SuccessResponseAdminSalesOptionListResponse, object>> = {}): SuccessResponseAdminSalesOptionListResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.number.int(), kind: faker.helpers.arrayElement(['STAGE','SOURCE','NOTE_CHANNEL','CONTACT_CHANNEL','CATEGORY'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), fixedFirst: faker.datatype.boolean(), usageCount: faker.number.int()}))}, undefined]), ...overrideResponse})
@@ -19089,10 +19203,6 @@ export const getUpdateAdvertisementContractProductResponseMock = (overrideRespon
 
 export const getUpdateAdvertisementContractPaymentAmountResponseMock = (overrideResponse: Partial<Extract<SuccessResponseUnit, object>> = {}): SuccessResponseUnit => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([{}, undefined]), ...overrideResponse})
 
-export const getHealthResponseMock = (): Health200 => ({
-        [faker.string.alphanumeric(5)]: {}
-      })
-
 export const getListAiLetsCareerContentsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseListAiLetsCareerContentResponse, object>> = {}): SuccessResponseListAiLetsCareerContentResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contentId: faker.number.int(), kind: faker.helpers.arrayElement(['CHALLENGE','LIVE','VOD','GUIDEBOOK','REPORT','MATERIAL','BLOG'] as const), letsCareerContentId: faker.number.int(), category: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), path: faker.string.alpha({length: {min: 10, max: 20}}), labels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), recruitmentStartAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), recruitmentEndAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), tagged: faker.datatype.boolean(), jobFields: faker.helpers.arrayElements(['IT_DEVELOPMENT','GAME','PLANNING_STRATEGY','MARKETING_ADVERTISING','SALES','TRADE_LOGISTICS','TRANSPORT_DELIVERY','LEGAL','HR_GENERAL_AFFAIRS','SECURITIES_ASSET_MANAGEMENT','BANKING_CARD_INSURANCE','ENGINEERING_RND','CONSTRUCTION_ARCHITECTURE','PRODUCTION_SKILLED_TRADES','MEDICAL_HEALTH','PUBLIC_WELFARE','EDUCATION','SERVICE','FOOD_BEVERAGE'] as const), topics: faker.helpers.arrayElements(['CAREER_START','RESUME','PERSONAL_STATEMENT','PORTFOLIO','INTERVIEW','WRITTEN_TEST','EXPERIENCE_SUMMARY','INDUSTRY_COMPANY_ANALYSIS','LARGE_COMPANY','INTERNSHIP'] as const), taggedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])})), undefined]), ...overrideResponse})
 
 export const getListAiLetsCareerContentTagTargetsResponseMock = (overrideResponse: Partial<Extract<SuccessResponseListAiLetsCareerContentTagTargetResponse, object>> = {}): SuccessResponseListAiLetsCareerContentTagTargetResponse => ({status: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), data: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({contentId: faker.number.int(), kind: faker.helpers.arrayElement(['CHALLENGE','LIVE','VOD','GUIDEBOOK','REPORT','MATERIAL','BLOG'] as const), category: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), title: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), labels: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), contentHash: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), ...overrideResponse})
@@ -19257,6 +19367,30 @@ export const getDeleteAiBootcampMockHandler = (overrideResponse?: SuccessRespons
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getDeleteAiBootcampResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetWork24WorkStudyCollectionMockHandler = (overrideResponse?: SuccessResponseAdminWork24WorkStudyCollectionResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseAdminWork24WorkStudyCollectionResponse> | SuccessResponseAdminWork24WorkStudyCollectionResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/admin/work24-work-study-collection', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetWork24WorkStudyCollectionResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReplaceWork24WorkStudyCollectionMockHandler = (overrideResponse?: SuccessResponseAdminWork24WorkStudyCollectionResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<SuccessResponseAdminWork24WorkStudyCollectionResponse> | SuccessResponseAdminWork24WorkStudyCollectionResponse), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v1/admin/work24-work-study-collection', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceWork24WorkStudyCollectionResponseMock(),
       { status: 200
       })
   }, options)
@@ -20570,18 +20704,6 @@ export const getUpdateAdvertisementContractPaymentAmountMockHandler = (overrideR
   }, options)
 }
 
-export const getHealthMockHandler = (overrideResponse?: Health200 | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Health200> | Health200), options?: RequestHandlerOptions) => {
-  return http.get('*/health', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getHealthResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
 export const getListAiLetsCareerContentsMockHandler = (overrideResponse?: SuccessResponseListAiLetsCareerContentResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SuccessResponseListAiLetsCareerContentResponse> | SuccessResponseListAiLetsCareerContentResponse), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/internal/lets-career-contents', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -21070,6 +21192,8 @@ export const getOgonggoAdminAPIMock = () => [
   getReplaceAiJobAnalysisMockHandler(),
   getReplaceAiBootcampMockHandler(),
   getDeleteAiBootcampMockHandler(),
+  getGetWork24WorkStudyCollectionMockHandler(),
+  getReplaceWork24WorkStudyCollectionMockHandler(),
   getReplaceWork24JobFieldMockHandler(),
   getReplaceSalesOptionOrderMockHandler(),
   getGetSalesLeadMockHandler(),
@@ -21179,7 +21303,6 @@ export const getOgonggoAdminAPIMock = () => [
   getDeleteAdvertisementContractProductMockHandler(),
   getUpdateAdvertisementContractProductMockHandler(),
   getUpdateAdvertisementContractPaymentAmountMockHandler(),
-  getHealthMockHandler(),
   getListAiLetsCareerContentsMockHandler(),
   getListAiLetsCareerContentTagTargetsMockHandler(),
   getListAiJobSourceCheckTargetsMockHandler(),
