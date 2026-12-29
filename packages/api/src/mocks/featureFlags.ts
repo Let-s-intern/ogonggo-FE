@@ -43,6 +43,8 @@ const currentFlags = (): UserFeatureFlagResponse[] => {
       { key: 'company_hall', enabled: true },
       // 대외활동(`activities`). 운영은 플래그가 꺼진 채로 시작하지만 웹 프리뷰(목 모드)에서 바로 보이도록 켠다.
       { key: 'activities', enabled: true },
+      // 기업의 대외활동 등록과 광고(`activity_posts`). 백엔드 API 가 배포되기 전까지 운영은 꺼 둔다.
+      { key: 'activity_posts', enabled: true },
     ];
   }
   try {

@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import {
+  ACTIVITY_API_FLAG,
   createAdvertisementContract,
   HttpError,
   type SuccessResponseCreateAdvertisementContractResponse,
 } from '@ogonggo/api';
 import { cn } from '@ogonggo/ui';
 import { trackBiz } from '@/shared/analytics/bizEvents';
+import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
 import { useMyAccount } from '@/shared/api/useMyAccount';
 import { ListboxSelect } from '@/shared/ui/ListboxSelect';
 import { DatePicker } from '@/shared/ui/DatePicker';
@@ -188,13 +190,14 @@ function StepPost({
   set: Update;
   errors: Record<string, string>;
 }) {
+  const activityPosts = useFeatureFlag(ACTIVITY_API_FLAG);
   return (
     <div className="space-y-6">
       <div>
         <Label required>홍보 유형</Label>
         <RadioCards
           name="target"
-          options={TARGET_OPTIONS}
+          options={TARGET_OPTIONS.filter((o) => o.value !== 'ACTIVITY' || activityPosts)}
           value={v.target}
           onChange={(x) => set('target', x)}
         />

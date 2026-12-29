@@ -65,6 +65,14 @@ const PRODUCT_ROWS: Omit<AdminAdvertisementProductResponse, 'registeredAt' | 'up
     price: null,
   },
   { id: 7, category: 'JOB_POSTING', name: '비즈니스 공고 등록', price: null },
+  {
+    id: 8,
+    category: 'BANNER',
+    // 백엔드 배포 전이라 생성 enum 에 없는 자리다(`docs/activities-api-spec.md` 7장).
+    position: 'ACTIVITY_LIST_TOP_BANNER' as AdminAdvertisementProductResponse['position'],
+    name: '대외활동 목록 상단 배너',
+    price: null,
+  },
 ];
 
 export const PRODUCT_SEED: AdminAdvertisementProductResponse[] = PRODUCT_ROWS.map((product) => ({
@@ -169,6 +177,16 @@ const EXPOSURE_SEED: ExposureSeed[] = [
     productId: 6,
     name: '새싹 제휴 배너(부트캠프 상세)',
     imageUrl: '/banners/business-side.svg',
+    linkUrl: '/biz',
+    adLabel: true,
+    exposed: true,
+    displayOrder: 1,
+  },
+  {
+    id: 10,
+    productId: 8,
+    name: '오공고 for business 광고 신청(대외활동)',
+    imageUrl: '/banners/business-pc.svg',
     linkUrl: '/biz',
     adLabel: true,
     exposed: true,

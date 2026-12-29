@@ -12,6 +12,7 @@ import { Badge, Button, cn } from '@ogonggo/ui';
 import { formatDateDots } from '@/shared/lib/localDate';
 import { NumberedPagination } from '@/shared/ui/NumberedPagination';
 import { StageTrack } from '@/shared/ui/StageTrack';
+import { promotionTargetLabel } from '@/widgets/ad-application/model';
 import {
   formatPaymentAmount,
   MY_AD_CONTRACTS_HREF,
@@ -98,7 +99,7 @@ export function MyAdContracts({ page }: { page: number }) {
                       tone="neutral"
                       className="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap"
                     >
-                      {enumLabel('AdvertisementContractPromotionTarget', item.promotionTarget)}
+                      {promotionTargetLabel(item.promotionTarget)}
                     </Badge>
                     <Link
                       href={myAdContractHref(item.id)}

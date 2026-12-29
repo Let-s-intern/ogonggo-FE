@@ -32,7 +32,7 @@ export type BizEvent =
   | 'biz_landing_cta_click'
   /** 광고 신청 접수 성공(`/apply/ad` 의 마지막 단계). */
   | 'biz_ad_apply_submit'
-  /** 공고 등록 성공. 임시저장은 세지 않는다. `biz_post_type` 이 `job`·`bootcamp`. */
+  /** 공고 등록 성공. 임시저장은 세지 않는다. `biz_post_type` 이 `job`·`bootcamp`·`activity`·`contest`. */
   | 'biz_post_submit';
 
 export interface BizEventParams {
@@ -41,7 +41,7 @@ export interface BizEventParams {
   biz_channel?: string;
   /** `biz_landing_cta_click` 의 목적지: `apply`(광고 안내·문의), `apply_ad`(광고 신청), `brochure`(소개서). */
   biz_cta?: string;
-  biz_post_type?: 'job' | 'bootcamp';
+  biz_post_type?: 'job' | 'bootcamp' | 'activity' | 'contest';
 }
 
 export function trackBiz(event: BizEvent, params: BizEventParams = {}): void {

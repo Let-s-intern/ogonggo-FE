@@ -24,8 +24,18 @@ const MOCK_ACCOUNT: MyAccountResponse = {
 /**
  * 브라우저 워커를 띄운다. 끝날 때까지 기다려야 첫 요청이 워커를 지나치지 않는다. 손으로 쓴 핸들러
  * (`packages/api/src/mocks/handlers.ts`)가 생성 핸들러보다 먼저 받는다.
+ *
+ * 한 번만 띄운다. 개발 모드의 StrictMode 는 `MockGate` 의 effect 를 두 번 돌리는데, 워커가 둘이면 요청 하나를 둘 다 처리해
+ * 등록이 두 건씩 쌓인다.
  */
-export async function startMockWorker(): Promise<void> {
+export function startMockWorker(): Promise<void> {
+  started ??= start();
+  return started;
+}
+
+let started: Promise<void> | undefined;
+
+async function start(): Promise<void> {
   const accountHandler = getGetMyAccountMockHandler((): SuccessResponseMyAccountResponse => ({
     status: 200,
     message: '요청이 성공했습니다.',

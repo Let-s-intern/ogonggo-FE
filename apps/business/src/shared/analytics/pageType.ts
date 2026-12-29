@@ -16,6 +16,7 @@ export function pageTypeOf(pathname: string): string {
   if (pathname.startsWith('/auth/')) return 'biz_handoff';
   if (pathname.startsWith('/mypage/company/posts/jobs/')) return 'job_post';
   if (pathname.startsWith('/mypage/company/posts/bootcamps/')) return 'bootcamp_post';
+  if (pathname.startsWith('/mypage/company/posts/activities/')) return 'activity_post';
   if (pathname === '/mypage' || pathname.startsWith('/mypage/')) return 'mypage';
   return 'etc';
 }

@@ -1,7 +1,8 @@
 {
   "list": {
     "jobs": { "subtitle": "공고가 작성부터 종료까지 어디쯤 있는지 확인해요." },
-    "bootcamps": { "subtitle": "공고가 작성부터 종료까지 어디쯤 있는지 확인해요." }
+    "bootcamps": { "subtitle": "공고가 작성부터 종료까지 어디쯤 있는지 확인해요." },
+    "activities": { "subtitle": "글이 작성부터 종료까지 어디쯤 있는지 확인해요." }
   },
   "stage": {
     "reviewing": { "hint": "영업일 1~2일 안에 검수 결과를 알려드려요." },

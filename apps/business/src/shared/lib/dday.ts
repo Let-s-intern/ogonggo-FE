@@ -14,7 +14,7 @@ import { parseLocalDate } from './localDate';
 export type RecruitmentType = 'PERIOD' | 'ALWAYS_OPEN';
 
 /** 마감일 표기가 갈리는 콘텐츠 종류. */
-export type ContentKind = 'job' | 'bootcamp' | 'side-study';
+export type ContentKind = 'job' | 'bootcamp' | 'activity' | 'side-study';
 
 /**
  * 마감일이 없는 건의 표기. 상시 채용과 마감일을 적지 않은 기간 채용 둘 다다. 채용공고는
@@ -37,6 +37,7 @@ export function closedLabel(kind: ContentKind): string {
     case 'job':
       return enumLabel('JobRecruitmentStatus', 'CLOSED');
     case 'bootcamp':
+    case 'activity':
       return enumLabel('BootcampRecruitmentStatus', 'CLOSED');
     case 'side-study':
       return enumLabel('RecruitmentPostRecruitmentStatus', 'CLOSED');

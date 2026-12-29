@@ -7,7 +7,11 @@ import {
   toPublicExposure,
 } from './fixtures/advertisement-exposures';
 
-const POSITIONS: readonly string[] = Object.values(ListPublicAdvertisementExposuresPosition);
+/** 대외활동 목록 상단 배너는 백엔드 배포 전이라 생성 enum 에 없다(`docs/activities-api-spec.md` 7장). */
+const POSITIONS: readonly string[] = [
+  ...Object.values(ListPublicAdvertisementExposuresPosition),
+  'ACTIVITY_LIST_TOP_BANNER',
+];
 
 /**
  * 자리별 공개 배너 조회(`GET /api/v1/advertisement-exposures?position=`, BE LC-3583). 그 자리의 상품 전부에서 지금 보이는

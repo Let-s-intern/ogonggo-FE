@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
+  ACTIVITY_API_FLAG,
   listMyAdvertisementContracts,
   type SuccessResponsePageResponseMyAdvertisementContractSummaryResponse,
 } from '@ogonggo/api';
 import { cn } from '@ogonggo/ui';
 import { isSignedIn } from '@/shared/api/authTokens';
+import { useFeatureFlag } from '@/shared/api/useFeatureFlag';
 import { useMyAccount } from '@/shared/api/useMyAccount';
 import { useSignOut } from '@/shared/api/useSignOut';
 import { onWebLinkClick } from '@/shared/api/webHandoff';
@@ -100,9 +102,10 @@ function AccountBlock() {
 
 export function MemberShell({ children, contained = true, top }: MemberShellProps) {
   const pathname = usePathname();
+  const activityPosts = useFeatureFlag(ACTIVITY_API_FLAG);
 
   /**
-   * 메뉴 옆 건수(`채용공고` · `부트캠프` · `광고 신청 내역`). 경로가 바뀔 때마다 다시 센다 — 공고를 저장하거나
+   * 메뉴 옆 건수(`채용공고` · `부트캠프` · `대외활동·공모전` · `광고 신청 내역`). 경로가 바뀔 때마다 다시 센다 — 공고를 저장하거나
    * 광고를 신청하고 돌아오면 늘어 있어야 한다. 실패한 것은 숫자 없이 이름만 둔다.
    */
   const [postTotals, setPostTotals] = useState<Record<string, number | undefined>>({});
@@ -112,12 +115,13 @@ export function MemberShell({ children, contained = true, top }: MemberShellProp
       return;
     }
     let active = true;
-    fetchCompanyPostTotals()
+    fetchCompanyPostTotals(activityPosts)
       .then((totals) => {
         if (active) {
           setPostTotals({
             '/mypage/company/posts/jobs': totals.jobs,
             '/mypage/company/posts/bootcamps': totals.bootcamps,
+            '/mypage/company/posts/activities': totals.activities,
           });
         }
       })
@@ -136,7 +140,7 @@ export function MemberShell({ children, contained = true, top }: MemberShellProp
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, [pathname, activityPosts]);
   const counts = { ...postTotals, [MY_AD_CONTRACTS_HREF]: adTotal };
 
   const mobileHeader = myPageMobileHeaderOf(pathname);

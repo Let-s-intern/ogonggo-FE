@@ -1,4 +1,5 @@
 import {
+  enumLabel,
   type CreateAdvertisementContractRequest,
   enumOptions,
   type MyAccountResponse,
@@ -8,7 +9,8 @@ import {
  * 광고 신청서 값. 서버 요청(`CreateAdvertisementContractRequest`, ogonggo-BE user API)에 칸이 있는 값은 그 이름의
  * 의미대로, 칸이 없는 값(원하는 구좌·희망 상품·희망 기간·모집 형태)은 `formAnswers` 로 보낸다(`toRequest`).
  */
-export type PromotionTarget = 'JOB' | 'BOOTCAMP';
+/** `ACTIVITY`(대외활동·공모전)는 백엔드 배포 전이라 생성 enum 에 없다. 플래그가 켜졌을 때만 고를 수 있다. */
+export type PromotionTarget = 'JOB' | 'BOOTCAMP' | 'ACTIVITY';
 export type Purpose = 'FAST_APPLICANTS' | 'FIT_APPLICANTS' | 'BRAND_AWARENESS';
 export type InvoiceMethod = 'TAX_INVOICE' | 'NEGOTIATE';
 export type CreativeMethod = 'REQUEST_PRODUCTION' | 'PROVIDE_DIRECTLY';
@@ -106,11 +108,18 @@ export function prefillFrom(account: MyAccountResponse): Partial<FormValues> {
   ) as Partial<FormValues>;
 }
 
+/** 홍보 유형의 이름. 카탈로그에 아직 없는 `ACTIVITY` 도 여기서 찾는다. */
+export const promotionTargetLabel = (value: string) =>
+  value === 'ACTIVITY'
+    ? '대외활동·공모전'
+    : enumLabel('AdvertisementContractPromotionTarget', value);
+
 export const STEPS = ['공고 정보', '광고 상품', '집행 일정', '담당자 정보', '최종 확인'] as const;
 
 export const TARGET_OPTIONS: { value: PromotionTarget; label: string; hint: string }[] = [
   { value: 'JOB', label: '채용 공고', hint: '신입·인턴·경력 채용' },
   { value: 'BOOTCAMP', label: '교육·부트캠프', hint: '교육과정 및 프로그램 모집' },
+  { value: 'ACTIVITY', label: '대외활동·공모전', hint: '서포터즈·봉사단·공모전 모집' },
 ];
 
 /** 2단계 홍보 목표. 문구는 영업팀이 정했다. 값은 서버의 `purpose` 그대로다. */
@@ -499,7 +508,7 @@ export function toRequest(v: FormValues): CreateAdvertisementContractRequest {
     .filter(([, , value]) => value)
     .map(([key, label, value]) => ({ key, label, value }));
   return {
-    promotionTarget: v.target,
+    promotionTarget: v.target as CreateAdvertisementContractRequest['promotionTarget'],
     companyName: v.companyName.trim(),
     recruitmentTitle: v.title.trim(),
     recruitmentUrl: v.url.trim(),
