@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useSyncExternalStore } from 'react';
+import { Fragment, useState, useSyncExternalStore } from 'react';
 import { Button, MenuItem, cn } from '@ogonggo/ui';
 import { isSignedIn, subscribeTokens } from '@/shared/api/authTokens';
 import { useMyAccount } from '@/shared/api/useMyAccount';
@@ -175,26 +175,29 @@ export function SiteHeader() {
             {NAV_ITEMS.map(({ href, label, matches }) => {
               const active = matches(pathname);
               return (
-                <Link key={href} href={href} aria-current={active ? 'page' : undefined}>
-                  <MenuItem
-                    state={active ? 'current' : 'default'}
-                    className={cn('text-sm', active && 'font-semibold')}
-                  >
-                    {label}
-                  </MenuItem>
-                </Link>
+                <Fragment key={href}>
+                  <Link href={href} aria-current={active ? 'page' : undefined}>
+                    <MenuItem
+                      state={active ? 'current' : 'default'}
+                      className={cn('text-sm', active && 'font-semibold')}
+                    >
+                      {label}
+                    </MenuItem>
+                  </Link>
+                  {/* 시안의 자리는 `교육 · 부트캠프` 바로 뒤다. 플래그가 켜졌을 때만 있어 `NAV_ITEMS` 에 넣지 않는다. */}
+                  {href === '/bootcamps' && activitiesEnabled && (
+                    <Link href="/activities" aria-current={activitiesActive ? 'page' : undefined}>
+                      <MenuItem
+                        state={activitiesActive ? 'current' : 'default'}
+                        className={cn('text-sm', activitiesActive && 'font-semibold')}
+                      >
+                        대외활동 · 공모전
+                      </MenuItem>
+                    </Link>
+                  )}
+                </Fragment>
               );
             })}
-            {activitiesEnabled && (
-              <Link href="/activities" aria-current={activitiesActive ? 'page' : undefined}>
-                <MenuItem
-                  state={activitiesActive ? 'current' : 'default'}
-                  className={cn('text-sm', activitiesActive && 'font-semibold')}
-                >
-                  대외활동
-                </MenuItem>
-              </Link>
-            )}
             {/* 기업관(`/companies`). 산업 리포트의 반짝이는 별이 오른쪽 이웃 글자에 붙어 보여 그 앞에 둔다. 모바일 하단 탭은 다섯 칸이라 `NAV_ITEMS` 에 넣지 않고 햄버거 메뉴의 `공고` 묶음에 둔다. */}
             {companyHallEnabled && (
               <Link href="/companies" aria-current={companiesActive ? 'page' : undefined}>

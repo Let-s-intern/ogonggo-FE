@@ -221,7 +221,7 @@ function MobileMenu({
                 onClick={onClose}
                 className="flex h-[58px] items-center text-base text-gray-900"
               >
-                대외활동
+                대외활동 · 공모전
               </Link>
             </li>
           )}

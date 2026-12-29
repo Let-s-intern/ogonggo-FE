@@ -10,7 +10,7 @@ export function ActivityDetailPage({ activity }: { activity: Activity }) {
       <ActivityDetailView activity={activity} />
       <div className="w-full max-w-page">
         <DetailSidebarSection>
-          <ForBusinessBanner />
+          <ForBusinessBanner title="대외활동·공모전을 모집하고 계신가요?" />
         </DetailSidebarSection>
       </div>
     </main>

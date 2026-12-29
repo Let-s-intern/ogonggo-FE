@@ -16,10 +16,17 @@ const TONES: Record<string, string> = {
 };
 
 /**
- * 카드 썸네일. 상자(8:5, `rounded-lg`, 그림자)는 부트캠프 카드와 같다.
+ * 카드 썸네일(8:5). `poster` 면 상세 헤더의 세로 상자(3:4)다.
  * 링커리어 썸네일을 우선 보여 주고, 없거나 불러오지 못하면 주최사 로고 → 분야 색 위 주최사 이름 순으로 내린다.
  */
-export function ActivityThumbnail({ activity }: { activity: Activity }) {
+export function ActivityThumbnail({
+  activity,
+  poster = false,
+}: {
+  activity: Activity;
+  poster?: boolean;
+}) {
+  const aspect = poster ? 'aspect-[3/4]' : 'aspect-[8/5]';
   const [thumbFailed, setThumbFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -36,7 +43,12 @@ export function ActivityThumbnail({ activity }: { activity: Activity }) {
 
   if (activity.thumbnailUrl && !thumbFailed) {
     return (
-      <div className="relative aspect-[8/5] w-full overflow-hidden rounded-lg bg-gray-100 shadow-sm transition-shadow group-hover:shadow-lg">
+      <div
+        className={cn(
+          'relative w-full overflow-hidden rounded-lg border border-gray-200 bg-gray-100 transition-shadow group-hover:shadow-lg',
+          aspect,
+        )}
+      >
         <img
           ref={imgRef}
           src={activity.thumbnailUrl}
@@ -49,7 +61,7 @@ export function ActivityThumbnail({ activity }: { activity: Activity }) {
     );
   }
 
-  if (activity.logoUrl) {
+  if (activity.logoUrl && !poster) {
     return (
       <JobThumbnail
         companyName={activity.host}
@@ -62,7 +74,8 @@ export function ActivityThumbnail({ activity }: { activity: Activity }) {
     <div
       aria-hidden="true"
       className={cn(
-        'flex aspect-[8/5] w-full items-center justify-center overflow-hidden rounded-lg p-[8%] shadow-sm transition-shadow group-hover:shadow-lg',
+        'flex w-full items-center justify-center overflow-hidden rounded-lg p-[8%] transition-shadow group-hover:shadow-lg',
+        aspect,
         TONES[activity.categoryCode] ?? 'bg-gray-100 text-gray-600',
       )}
     >

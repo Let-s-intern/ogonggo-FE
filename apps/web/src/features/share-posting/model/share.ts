@@ -1,7 +1,7 @@
 import { parseLocalDate } from '@/shared/lib/localDate';
 
 /** 공유할 공고의 종류. 토스트 문구와 캘린더 일정 제목이 종류마다 다르다. */
-export type SharePostingKind = 'jobs' | 'bootcamps' | 'side-studies';
+export type SharePostingKind = 'jobs' | 'bootcamps' | 'side-studies' | 'activities' | 'contests';
 
 export interface SharePosting {
   kind: SharePostingKind;
@@ -34,6 +34,8 @@ const KIND_LABEL: Record<SharePostingKind, string> = {
   jobs: '채용공고',
   bootcamps: '부트캠프',
   'side-studies': '모집글',
+  activities: '대외활동',
+  contests: '공모전',
 };
 
 export function shareKindLabel(kind: SharePostingKind): string {
@@ -57,6 +59,14 @@ const SHARE_COPY: Record<SharePostingKind, { title: string; description: string 
     title: '모집글 공유하기',
     description: '함께할 사람을 찾는 사이드·스터디 모집글을 공유해보세요.',
   },
+  activities: {
+    title: '공고 공유하기',
+    description: '관심 있게 보고 있는 대외활동 소식을 공유해보세요.',
+  },
+  contests: {
+    title: '공고 공유하기',
+    description: '관심 있게 보고 있는 공모전 소식을 공유해보세요.',
+  },
 };
 
 export function shareCopy(kind: SharePostingKind): { title: string; description: string } {
@@ -67,6 +77,8 @@ const CAMPAIGN_BY_KIND: Record<SharePostingKind, string> = {
   jobs: 'job_share',
   bootcamps: 'bootcamp_share',
   'side-studies': 'side_study_share',
+  activities: 'activity_share',
+  contests: 'contest_share',
 };
 
 /** 공유한 곳. 공유 주소의 `utm_source` 로 들어가 어디서 공유된 링크로 들어왔는지 나눠 볼 수 있다. */

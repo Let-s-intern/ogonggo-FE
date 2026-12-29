@@ -18,7 +18,7 @@ import { companyJobRegisterLink } from '@/shared/lib/companyJobRegister';
  *
  * `광고 상품 문의하기` 는 비즈 오공고 첫 화면으로 간다(`bizUrl('/')`).
  */
-export function ForBusinessBanner() {
+export function ForBusinessBanner({ title = '기업·교육기관 담당자라면?' }: { title?: string }) {
   const accountState = useMyAccount();
   const role = accountState.kind === 'ready' ? accountState.account.role : undefined;
   const register = companyJobRegisterLink(role);
@@ -28,7 +28,7 @@ export function ForBusinessBanner() {
       <p className="text-xs font-semibold text-blue-600">FOR BUSINESS</p>
       <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-gray-900">기업·교육기관 담당자라면?</h2>
+          <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="mt-1 text-sm text-gray-500">
             월 8만 취준생에게 공고를 직접 등록하고, 배너 광고로 더 크게 알려보세요
           </p>

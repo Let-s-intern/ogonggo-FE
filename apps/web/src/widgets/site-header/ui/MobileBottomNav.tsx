@@ -17,7 +17,7 @@ const SCROLL_DELTA = 8;
  * 동그라미가 그 바를 가리지 않도록 상세 화면에서는 파인 자리와 동그라미 없이 평평한 바로 두고, 그 공고가
  * 속한 탭만 파랗게 칠한다. 그 탭을 누르면 서브 메뉴가 아니라 목록으로 돌아간다.
  */
-const DETAIL_PATH = /^\/(jobs|bootcamps|side-studies|concerns)\/[^/]+/;
+const DETAIL_PATH = /^\/(jobs|bootcamps|activities|side-studies|concerns)\/[^/]+/;
 
 interface SubMenuItem {
   label: string;

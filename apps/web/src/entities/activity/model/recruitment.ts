@@ -11,7 +11,7 @@ export function recruitmentOf({ recruitEnd }: Pick<Activity, 'recruitEnd'>) {
   };
 }
 
-/** 카드·사이드바 배지의 문구와 색. 부트캠프 배지(`BootcampBadge`)와 같은 규칙이다. */
+/** 카드·사이드바 배지의 문구와 색. 시안대로 남은 날을 늘 적고, 하루 이하로 남으면 주황이다. */
 export function recruitmentBadge(activity: Pick<Activity, 'recruitEnd'>): {
   label: string;
   tone: 'main' | 'urgent' | 'neutral';
@@ -21,10 +21,10 @@ export function recruitmentBadge(activity: Pick<Activity, 'recruitEnd'>): {
     return { label: '모집 마감', tone: 'neutral' };
   }
   const dday = computeDday(recruitmentType, recruitmentEndAt);
-  if (dday && isDdayUrgent(recruitmentType, recruitmentEndAt)) {
-    return { label: dday, tone: 'urgent' };
-  }
-  return { label: recruitmentEndAt ? '모집중' : '상시 모집', tone: 'main' };
+  return {
+    label: dday ?? '상시 모집',
+    tone: isDdayUrgent(recruitmentType, recruitmentEndAt) ? 'urgent' : 'main',
+  };
 }
 
 /** `1/10(일) 마감`. 원문 표에 마감 시각이 없어 날짜까지만 적는다. */

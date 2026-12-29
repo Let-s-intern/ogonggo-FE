@@ -8,6 +8,7 @@ import { type Client, createClient } from '@libsql/client/web';
  */
 const SCHEMA = `CREATE TABLE IF NOT EXISTS activity (
   id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL DEFAULT 'activity',
   title TEXT NOT NULL,
   host TEXT NOT NULL,
   category_code TEXT NOT NULL,
@@ -20,6 +21,8 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS activity (
   capacity TEXT,
   region TEXT,
   benefits TEXT,
+  reward INTEGER,
+  organization_type TEXT,
   apply_method TEXT,
   apply_url TEXT,
   homepage_url TEXT,
@@ -30,14 +33,21 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS activity (
   collected_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 )`;
 
-const EXTRA_COLUMNS = ['thumbnail_url', 'detail_html'] as const;
+/** 처음 만든 뒤에 더한 열. 이미 있는 테이블에는 `ALTER TABLE` 로 붙인다. */
+const EXTRA_COLUMNS = {
+  thumbnail_url: 'TEXT',
+  detail_html: 'TEXT',
+  kind: "TEXT NOT NULL DEFAULT 'activity'",
+  reward: 'INTEGER',
+  organization_type: 'TEXT',
+} as const;
 
 async function ensureColumns(client: Client): Promise<void> {
   const { rows } = await client.execute('PRAGMA table_info(activity)');
   const existing = new Set(rows.map((row) => String(row.name)));
-  for (const column of EXTRA_COLUMNS) {
+  for (const [column, type] of Object.entries(EXTRA_COLUMNS)) {
     if (!existing.has(column)) {
-      await client.execute(`ALTER TABLE activity ADD COLUMN ${column} TEXT`);
+      await client.execute(`ALTER TABLE activity ADD COLUMN ${column} ${type}`);
     }
   }
 }

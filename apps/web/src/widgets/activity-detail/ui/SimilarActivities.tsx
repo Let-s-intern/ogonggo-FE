@@ -1,18 +1,36 @@
 import Link from 'next/link';
 import { listActivities } from '@/entities/activity/api/activityRepository';
+import {
+  displayName,
+  displayNames,
+  formatDuration,
+  formatReward,
+  KIND_LABELS,
+} from '@/entities/activity/model/format';
+import { splitNames } from '@/entities/activity/model/select';
 import type { Activity } from '@/entities/activity/model/types';
 import { ActivityBadge } from '@/entities/activity/ui/ActivityBadge';
-import { ActivityThumbnail } from '@/entities/activity/ui/ActivityThumbnail';
 
 const SIMILAR_COUNT = 3;
 
-/** 같은 분야의 모집 중인 활동 셋. 모양은 부트캠프 상세의 `SimilarBootcamps` 와 같다. */
+function metaOf(activity: Activity): string {
+  const field = displayName(splitNames(activity.category)[0] ?? '');
+  const parts =
+    activity.kind === 'contest'
+      ? [field, activity.reward && `총 ${formatReward(activity.reward)}`]
+      : [field, formatDuration(activity), displayNames(activity.region)];
+  return parts.filter(Boolean).join(' · ');
+}
+
+/** 같은 종류·같은 분야의 접수 중인 글 셋을 마감이 가까운 순서로 보인다. */
 export async function SimilarActivities({ activity }: { activity: Activity }) {
   const { items } = await listActivities({
     page: 1,
     size: SIMILAR_COUNT + 1,
-    sort: 'LATEST',
-    categoryCode: activity.categoryCode,
+    kind: activity.kind,
+    status: 'open',
+    sort: 'DEADLINE',
+    filters: { field: splitNames(activity.category)[0] },
   });
   const similar = items.filter(({ id }) => id !== activity.id).slice(0, SIMILAR_COUNT);
   if (similar.length === 0) {
@@ -21,27 +39,22 @@ export async function SimilarActivities({ activity }: { activity: Activity }) {
 
   return (
     <section>
-      <h2 className="text-sm font-bold text-gray-900">지금 보고 있는 활동과 비슷한 활동이에요</h2>
-      <ul className="mt-1 divide-y divide-gray-100">
+      <h2 className="text-sm font-bold text-gray-900">비슷한 {KIND_LABELS[activity.kind]}</h2>
+      <ul className="mt-1">
         {similar.map((item) => (
           <li key={item.id}>
             <Link
               href={`/activities/${item.id}`}
               prefetch={false}
-              className="group flex items-center gap-4 py-4"
+              className="group flex items-center gap-4 py-3.5"
             >
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-xs text-gray-500">
-                  <span className="truncate">{item.host}</span>
-                  <ActivityBadge activity={item} />
-                </p>
-                <p className="mt-1 line-clamp-2 break-keep text-pretty break-words text-sm font-bold text-gray-800 group-hover:text-blue-500">
+                <p className="truncate text-xs text-gray-500">{metaOf(item)}</p>
+                <p className="mt-1 line-clamp-2 break-keep text-pretty wrap-anywhere text-sm font-bold text-gray-900 transition-colors group-hover:text-blue-500">
                   {item.title}
                 </p>
               </div>
-              <div className="w-24 shrink-0">
-                <ActivityThumbnail activity={item} />
-              </div>
+              <ActivityBadge activity={item} />
             </Link>
           </li>
         ))}

@@ -133,3 +133,23 @@ test('정하지 않은 인원과 http 가 아닌 접수처는 버린다', () => 
   assert.equal(detail({ applyDetail: 'javascript:alert(1)' })?.applyUrl, undefined);
   assert.equal(detail({ organizationName: '' }), null);
 });
+
+test('공모전은 직군으로 거르지 않고 총상금과 주최 기관 유형을 읽는다', () => {
+  assert.equal(listUrl(3, 'contest'), 'https://linkareer.com/list/contest?page=3');
+  const contest = detail({
+    title: '가상 단편소설 공모전',
+    activityTypeID: 3,
+    categories: [],
+    interests: [],
+    detailText: '<p>소설을 보내 주세요.</p>',
+    tenThousandUnitOfReward: 300,
+    organizationType: '공공기관/공기업',
+  });
+  assert.equal(contest?.kind, 'contest');
+  assert.equal(contest?.categoryCode, 'contest');
+  assert.equal(contest?.category, '공모전');
+  assert.equal(contest?.reward, 300);
+  assert.equal(contest?.organizationType, '공공기관/공기업');
+  assert.equal(detail({ activityTypeID: 3, tenThousandUnitOfReward: 0 })?.reward, undefined);
+  assert.equal(detail()?.kind, 'activity');
+});

@@ -1,5 +1,5 @@
 /**
- * 목록 탭의 분류. `source` 는 링커리어의 분류 이름이고, 위에서부터 먼저 맞는 것 하나로 정한다. 교육 과정은 분류가
+ * 대외활동의 분류. 공모전은 모두 `contest` 다. `source` 는 링커리어의 분류 이름이고, 위에서부터 먼저 맞는 것 하나로 정한다. 교육 과정은 분류가
  * 과목 이름이라 글 종류로 가른다(`features/activity-sync/lib/linkareer.ts`).
  */
 export const ACTIVITY_CATEGORIES = [
@@ -12,7 +12,7 @@ export const ACTIVITY_CATEGORIES = [
   { code: 'etc', label: '기타', source: [] },
 ] as const satisfies readonly { code: string; label: string; source: readonly string[] }[];
 
-export type ActivityCategoryCode = (typeof ACTIVITY_CATEGORIES)[number]['code'];
+export type ActivityCategoryCode = (typeof ACTIVITY_CATEGORIES)[number]['code'] | 'contest';
 
 export function categoryCodeOf(names: readonly string[]): ActivityCategoryCode {
   return (

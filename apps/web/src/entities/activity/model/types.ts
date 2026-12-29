@@ -1,10 +1,13 @@
-/** 대외활동 한 건. 링커리어의 모집 정보에서 읽은 값이고 Turso `activity` 테이블의 한 줄이다. */
+export type ActivityKind = 'activity' | 'contest';
+
+/** 대외활동·공모전 한 건. 링커리어의 모집 정보에서 읽은 값이고 Turso `activity` 테이블의 한 줄이다. */
 export interface Activity {
   /** 링커리어의 글 번호. 큰 값이 최신이다. */
   id: number;
+  kind: ActivityKind;
   title: string;
   host: string;
-  /** 탭이 거르는 분류(`./categories.ts`). `category` 는 원문의 분류 이름이다. */
+  /** 썸네일 색과 비슷한 활동을 가르는 분류(`./categories.ts`). `category` 는 원문의 분류 이름이다. */
   categoryCode: string;
   category: string;
   target?: string;
@@ -17,6 +20,10 @@ export interface Activity {
   capacity?: string;
   region?: string;
   benefits?: string;
+  /** 총상금(만원). 공모전에만 있고, 원문에 0 으로 적힌 글은 비운다. */
+  reward?: number;
+  /** 주최 기관 유형(`공공기관/공기업`). */
+  organizationType?: string;
   applyMethod?: string;
   applyUrl?: string;
   homepageUrl?: string;

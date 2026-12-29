@@ -1,6 +1,14 @@
-import type { InValue, Row } from '@libsql/client/web';
+import type { Row } from '@libsql/client/web';
 import type { PageInfo } from '@ogonggo/api';
 import mockActivitiesData from '../model/mockActivities.json';
+import {
+  filterOptions,
+  KIND_FILTERS,
+  selectActivities,
+  type ActivityFilterKey,
+  type ActivityFilterOption,
+  type SelectActivitiesParams,
+} from '../model/select';
 import type { Activity } from '../model/types';
 import { activityDb } from './db';
 
@@ -15,6 +23,7 @@ function hasActivityDb(): boolean {
 /** `Activity` 의 칸과 테이블 열. 읽기와 쓰기가 이 표 하나를 쓴다. */
 const COLUMNS = {
   id: 'id',
+  kind: 'kind',
   title: 'title',
   host: 'host',
   categoryCode: 'category_code',
@@ -27,6 +36,8 @@ const COLUMNS = {
   capacity: 'capacity',
   region: 'region',
   benefits: 'benefits',
+  reward: 'reward',
+  organizationType: 'organization_type',
   applyMethod: 'apply_method',
   applyUrl: 'apply_url',
   homepageUrl: 'homepage_url',
@@ -60,122 +71,68 @@ function todayInKst(): string {
 /** 모집이 끝나지 않은 것. 마감일이 없으면 상시 모집이라 남긴다. */
 const OPEN = '(recruit_end IS NULL OR recruit_end >= ?)';
 
-const ORDER_BY = {
-  LATEST: 'id DESC',
-  DEADLINE: 'recruit_end IS NULL, recruit_end, id DESC',
-} as const;
-
-export type ActivitySort = keyof typeof ORDER_BY;
-
-export interface ListActivitiesParams {
-  page: number;
-  size: number;
-  sort: ActivitySort;
-  categoryCode?: string;
-  keyword?: string;
-}
-
-function listMockActivities({ page, size, sort, categoryCode, keyword }: ListActivitiesParams): {
-  items: Activity[];
-  pageInfo: PageInfo;
-} {
-  const today = todayInKst();
-  const needle = keyword?.toLowerCase();
-  const filtered = MOCK_ACTIVITIES.filter((item) => {
-    if (item.recruitEnd && item.recruitEnd < today) {
-      return false;
-    }
-    if (categoryCode && item.categoryCode !== categoryCode) {
-      return false;
-    }
-    if (needle && !`${item.title} ${item.host}`.toLowerCase().includes(needle)) {
-      return false;
-    }
-    return true;
-  });
-
-  const sorted = [...filtered].sort((a, b) => {
-    if (sort === 'DEADLINE') {
-      const aEnd = a.recruitEnd ?? '9999-99-99';
-      const bEnd = b.recruitEnd ?? '9999-99-99';
-      if (aEnd !== bEnd) {
-        return aEnd.localeCompare(bEnd);
-      }
-    }
-    return b.id - a.id;
-  });
-
-  const totalElements = sorted.length;
-  const start = (page - 1) * size;
-  const items = sorted
-    .slice(start, start + size)
-    .map(({ detailHtml: _detailHtml, ...rest }) => rest);
-  return {
-    items,
-    pageInfo: {
-      pageNum: page,
-      pageSize: size,
-      totalElements,
-      totalPages: Math.ceil(totalElements / size),
-    },
-  };
-}
-
 function findMockActivity(id: number): Activity | null {
   return MOCK_ACTIVITIES.find((item) => item.id === id) ?? null;
 }
 
-/** 모집 중인 대외활동 한 쪽. DB 가 비어 있거나 미설정(프리뷰 등)이면 목데이터로 폴백한다. */
-export async function listActivities(
-  params: ListActivitiesParams,
-): Promise<{ items: Activity[]; pageInfo: PageInfo }> {
+/** 모집이 끝나지 않은 전체(본문 제외). DB 가 비어 있거나 미설정(프리뷰 등)이면 목데이터로 폴백한다. */
+async function loadOpenActivities(): Promise<Activity[]> {
   if (!hasActivityDb()) {
-    return listMockActivities(params);
+    return MOCK_ACTIVITIES;
   }
-  const { page, size, sort, categoryCode, keyword } = params;
-  const conditions = [OPEN];
-  const args: InValue[] = [todayInKst()];
-  if (categoryCode) {
-    conditions.push('category_code = ?');
-    args.push(categoryCode);
-  }
-  if (keyword) {
-    // `instr` 이라 검색어의 `%`·`_` 가 와일드카드로 읽히지 않는다.
-    conditions.push("instr(lower(title || ' ' || host), lower(?)) > 0");
-    args.push(keyword);
-  }
-  const where = conditions.join(' AND ');
-
   try {
     const db = await activityDb();
-    const [anyRow, count, rows] = await db.batch(
+    const [anyRow, rows] = await db.batch(
       [
         { sql: 'SELECT 1 AS ok FROM activity LIMIT 1', args: [] },
-        { sql: `SELECT count(*) AS total FROM activity WHERE ${where}`, args },
-        {
-          sql: `SELECT ${LIST_COLUMN_LIST} FROM activity WHERE ${where} ORDER BY ${ORDER_BY[sort]} LIMIT ? OFFSET ?`,
-          args: [...args, size, (page - 1) * size],
-        },
+        { sql: `SELECT ${LIST_COLUMN_LIST} FROM activity WHERE ${OPEN}`, args: [todayInKst()] },
       ],
       'read',
     );
-    if ((anyRow?.rows.length ?? 0) === 0) {
-      return listMockActivities(params);
-    }
-    const totalElements = Number(count?.rows[0]?.total ?? 0);
-    return {
-      items: (rows?.rows ?? []).map(toActivity),
-      pageInfo: {
-        pageNum: page,
-        pageSize: size,
-        totalElements,
-        totalPages: Math.ceil(totalElements / size),
-      },
-    };
+    return anyRow?.rows.length ? (rows?.rows ?? []).map(toActivity) : MOCK_ACTIVITIES;
   } catch (error) {
     console.error('대외활동 DB 조회 실패, 목데이터로 폴백', error);
-    return listMockActivities(params);
+    return MOCK_ACTIVITIES;
   }
+}
+
+export interface ListActivitiesParams extends SelectActivitiesParams {
+  page: number;
+  size: number;
+}
+
+export interface ActivityFilterGroup {
+  key: ActivityFilterKey;
+  label: string;
+  options: ActivityFilterOption[];
+}
+
+/** 목록 한 쪽과, `kind` 를 골랐으면 그 탭의 필터 선택지. */
+export async function listActivities({ page, size, ...params }: ListActivitiesParams): Promise<{
+  items: Activity[];
+  pageInfo: PageInfo;
+  filterGroups: ActivityFilterGroup[];
+}> {
+  const all = await loadOpenActivities();
+  const { kind } = params;
+  const selected = selectActivities(all, params, todayInKst());
+  const start = (page - 1) * size;
+  return {
+    items: selected.slice(start, start + size),
+    pageInfo: {
+      pageNum: page,
+      pageSize: size,
+      totalElements: selected.length,
+      totalPages: Math.ceil(selected.length / size),
+    },
+    filterGroups: kind
+      ? KIND_FILTERS[kind].map(({ key, label }) => ({
+          key,
+          label,
+          options: filterOptions(all, kind, key),
+        }))
+      : [],
+  };
 }
 
 export async function findActivity(id: number): Promise<Activity | null> {

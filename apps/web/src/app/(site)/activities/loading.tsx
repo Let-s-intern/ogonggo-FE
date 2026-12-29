@@ -5,7 +5,10 @@ import { ForBusinessBanner } from '@/widgets/for-business-banner';
 export default function Loading() {
   return (
     <main className="ogonggo-fallback flex min-h-screen flex-col items-center bg-white">
-      <ListPageSkeleton cardCount={12} footer={<ForBusinessBanner />} />
+      <ListPageSkeleton
+        cardCount={12}
+        footer={<ForBusinessBanner title="대외활동·공모전을 모집하고 계신가요?" />}
+      />
     </main>
   );
 }

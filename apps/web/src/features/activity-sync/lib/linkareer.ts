@@ -1,11 +1,12 @@
 import sanitizeHtml from 'sanitize-html';
-import type { Activity } from '../../../entities/activity/model/types';
+import type { Activity, ActivityKind } from '../../../entities/activity/model/types';
 import { categoryCodeOf } from '../../../entities/activity/model/categories';
 
 /**
- * 링커리어 대외활동의 목록·상세를 읽는다. 두 화면 모두 `__NEXT_DATA__` 에 Apollo 캐시가 들어 있어 마크업 대신 그것을 읽는다.
- * 수집 단계에서 핵심 직군(마케팅·광고, HR·총무, 기획·전략, 영업, IT·개발)에 해당하는 공고만 선별하고,
+ * 링커리어 대외활동·공모전의 목록·상세를 읽는다. 두 화면 모두 `__NEXT_DATA__` 에 Apollo 캐시가 들어 있어 마크업 대신 그것을 읽는다.
+ * 대외활동은 수집 단계에서 핵심 직군(마케팅·광고, HR·총무, 기획·전략, 영업, IT·개발)에 해당하는 공고만 선별하고,
  * 화면 탭 분류(`categoryCode`)는 기존 활동 유형(서포터즈·마케터·교육 등)을 그대로 유지한다.
+ * 공모전은 직군으로 거르지 않는다 — 디자인·문학·영상처럼 화면의 공모 분야가 직군과 다르게 나뉜다.
  * 담당자 이름·이메일·전화는 개인정보라 읽지 않는다.
  */
 const ORIGIN = 'https://linkareer.com';
@@ -64,7 +65,10 @@ function isTargetJobFieldActivity(
   return Boolean(bodyText && TARGET_JOB_FIELD_KEYWORDS.test(bodyText));
 }
 
-export function listUrl(page: number): string {
+export function listUrl(page: number, kind: ActivityKind = 'activity'): string {
+  if (kind === 'contest') {
+    return `${ORIGIN}/list/contest?page=${page}`;
+  }
   const params = new URLSearchParams();
   for (const id of LINKAREER_INTEREST_IDS) {
     params.append('filterBy_interestIDs', id);
@@ -77,7 +81,8 @@ export function detailUrl(id: number): string {
   return `${ORIGIN}/activity/${id}`;
 }
 
-/** 교육 과정(`activityTypeID`). 나머지 대외활동은 1 이다. */
+/** 공모전과 교육 과정(`activityTypeID`). 나머지 대외활동은 1 이다. */
+const CONTEST_TYPE_ID = 3;
 const EDUCATION_TYPE_ID = 6;
 /** 카드 한 줄에 보일 분류 이름 수. */
 const MAX_CATEGORY_NAMES = 3;
@@ -249,6 +254,11 @@ function capacityOf(value: unknown): string | undefined {
   return count ? `${count}명` : undefined;
 }
 
+/** 총상금(만원). `0` 은 적지 않은 값이라 버린다. */
+function rewardOf(value: unknown): number | undefined {
+  return typeof value === 'number' && value > 0 ? value : undefined;
+}
+
 export type ParseDetailOutcome =
   | { status: 'matched'; activity: Activity }
   | { status: 'filtered' }
@@ -273,7 +283,8 @@ export function parseDetailOutcome(html: string, id: number): ParseDetailOutcome
         .replace(/\s+/g, ' ')
         .trim()
     : undefined;
-  if (!isTargetJobFieldActivity(title, categories, interests, bodyText)) {
+  const isContest = activity.activityTypeID === CONTEST_TYPE_ID;
+  if (!isContest && !isTargetJobFieldActivity(title, categories, interests, bodyText)) {
     return { status: 'filtered' };
   }
   const isEducation = activity.activityTypeID === EDUCATION_TYPE_ID;
@@ -281,12 +292,14 @@ export function parseDetailOutcome(html: string, id: number): ParseDetailOutcome
     status: 'matched',
     activity: {
       id,
+      kind: isContest ? 'contest' : 'activity',
       title,
       host,
-      categoryCode: isEducation ? 'education' : categoryCodeOf(categories),
+      categoryCode: isContest ? 'contest' : isEducation ? 'education' : categoryCodeOf(categories),
       category: isEducation
         ? '교육'
-        : categories.slice(0, MAX_CATEGORY_NAMES).join(' · ') || '대외활동',
+        : categories.slice(0, MAX_CATEGORY_NAMES).join(' · ') ||
+          (isContest ? '공모전' : '대외활동'),
       target: joined(names(cache, activity.targets)),
       recruitStart: kstDate(activity.recruitStartAt),
       recruitEnd: kstDate(activity.recruitCloseAt),
@@ -295,6 +308,8 @@ export function parseDetailOutcome(html: string, id: number): ParseDetailOutcome
       capacity: capacityOf(activity.recruitScale),
       region: joined(names(cache, activity.regions)),
       benefits: joined(names(cache, activity.benefits)),
+      reward: rewardOf(activity.tenThousandUnitOfReward),
+      organizationType: text(activity.organizationType),
       applyMethod: joined(names(cache, activity.applyTypes)),
       applyUrl: httpUrl(activity.applyDetail),
       homepageUrl: httpUrl(activity.homepageURL),
