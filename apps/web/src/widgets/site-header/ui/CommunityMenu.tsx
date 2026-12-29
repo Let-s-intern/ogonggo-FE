@@ -6,6 +6,7 @@ import { cn } from '@ogonggo/ui';
 import { ChevronIcon } from '@/shared/ui/icons';
 
 const ITEMS = [
+  { label: '취준 고민', href: '/concerns' },
   { label: '공지사항', href: '/notices' },
   { label: '오공고 커뮤니티', href: '/community' },
 ] as const;
@@ -22,8 +23,8 @@ function isActive(pathname: string, href: string): boolean {
 }
 
 /**
- * 데스크톱 헤더 우측의 `커뮤니티`(`공고 달력` 과 `{이름} 님` 사이). 누르면 아래로 `공지사항`·`오공고 커뮤니티` 가
- * 펼쳐진다(이슈 #680). 전에는 두 링크가 맨 위 띠에 따로 있었다. 옆의 `공고 달력` 처럼 둘 중 한 화면에 있으면
+ * 데스크톱 헤더 우측의 `커뮤니티`(`공고 달력` 과 `{이름} 님` 사이). 누르면 아래로 `취준 고민`·`공지사항`·`오공고 커뮤니티`
+ * 가 펼쳐진다(이슈 #680). 옆의 `공고 달력` 처럼 그중 한 화면에 있으면
  * 글자가 진해진다.
  *
  * `AccountMenu` 와 같은 방식으로 여닫는다 — 바깥을 누르거나 Esc 를 누르면 닫고, 항목을 누르면 닫힌다.
