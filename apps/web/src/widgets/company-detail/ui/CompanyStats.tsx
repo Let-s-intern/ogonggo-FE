@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { UserCompanyDetailResponse } from '@ogonggo/api';
 import { cn } from '@ogonggo/ui';
 import { formatWon, formatWonShort } from '@/entities/company/model/format';
@@ -8,7 +7,9 @@ export interface CompanyStatItem {
   id: 'employees' | 'salary' | 'sales' | 'since';
   label: string;
   value: string;
-  note?: ReactNode;
+  note?: string;
+  /** `note` 가 증감일 때의 방향. 색을 달리한다. */
+  trend?: 'up' | 'down';
 }
 
 /** 설립일(없으면 국민연금 가입일)부터 올해까지의 햇수. 설립한 해가 1년차다. */
@@ -32,11 +33,10 @@ export function companyStats(company: UserCompanyDetailResponse): CompanyStatIte
       label: '직원 수',
       value: `${company.employeeCount.toLocaleString('ko-KR')}명`,
       note:
-        company.employeeChange !== undefined && company.employeeChangeMonths !== undefined ? (
-          <span className={company.employeeChange >= 0 ? 'text-blue-500' : 'text-red-500'}>
-            최근 {company.employeeChangeMonths}개월 {signed(company.employeeChange)}
-          </span>
-        ) : undefined,
+        company.employeeChange !== undefined && company.employeeChangeMonths !== undefined
+          ? `최근 ${company.employeeChangeMonths}개월 ${signed(company.employeeChange)}`
+          : undefined,
+      trend: (company.employeeChange ?? 0) >= 0 ? 'up' : 'down',
     });
   }
   if (company.avgSalary !== undefined) {
@@ -80,22 +80,37 @@ function Stat({
   label,
   value,
   note,
+  trend,
   wide,
   white,
 }: {
   label: string;
   value: string;
-  note?: ReactNode;
+  note?: string;
+  trend?: CompanyStatItem['trend'];
   /** 칸 바탕을 흰색으로 한다(`CompanyStatGrid` 의 `tone="white"`). */
   white?: boolean;
   /** 2열 격자에서 두 칸을 다 쓴다. 칸이 홀수일 때 마지막 칸에 줘서 빈 자리를 남기지 않는다. */
   wide?: boolean | string;
 }) {
   return (
-    <div className={cn('p-5 md:p-6', white ? 'bg-white' : 'bg-gray-50', wide)}>
-      <dt className="text-xs text-gray-500 md:text-sm">{label}</dt>
+    <div className={cn('p-5 md:p-6', white ? 'bg-white' : 'bg-blue-00', wide)}>
+      <dt className={cn('text-xs md:text-sm', white ? 'text-gray-500' : 'text-gray-600')}>
+        {label}
+      </dt>
       <dd className="mt-2 text-xl font-bold text-gray-900 md:text-2xl">{value}</dd>
-      {note ? <dd className="mt-1.5 text-xs text-gray-500">{note}</dd> : null}
+      {note ? (
+        <dd
+          className={cn(
+            'mt-1.5 text-xs',
+            !trend && (white ? 'text-gray-500' : 'text-gray-600'),
+            trend === 'up' && (white ? 'text-blue-500' : 'font-semibold text-blue-600'),
+            trend === 'down' && (white ? 'text-red-500' : 'font-semibold text-red-500'),
+          )}
+        >
+          {note}
+        </dd>
+      ) : null}
     </div>
   );
 }
@@ -103,21 +118,21 @@ function Stat({
 /**
  * 요약 칸 격자. 좁은 화면은 2열이고 칸이 홀수면 마지막 칸이 한 줄을 쓴다.
  *
- * `tone="white"` 는 칸 바탕이 흰색이고 바깥에 테두리를 두른다 — 회색 바탕이 빠지면 격자의 가장자리가 보이지 않는다.
- * 채용공고 상세의 `기업 정보` 탭이 쓴다(사용자 요청, 2026-12-26). 기업 상세는 회색 그대로다.
+ * `tone="white"` 는 칸 바탕이 흰색이고 바깥에 테두리를 두른다 — 흰 바탕만으로는 격자의 가장자리가 보이지 않는다.
+ * 채용공고 상세의 `기업 정보` 탭이 쓴다(사용자 요청, 2026-12-26). 기업 상세는 `tone="blue"`(연한 파랑 바탕과 파랑 선)다.
  */
 export function CompanyStatGrid({
   items,
-  tone = 'gray',
+  tone = 'blue',
 }: {
   items: CompanyStatItem[];
-  tone?: 'gray' | 'white';
+  tone?: 'blue' | 'white';
 }) {
   return (
     <dl
       className={cn(
-        'grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200',
-        tone === 'white' && 'border border-gray-200',
+        'grid grid-cols-2 gap-px overflow-hidden rounded-xl border',
+        tone === 'white' ? 'border-gray-200 bg-gray-200' : 'border-blue-50 bg-blue-50',
         // 세 칸(매출이 없는 회사)은 한 줄에 셋을 놓는다. 좁은 화면에서는 2열에 마지막 칸이 한 줄을 쓴다.
         items.length === 3 && 'sm:grid-cols-3',
       )}
@@ -128,6 +143,7 @@ export function CompanyStatGrid({
           label={item.label}
           value={item.value}
           note={item.note}
+          trend={item.trend}
           white={tone === 'white'}
           wide={
             items.length % 2 === 1 &&
